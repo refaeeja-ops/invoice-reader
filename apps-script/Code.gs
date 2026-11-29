@@ -375,6 +375,15 @@ function doPost(e) {
   if (!auth_(body.email, body.token)) return json_({ ok: false, error: 'هذا البريد غير مسموح له أو الرمز غير صحيح' });
   const who = normEmail_(body.email);
   if (body.action === 'ai') return json_(aiRead_(body)); // القراءة السحابية لا تحتاج قفل الإقرار
+  if (body.action === 'setAiKey') { // وضع المفتاح من التطبيق (بديل عن نافذة القائمة التي قد لا تظهر على الآيباد والجوال)
+    const k = String(body.key || '').trim();
+    if (!/^[A-Za-z0-9._\-]{20,200}$/.test(k)) return json_({ ok: false, error: 'المفتاح غير صحيح' });
+    const P = PropertiesService.getScriptProperties(), old = P.getProperty('GEMINI_KEY');
+    P.setProperty('GEMINI_KEY', k);
+    const t = aiPing_();
+    if (!t.ok && t.code === 'badkey') { if (old) P.setProperty('GEMINI_KEY', old); else P.deleteProperty('GEMINI_KEY'); }
+    return json_(t.ok ? { ok: true, model: t.model } : { ok: false, code: t.code, error: t.error });
+  }
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -446,6 +455,8 @@ function setAiKey() {
   const t = aiPing_();
   ui.alert(t.ok ? 'تم حفظ المفتاح ويعمل ✓ (' + t.model + ')\nالتطبيق سيقرأ الفواتير سحابيًا للمستخدمين المربوطين بالإقرار.' : 'حُفظ المفتاح لكن الاختبار فشل:\n' + t.error);
 }
+// شغّلها مرة من محرر Apps Script (زر Run) إن طُلبت الموافقة على «الاتصال بخدمة خارجية»
+function authorizeAi() { UrlFetchApp.fetch('https://generativelanguage.googleapis.com/', { muteHttpExceptions: true }); Logger.log(aiKey_() ? JSON.stringify(aiPing_()) : 'لا يوجد مفتاح بعد'); }
 function testAiKey() {
   const ui = SpreadsheetApp.getUi();
   if (!aiKey_()) { ui.alert('لا يوجد مفتاح. اختر «وضع مفتاح Gemini المجاني» أولًا.'); return; }

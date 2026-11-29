@@ -2051,16 +2051,31 @@
     const tog = `<button type="button" id="aiTog">${ai.off ? 'تشغيل القراءة السحابية' : 'إيقاف القراءة السحابية'}</button>`;
     if (ai.off) return `<div class="aibox"><p><b>القراءة السحابية متوقفة.</b> الفواتير تُقرأ داخل المتصفح فقط.</p><div class="zbtns">${tog}</div></div>`;
     const msg = {
-      nokey: 'القراءة السحابية غير مفعلة في الإقرار بعد. صاحب الإقرار يفعّلها مرة واحدة من قائمة «قارئ الفواتير» ← «القراءة السحابية: وضع مفتاح Gemini المجاني».',
+      nokey: 'القراءة السحابية غير مفعلة في الإقرار بعد. ضع مفتاح Gemini المجاني هنا مرة واحدة.',
       old: 'لتفعيل القراءة السحابية: حدّث كود Apps Script في الإقرار بالنسخة الجديدة وانشر نسخة جديدة.',
-      badkey: 'مفتاح Gemini المحفوظ في الإقرار مرفوض. ضع مفتاحًا جديدًا من قائمة «قارئ الفواتير».',
+      badkey: 'مفتاح Gemini المحفوظ في الإقرار مرفوض. ضع مفتاحًا جديدًا هنا.',
       limit: 'انتهت الحصة المجانية مؤقتًا. الفواتير تُقرأ داخل المتصفح الآن، وتعود القراءة السحابية بعد دقيقة.'
     }[ai.state];
     return `<div class="aibox"><p>☁️ <b>القراءة السحابية ${msg ? 'غير متاحة الآن' : 'مفعلة'}</b>${!msg && ai.n ? ` · قُرئت بها ${ai.n} فاتورة` : ''}${msg ? '' : ': أسرع وأدق، والقراءة داخل المتصفح تبقى احتياطًا.'}</p>
       ${msg ? `<p class="zserr">${esc(msg)}</p>` : ''}
+      ${ai.state === 'nokey' || ai.state === 'badkey' ? `<form id="aiKeyForm" class="zsform"><input id="aiKey" type="password" autocomplete="off" placeholder="مفتاح Gemini (يبدأ بـ AQ. أو AIza)" required><button class="primary" id="aiKeyGo">حفظ المفتاح في الإقرار</button></form>
+      <small>يُحفظ المفتاح داخل الإقرار فقط ولا يبقى في هذا المتصفح. المفتاح المجاني من aistudio.google.com/apikey.</small>` : ''}
       <small>تُرسل صور الفواتير إلى Google Gemini (المستوى المجاني) لقراءتها. في المستوى المجاني قد تستخدم Google المحتوى لتحسين خدماتها، فأوقفها إن كانت الفواتير سرية.</small>
       <div class="zbtns">${tog}</div></div>`;
   }
+  document.addEventListener('submit', async e => {
+    if (e.target.id !== 'aiKeyForm' || !gs) return; e.preventDefault();
+    const key = $('aiKey').value.trim(), go = $('aiKeyGo'); if (!key) return;
+    go.disabled = true; go.textContent = 'جارٍ الحفظ والاختبار…';
+    try {
+      const r = await fetch(GURL, { method: 'POST', body: JSON.stringify({ email: gs.email, token: gs.token, action: 'setAiKey', key }), redirect: 'follow' });
+      const j = await r.json();
+      if (j.ok && j.model) { ai.state = 'ok'; ai.pauseUntil = 0; drawSync(); toast('تم حفظ المفتاح ويعمل ✓'); return; }
+      if (j.ok) { ai.state = 'old'; drawSync(); toast('حدّث كود Apps Script في الإقرار أولًا'); return; }
+      toast(j.error || 'تعذّر حفظ المفتاح');
+    } catch (er) { toast('تعذّر الاتصال بالإقرار'); }
+    const g = $('aiKeyGo'); if (g) { g.disabled = false; g.textContent = 'حفظ المفتاح في الإقرار'; }
+  });
   document.addEventListener('submit', async e => {
     if (e.target.id !== 'zsForm') return; e.preventDefault();
     const email = $('zsEmail').value.trim().toLowerCase(), token = $('zsToken').value.trim();
