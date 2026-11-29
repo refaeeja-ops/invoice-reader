@@ -138,6 +138,10 @@ function onOpen() {
     .addItem('تعبئة الرقم الضريبي (VATID) في InvoiceT', 'fillVatIds')
     .addItem('توحيد VATID في SuppliersT (رقم صحيح)', 'normSupplierVat')
     .addSeparator()
+    .addItem('القراءة السحابية: وضع مفتاح Gemini المجاني', 'setAiKey')
+    .addItem('القراءة السحابية: اختبار المفتاح', 'testAiKey')
+    .addItem('القراءة السحابية: إيقاف', 'removeAiKey')
+    .addSeparator()
     .addItem('طريقة الإعداد', 'showHelp')
     .addToUi();
 }
@@ -318,6 +322,7 @@ function showHelp() {
     '3) اضغط Deploy ووافق على الصلاحيات، ثم انسخ رابط Web app.\n' +
     '4) من قائمة «قارئ الفواتير» ← «إضافة مستخدم مسموح له» لكل بريد (ابدأ ببريدك).\n' +
     '5) كل شخص يضع في التطبيق: الرابط + بريده + رمزه.\n' +
+    '6) (اختياري) للقراءة السحابية الأسرع والأدق: «القراءة السحابية: وضع مفتاح Gemini المجاني».\n' +
     'وللحماية الكاملة: شارك الشيت نفسه (زر Share) مع نفس الأشخاص فقط.',
     SpreadsheetApp.getUi().ButtonSet.OK);
 }
@@ -344,7 +349,7 @@ function doGet(e) {
   if (!auth_(p.email, p.token)) return json_({ ok: false, error: 'هذا البريد غير مسموح له أو الرمز غير صحيح' });
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   if (p.action === 'hashes') return json_({ ok: true, hashes: hashes_(ss) });
-  if (p.action === 'zones') { const z = zonesRead_(ss); return json_({ ok: true, title: ss.getName(), zones: z.zones, deleted: z.deleted }); }
+  if (p.action === 'zones') { const z = zonesRead_(ss); return json_({ ok: true, title: ss.getName(), zones: z.zones, deleted: z.deleted, ai: !!aiKey_() }); }
   const out = { ok: true, title: ss.getName(), sheets: {}, hashes: hashes_(ss) };
   REF_SHEETS.forEach(n => { out.sheets[n] = values_(sheet_(ss, n)).map(r => r.map(v => v instanceof Date ? Utilities.formatDate(v, 'GMT', 'yyyy-MM-dd') : v)); });
   const inv = values_(sheet_(ss, 'InvoiceT'));
@@ -369,6 +374,7 @@ function doPost(e) {
   try { body = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: 'بيانات غير صالحة' }); }
   if (!auth_(body.email, body.token)) return json_({ ok: false, error: 'هذا البريد غير مسموح له أو الرمز غير صحيح' });
   const who = normEmail_(body.email);
+  if (body.action === 'ai') return json_(aiRead_(body)); // القراءة السحابية لا تحتاج قفل الإقرار
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -421,4 +427,95 @@ function doPost(e) {
     if (hashRows.length) { const hs = hashSheet_(ss); hs.getRange(hs.getLastRow() + 1, 1, hashRows.length, HASH_HEAD.length).setValues(hashRows); }
     return json_({ ok: true, added, skipped });
   } finally { lock.releaseLock(); }
+}
+
+
+// ---------- القراءة السحابية (Gemini، المستوى المجاني) ----------
+// المفتاح يُحفظ في خصائص السكربت (لا يظهر في الإقرار ولا في التطبيق). التطبيق يرسل صور الفاتورة إلى هنا، وهنا تُرسل إلى Gemini.
+const AI_MODELS_ = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'];
+function aiKey_() { return PropertiesService.getScriptProperties().getProperty('GEMINI_KEY') || ''; }
+function setAiKey() {
+  const ui = SpreadsheetApp.getUi();
+  const r = ui.prompt('مفتاح Gemini المجاني',
+    'افتح aistudio.google.com/apikey بحساب Google، اضغط Create API key، ثم الصق المفتاح هنا.\n' +
+    'المستوى المجاني بدون بطاقة دفع. لا تفعّل الفوترة (Billing) في المشروع حتى يبقى مجانيًا.', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  const k = r.getResponseText().trim();
+  if (!/^[A-Za-z0-9_\-]{20,}$/.test(k)) { ui.alert('المفتاح غير صحيح'); return; }
+  PropertiesService.getScriptProperties().setProperty('GEMINI_KEY', k);
+  const t = aiPing_();
+  ui.alert(t.ok ? 'تم حفظ المفتاح ويعمل ✓ (' + t.model + ')\nالتطبيق سيقرأ الفواتير سحابيًا للمستخدمين المربوطين بالإقرار.' : 'حُفظ المفتاح لكن الاختبار فشل:\n' + t.error);
+}
+function testAiKey() {
+  const ui = SpreadsheetApp.getUi();
+  if (!aiKey_()) { ui.alert('لا يوجد مفتاح. اختر «وضع مفتاح Gemini المجاني» أولًا.'); return; }
+  const t = aiPing_(); ui.alert(t.ok ? 'المفتاح يعمل ✓ (' + t.model + ')' : 'فشل الاختبار:\n' + t.error);
+}
+function removeAiKey() {
+  PropertiesService.getScriptProperties().deleteProperty('GEMINI_KEY');
+  SpreadsheetApp.getUi().alert('أُوقفت القراءة السحابية. التطبيق سيقرأ الفواتير داخل المتصفح فقط.');
+}
+function aiPing_() {
+  const r = aiCall_([{ text: 'Reply with {"ok":true}' }], null);
+  return r.ok ? { ok: true, model: r.model } : r;
+}
+// يجرب النماذج بالترتيب: إن لم يوجد النموذج أو انتهت حصته المجانية ننتقل للتالي
+function aiCall_(parts, schema) {
+  const key = aiKey_(); if (!key) return { ok: false, code: 'nokey', error: 'القراءة السحابية غير مفعلة في الإقرار' };
+  const prop = PropertiesService.getScriptProperties().getProperty('GEMINI_MODEL');
+  const models = prop ? [prop].concat(AI_MODELS_.filter(m => m !== prop)) : AI_MODELS_;
+  let last = { ok: false, error: 'تعذّر الاتصال بـ Gemini' }, limited = false;
+  for (let i = 0; i < models.length; i++) {
+    for (let think = 1; think >= 0; think--) {
+      const gc = { temperature: 0, responseMimeType: 'application/json' };
+      if (schema) gc.responseSchema = schema;
+      if (think) gc.thinkingConfig = { thinkingBudget: 0 }; // أسرع: بدون «تفكير» طويل
+      const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + models[i] + ':generateContent', {
+        method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key },
+        payload: JSON.stringify({ contents: [{ role: 'user', parts: parts }], generationConfig: gc })
+      });
+      const code = res.getResponseCode(), txt = res.getContentText();
+      if (code === 200) {
+        try {
+          const j = JSON.parse(txt), c = j.candidates && j.candidates[0], out = c && c.content && c.content.parts && c.content.parts.map(p => p.text || '').join('');
+          return { ok: true, model: models[i], data: JSON.parse(out) };
+        } catch (e) { last = { ok: false, error: 'رد غير مفهوم من Gemini' }; break; }
+      }
+      let msg = ''; try { msg = JSON.parse(txt).error.message; } catch (e) { msg = txt.slice(0, 200); }
+      if (code === 400 && think && /think/i.test(msg)) continue; // النموذج لا يقبل إعداد التفكير: نعيد بدونه
+      if (code === 400 && /api key/i.test(msg)) return { ok: false, code: 'badkey', error: 'مفتاح Gemini غير صحيح' };
+      if (code === 403) return { ok: false, code: 'badkey', error: 'مفتاح Gemini مرفوض: ' + msg };
+      if (code === 429) limited = true;
+      last = { ok: false, code: code === 429 ? 'limit' : 'err', error: code === 429 ? 'انتهت الحصة المجانية مؤقتًا' : 'Gemini: ' + msg };
+      break; // ننتقل للنموذج التالي
+    }
+  }
+  if (limited) last.code = 'limit';
+  return last;
+}
+const AI_PROMPT_ = 'You read a purchase invoice (usually Saudi, Arabic and/or English; the images are its pages in order). ' +
+  'Return ONLY what is printed on it. Rules: vendor = the SELLER who issued the invoice (not the buyer/customer). ' +
+  'vendor_tax_number = the seller\'s VAT number (15 digits, usually starts and ends with 3); never the buyer\'s. ' +
+  'invoice_date as YYYY-MM-DD in the Gregorian calendar (if only a Hijri date is printed, leave it empty). ' +
+  'total = grand total INCLUDING VAT; tax_amount = VAT amount; subtotal = before VAT. Numbers use Western digits, dot decimal, no thousands separators. ' +
+  'Convert Arabic-Indic digits (٠-٩) to 0-9. payment_method as printed (cash, mada, card, Apple Pay, bank transfer, credit/on account...). ' +
+  'items: every line item with description as printed. Leave a field empty ("" or null) when it is not on the invoice; do not guess. ' +
+  'boxes: for each of invoice_number, invoice_date, total, tax_amount, vendor_name, vendor_tax_number found, give the 0-based page index and box_2d [ymin, xmin, ymax, xmax] scaled 0-1000 around the VALUE (not its label).';
+const AI_SCHEMA_ = {
+  type: 'OBJECT',
+  properties: {
+    vendor_name: { type: 'STRING' }, vendor_tax_number: { type: 'STRING' }, invoice_number: { type: 'STRING' }, invoice_date: { type: 'STRING' },
+    customer_name: { type: 'STRING' }, currency: { type: 'STRING' }, payment_method: { type: 'STRING' },
+    subtotal: { type: 'NUMBER', nullable: true }, tax_amount: { type: 'NUMBER', nullable: true }, total: { type: 'NUMBER', nullable: true },
+    items: { type: 'ARRAY', items: { type: 'OBJECT', properties: { description: { type: 'STRING' }, quantity: { type: 'NUMBER', nullable: true }, unit_price: { type: 'NUMBER', nullable: true }, total: { type: 'NUMBER', nullable: true } } } },
+    boxes: { type: 'ARRAY', items: { type: 'OBJECT', properties: { field: { type: 'STRING' }, page: { type: 'INTEGER' }, box_2d: { type: 'ARRAY', items: { type: 'INTEGER' } } }, required: ['field', 'page', 'box_2d'] } }
+  },
+  required: ['vendor_name', 'vendor_tax_number', 'invoice_number', 'invoice_date', 'total', 'tax_amount']
+};
+function aiRead_(body) {
+  const pages = (body.pages || []).slice(0, 5).filter(p => p && /^image\/(jpeg|png|webp)$/.test(p.mime) && typeof p.data === 'string');
+  if (!pages.length && !body.text) return { ok: false, error: 'لا توجد صفحات' };
+  const parts = [{ text: AI_PROMPT_ }].concat(pages.map(p => ({ inline_data: { mime_type: p.mime, data: p.data } })));
+  if (body.text) parts.push({ text: 'Text layer of the PDF (may help):\n' + String(body.text).slice(0, 20000) });
+  return aiCall_(parts, AI_SCHEMA_);
 }

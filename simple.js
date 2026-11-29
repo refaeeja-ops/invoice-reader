@@ -226,6 +226,55 @@
     return loc;
   }
 
+  // ---------- القراءة السحابية (Gemini المجاني عبر الإقرار) ----------
+  // الصور تُرسل إلى سكربت الإقرار، وهو يرسلها إلى Gemini بالمفتاح المحفوظ عنده. إن تعذّرت نرجع للقراءة داخل المتصفح.
+  const AIK = 'invoice-simple-ai-v1';
+  const ai = { off: false, state: '', model: '', pauseUntil: 0, n: 0 };
+  try { ai.off = localStorage.getItem(AIK) === 'off'; } catch { }
+  const aiReady = () => !ai.off && gs && GURL && ai.state !== 'nokey' && ai.state !== 'old' && ai.state !== 'badkey' && Date.now() >= ai.pauseUntil;
+  function jpeg64(c, max) {
+    const r = Math.min(1, max / Math.max(c.width, c.height));
+    let t = c; if (r < 1) { t = document.createElement('canvas'); t.width = Math.round(c.width * r); t.height = Math.round(c.height * r); const g = t.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, t.width, t.height); }
+    return t.toDataURL('image/jpeg', 0.85).split(',')[1];
+  }
+  let aiWarned = false;
+  const AI_LOC = ['invoice_number', 'invoice_date', 'total', 'tax_amount', 'vendor_name', 'vendor_tax_number'];
+  async function aiRead(list, q, text) {
+    const body = { email: gs.email, token: gs.token, action: 'ai', pages: list.map(p => ({ mime: 'image/jpeg', data: jpeg64(p.canvas, 2000) })) };
+    if (text) body.text = text.slice(0, 20000);
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 60000);
+    let j; try { const r = await fetch(GURL, { method: 'POST', body: JSON.stringify(body), redirect: 'follow', signal: ctl.signal }); j = await r.json(); } finally { clearTimeout(tm); }
+    if (j && j.ok && !j.data) { ai.state = 'old'; drawSync(); throw new Error('old'); }
+    if (!j || !j.ok) {
+      const c = j && j.code;
+      if (c === 'nokey' || c === 'badkey') { ai.state = c; drawSync(); }
+      else if (c === 'limit') { ai.state = 'limit'; ai.pauseUntil = Date.now() + 60000; drawSync(); }
+      throw new Error((j && j.error) || 'cloud');
+    }
+    ai.state = 'ok'; ai.model = j.model || ''; ai.n++;
+    const a = j.data || {}, d = P.parseInvoice('', q); // نبدأ بقيم رمز QR (أدق مصدر) ثم نكمل من القراءة السحابية
+    const num = v => { if (v === '' || v == null) return null; const n = +P.normDigits(String(v)).replace(/[٬,\s]/g, '').replace('٫', '.'); return isFinite(n) ? n : null; };
+    const set = (k, v) => { if (v === '' || v == null) return; if (d[k] === '' || d[k] == null) { d[k] = v; d.src[k] = 'ai'; } };
+    let vat = P.normDigits(String(a.vendor_tax_number || '')).replace(/\D/g, '');
+    if (vat && P.blockedVat(vat)) vat = '';
+    set('vendor_tax_number', vat); set('vendor_name', String(a.vendor_name || '').trim().slice(0, 120));
+    set('invoice_number', P.normDigits(String(a.invoice_number || '')).trim().slice(0, 60));
+    set('invoice_date', /^\d{4}-\d{2}-\d{2}$/.test(a.invoice_date || '') ? a.invoice_date : '');
+    ['total', 'tax_amount', 'subtotal'].forEach(k => set(k, num(a[k])));
+    set('payment_method', String(a.payment_method || '').trim()); set('customer_name', String(a.customer_name || '').trim().slice(0, 80)); set('currency', String(a.currency || '').trim());
+    d.items = (Array.isArray(a.items) ? a.items : []).map(it => ({ description: String(it.description || ''), quantity: num(it.quantity), unit_price: num(it.unit_price), total: num(it.total) }));
+    const loc = {};
+    (Array.isArray(a.boxes) ? a.boxes : []).forEach(b => {
+      if (!b || !AI_LOC.includes(b.field) || loc[b.field]) return;
+      const pg = b.page | 0, bx = b.box_2d; if (pg < 0 || pg >= list.length || !Array.isArray(bx) || bx.length !== 4) return;
+      const [y0, x0, y1, x1] = bx.map(v => Math.max(0, Math.min(1000, +v || 0)) / 1000); if (!(x1 > x0 && y1 > y0)) return;
+      const pad = 0.004, r = v => Math.round(v * 10000) / 10000;
+      loc[b.field] = { pg, x: r(Math.max(0, x0 - pad)), y: r(Math.max(0, y0 - pad)), w: r(Math.min(1, x1 + pad) - Math.max(0, x0 - pad)), h: r(Math.min(1, y1 + pad) - Math.max(0, y0 - pad)) };
+    });
+    d._loc = loc; d._via = 'ai';
+    return d;
+  }
+
   // ---------- معالجة فاتورة واحدة ----------
   async function processFile(file, say) {
     const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
@@ -238,6 +287,27 @@
     say('جارٍ البحث عن رمز QR الضريبي…'); setProg(0.06);
     let q = null, qRaw = null;
     for (const p of list) { const s = scanQR(p.canvas); if (s) { qRaw = s.raw; if (s.zatca) { q = s.zatca; break; } } }
+    const fin = d => { d.qr_raw = qRaw || ''; d._qr = q; d.file = pathOf(file) || 'صورة من الكاميرا'; d.file_name = file.name || ''; return d; };
+    const hasText = list.every(p => (p.text || '').replace(/\s/g, '').length >= 40);
+    let local = null;
+    if (hasText) { // ملف PDF رقمي: القراءة المحلية فورية، ونستخدم السحابة فقط إن كانت ناقصة
+      const t = list.map(p => p.text).join('\n\n'); local = P.parseInvoice(t, q); local._raw = t.slice(0, 20000);
+      if (good(local) || !aiReady()) return { d: fin(local), pages: list.map(p => toUrl(p.canvas)), src: list, plines: list.map(p => [pdfLines(p.items)]) };
+    }
+    if (aiReady()) {
+      say('جارٍ القراءة السحابية…'); setProg(0.3);
+      try {
+        const d = await aiRead(list, q, hasText ? list.map(p => p.text).join('\n\n') : '');
+        if (local) Object.keys(local).forEach(k => { if (k !== 'items' && k !== 'src' && k[0] !== '_' && (d[k] === '' || d[k] == null) && local[k] !== '' && local[k] != null) { d[k] = local[k]; d.src[k] = local.src[k]; } });
+        d._raw = local ? local._raw : '';
+        setProg(0.95);
+        return { d: fin(d), pages: list.map(p => toUrl(p.canvas)), src: list, plines: hasText ? list.map(p => [pdfLines(p.items)]) : list.map(() => []) };
+      } catch (e) {
+        console.warn('cloud', e);
+        if (!aiWarned) { aiWarned = true; toast(ai.state === 'limit' ? 'انتهت حصة القراءة السحابية مؤقتًا: القراءة داخل المتصفح' : 'تعذّرت القراءة السحابية: القراءة داخل المتصفح'); }
+      }
+    }
+    if (local) return { d: fin(local), pages: list.map(p => toUrl(p.canvas)), src: list, plines: list.map(p => [pdfLines(p.items)]) };
     const texts = [], extras = [], plines = [];
     for (let i = 0; i < list.length; i++) {
       const p = list[i];
@@ -731,6 +801,7 @@
   }
   async function pump() {
     if (busy) return; busy = true;
+    aiWarned = false;
     let done = 0;
     while (queue.length) {
       const job = queue.shift(); live[job.id].status = 'working'; draw();
@@ -745,7 +816,7 @@
           let changed = 0;
           F.forEach(([k]) => { const nv = k === 'total' || k === 'tax_amount' ? (d[k] ?? '') : k === 'payment_method' ? payNorm(d[k]) : (d[k] || ''); if (x && !(x.edited && x.edited[k]) && !blank(nv) && nv !== x[k]) { x[k] = nv; if (x.zsrc) delete x.zsrc[k]; changed++; } });
           if (x && zoneFor(x)) { say('جارٍ تطبيق قالب المورد…'); try { changed += await applyZones(x, src, plines); } catch (e) { console.warn(e); } }
-          if (x) x.loc = locAll(x, plines);
+          if (x) { x.loc = Object.assign({}, d._loc || {}, locAll(x, plines)); if (d._via) x.via = d._via; else delete x.via; }
           if (x) { save(); delete rvPages[job.id]; IMG.get(job.id).then(r0 => IMG.put(job.id, { pages, blob: (r0 && r0.blob) || job.file })); }
           toast(changed ? `أُعيدت القراءة: تحدّثت ${changed} من الخانات` : 'أُعيدت القراءة ولم تتغير البيانات');
         } catch (e) { console.error(e); toast('تعذّرت إعادة القراءة'); }
@@ -773,7 +844,7 @@
           invoice_number: d.invoice_number || '', invoice_date: d.invoice_date || '', total: d.total ?? '', tax_amount: d.tax_amount ?? '',
           vendor_name: d.vendor_name || '', vendor_tax_number: d.vendor_tax_number || '', payment_method: payNorm(d.payment_method), note: '' };
         if (zoneFor(x)) { say('جارٍ تطبيق قالب المورد…'); try { await applyZones(x, src, plines); } catch (e) { console.warn(e); } }
-        x.loc = locAll(x, plines);
+        x.loc = Object.assign({}, d._loc || {}, locAll(x, plines)); if (d._via) x.via = d._via;
         list.unshift(x); save(); if (job.batch) { job.batch.read++; if (job.batch === upSum) drawSum(); }
         IMG.put(job.id, { pages, blob: job.file.size < 25e6 ? job.file : null });
       } catch (e) {
@@ -1942,6 +2013,7 @@
     try {
       const sent = { ...zpend };
       let j = await gsCall(gs);
+      if (j.ai === false) ai.state = 'nokey'; else if (j.ai === undefined) ai.state = 'old'; else if (ai.state === 'nokey' || ai.state === 'old') ai.state = '';
       const put = zMerge(j);
       if (Object.keys(put).length) j = await gsCall(gs, { action: 'zones', put });
       for (const k in sent) delete zpend[k];
@@ -1952,19 +2024,42 @@
     if (Object.keys(zpend).length && !zst.err) { clearTimeout(zTimer); zTimer = setTimeout(zSync, 3000); }
   }
   function drawSync() {
+    aiLine();
     const b = $('zSync'); if (!b) return;
     if (!GURL) { b.innerHTML = ''; return; }
     const n = Object.keys(zpend).length;
     if (!gs) {
       if (b.querySelector('form')) return; // لا نمسح ما يكتبه المستخدم
-      b.innerHTML = `<p><b>القوالب محفوظة في هذا المتصفح فقط.</b> اربط التطبيق بالإقرار لتُحفظ القوالب دائمًا وتظهر على كل أجهزتك، ولتتمكن من إرسال الفواتير إلى الإقرار.</p>
+      b.innerHTML = `<p><b>القوالب محفوظة في هذا المتصفح فقط.</b> اربط التطبيق بالإقرار لتُحفظ القوالب دائمًا وتظهر على كل أجهزتك، ولتتمكن من إرسال الفواتير إلى الإقرار، وللقراءة السحابية الأسرع والأدق.</p>
         <form id="zsForm" class="zsform"><input id="zsEmail" type="email" autocomplete="email" placeholder="البريد الإلكتروني" required><input id="zsToken" autocomplete="off" placeholder="رمز الدخول" required><button class="primary" id="zsGo">ربط بالإقرار</button></form>
         <small>البريد والرمز من قائمة «قارئ الفواتير» ← «إضافة مستخدم مسموح له» في الإقرار.</small>`;
       return;
     }
     b.innerHTML = `<p class="zson">☁️ <b>القوالب محفوظة في الإقرار</b> باسم ${esc(gs.email)}${zst.busy ? ' · جارٍ المزامنة…' : zst.err ? '' : zst.at ? ' · آخر مزامنة ' + esc(zst.at) : ''}${n && !zst.busy ? ` · ${n} تعديل بانتظار الإرسال` : ''}</p>
       ${zst.err ? `<p class="zserr" role="alert">تعذّرت المزامنة: ${esc(zst.err)}. القوالب باقية في هذا المتصفح وستُرسل لاحقًا.</p>` : ''}
-      <div class="zbtns"><button type="button" id="zsNow"${zst.busy ? ' disabled' : ''}>🔄 مزامنة الآن</button><button type="button" id="zsOff">إلغاء الربط</button></div>`;
+      <div class="zbtns"><button type="button" id="zsNow"${zst.busy ? ' disabled' : ''}>🔄 مزامنة الآن</button><button type="button" id="zsOff">إلغاء الربط</button></div>
+      ${aiHtml()}`;
+  }
+  function aiLine() {
+    const l = $('aiLine'); if (!l) return;
+    if (!GURL || !gs) { l.hidden = true; return; }
+    l.hidden = false;
+    const bad = ai.off || ['nokey', 'old', 'badkey', 'limit'].includes(ai.state);
+    l.innerHTML = (ai.off ? '☁️ القراءة السحابية <b>متوقفة</b>: القراءة داخل المتصفح.' : bad ? '☁️ القراءة السحابية <b>غير متاحة الآن</b>: القراءة داخل المتصفح.' : '☁️ القراءة السحابية <b>مفعلة</b> (أسرع وأدق).') + '<button type="button" id="aiSet">الإعداد</button>';
+  }
+  function aiHtml() {
+    const tog = `<button type="button" id="aiTog">${ai.off ? 'تشغيل القراءة السحابية' : 'إيقاف القراءة السحابية'}</button>`;
+    if (ai.off) return `<div class="aibox"><p><b>القراءة السحابية متوقفة.</b> الفواتير تُقرأ داخل المتصفح فقط.</p><div class="zbtns">${tog}</div></div>`;
+    const msg = {
+      nokey: 'القراءة السحابية غير مفعلة في الإقرار بعد. صاحب الإقرار يفعّلها مرة واحدة من قائمة «قارئ الفواتير» ← «القراءة السحابية: وضع مفتاح Gemini المجاني».',
+      old: 'لتفعيل القراءة السحابية: حدّث كود Apps Script في الإقرار بالنسخة الجديدة وانشر نسخة جديدة.',
+      badkey: 'مفتاح Gemini المحفوظ في الإقرار مرفوض. ضع مفتاحًا جديدًا من قائمة «قارئ الفواتير».',
+      limit: 'انتهت الحصة المجانية مؤقتًا. الفواتير تُقرأ داخل المتصفح الآن، وتعود القراءة السحابية بعد دقيقة.'
+    }[ai.state];
+    return `<div class="aibox"><p>☁️ <b>القراءة السحابية ${msg ? 'غير متاحة الآن' : 'مفعلة'}</b>${!msg && ai.n ? ` · قُرئت بها ${ai.n} فاتورة` : ''}${msg ? '' : ': أسرع وأدق، والقراءة داخل المتصفح تبقى احتياطًا.'}</p>
+      ${msg ? `<p class="zserr">${esc(msg)}</p>` : ''}
+      <small>تُرسل صور الفواتير إلى Google Gemini (المستوى المجاني) لقراءتها. في المستوى المجاني قد تستخدم Google المحتوى لتحسين خدماتها، فأوقفها إن كانت الفواتير سرية.</small>
+      <div class="zbtns">${tog}</div></div>`;
   }
   document.addEventListener('submit', async e => {
     if (e.target.id !== 'zsForm') return; e.preventDefault();
@@ -1978,6 +2073,8 @@
   document.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'zsNow') zSync();
+    if (b.id === 'aiSet') { showTab('z'); setTimeout(() => { const x = document.querySelector('.aibox'); if (x) x.scrollIntoView({ block: 'center' }); }, 50); }
+    if (b.id === 'aiTog') { ai.off = !ai.off; if (!ai.off && ai.state !== 'ok') ai.state = ''; ai.pauseUntil = 0; try { localStorage.setItem(AIK, ai.off ? 'off' : 'on'); } catch { } drawSync(); toast(ai.off ? 'أُوقفت القراءة السحابية' : 'شُغّلت القراءة السحابية'); }
     if (b.id === 'zsOff') { const old = gs; gs = null; try { localStorage.setItem(GKEY, JSON.stringify({ url: GURL })); } catch { } drawSync();
       undoBar('أُلغي الربط مع الإقرار. القوالب باقية في هذا المتصفح', () => { gs = old; try { localStorage.setItem(GKEY, JSON.stringify(old)); } catch { } drawSync(); }, () => { }); }
   });
