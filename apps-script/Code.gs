@@ -441,7 +441,7 @@ function setAiKey() {
     'المستوى المجاني بدون بطاقة دفع. لا تفعّل الفوترة (Billing) في المشروع حتى يبقى مجانيًا.', ui.ButtonSet.OK_CANCEL);
   if (r.getSelectedButton() !== ui.Button.OK) return;
   const k = r.getResponseText().trim();
-  if (!/^[A-Za-z0-9_\-]{20,}$/.test(k)) { ui.alert('المفتاح غير صحيح'); return; }
+  if (!/^[A-Za-z0-9._\-]{20,200}$/.test(k)) { ui.alert('المفتاح غير صحيح'); return; }
   PropertiesService.getScriptProperties().setProperty('GEMINI_KEY', k);
   const t = aiPing_();
   ui.alert(t.ok ? 'تم حفظ المفتاح ويعمل ✓ (' + t.model + ')\nالتطبيق سيقرأ الفواتير سحابيًا للمستخدمين المربوطين بالإقرار.' : 'حُفظ المفتاح لكن الاختبار فشل:\n' + t.error);
