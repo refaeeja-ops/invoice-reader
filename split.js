@@ -132,7 +132,8 @@
 .spsum li .dl{justify-self:start;min-height:38px;font-size:14px;margin-top:4px}
 .spsave{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
 .spsave span{color:var(--mute);font-size:14px}
-.spall{display:flex;gap:8px;align-items:center;font-size:14px;flex-basis:100%}.spall input{width:20px;height:20px}
+.spmore{font-size:14px;color:var(--mute);flex-basis:100%}
+.sphd .spfn{font-size:15px;font-weight:700;color:var(--ink);overflow-wrap:anywhere}
 .splb{position:fixed;inset:0;z-index:57;background:#000d;display:flex;flex-direction:column}
 .splb .bar3{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;background:var(--paper)}
 .splb .bar3 b{flex:1 1 160px}
@@ -143,7 +144,7 @@
   const GC = ['#1838b8', '#a34400', '#0b6a35', '#6a1b9a', '#8f0d18', '#00606b'];
 
   // يفتح الملف ويعرض نافذة التقسيم إن كان أكثر من صفحة.
-  // النتيجة: { files: [File...], applyAll: 'one'|'each'|null } أو null إن اختار المستخدم تخطي الملف
+  // النتيجة: { files: [File...] } أو null إن اختار المستخدم تخطي الملف. كل ملف يُسأل عنه على حدة
   async function ask(file, opt) {
     opt = opt || {};
     if (!isPdf(file) || !window.pdfjsLib) return { files: [file] };
@@ -165,7 +166,7 @@
       const el = document.createElement('div');
       el.className = 'spdlg'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'spT');
       el.innerHTML = `<div class="spin">
-        <div class="sphd"><h2 id="spT">الملف فيه ${doc.numPages} صفحات</h2><small>${esc(file.webkitRelativePath || file.name || '')}</small></div>
+        <div class="sphd"><h2 id="spT">الملف فيه ${doc.numPages} صفحات</h2><span class="spfn">📄 ${esc(file.webkitRelativePath || file.name || '')}</span></div>
         <div class="spbody">
           <fieldset class="spmodes"><legend>كيف تريد قراءة هذا الملف؟</legend>
             <button type="button" class="spmode" data-spmode="one" aria-pressed="false">فاتورة واحدة<small>كل الصفحات فاتورة واحدة</small></button>
@@ -181,7 +182,7 @@
           <button type="button" class="primary" data-r="ok" disabled>اختر طريقة القراءة</button>
           <button type="button" data-r="cancel">تخطي هذا الملف</button>
           <span class="grow"></span>
-          ${opt.more ? `<label class="spall" data-r="allL" hidden><input type="checkbox" data-r="all"> <span>طبّق نفس الاختيار على باقي الملفات متعددة الصفحات في هذه الدفعة (${opt.more})</span></label>` : ''}
+          ${opt.more ? `<span class="spmore">بعد هذا الملف: ${opt.more} ${opt.more === 1 ? 'ملف PDF آخر' : 'ملفات PDF أخرى'}، وكل ملف متعدد الصفحات يُسأل عنه على حدة</span>` : ''}
         </div></div>`;
       document.body.appendChild(el); document.body.style.overflow = 'hidden';
       const R = k => el.querySelector(`[data-r="${k}"]`);
@@ -229,7 +230,6 @@
         }
         const ok = R('ok'); ok.disabled = !S.mode || !gs.length || S.loading;
         ok.textContent = !S.mode ? 'اختر طريقة القراءة' : S.loading ? 'انتظر تجهيز الصفحات…' : gs.length > 1 ? `قراءة ${gs.length} فواتير` : 'قراءة الفاتورة';
-        const al = R('allL'); if (al) al.hidden = !(S.mode === 'one' || S.mode === 'each');
       }
       const note = t => { const n = R('saveNote'); if (n) n.textContent = t; };
 
@@ -257,8 +257,7 @@
         } else if (b === R('cancel')) close(null);
         else if (b === R('ok')) {
           b.disabled = true; b.textContent = 'جارٍ تجهيز الفواتير…';
-          const all = R('all'), applyAll = all && all.checked && (S.mode === 'one' || S.mode === 'each') ? S.mode : null;
-          try { close({ files: S.mode === 'one' ? [file] : await toFiles(S), applyAll }); }
+          try { close({ files: S.mode === 'one' ? [file] : await toFiles(S) }); }
           catch (err) { console.error(err); R('st').textContent = 'تعذّر تقسيم الملف. يمكنك اختيار «فاتورة واحدة».'; b.disabled = false; draw(); }
         }
       });

@@ -826,9 +826,8 @@
       if (!job.split && window.InvoiceSplit && InvoiceSplit.isPdf(job.file)) {
         job.split = true; live[job.id].status = 'split'; draw(); say('جارٍ فحص صفحات الملف…');
         const more = queue.filter(j => !j.reread && !j.split && InvoiceSplit.isPdf(j.file)).length;
-        let r; try { r = await InvoiceSplit.ask(job.file, { more, mode: job.batch && job.batch.splitMode }); } catch (e) { console.warn(e); r = { files: [job.file] }; }
+        let r; try { r = await InvoiceSplit.ask(job.file, { more }); } catch (e) { console.warn(e); r = { files: [job.file] }; }
         if (!r) { delete live[job.id]; if (job.batch) { job.batch.skipped = (job.batch.skipped || 0) + 1; job.batch.added--; if (job.batch === upSum) drawSum(); } draw(); continue; }
-        if (r.applyAll && job.batch) job.batch.splitMode = r.applyAll;
         if (r.files.length !== 1 || r.files[0] !== job.file) { // كل فاتورة تصبح ملفًا مستقلًا يُقرأ لوحده
           delete live[job.id];
           const subs = r.files.map((f, i) => ({ id: job.id + '-' + (i + 1), file: f, batch: job.batch, split: true, sig0: sig(job.file), fkey0: fkeyOf(job.file) }));
