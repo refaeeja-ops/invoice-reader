@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1838b8">
+<title>نموذج 3 للآيباد: جدول مجمّع مع لوحة جانبية</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Readex+Pro:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="ipad-demo.css">
+<style>
+body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 16px;background:#fff;border-bottom:1px solid var(--cardline)}
+.seg{display:flex;border:1.5px solid var(--blue);border-radius:9px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:42px;font-size:15px;color:var(--blue)}
+.seg button+button{border-inline-start:1.5px solid var(--blue)}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff;font-weight:700}
+.tools input{max-width:260px;min-height:42px;font-size:15px}
+.bulk{display:flex;gap:8px;align-items:center;background:#fffbd6;border:1px solid #c9b400;border-radius:9px;padding:4px 8px;margin-inline-start:auto}
+.bulk select{width:auto;min-height:40px;font-size:15px}
+.wrap{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr)}
+.wrap.open{grid-template-columns:minmax(0,1fr) minmax(0,46%)}
+.tbl{overflow:auto;min-height:0}
+table{width:100%;border-collapse:collapse;background:#fff;font-size:15px}
+th,td{padding:6px 8px;text-align:start;border-bottom:1px solid var(--cardline);vertical-align:middle}
+thead th{position:sticky;top:0;background:#e9ecf4;font-size:13px;color:#2f3550;z-index:2;white-space:nowrap}
+tr.gh td{background:var(--soft);border-top:2px solid var(--line);position:sticky;top:33px;z-index:1}
+.gh .in{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.gh .tg{min-height:40px;min-width:40px;padding:0;font-size:18px;border:0;background:transparent}
+.gh b{font-size:16px}.gh .k{font-size:13px;color:var(--mute)}.gh .k b{font-size:13px;color:var(--ink);direction:ltr;unicode-bidi:isolate}
+.gh .sp{margin-inline-start:auto;display:flex;gap:8px;align-items:center}
+.gh .okb{min-height:38px;font-size:14px;padding:4px 12px}
+tr.r{cursor:pointer}
+tr.r:hover td{background:#f8f9fc}
+tr.r[aria-selected=true] td{background:#e6ebff;box-shadow:inset 0 2px 0 var(--blue),inset 0 -2px 0 var(--blue)}
+tr.r.done td{color:#4a5068}
+td.num{direction:ltr;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.cb{width:44px}td.cb input{width:24px;height:24px;min-height:24px}
+td.st{width:34px}
+.dot{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid var(--mute)}
+.dot.ok{background:var(--ok);border-color:var(--ok)}.dot.bad{background:var(--stamp);border-color:var(--stamp)}
+td.iss{color:var(--stamp);font-size:13px;font-weight:500;max-width:240px}
+td select{min-height:38px;font-size:14px;padding:2px 6px;width:auto;max-width:130px}
+.open td.hide,.open th.hide{display:none}
+/* اللوحة الجانبية */
+.pane{background:#fff;border-inline-start:2px solid var(--blue);display:flex;flex-direction:column;min-height:0}
+.ph{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--cardline)}
+.ph h2{font-size:17px;flex:1;line-height:1.3}.ph h2 small{display:block;font-size:13px;color:var(--mute);font-weight:500;font-family:"IBM Plex Sans Arabic"}
+.ph button{min-width:46px}
+#vw{height:40%;flex:none;border-bottom:1px solid var(--cardline)}
+.pf{flex:1;overflow:auto;padding:10px 12px;display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;align-content:start}
+.pf .f label{font-size:13px;font-weight:700;color:#2f3550;display:flex;justify-content:space-between}
+.pf .f.w{grid-column:1/-1}
+.pf input,.pf select{min-height:44px;font-size:16px}
+.pa{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--cardline);background:var(--soft)}
+.pa .okb{flex:1;min-height:52px;font-size:17px}
+.foot{padding:8px 16px;background:#fff;border-top:1px solid var(--cardline);font-size:14px;display:flex;gap:18px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<header class="bar"><span class="tag">نموذج تجريبي</span><h1>مراجعة الفواتير: جدول حسب المورد</h1><span id="nav"></span></header>
+<div class="tools">
+  <div class="seg" id="seg" role="group" aria-label="عرض"><button type="button" data-f="all" aria-pressed="true">الكل</button><button type="button" data-f="bad" aria-pressed="false">تحتاج تصحيح</button><button type="button" data-f="new" aria-pressed="false">غير معتمدة</button><button type="button" data-f="ok" aria-pressed="false">معتمدة</button></div>
+  <input type="search" id="q" placeholder="بحث: رقم فاتورة، مبلغ، مورد" aria-label="بحث">
+  <div class="bulk" id="bulk" hidden><b id="bn"></b><select id="bp" aria-label="المشروع للمحدد"><option value="">تعيين المشروع…</option><option>3</option><option>5</option><option>6</option><option>7</option></select><button type="button" class="okb" id="bok">✓ اعتماد المحدد</button><button type="button" id="bx">إلغاء التحديد</button></div>
+</div>
+<div class="wrap" id="wrap">
+  <div class="tbl"><table><thead><tr><th class="cb"><span class="vh" aria-hidden="true"></span></th><th></th><th>رقم الفاتورة</th><th>التاريخ</th><th>الإجمالي</th><th class="hide">الضريبة</th><th class="hide">طريقة الدفع</th><th>المشروع</th><th>الملاحظات</th></tr></thead><tbody id="tb"></tbody></table></div>
+  <aside class="pane" id="pane" hidden aria-label="تفاصيل الفاتورة"></aside>
+</div>
+<div class="foot" id="foot"></div>
+<script src="ipad-demo.js"></script>
+<script>
+document.getElementById('nav').outerHTML = IR.nav('ipad-c.html');
+const $ = id => document.getElementById(id);
+const L = IR.build(); const sel = new Set(), closed = new Set();
+let filt = 'all', q = '', cur = null, focusK = '', V = null, armed = false;
+const byId = id => L.find(x => x.id === id);
+const nIss = x => Object.keys(IR.issues(x, L)).length;
+const shown = x => (filt === 'all' || (filt === 'bad' && x.status !== 'ok' && nIss(x)) || (filt === 'new' && x.status !== 'ok') || (filt === 'ok' && x.status === 'ok'))
+  && (!q || [x.invoice_number, x.vendor_name, x.total, x.file].join(' ').includes(q));
+function render() {
+  const G = IR.groups(L);
+  let h = '';
+  for (const g of G) {
+    const rows = g.items.filter(shown); if (!rows.length) continue;
+    const cl = closed.has(g.key), clean = g.items.filter(x => x.status !== 'ok' && !nIss(x)).length;
+    h += `<tr class="gh"><td colspan="9"><div class="in"><button type="button" class="tg" data-tg="${IR.esc(g.key)}" aria-expanded="${!cl}" aria-label="طي أو فتح">${cl ? '◂' : '▾'}</button><b>${IR.esc(g.name)}</b><span class="k">ض: <b>${IR.esc(g.vat || '—')}</b></span><span class="k">${g.items.length} فواتير · <b>${IR.money(g.total)}</b></span>
+      <span class="sp">${g.bad ? `<span class="pill bad">${g.bad} تحتاج تصحيح</span>` : ''}<span class="pill ${g.done === g.items.length ? 'ok' : 'new'}">${g.done}/${g.items.length} معتمدة</span>${clean ? `<button type="button" class="okb" data-okg="${IR.esc(g.key)}">✓ اعتماد السليمة (${clean})</button>` : ''}</span></div></td></tr>`;
+    if (cl) continue;
+    for (const x of rows) {
+      const w = IR.issues(x, L), k = Object.keys(w);
+      h += `<tr class="r${x.status === 'ok' ? ' done' : ''}" data-id="${x.id}" aria-selected="${x.id === cur}">
+        <td class="cb"><input type="checkbox" data-cb="${x.id}"${sel.has(x.id) ? ' checked' : ''} aria-label="تحديد"></td>
+        <td class="st"><span class="dot ${x.status === 'ok' ? 'ok' : k.length ? 'bad' : ''}" title="${x.status === 'ok' ? 'معتمدة' : k.length ? 'فيها ملاحظات' : 'جاهزة'}"></span></td>
+        <td class="num">${IR.esc(x.invoice_number || '—')}</td><td class="num">${IR.esc(x.invoice_date)}</td><td class="num"><b>${IR.money(x.total)}</b></td><td class="num hide">${IR.money(x.tax_amount)}</td>
+        <td class="hide">${IR.input(x, 'payment_method', 'pay')}</td><td>${IR.input(x, 'project', 'proj')}</td>
+        <td class="iss">${k.length ? IR.esc(w[k[0]]) + (k.length > 1 ? ` (+${k.length - 1})` : '') : (x.status === 'ok' ? '<span style="color:var(--ok)">معتمدة ✓</span>' : '')}</td></tr>`;
+    }
+  }
+  $('tb').innerHTML = h || '<tr><td colspan="9" style="padding:30px;text-align:center">لا توجد فواتير بهذا الفلتر</td></tr>';
+  const all = L.length, ok = L.filter(x => x.status === 'ok').length, bad = L.filter(x => x.status !== 'ok' && nIss(x)).length;
+  $('foot').innerHTML = `<span>الفواتير: <b>${all}</b></span><span>معتمدة: <b style="color:var(--ok)">${ok}</b></span><span>تحتاج تصحيح: <b style="color:var(--stamp)">${bad}</b></span><span>المجموع: <b>${IR.money(L.reduce((a, x) => a + (+x.total || 0), 0))}</b></span><span class="note">اضغط على أي صف لفتح الفاتورة بجانب الجدول</span>`;
+  $('bulk').hidden = !sel.size; $('bn').textContent = `محدد: ${sel.size}`;
+  pane();
+}
+const order = () => IR.groups(L).flatMap(g => closed.has(g.key) ? [] : g.items.filter(shown));
+function pane() {
+  const P = $('pane'), x = cur && byId(cur);
+  $('wrap').classList.toggle('open', !!x); P.hidden = !x;
+  if (!x) { V = null; return; }
+  const w = IR.issues(x, L), o = order(), i = o.indexOf(x);
+  const one = ([k, lb, t], wide) => `<div class="f${wide ? ' w' : ''}"><label for="p_${k}">${lb}${x.edited[k] ? '<span class="edt">عدّلتَه</span>' : ''}</label>${IR.input(x, k, t, w[k] ? 'bad' : '').replace(/^<(\w+)/, `<$1 id="p_${k}"`)}${w[k] ? `<div class="msg">${IR.esc(w[k])}</div>` : ''}</div>`;
+  if (!P.querySelector('#vw')) {
+    P.innerHTML = `<div class="ph"><h2 id="pt"></h2><button type="button" id="pp" aria-label="السابقة">→</button><button type="button" id="pn" aria-label="التالية">←</button><button type="button" id="pc" aria-label="إغلاق">✕</button></div><div id="vw"></div><div class="pf" id="pf"></div><div class="pa"><button type="button" class="okb" id="pok"></button></div>`;
+    V = IR.viewer($('vw')); V.zoom(1);
+  }
+  $('pt').innerHTML = `فاتورة ${IR.esc(x.invoice_number || 'بدون رقم')}<small>${IR.esc(x.vendor_name || 'مورد غير معروف')} · ${IR.esc(x.file)}</small>`;
+  $('pp').disabled = i <= 0; $('pn').disabled = i < 0 || i >= o.length - 1;
+  $('pf').innerHTML = IR.F.map(f => one(f, f[0] === 'vendor_name' || f[0] === 'vendor_tax_number')).join('');
+  armed = false; $('pok').className = 'okb'; $('pok').style.background = '';
+  $('pok').textContent = x.status === 'ok' ? 'معتمدة ✓ (التالية ←)' : '✓ اعتماد والتالية';
+  V.show(x, focusK);
+}
+function go(d) { const o = order(), i = o.indexOf(byId(cur)); const n = o[i + d]; if (n) { cur = n.id; focusK = ''; render(); scrollRow(); } }
+function scrollRow() { const r = document.querySelector(`tr[data-id="${cur}"]`); if (r) r.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+document.addEventListener('click', e => {
+  const t = e.target;
+  if (t.closest('select,input')) return;
+  const b = t.closest('button');
+  if (b && b.dataset.f) { filt = b.dataset.f; document.querySelectorAll('#seg button').forEach(z => z.setAttribute('aria-pressed', z === b)); render(); return; }
+  if (b && b.dataset.tg) { closed.has(b.dataset.tg) ? closed.delete(b.dataset.tg) : closed.add(b.dataset.tg); render(); return; }
+  if (b && b.dataset.okg) { const g = IR.groups(L).find(g => g.key === b.dataset.okg); const xs = g.items.filter(x => x.status !== 'ok' && !nIss(x)); xs.forEach(x => x.status = 'ok'); render(); IR.toast(`اعتُمدت ${xs.length} فواتير سليمة من ${g.name}`, () => { xs.forEach(x => x.status = 'new'); render(); }); return; }
+  if (b && b.id === 'pc') { cur = null; render(); return; }
+  if (b && b.id === 'pp') return go(-1);
+  if (b && b.id === 'pn') return go(1);
+  if (b && b.id === 'pok') {
+    const x = byId(cur);
+    if (x.status !== 'ok') {
+      if (nIss(x) && !armed) { armed = true; b.textContent = 'فيها ملاحظات: اضغط ثانيةً للاعتماد'; b.style.background = 'var(--stamp)'; return; }
+      x.status = 'ok'; IR.toast('اعتُمدت فاتورة ' + (x.invoice_number || ''), () => { x.status = 'new'; render(); });
+    }
+    const o = order(), i = o.indexOf(x); const n = o.slice(i + 1).find(y => y.status !== 'ok');
+    if (n) { cur = n.id; focusK = ''; } render(); scrollRow(); return;
+  }
+  if (b && b.id === 'bok') { const xs = [...sel].map(byId); xs.forEach(x => x.status = 'ok'); sel.clear(); render(); IR.toast(`اعتُمدت ${xs.length} فواتير`, () => { xs.forEach(x => x.status = 'new'); render(); }); return; }
+  if (b && b.id === 'bx') { sel.clear(); render(); return; }
+  const r = t.closest('tr.r'); if (r) { cur = cur === r.dataset.id ? null : r.dataset.id; focusK = ''; render(); }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.cb) { t.checked ? sel.add(t.dataset.cb) : sel.delete(t.dataset.cb); render(); return; }
+  if (t.id === 'bp') { if (!t.value) return; const xs = [...sel].map(byId), old = xs.map(x => x.project); xs.forEach(x => IR.setField(x, 'project', t.value)); IR.toast(`المشروع ${t.value} لـ ${xs.length} فواتير`, () => { xs.forEach((x, i) => x.project = old[i]); render(); }); t.value = ''; render(); return; }
+  const k = t.dataset.k; if (!k) return;
+  const r = t.closest('tr.r'), x = r ? byId(r.dataset.id) : byId(cur);
+  IR.setField(x, k, t.value); render();
+});
+document.addEventListener('focusin', e => { const k = e.target.dataset && e.target.dataset.k; if (k && V && e.target.closest('#pf')) { focusK = k; V.show(byId(cur), k); } });
+$('q').addEventListener('input', e => { q = e.target.value.trim(); render(); });
+render();
+</script>
+</body>
+</html>
