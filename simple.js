@@ -343,7 +343,7 @@
   // ---------- الحفظ: البيانات في localStorage، والصور والملف الأصلي في IndexedDB ----------
   const KEY = 'invoice-simple-v1';
   // حالة لوحة المراجعة (الجدول)
-  const ipd = { open: false, cur: null, filt: 'all', q: '', sel: new Set(), closed: new Set(), v: null, k: '', armed: false };
+  const ipd = { open: false, cur: null, filt: 'all', q: '', v: null, vid: null, k: '', armed: false };
   let list = [];
   try { list = JSON.parse(localStorage.getItem(KEY)) || []; } catch { list = []; }
   const TK = 'invoice-simple-trash-v1';
@@ -2172,7 +2172,7 @@
   });
 
 
-  // ---------- لوحة المراجعة (جدول حسب المورد مع لوحة جانبية) — مناسبة للآيباد ----------
+  // ---------- لوحة المراجعة حسب المورد (عرض مقسوم: الموردون | صورة الفاتورة | الخانات) — مناسبة للآيباد ----------
   // الخانات المرتبطة بكل ملاحظة (لتلوينها بالأحمر)
   function ipdBad(x) {
     const b = new Set();
@@ -2198,116 +2198,109 @@
     return [...m.keys()].sort(GR.vendor.order).map(k => {
       const xs = m.get(k).slice().sort((a, b) => cmpAr(dOf(a), dOf(b)) || cmpAr(invKey(a.invoice_number), invKey(b.invoice_number)));
       const vat = k.startsWith('v:') ? ((xs.find(z => vKey(z) === k) || {}).vendor_tax_number || '') : '';
-      return { k, name: vendorName(k), vat, xs, done: xs.filter(x => x.verified).length, bad: xs.filter(x => !x.verified && issues(x).length).length, t: xs.reduce((s, x) => s + (+x.total || 0), 0) };
+      return { k, name: vendorName(k), vat, xs, shown: xs.filter(ipdShown), done: xs.filter(x => x.verified).length, bad: xs.filter(x => !x.verified && issues(x).length).length, t: xs.reduce((s, x) => s + (+x.total || 0), 0) };
     });
   }
-  const ipdOrder = () => ipdGroups().flatMap(g => ipd.closed.has(g.k) ? [] : g.xs.filter(ipdShown));
+  const ipdOrder = () => ipdGroups().flatMap(g => g.shown);
   const ipdProj = (x, cls) => { const cur = x.project || '', vis = projects.filter(p => !p.hidden);
-    return `<select data-proj="${esc(x.id)}" class="${cls || ''}" aria-label="المشروع"><option value=""${cur ? '' : ' selected'}>—</option>${vis.map(p => `<option value="${esc(p.name)}"${p.name === cur ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}${cur && !vis.some(p => p.name === cur) ? `<option value="${esc(cur)}" selected>${esc(cur)} (مخفي)</option>` : ''}<option disabled>──────</option><option value="__add">＋ مشروع جديد…</option><option value="__manage">إدارة المشاريع…</option></select>`; };
-  const ipdPay = (x, cls) => `<select data-iid="${esc(x.id)}" data-ik="payment_method" class="${cls || ''}" aria-label="طريقة الدفع"><option value="">—</option>${(blank(x.payment_method) || PAYS.includes(x.payment_method) ? PAYS : [x.payment_method, ...PAYS]).map(o => `<option${o === x.payment_method ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
-  function ipdTable() {
-    let h = '';
-    for (const g of ipdGroups()) {
-      const rows = g.xs.filter(ipdShown); if (!rows.length) continue;
-      const cl = ipd.closed.has(g.k), clean = g.xs.filter(x => !x.verified && !issues(x).length).length;
-      h += `<tr class="igh"><td colspan="9"><div class="in"><button type="button" class="tg" data-ipg="${esc(g.k)}" aria-expanded="${!cl}" aria-label="${cl ? 'فتح' : 'طي'} ${esc(g.name)}">${cl ? '◀' : '▼'}</button><b>${esc(g.name)}</b>${g.vat ? `<span class="k">الرقم الضريبي <b dir="ltr">${esc(g.vat)}</b></span>` : ''}<span class="k">${g.xs.length} فاتورة · <b>${esc(money(g.t))}</b></span>
-        <span class="sp">${g.bad ? `<span class="ipill bad">${g.bad} فيها ملاحظات</span>` : ''}<span class="ipill ${g.done === g.xs.length ? 'ok' : ''}">✓ ${g.done} من ${g.xs.length} مدققة</span>${clean ? `<button type="button" class="okb" data-ipok="${esc(g.k)}">✓ تدقيق السليمة (${clean})</button>` : ''}</span></div></td></tr>`;
-      if (cl) continue;
-      for (const x of rows) {
-        const w = issues(x);
-        h += `<tr class="ir${x.verified ? ' done' : ''}" data-ipr="${esc(x.id)}" aria-selected="${x.id === ipd.cur}">
-          <td class="cb"><input type="checkbox" data-ipcb="${esc(x.id)}"${ipd.sel.has(x.id) ? ' checked' : ''} aria-label="تحديد الفاتورة ${esc(x.invoice_number || '')}"></td>
-          <td class="st"><span class="dot ${x.verified ? 'ok' : w.length ? 'bad' : ''}" title="${x.verified ? 'مدققة' : w.length ? 'فيها ملاحظات' : 'جاهزة للتدقيق'}"></span></td>
-          <td class="num">${esc(x.invoice_number || '—')}</td><td class="num">${esc(x.invoice_date || '—')}</td><td class="num"><b>${esc(money(x.total))}</b></td><td class="num ih">${esc(money(x.tax_amount))}</td>
-          <td class="ih">${ipdPay(x)}</td><td>${ipdProj(x)}</td>
-          <td class="iss">${w.length ? `<span class="cl" title="${esc(w.join(' | '))}">${esc(w[0])}</span>` + (w.length > 1 ? `<small>+${w.length - 1} ملاحظات أخرى</small>` : '') : x.verified ? '<span class="okt">✓ مدققة</span>' : '<span class="okt">مكتملة</span>'}</td></tr>`;
-      }
-    }
-    return h || `<tr><td colspan="9" class="iempty">${list.length ? 'لا توجد فواتير بهذا الاختيار.' : 'لا توجد فواتير بعد.'}</td></tr>`;
-  }
-  function ipdField(x, [k, lb, type], bad) {
+    return `<select data-proj="${esc(x.id)}" id="ipf-project" class="${cls || ''}"><option value=""${cur ? '' : ' selected'}>اختر المشروع</option>${vis.map(p => `<option value="${esc(p.name)}"${p.name === cur ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}${cur && !vis.some(p => p.name === cur) ? `<option value="${esc(cur)}" selected>${esc(cur)} (مخفي)</option>` : ''}<option disabled>──────</option><option value="__add">＋ مشروع جديد…</option><option value="__manage">إدارة المشاريع…</option></select>`; };
+  const SHARED = ['vendor_name', 'vendor_tax_number', 'payment_method', 'project'];
+  function ipdField(x, [k, lb, type], bad, many) {
     const v = x[k] ?? '', a = `data-iid="${esc(x.id)}" data-ik="${k}" id="ipf-${k}" class="${bad.has(k) ? 'bad' : ''}"`;
     let inp;
     if (type === 'date') inp = `<input type="date" ${a} value="${esc(/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '')}">`;
-    else if (type === 'pay') inp = ipdPay(x, bad.has(k) ? 'bad' : '').replace('aria-label="طريقة الدفع"', 'id="ipf-payment_method"');
+    else if (type === 'pay') inp = `<select ${a}><option value="">اختر طريقة الدفع</option>${(blank(v) || PAYS.includes(v) ? PAYS : [v, ...PAYS]).map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+    else if (type === 'proj') inp = ipdProj(x);
     else inp = `<input ${a} value="${esc(type === 'num' && !blank(v) && isFinite(+v) ? (+v).toFixed(2) : v)}"${type !== 'text' ? ' inputmode="decimal" dir="ltr"' : ''} autocomplete="off" placeholder="${blank(v) && k !== 'payment_method' ? 'لم يُقرأ — أدخله' : ''}">`;
-    return `<div class="f${k === 'vendor_name' || k === 'vendor_tax_number' ? ' w' : ''}"><label for="ipf-${k}">${esc(lb)}${x.edited && x.edited[k] ? ' <em>عدّلتَه</em>' : ''}</label>${inp}</div>`;
+    const cp = many && SHARED.includes(k) ? `<button type="button" class="cpall" data-ipcp="${k}" title="نسخ هذه القيمة إلى كل فواتير المورد">نسخ للكل</button>` : '';
+    const zs = x.zsrc && x.zsrc[k], zb = zs ? `<em class="zb${zs === 'pick' ? ' m' : zs === 'new' ? ' g' : ''}">${zs === 'pick' ? 'محددة يدويًا' : zs === 'new' ? 'حُدّث بالقالب' : 'من القالب'}</em>` : '';
+    const pk = k === 'project' ? '' : `<button type="button" class="pkb${blank(v) && k !== 'payment_method' ? ' need' : ''}" data-pick="${esc(x.id)}" data-pk="${k}" aria-label="حدد مكان ${esc(lb)} على الفاتورة وحدّث قالب المورد" title="حدد مكان ${esc(lb)} على الفاتورة وحدّث قالب المورد">${PICK_ICON}</button>`;
+    return `<div class="f${k === 'vendor_name' || k === 'vendor_tax_number' ? ' w' : ''}"><span class="fl"><label for="ipf-${k}">${esc(lb)}${x.edited && x.edited[k] ? ' <em>عدّلتَه</em>' : ''}</label>${zb}<span class="fsp"></span>${cp}${pk}</span>${inp}</div>`;
   }
-  function ipdPaneInfo(x) {
-    const w = issues(x), ns = noSup(x) && !P.blockedVat(x.vendor_tax_number);
-    $('ipdT').innerHTML = `فاتورة ${esc(x.invoice_number || 'بدون رقم')}<small>${esc(vLabel(x))} · <bdi>${esc(x.file || '')}</bdi></small>`;
-    $('ipdW').innerHTML = (w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>') + (ns ? `<p class="nosupline">⚠ مورد غير مسجل في قائمة الموردين في الإقرار، سيُضاف عند النقل.</p>` : '');
-    const o = ipdOrder(), i = o.indexOf(x); $('ipdPrev').disabled = i <= 0; $('ipdNext').disabled = i < 0 || i >= o.length - 1;
-    const b = $('ipdOk'); ipd.armed = false; b.classList.remove('arm');
-    b.textContent = x.verified ? '✓ مدققة — التالية ←' : '✓ مدقق والتالية';
+  function ipdVendors(G, x) {
+    const gk = x ? (vKey(x) || '?') : '';
+    return G.filter(g => g.shown.length || g.k === gk).map(g => {
+      const open = g.k === gk, clean = g.xs.filter(y => !y.verified && !issues(y).length).length;
+      return `<div class="ivg${open ? ' cur' : ''}"><button type="button" class="ivh" data-ivg="${esc(g.k)}" aria-expanded="${open}"><b>${esc(g.name)}</b>
+        <span class="m"><span>✓ ${g.done} من ${g.xs.length} مدققة</span>${g.bad ? `<span class="ipill bad">${g.bad} فيها ملاحظات</span>` : g.done === g.xs.length ? '<span class="ipill ok">تمت ✓</span>' : ''}</span>
+        <span class="pr"><i style="width:${g.xs.length ? g.done / g.xs.length * 100 : 0}%"></i></span></button>
+        ${open ? `<ul class="ivl">${g.shown.map(y => { const w = issues(y).length; return `<li><button type="button" data-ivi="${esc(y.id)}"${y.id === ipd.cur ? ' aria-current="true"' : ''}><span class="dot ${y.verified ? 'ok' : w ? 'bad' : ''}" aria-hidden="true"></span><span class="no">${esc(y.invoice_number || 'بدون رقم')}</span><span class="am">${esc(money(y.total))}</span></button></li>`; }).join('')}</ul>
+        ${clean ? `<div class="ivok"><button type="button" class="okb" data-ipok="${esc(g.k)}">✓ تدقيق السليمة (${clean})</button></div>` : ''}` : ''}</div>`;
+    }).join('') || '<p class="iempty">لا توجد فواتير بهذا الاختيار.</p>';
+  }
+  function ipdInfo(x, g) {
+    const w = issues(x), ns = noSup(x) && !P.blockedVat(x.vendor_tax_number), i = g.xs.indexOf(x);
+    $('ipdT').textContent = `فاتورة ${i + 1} من ${g.xs.length}`;
+    $('ipdSt').innerHTML = x.verified ? '<span class="ipill ok">✓ مدققة</span>' : w.length ? `<span class="ipill bad">${w.length} ملاحظة</span>` : '<span class="ipill">جاهزة للتدقيق</span>';
+    $('ipdSum').innerHTML = `<span>${esc(g.name)}</span><b>مجموع المورد: ${esc(money(g.t))}</b>`;
+    $('ipdFn').innerHTML = `<bdi>${esc(x.file || '')}</bdi>`;
+    $('ipdW').innerHTML = (w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>') + (ns ? `<p class="nosupline">⚠ مورد غير مسجل في قائمة الموردين في الإقرار، سيُضاف عند النقل.</p>` : '') + (x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : '') + rrHtml(x);
+    const o = ipdOrder(); $('ipdPrev').disabled = o.indexOf(x) <= 0;
+    const b = $('ipdOk'); ipd.armed = false; b.classList.remove('arm'); b.textContent = x.verified ? '✓ مدققة — التالية' : '✓ مدقق والتالية';
     const bad = ipdBad(x); F.forEach(([k]) => { const el = $('ipf-' + k); if (el) el.classList.toggle('bad', bad.has(k)); });
   }
-  function ipdPane() {
-    const x = ipd.cur && list.find(y => y.id === ipd.cur);
-    $('ipdWrap').classList.toggle('open', !!x); $('ipdPane').hidden = !x;
-    if (!x) { if (ipd.v) { ipd.v.ro.disconnect(); ipd.v = null; } ipd.vid = null; return; }
-    const bad = ipdBad(x), act = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.ik;
-    $('ipdF').innerHTML = F.map(f => ipdField(x, f, bad)).join('') + `<div class="f"><label>المشروع</label>${ipdProj(x)}</div>`;
-    ipdPaneInfo(x);
-    if (ipd.vid !== x.id) { if (ipd.v) ipd.v.ro.disconnect(); ipd.vid = x.id; rv.cur[x.id] = ipd.k || rv.cur[x.id]; ipd.v = makeViewer($('ipdV'), x); }
-    if (act && $('ipf-' + act)) $('ipf-' + act).focus({ preventScroll: true });
-  }
   function ipdDraw() {
-    $('ipdTb').innerHTML = ipdTable();
-    const n = list.length, ok = list.filter(x => x.verified).length, bad = list.filter(x => !x.verified && issues(x).length).length;
-    $('ipdFoot').innerHTML = `<span>الفواتير <b>${n}</b></span><span>مدققة <b class="g">${ok}</b></span><span>فيها ملاحظات <b class="r">${bad}</b></span><span>الإجمالي <b>${esc(money(list.reduce((s, x) => s + (+x.total || 0), 0)))}</b></span><span class="note">اضغط أي صف لفتح الفاتورة بجانب الجدول</span>`;
-    [...ipd.sel].forEach(id => { if (!list.some(x => x.id === id)) ipd.sel.delete(id); });
-    $('ipdBulk').hidden = !ipd.sel.size; $('ipdBn').textContent = `المحدد: ${ipd.sel.size}`;
-    $('ipdBp').innerHTML = '<option value="">تعيين المشروع…</option>' + projects.filter(p => !p.hidden).map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('');
     if (ipd.cur && !list.some(x => x.id === ipd.cur)) ipd.cur = null;
-    ipdPane();
+    if (!ipd.cur) { const o = ipdOrder(); const n = o.find(x => !x.verified) || o[0]; ipd.cur = n ? n.id : null; ipd.k = ''; }
+    const G = ipdGroups(), x = ipd.cur && list.find(y => y.id === ipd.cur);
+    const sc = $('ipdVl').scrollTop; $('ipdVl').innerHTML = ipdVendors(G, x); $('ipdVl').scrollTop = sc;
+    const n = list.length, ok = list.filter(y => y.verified).length;
+    $('ipdCnt').textContent = n ? `✓ ${ok} من ${n} مدققة` : '';
+    $('ipdMain').hidden = !x; $('ipdNone').hidden = !!x;
+    if (!x) { $('ipdNone').textContent = list.length ? 'لا توجد فواتير بهذا الاختيار.' : 'لا توجد فواتير بعد. ارفع فواتير ثم افتح اللوحة.'; if (ipd.v) { ipd.v.ro.disconnect(); ipd.v = null; } ipd.vid = null; return; }
+    const g = G.find(z => z.k === (vKey(x) || '?')), bad = ipdBad(x), act = document.activeElement && document.activeElement.id && document.activeElement.id.startsWith('ipf-') ? document.activeElement.id : '';
+    const Fx = Object.fromEntries(F.map(f => [f[0], f])), many = g.xs.length > 1, f1 = k => ipdField(x, k === 'project' ? ['project', 'المشروع', 'proj'] : Fx[k], bad, many);
+    $('ipdF').innerHTML = f1('vendor_name') + f1('vendor_tax_number') + f1('invoice_number') + f1('invoice_date') + f1('total') + f1('tax_amount') + f1('payment_method') + f1('project');
+    ipdInfo(x, g);
+    if (ipd.vid !== x.id) { if (ipd.v) ipd.v.ro.disconnect(); ipd.vid = x.id; if (ipd.k) rv.cur[x.id] = ipd.k; ipd.v = makeViewer($('ipdV'), x); }
+    if (act && $(act)) $(act).focus({ preventScroll: true });
+    const cur = $('ipdVl').querySelector('[aria-current]'); if (cur) cur.scrollIntoView({ block: 'nearest' });
   }
   function ipdOpen() { ipd.open = true; $('ipd').hidden = false; document.body.style.overflow = 'hidden'; if (location.hash !== '#review') history.replaceState(null, '', '#review'); ipdDraw(); }
   function ipdClose() { ipd.open = false; $('ipd').hidden = true; document.body.style.overflow = ''; if (ipd.v) { ipd.v.ro.disconnect(); ipd.v = null; } ipd.vid = null;
     if (location.hash === '#review') history.replaceState(null, '', location.pathname + location.search); const id = ipd.cur; draw();
-    const c = id && $('c-' + id); if (c) c.scrollIntoView({ block: 'start' }); }
-  function ipdScroll() { const r = document.querySelector(`[data-ipr="${CSS.escape(ipd.cur || '')}"]`); if (r) r.scrollIntoView({ block: 'nearest', behavior: RM ? 'auto' : 'smooth' }); }
-  function ipdGo(d) { const o = ipdOrder(), i = o.findIndex(x => x.id === ipd.cur); const n = o[i + d]; if (n) { ipd.cur = n.id; ipd.k = ''; ipdDraw(); ipdScroll(); } }
+    return id; }
+  function ipdSel(id) { ipd.cur = id; ipd.k = ''; ipdDraw(); $('ipdBody').scrollTop = 0; }
+  function ipdGo(d) { const o = ipdOrder(), i = o.findIndex(x => x.id === ipd.cur); const n = o[i + d]; if (n) ipdSel(n.id); }
+  function ipdNext(x) { const o = ipdOrder(), i = o.indexOf(x); const n = o.slice(i + 1).find(y => !y.verified) || o.find(y => !y.verified && y !== x); if (n) ipdSel(n.id); else { ipdDraw(); toast('تم تدقيق كل الفواتير المعروضة ✓'); } }
   function ipdVerify(xs, msg) {
     const prev = xs.map(x => [x, !!x.verified, x.vNote || '']);
-    xs.forEach(x => { x.verified = true; x.vNote = ''; }); save(); ipdDraw();
+    xs.forEach(x => { x.verified = true; x.vNote = ''; }); save();
     undoBar(msg, () => { prev.forEach(([x, v, n]) => { x.verified = v; x.vNote = n; }); save(); draw(); });
   }
   $('ipdOpen').onclick = ipdOpen;
   $('ipdX').onclick = ipdClose;
   $('ipd').addEventListener('click', e => {
-    const t = e.target; if (t.closest('select,input,label,.rvh')) return;
-    const b = t.closest('button');
-    if (b) {
-      if (b.dataset.ipf) { ipd.filt = b.dataset.ipf; $('ipd').querySelectorAll('[data-ipf]').forEach(z => z.setAttribute('aria-pressed', z === b)); ipdDraw(); return; }
-      if (b.dataset.ipg) { const k = b.dataset.ipg; ipd.closed.has(k) ? ipd.closed.delete(k) : ipd.closed.add(k); ipdDraw(); return; }
-      if (b.dataset.ipok) { const g = ipdGroups().find(g => g.k === b.dataset.ipok); if (!g) return; const xs = g.xs.filter(x => !x.verified && !issues(x).length); ipdVerify(xs, `عُلّمت ${xs.length} فاتورة سليمة من «${g.name}» مدققة`); return; }
-      if (b.id === 'ipdPrev') return ipdGo(-1);
-      if (b.id === 'ipdNext') return ipdGo(1);
-      if (b.id === 'ipdClose') { ipd.cur = null; ipdDraw(); return; }
-      if (b.id === 'ipdList') { ipdClose(); return; }
-      if (b.id === 'ipdOk') {
-        const x = list.find(y => y.id === ipd.cur); if (!x) return;
-        if (!x.verified) {
-          const w = issues(x);
-          if (w.length && !ipd.armed) { ipd.armed = true; b.classList.add('arm'); b.textContent = 'فيها ملاحظات: اضغط مرة ثانية للتدقيق'; return; }
-          ipdVerify([x], w.length ? '⚠ عُلّمت مدققة وفيها ملاحظات: ' + w[0] : `عُلّمت فاتورة ${x.invoice_number || ''} مدققة`);
-        }
-        const o = ipdOrder(), i = o.indexOf(x), n = o.slice(i + 1).find(y => !y.verified) || o.find(y => !y.verified && y !== x);
-        if (n) { ipd.cur = n.id; ipd.k = ''; ipdDraw(); ipdScroll(); } else { ipdDraw(); toast('تم تدقيق كل الفواتير المعروضة ✓'); }
-        return;
-      }
-      if (b.id === 'ipdBok') { const xs = [...ipd.sel].map(id => list.find(x => x.id === id)).filter(Boolean); ipd.sel.clear(); ipdVerify(xs, `عُلّمت ${xs.length} فاتورة مدققة`); return; }
-      if (b.id === 'ipdBx') { ipd.sel.clear(); ipdDraw(); return; }
+    const b = e.target.closest('button'); if (!b || b.closest('.rvtb')) return;
+    if (b.dataset.ipf) { ipd.filt = b.dataset.ipf; $('ipd').querySelectorAll('[data-ipf]').forEach(z => z.setAttribute('aria-pressed', z === b)); const x = list.find(y => y.id === ipd.cur); if (x && !ipdShown(x)) ipd.cur = null; ipdDraw(); return; }
+    if (b.dataset.ivi) { ipdSel(b.dataset.ivi); return; }
+    if (b.dataset.ivg) { const g = ipdGroups().find(z => z.k === b.dataset.ivg); if (!g) return; const a = g.shown.length ? g.shown : g.xs; ipdSel((a.find(y => !y.verified) || a[0]).id); return; }
+    if (b.dataset.ipok) { const g = ipdGroups().find(z => z.k === b.dataset.ipok); if (!g) return; const xs = g.xs.filter(x => !x.verified && !issues(x).length); ipdVerify(xs, `عُلّمت ${xs.length} فاتورة سليمة من «${g.name}» مدققة`); ipdDraw(); return; }
+    if (b.dataset.ipcp) {
+      const x = list.find(y => y.id === ipd.cur); if (!x) return; const k = b.dataset.ipcp, g = ipdGroups().find(z => z.k === (vKey(x) || '?'));
+      const ys = g.xs.filter(y => y !== x && String(y[k] ?? '') !== String(x[k] ?? '')); if (!ys.length) { toast('كل فواتير المورد فيها القيمة نفسها'); return; }
+      const old = ys.map(y => [y, y[k], !!(y.edited && y.edited[k]), !!y.verified, y.vNote || '']);
+      ys.forEach(y => { y[k] = x[k]; if (k !== 'project') { (y.edited = y.edited || {})[k] = 1; if (y.zsrc) delete y.zsrc[k]; } if (y.verified) { y.verified = false; y.vNote = 'عُدّلت بعد التدقيق، فرجعت «غير مدققة». دقّقها من جديد.'; } });
+      save(); ipdDraw();
+      undoBar(`نُسخ «${k === 'project' ? 'المشروع' : label(k)}» إلى ${ys.length} فاتورة أخرى للمورد`, () => { old.forEach(([y, v, ed, ve, vn]) => { y[k] = v; if (!ed && y.edited) delete y.edited[k]; y.verified = ve; y.vNote = vn; }); save(); draw(); });
       return;
     }
-    const r = t.closest('[data-ipr]'); if (r) { ipd.cur = ipd.cur === r.dataset.ipr ? null : r.dataset.ipr; ipd.k = ''; ipdDraw(); }
+    if (b.id === 'ipdPrev') return ipdGo(-1);
+    if (b.id === 'ipdSkip') return ipdGo(1);
+    if (b.id === 'ipdTpl') { if (ipd.cur) openReview(ipd.cur, 'inv'); return; }
+    if (b.id === 'ipdList') { const id = ipdClose(); const c = id && $('c-' + id); if (c) c.scrollIntoView({ block: 'start' }); return; }
+    if (b.id === 'ipdOk') {
+      const x = list.find(y => y.id === ipd.cur); if (!x) return;
+      if (!x.verified) {
+        const w = issues(x);
+        if (w.length && !ipd.armed) { ipd.armed = true; b.classList.add('arm'); b.textContent = 'فيها ملاحظات: اضغط مرة ثانية للتدقيق'; return; }
+        ipdVerify([x], w.length ? '⚠ عُلّمت مدققة وفيها ملاحظات: ' + w[0] : `عُلّمت فاتورة ${x.invoice_number || ''} مدققة`);
+      }
+      ipdNext(x); return;
+    }
   });
   $('ipd').addEventListener('change', e => {
     const el = e.target;
-    if (el.dataset.ipcb) { el.checked ? ipd.sel.add(el.dataset.ipcb) : ipd.sel.delete(el.dataset.ipcb); $('ipdBulk').hidden = !ipd.sel.size; $('ipdBn').textContent = `المحدد: ${ipd.sel.size}`; return; }
-    if (el.id === 'ipdBp') { const p = el.value; el.value = ''; if (!p) return; const xs = [...ipd.sel].map(id => list.find(x => x.id === id)).filter(Boolean), old = xs.map(x => x.project);
-      xs.forEach(x => x.project = p); save(); ipdDraw(); undoBar(`رُبطت ${xs.length} فاتورة بالمشروع ${p}`, () => { xs.forEach((x, i) => x.project = old[i]); save(); draw(); }); return; }
     if (el.dataset.proj) { setTimeout(ipdDraw, 0); return; } // يحفظه معالج المشروع العام
     const id = el.dataset.iid, k = el.dataset.ik; if (!id || !k) return;
     const x = list.find(y => y.id === id); if (!x) return;
@@ -2319,13 +2312,12 @@
     x[k] = v; (x.edited = x.edited || {})[k] = 1; if (x.zsrc) delete x.zsrc[k];
     if (ov) { x.verified = false; x.vNote = 'عُدّلت بعد التدقيق، فرجعت «غير مدققة». دقّقها من جديد.'; }
     save();
-    const undo = () => { x[k] = old; if (!oe && x.edited) delete x.edited[k]; if (oz) (x.zsrc = x.zsrc || {})[k] = oz; x.verified = ov; x.vNote = on; save(); draw(); };
-    if (ov) undoBar('عدّلت فاتورة مدققة فرجعت غير مدققة', undo);
+    if (ov) undoBar('عدّلت فاتورة مدققة فرجعت غير مدققة', () => { x[k] = old; if (!oe && x.edited) delete x.edited[k]; if (oz) (x.zsrc = x.zsrc || {})[k] = oz; x.verified = ov; x.vNote = on; save(); draw(); });
     ipdDraw();
   });
   $('ipd').addEventListener('focusin', e => { const el = e.target; if (!el.closest('#ipdF')) return; const k = el.dataset.ik; if (!k || !ipd.v) return; ipd.k = k; rv.cur[ipd.cur] = k; ipd.v.focus(k); });
-  $('ipdQ').addEventListener('input', e => { ipd.q = e.target.value.trim(); ipdDraw(); });
-  document.addEventListener('keydown', e => { if (!ipd.open || e.target.closest('input,select,textarea')) return; if (e.key === 'Escape') { ipd.cur ? (ipd.cur = null, ipdDraw()) : ipdClose(); } else if (e.key === 'ArrowDown' && ipd.cur) { e.preventDefault(); ipdGo(1); } else if (e.key === 'ArrowUp' && ipd.cur) { e.preventDefault(); ipdGo(-1); } });
+  $('ipdQ').addEventListener('input', e => { ipd.q = e.target.value.trim(); const x = list.find(y => y.id === ipd.cur); if (x && !ipdShown(x)) ipd.cur = null; ipdDraw(); });
+  document.addEventListener('keydown', e => { if (!ipd.open || e.target.closest('input,select,textarea') || !$('pj').hidden) return; if (e.key === 'Escape') ipdClose(); else if (e.key === 'ArrowDown') { e.preventDefault(); ipdGo(1); } else if (e.key === 'ArrowUp') { e.preventDefault(); ipdGo(-1); } });
   if (location.hash === '#review') setTimeout(ipdOpen, 0);
 
   // ---------- التبويبات: الفواتير / قوالب الموردين ----------
