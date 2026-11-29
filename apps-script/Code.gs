@@ -452,8 +452,11 @@ function setAiKey() {
   const k = r.getResponseText().trim();
   if (!/^[A-Za-z0-9._\-]{20,200}$/.test(k)) { ui.alert('المفتاح غير صحيح'); return; }
   PropertiesService.getScriptProperties().setProperty('GEMINI_KEY', k);
+  // رسالة صغيرة أسفل الشاشة بدل نافذة تنتظر الضغط (النوافذ قد لا تظهر على الآيباد فيبقى «Running script»)
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  ss.toast('حُفظ المفتاح، جارٍ اختباره…', 'القراءة السحابية', 10);
   const t = aiPing_();
-  ui.alert(t.ok ? 'تم حفظ المفتاح ويعمل ✓ (' + t.model + ')\nالتطبيق سيقرأ الفواتير سحابيًا للمستخدمين المربوطين بالإقرار.' : 'حُفظ المفتاح لكن الاختبار فشل:\n' + t.error);
+  ss.toast(t.ok ? 'المفتاح يعمل ✓ (' + t.model + ')' : 'حُفظ المفتاح لكن الاختبار فشل: ' + t.error, 'القراءة السحابية', 30);
 }
 // شغّلها مرة من محرر Apps Script (زر Run) إن طُلبت الموافقة على «الاتصال بخدمة خارجية»
 function authorizeAi() { UrlFetchApp.fetch('https://generativelanguage.googleapis.com/', { muteHttpExceptions: true }); Logger.log(aiKey_() ? JSON.stringify(aiPing_()) : 'لا يوجد مفتاح بعد'); }
