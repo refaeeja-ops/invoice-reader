@@ -239,9 +239,12 @@
   }
   let aiWarned = false;
   const AI_LOC = ['invoice_number', 'invoice_date', 'total', 'tax_amount', 'vendor_name', 'vendor_tax_number'];
-  async function aiRead(list, q, text) {
+  async function aiRead(list, q, text, opt) {
+    opt = opt || {};
     const body = { email: gs.email, token: gs.token, action: 'ai', pages: list.map(p => ({ mime: 'image/jpeg', data: jpeg64(p.canvas, 2000) })) };
     if (text) body.text = text.slice(0, 20000);
+    if (opt.tier) body.tier = opt.tier;
+    if (opt.hint) body.hint = opt.hint;
     const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 60000);
     let j; try { const r = await fetch(GURL, { method: 'POST', body: JSON.stringify(body), redirect: 'follow', signal: ctl.signal }); j = await r.json(); } finally { clearTimeout(tm); }
     if (j && j.ok && !j.data) { ai.state = 'old'; drawSync(); throw new Error('old'); }
@@ -271,8 +274,77 @@
       const pad = 0.004, r = v => Math.round(v * 10000) / 10000;
       loc[b.field] = { pg, x: r(Math.max(0, x0 - pad)), y: r(Math.max(0, y0 - pad)), w: r(Math.min(1, x1 + pad) - Math.max(0, x0 - pad)), h: r(Math.min(1, y1 + pad) - Math.max(0, y0 - pad)) };
     });
-    d._loc = loc; d._via = 'ai';
+    d._loc = loc; d._via = 'ai'; d._model = j.model || ''; d._tier = opt.tier || 'best';
     return d;
+  }
+  // أماكن القالب نصًا يفهمه النموذج: box_2d [ymin, xmin, ymax, xmax] من 0 إلى 1000
+  function tplHint(t) {
+    const L = { invoice_number: 'invoice_number', invoice_date: 'invoice_date', total: 'total', tax_amount: 'tax_amount', vendor_name: 'vendor_name', vendor_tax_number: 'vendor_tax_number', payment_method: 'payment_method' };
+    return Object.entries((t && t.fields) || {}).filter(([k]) => L[k]).map(([k, r]) => `${k}: page ${r.pg}, box_2d [${[r.y, r.x, r.y + r.h, r.x + r.w].map(v => Math.round(Math.max(0, Math.min(1, v)) * 1000)).join(', ')}]`).join('; ');
+  }
+  // قراءة النموذج الأخف تُقبل فقط إن كانت كاملة ومتسقة، وإلا يعيد النموذج الأدق القراءة ويصحح القالب
+  const aiWeak = (d, q) => !d.invoice_number || !d.invoice_date || d.total == null || d.total === '' || !d.vendor_tax_number || P.checks(d, q).length > 0;
+  async function aiSmart(list, q, text, say) {
+    const qv = q ? P.normDigits(String(q.vat_number || '')).replace(/\D/g, '') : '';
+    const tk = qv.length === 15 && zones['vat:' + qv] && Object.keys(zones['vat:' + qv].fields || {}).length ? 'vat:' + qv : '';
+    if (tk) {
+      say('جارٍ القراءة السحابية بمساعدة قالب المورد…');
+      try { const d = await aiRead(list, q, text, { tier: 'light', hint: tplHint(zones[tk]) }); if (!aiWeak(d, q)) return d; }
+      catch (e) { if (!aiReady()) throw e; }
+      say('القراءة ناقصة، جارٍ القراءة بالنموذج الأدق وتصحيح القالب…');
+      const d = await aiRead(list, q, text, { tier: 'best' }); d._fix = true; return d;
+    }
+    return aiRead(list, q, text, { tier: 'best' });
+  }
+  // النموذج الأدق ينشئ قالب المورد الجديد أو يصحح أماكنه التي حددها الذكاء السحابي (لا يمس ما حدده المستخدم بيده)
+  const sameV = (k, a, b) => { if (blank(a) || blank(b)) return false;
+    if (k === 'total' || k === 'tax_amount') return Math.abs(+n2(a) - +n2(b)) < 0.01;
+    if (k === 'vendor_tax_number' || k === 'invoice_date') return dgt(a) === dgt(b);
+    if (k === 'vendor_name') return nameKey(a).length >= 2 && nameKey(a) === nameKey(b);
+    const A = aln(a) || nameKey(a); return !!A && A === (aln(b) || nameKey(b)); };
+  function aiTemplate(x, d, n, force) {
+    if (d._via !== 'ai' || d._tier !== 'best' || !d._loc) return '';
+    const key = zoneFor(x) || vendorKey(x); if (!key) return '';
+    const t0 = zones[key], fresh = !t0 || !Object.keys(t0.fields || {}).length;
+    // بالزر: نعتمد فقط الأماكن التي قرأ منها النموذج نفس القيمة الموجودة في الفاتورة (بعد مراجعتك)
+    const ks = Object.keys(d._loc).filter(k => !blank(x[k]) && !(k === 'vendor_tax_number' && P.blockedVat(x[k])) && (!force || sameV(k, d[k], x[k])));
+    if (!ks.length) return '';
+    const t = zones[key] = t0 || { fields: {} }; t.fields = t.fields || {};
+    let ch = 0;
+    ks.forEach(k => {
+      const f = t.fields[k]; if (f && !f.ai && !force) return; // مكان حدده المستخدم: لا نغيّره تلقائيًا
+      if (f && !fresh && !d._fix && !force) return; // قالب سليم: لا نعدّله إلا إن احتاج تصحيحًا
+      const r = d._loc[k];
+      t.fields[k] = { pg: pgFor(k, r.pg, n), x: +r.x.toFixed(4), y: +r.y.toFixed(4), w: +r.w.toFixed(4), h: +r.h.toFixed(4), ai: 1 }; ch++;
+    });
+    if (!ch) return '';
+    Object.assign(t, { name: x.vendor_name || t.name || '', vat: vatOf(x) || t.vat || '', nameKey: nameKey(x.vendor_name) || t.nameKey || '', at: new Date().toISOString() });
+    saveZones(); zMark(key);
+    return force ? { key, ks: ks.filter(k => t.fields[k] && t.fields[k].ai) } : fresh ? 'new' : 'fix';
+  }
+  // زر «تحديث القالب بالذكاء السحابي»: النموذج الأدق يقرأ الفاتورة ويحدد أماكن خاناتها في قالب المورد
+  async function aiTplUpdate(id, btn) {
+    const x = list.find(y => y.id === id); if (!x) return;
+    if (!gs || !GURL) { toast('اربط التطبيق بالإقرار أولًا (قسم «قوالب الموردين»)'); return; }
+    if (ai.off) { toast('القراءة السحابية متوقفة: شغّلها من «الإعداد» تحت منطقة الرفع'); return; }
+    const old = btn && btn.textContent; if (btn) { btn.disabled = true; btn.textContent = '✨ جارٍ تحديث القالب…'; }
+    try {
+      const rec = await getRec(id, x); if (!rec || !(rec.pages || []).length) { toast('لا توجد صورة لهذه الفاتورة'); return; }
+      const c = { rec, pages: rec.pages, src: [] }, n = Math.min(5, rec.pages.length), pl = [];
+      for (let i = 0; i < n; i++) pl.push(await loadSrc(c, i));
+      ai.pauseUntil = 0;
+      const d = await aiRead(pl, null, '', { tier: 'best' });
+      let filled = 0;
+      F.forEach(([k]) => { if (blank(x[k]) && !blank(d[k]) && !(k === 'vendor_tax_number' && P.blockedVat(d[k]))) { x[k] = k === 'payment_method' ? payNorm(d[k]) : d[k]; filled++; } });
+      const r = aiTemplate(x, d, n, true);
+      x.loc = Object.assign({}, x.loc || {}, d._loc || {}); save();
+      if (!r || !r.ks.length) { toast('لم يجد الذكاء السحابي أماكن تطابق قيم هذه الفاتورة. استخدم «تحديث القالب يدويًا»'); draw(); if (ipd.open) ipdDraw(); return; }
+      const others = list.filter(y => y !== x && zoneFor(y) === r.key).length;
+      if (others) rrS[x.id] = { state: 'offer', key: r.key, ks: r.ks };
+      draw(); if (ipd.open) ipdDraw();
+      toast(`✨ حُدّث القالب: ${r.ks.map(label).join('، ')}${filled ? ` · وأُكملت ${filled} خانة ناقصة` : ''}`);
+    } catch (e) { console.warn(e); toast(ai.state === 'limit' ? 'انتهت الحصة المجانية مؤقتًا، حاول بعد دقيقة' : 'تعذّر تحديث القالب بالذكاء السحابي'); }
+    finally { if (btn && document.contains(btn)) { btn.disabled = false; btn.textContent = old; } }
   }
 
   // ---------- معالجة فاتورة واحدة ----------
@@ -297,7 +369,7 @@
     if (aiReady()) {
       say('جارٍ القراءة السحابية…'); setProg(0.3);
       try {
-        const d = await aiRead(list, q, hasText ? list.map(p => p.text).join('\n\n') : '');
+        const d = await aiSmart(list, q, hasText ? list.map(p => p.text).join('\n\n') : '', say);
         if (local) Object.keys(local).forEach(k => { if (k !== 'items' && k !== 'src' && k[0] !== '_' && (d[k] === '' || d[k] == null) && local[k] !== '' && local[k] != null) { d[k] = local[k]; d.src[k] = local.src[k]; } });
         d._raw = local ? local._raw : '';
         setProg(0.95);
@@ -615,12 +687,15 @@
   }
   function draw() {
     const dw = delAsk && $('dr-' + delAsk), keepWhy = dw ? dw.value : '';
-    const pend = Object.values(live).filter(v => !v.reread);
+    const qi = Object.fromEntries(queue.map((j, i) => [j.id, i]));
+    const pend = Object.entries(live).filter(([, v]) => !v.reread).map(([id, v]) => ({ ...v, id })).sort((a, b) => (qi[a.id] ?? -1) - (qi[b.id] ?? -1));
     $('count').textContent = list.length ? `(${list.length})` : '';
     $('xl').disabled = !list.length; $('xl').textContent = `تنزيل ملف Excel${list.length ? ' (' + list.length + ')' : ''}`;
     const nIss = list.filter(x => issues(x).length).length;
     $('sum').textContent = list.length ? (nIss ? `${nIss} فاتورة فيها ملاحظات أو بيانات ناقصة` : 'كل الفواتير مكتملة') : '';
-    $('list').innerHTML = pend.map(v => `<article class="inv pend"><b>📄 ${esc(v.file)}</b> <span>${v.status === 'working' ? 'جارٍ القراءة…' : v.status === 'split' ? 'بانتظار اختيار طريقة قراءة الملف' : 'بالانتظار'}</span></article>`).join('')
+    const pb = v => v.status === 'split' ? '' : v.status === 'working' ? (v.cancel ? '' : `<span class="pbtn"><button type="button" data-skip="${esc(v.id)}" data-how="del">✕ حذف</button></span>`)
+      : `<span class="pbtn">${queue.length > 1 && !v.later ? `<button type="button" data-skip="${esc(v.id)}" data-how="later">⏭ تجاوز لاحقًا</button>` : ''}<button type="button" data-skip="${esc(v.id)}" data-how="del">✕ حذف</button></span>`;
+    $('list').innerHTML = pend.map(v => `<article class="inv pend"><b>📄 ${esc(v.file)}</b> <span>${v.status === 'working' ? (v.cancel ? 'سيُحذف بعد انتهاء قراءته' : 'جارٍ القراءة…') : v.status === 'split' ? 'بانتظار اختيار طريقة قراءة الملف' : v.later ? 'مؤجل إلى الآخر' : 'بالانتظار'}</span>${pb(v)}</article>`).join('')
       + (listHtml() || (pend.length ? '' : '<p class="empty">لا توجد فواتير بعد. ارفع فاتورة أو صوّرها للبدء.</p>'));
     drawBar(); drawDups(); drawZones(); drawTrash(); drawWipe(); rvAllLabel(); sendLabel(); mountViewers();
     if (ipd.open) ipdDraw();
@@ -802,12 +877,36 @@
     queue.push({ id, file, reread: true }); live[id] = { status: 'queued', file: x.file, reread: true };
     draw(); pump();
   }
+  // الملفات التي فيها أكثر من صفحة تُقرأ أولًا، والتي أُجّلت («لاحقًا») في الآخر
+  let curJob = null; const aiTpl = { new: 0, fix: 0 };
+  async function pdfCount(f) {
+    try { const d = await pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise; const n = d.numPages; d.destroy(); return n; } catch (e) { return 1; }
+  }
+  async function orderQueue() {
+    for (const j of queue) if (j.pages == null) j.pages = !j.reread && window.pdfjsLib && /\.pdf$|application\/pdf/i.test((j.file.name || '') + ' ' + (j.file.type || '')) ? await pdfCount(j.file) : 1;
+    const rank = j => j.reread ? -1 : j.later ? 2 : j.pages > 1 ? 0 : 1;
+    const o = queue.map((j, i) => [rank(j), i, j]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(a => a[2]);
+    queue.length = 0; queue.push(...o);
+  }
+  function skipJob(id, how) {
+    const i = queue.findIndex(j => j.id === id);
+    if (i >= 0) {
+      const j = queue[i];
+      if (how === 'later') { j.later = true; queue.splice(i, 1); queue.push(j); live[id].later = true; draw(); toast('أُجّل الملف إلى آخر القائمة'); return; }
+      queue.splice(i, 1); delete live[id]; if (j.batch) { j.batch.skipped = (j.batch.skipped || 0) + 1; j.batch.added--; if (j.batch === upSum) drawSum(); }
+      draw(); toast('حُذف الملف من قائمة القراءة'); return;
+    }
+    if (curJob && curJob.id === id && !curJob.reread) { curJob.cancel = true; live[id].cancel = true; draw(); toast('سيُحذف الملف بعد انتهاء قراءته الحالية'); }
+  }
   async function pump() {
     if (busy) return; busy = true;
     aiWarned = false;
     let done = 0;
+    aiTpl.new = aiTpl.fix = 0;
     while (queue.length) {
-      const job = queue.shift(); live[job.id].status = 'working'; draw();
+      await orderQueue();
+      if (!queue.length) break;
+      const job = curJob = queue.shift(); live[job.id].status = 'working'; draw();
       const N = done + 1 + queue.length;
       const say = m => status(N > 1 ? `فاتورة ${done + 1} من ${N}: ${m}` : m);
       progress(0.02);
@@ -818,7 +917,8 @@
           const { d, pages, src, plines } = await processFile(job.file, say);
           let changed = 0;
           F.forEach(([k]) => { const nv = k === 'total' || k === 'tax_amount' ? (d[k] ?? '') : k === 'payment_method' ? payNorm(d[k]) : (d[k] || ''); if (x && !(x.edited && x.edited[k]) && !blank(nv) && nv !== x[k]) { x[k] = nv; if (x.zsrc) delete x.zsrc[k]; changed++; } });
-          if (x && zoneFor(x)) { say('جارٍ تطبيق قالب المورد…'); try { changed += await applyZones(x, src, plines); } catch (e) { console.warn(e); } }
+          if (x) aiTemplate(x, d, src.length);
+          if (x && zoneFor(x)) { say('جارٍ تطبيق قالب المورد…'); try { changed += await applyZones(x, src, plines, d._via === 'ai'); } catch (e) { console.warn(e); } }
           if (x) { x.loc = Object.assign({}, d._loc || {}, locAll(x, plines)); if (d._via) x.via = d._via; else delete x.via; }
           if (x) { save(); delete rvPages[job.id]; IMG.get(job.id).then(r0 => IMG.put(job.id, { pages, blob: (r0 && r0.blob) || job.file })); }
           toast(changed ? `أُعيدت القراءة: تحدّثت ${changed} من الخانات` : 'أُعيدت القراءة ولم تتغير البيانات');
@@ -842,22 +942,26 @@
       }
       try {
         const { d, pages, src, plines } = await processFile(job.file, say);
+        if (job.cancel) { delete live[job.id]; if (job.batch) { job.batch.skipped = (job.batch.skipped || 0) + 1; job.batch.added--; if (job.batch === upSum) drawSum(); } draw(); continue; }
         const x = { id: job.id, at: new Date().toISOString(), file: d.file, file_name: d.file_name, sig: job.sig0 || sig(job.file), fkey: job.fkey0 || fkeyOf(job.file),
           invoice_number: d.invoice_number || '', invoice_date: d.invoice_date || '', total: d.total ?? '', tax_amount: d.tax_amount ?? '',
           vendor_name: d.vendor_name || '', vendor_tax_number: d.vendor_tax_number || '', payment_method: payNorm(d.payment_method), note: '' };
-        if (zoneFor(x)) { say('جارٍ تطبيق قالب المورد…'); try { await applyZones(x, src, plines); } catch (e) { console.warn(e); } }
-        x.loc = Object.assign({}, d._loc || {}, locAll(x, plines)); if (d._via) x.via = d._via;
+        const tm = aiTemplate(x, d, src.length); if (tm) aiTpl[tm]++;
+        if (zoneFor(x)) { say('جارٍ تطبيق قالب المورد…'); try { await applyZones(x, src, plines, d._via === 'ai'); } catch (e) { console.warn(e); } }
+        x.loc = Object.assign({}, d._loc || {}, locAll(x, plines)); if (d._via) { x.via = d._via; x.viaTier = d._tier; }
         list.unshift(x); save(); if (job.batch) { job.batch.read++; if (job.batch === upSum) drawSum(); }
         IMG.put(job.id, { pages, blob: job.file.size < 25e6 ? job.file : null });
       } catch (e) {
         console.error(e);
+        if (job.cancel) { delete live[job.id]; draw(); continue; }
         const x = { id: job.id, at: new Date().toISOString(), file: live[job.id].file, sig: job.sig0 || sig(job.file), fkey: job.fkey0 || fkeyOf(job.file), invoice_number: '', invoice_date: '', total: '', tax_amount: '', vendor_name: '', vendor_tax_number: '', payment_method: '', note: 'تعذّرت قراءة الملف تلقائيًا: أدخل البيانات يدويًا' };
         list.unshift(x); save(); IMG.put(job.id, { pages: [], blob: job.file }); if (job.batch) { job.batch.failed++; if (job.batch === upSum) drawSum(); }
       }
       delete live[job.id]; done++; draw();
     }
-    busy = false; progress(null);
-    status(done ? (done > 1 ? `انتهت القراءة: ${done} فواتير. راجع الخانات الحمراء وأكملها.` : 'تمت القراءة. راجع الخانات وأكمل الناقص.') : '');
+    busy = false; curJob = null; progress(null);
+    const tt = (aiTpl.new ? ` أُنشئ ${aiTpl.new} قالب مورد جديد بالذكاء السحابي.` : '') + (aiTpl.fix ? ` صُحّح ${aiTpl.fix} قالب.` : '');
+    status((done ? (done > 1 ? `انتهت القراءة: ${done} فواتير. راجع الخانات الحمراء وأكملها.` : 'تمت القراءة. راجع الخانات وأكمل الناقص.') : '') + tt);
   }
   $('pick').addEventListener('change', e => { addFiles(e.target.files, false, 'files'); e.target.value = ''; });
   $('dir').addEventListener('change', e => { addFiles(e.target.files, false, 'dir'); e.target.value = ''; });
@@ -1222,13 +1326,14 @@
     return { v: extract(k, await readRegion(src, z)), r: { ...z }, how: 'fixed' };
   }
   // تطبيق القالب على فاتورة مقروءة. يعيد عدد الخانات التي أُخذت من القالب.
-  async function applyZones(x, src, plines) {
+  async function applyZones(x, src, plines, onlyBlank) {
     const key = zoneFor(x); if (!key || !src || !src.length) return 0;
     // كلمات الصفحة المقروءة مسبقًا (حتى لا نعيد قراءة الصورة كاملة للبحث عن النص المرجعي)
     if (plines) src.forEach((s, i) => { if (!s.words && !(s.items && s.items.length) && plines[i] && plines[i][0]) s.words = plines[i][0].flat(); });
     let n = 0;
     for (const [k, r] of Object.entries(zones[key].fields || {})) {
       if (x.edited && x.edited[k]) continue;
+      if (onlyBlank && !blank(x[k])) continue; // القراءة السحابية أدق من قراءة المنطقة محليًا: القالب يكمل الناقص فقط
       const i = pgIndex(r.pg, src.length); if (i < 0) continue;
       const o = await readZone(src[i], k, r), v = o.v;
       // قالب قديم بلا نص مرجعي: نضيفه تلقائيًا من هذه الفاتورة متى قُرئت القيمة من مكانها
@@ -2090,6 +2195,7 @@
   document.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'zsNow') zSync();
+    if (b.dataset.skip) skipJob(b.dataset.skip, b.dataset.how);
     if (b.id === 'aiSet') { showTab('z'); setTimeout(() => { const x = document.querySelector('.aibox'); if (x) x.scrollIntoView({ block: 'center' }); }, 50); }
     if (b.id === 'aiTog') { ai.off = !ai.off; if (!ai.off && ai.state !== 'ok') ai.state = ''; ai.pauseUntil = 0; try { localStorage.setItem(AIK, ai.off ? 'off' : 'on'); } catch { } drawSync(); toast(ai.off ? 'أُوقفت القراءة السحابية' : 'شُغّلت القراءة السحابية'); }
     if (b.id === 'zsOff') { const old = gs; gs = null; try { localStorage.setItem(GKEY, JSON.stringify({ url: GURL })); } catch { } drawSync();
@@ -2288,6 +2394,7 @@
     if (b.id === 'ipdPrev') return ipdGo(-1);
     if (b.id === 'ipdSkip') return ipdGo(1);
     if (b.id === 'ipdTpl') { if (ipd.cur) openReview(ipd.cur, 'inv'); return; }
+    if (b.id === 'ipdAiTpl') { if (ipd.cur) aiTplUpdate(ipd.cur, b); return; }
     if (b.id === 'ipdList') { const id = ipdClose(); const c = id && $('c-' + id); if (c) c.scrollIntoView({ block: 'start' }); return; }
     if (b.id === 'ipdOk') {
       const x = list.find(y => y.id === ipd.cur); if (!x) return;

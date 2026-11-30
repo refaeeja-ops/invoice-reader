@@ -22,7 +22,7 @@ function hashes_(ss) { // {hash: InvID}
 }
 
 // ورقة قوالب الموردين (تُنشأ تلقائيًا ولا تمس أي ورقة أخرى): صف لكل خانة في قالب كل مورد
-const TPL_SHEET = 'VendorTemplates', TPL_HEAD = ['Key', 'VendorName', 'VATID', 'NameKey', 'Field', 'Page', 'X', 'Y', 'W', 'H', 'UpdatedAt', 'UpdatedBy', 'Deleted', 'Anchor'];
+const TPL_SHEET = 'VendorTemplates', TPL_HEAD = ['Key', 'VendorName', 'VATID', 'NameKey', 'Field', 'Page', 'X', 'Y', 'W', 'H', 'UpdatedAt', 'UpdatedBy', 'Deleted', 'Anchor', 'Source'];
 function tplSheet_(ss) {
   let sh = sheet_(ss, TPL_SHEET);
   if (!sh) { sh = ss.insertSheet(TPL_SHEET); sh.getRange(1, 1, 1, TPL_HEAD.length).setValues([TPL_HEAD]); sh.setFrozenRows(1); }
@@ -40,6 +40,7 @@ function zonesRead_(ss) { // {zones: {key: {name, vat, nameKey, at, fields}}, de
     const pg = str_(r[5]);
     t.fields[f] = { pg: pg === 'last' ? 'last' : Number(pg) || 0, x: Number(r[6]), y: Number(r[7]), w: Number(r[8]), h: Number(r[9]) };
     if (r[13]) try { const a = JSON.parse(str_(r[13])); if (a && a.t && a.off) t.fields[f].a = a; } catch (e) { }
+    if (str_(r[14]) === 'ai') t.fields[f].ai = 1; // مكان حدده الذكاء السحابي (يُصحَّح تلقائيًا عند الحاجة)
   });
   return { zones, deleted };
 }
@@ -51,10 +52,10 @@ function zonesWrite_(ss, put, who) {
   const now = new Date();
   keys.forEach(k => {
     const t = put[k];
-    if (!t) { keep.push([k, '', '', '', '', '', '', '', '', '', now, who, true, '']); return; }
+    if (!t) { keep.push([k, '', '', '', '', '', '', '', '', '', now, who, true, '', '']); return; }
     const at = t.at ? new Date(t.at) : now;
     Object.keys(t.fields || {}).forEach(f => { const z = t.fields[f];
-      keep.push([k, t.name || '', str_(t.vat).replace(/\D/g, ''), t.nameKey || '', f, String(z.pg), z.x, z.y, z.w, z.h, at, who, false, z.a ? JSON.stringify(z.a) : '']); });
+      keep.push([k, t.name || '', str_(t.vat).replace(/\D/g, ''), t.nameKey || '', f, String(z.pg), z.x, z.y, z.w, z.h, at, who, false, z.a ? JSON.stringify(z.a) : '', z.ai ? 'ai' : '']); });
   });
   if (rows.length > 1) sh.getRange(2, 1, rows.length - 1, TPL_HEAD.length).clearContent();
   if (keep.length) { sh.getRange(2, 3, keep.length, 1).setNumberFormat('@'); sh.getRange(2, 6, keep.length, 1).setNumberFormat('@'); sh.getRange(2, 1, keep.length, TPL_HEAD.length).setValues(keep); }
@@ -475,10 +476,13 @@ function aiPing_() {
   return r.ok ? { ok: true, model: r.model } : r;
 }
 // يجرب النماذج بالترتيب: إن لم يوجد النموذج أو انتهت حصته المجانية ننتقل للتالي
-function aiCall_(parts, schema) {
+// light: للمورد الذي له قالب، نبدأ بالنماذج الأخف (حصتها أكبر) ونستعين بأماكن القالب
+const AI_LIGHT_ = ['gemma-3-27b-it', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite', 'gemma-3-12b-it', 'gemini-flash-latest', 'gemini-2.5-flash'];
+function aiCall_(parts, schema, tier) {
   const key = aiKey_(); if (!key) return { ok: false, code: 'nokey', error: 'القراءة السحابية غير مفعلة في الإقرار' };
   const prop = PropertiesService.getScriptProperties().getProperty('GEMINI_MODEL');
-  const models = prop ? [prop].concat(AI_MODELS_.filter(m => m !== prop)) : AI_MODELS_;
+  const base = tier === 'light' ? AI_LIGHT_ : AI_MODELS_;
+  const models = prop && tier !== 'light' ? [prop].concat(base.filter(m => m !== prop)) : base;
   let last = { ok: false, error: 'تعذّر الاتصال بـ Gemini' }, limited = false;
   const cache = CacheService.getScriptCache();
   for (let i = 0; i < models.length; i++) {
@@ -537,5 +541,6 @@ function aiRead_(body) {
   if (!pages.length && !body.text) return { ok: false, error: 'لا توجد صفحات' };
   const parts = [{ text: AI_PROMPT_ }].concat(pages.map(p => ({ inline_data: { mime_type: p.mime, data: p.data } })));
   if (body.text) parts.push({ text: 'Text layer of the PDF (may help):\n' + String(body.text).slice(0, 20000) });
-  return aiCall_(parts, AI_SCHEMA_);
+  if (body.hint) parts.push({ text: 'Known layout of this vendor\'s invoices (where each value usually is; page "last" = last page): ' + String(body.hint).slice(0, 2000) + '. Read the values at those places, but trust what is printed.' });
+  return aiCall_(parts, AI_SCHEMA_, body.tier === 'light' ? 'light' : 'best');
 }

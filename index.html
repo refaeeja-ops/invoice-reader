@@ -225,6 +225,7 @@ button,.btn{touch-action:manipulation}
 .zsync{margin-bottom:12px;display:grid;gap:6px}.zsync:empty{display:none}
 .zsync p{margin:0;font-size:14px}.zsync small{color:var(--mute);font-size:13px}
 .zsform{display:flex;flex-wrap:wrap;gap:8px}.zsform input{flex:1 1 180px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:6px;padding:7px 9px;min-height:44px;background:var(--paper);color:var(--ink)}
+.inv.pend .pbtn{display:inline-flex;gap:6px;flex-wrap:wrap;margin-inline-start:8px}.inv.pend .pbtn button{min-height:34px;padding:2px 10px;font-size:13px}
 .ailine{margin:8px 0 0;font-size:14px;color:var(--mute)}.ailine b{color:var(--ink)}.ailine button{min-height:32px;padding:2px 10px;font-size:13px;margin-inline-start:6px}
 .aibox{border-top:1px solid var(--line,#ccc);margin-top:12px;padding-top:10px}.aibox p{margin:0 0 6px}
 .zson{color:var(--ok)}.zserr{color:var(--stamp)!important}
@@ -378,7 +379,7 @@ body:not(.tab-z) #zSec{display:none!important}
 .ipf .f{display:grid;gap:2px}.ipf .f.w{grid-column:1/-1}
 .ipf .fl{display:flex;justify-content:space-between;align-items:center;gap:6px}
 .ipf label{font-size:13px;font-weight:700;color:var(--lbl)}.ipf label em{font-style:normal;color:var(--blue);font-size:12px}
-.iptpl{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.iptpl button{min-height:40px;font-size:14px;padding:4px 12px}.iptpl small{color:var(--mute);font-size:12px}
+.iptpl{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.iptpl button{min-height:40px;font-size:14px;padding:4px 12px}.iptpl .aitpl{border-color:var(--blue);color:var(--blue);font-weight:700}.iptpl small{color:var(--mute);font-size:12px}
 .ipf .fsp{flex:1}.ipf .fl .pkb{min-height:34px;min-width:38px;padding:0 6px}.ipf .fl .zb{font-size:11px}
 .ipf .cpall{min-height:30px;padding:0 4px;border:0;background:transparent;color:var(--blue);text-decoration:underline;font-size:12px}
 .ipf input,.ipf select{font:inherit;font-size:16px;min-height:46px;width:100%;padding:4px 10px;border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
@@ -437,7 +438,7 @@ body:not(.tab-z) #zSec{display:none!important}
     <button type="button" class="del" id="wpBtn">🗑 تصدير وحذف جميع الفواتير</button>
     <div class="wpbox" id="wpBox" hidden role="alert"></div>
   </section>
-  <p style="text-align:center;margin:0"><a href="full.html" style="color:var(--mute);font-size:13px">النسخة الكاملة السابقة</a> <small style="color:var(--mute)">·</small> <a href="backup/before-split/" style="color:var(--mute);font-size:13px">النسخة قبل تقسيم الملفات</a> <small style="color:var(--mute)">·</small> <a href="backup/before-ai/" style="color:var(--mute);font-size:13px">النسخة قبل القراءة السحابية</a>
+  <p style="text-align:center;margin:0"><a href="full.html" style="color:var(--mute);font-size:13px">النسخة الكاملة السابقة</a> <small style="color:var(--mute)">·</small> <a href="backup/before-split/" style="color:var(--mute);font-size:13px">النسخة قبل تقسيم الملفات</a> <small style="color:var(--mute)">·</small> <a href="backup/before-ai/" style="color:var(--mute);font-size:13px">النسخة قبل القراءة السحابية</a> <small style="color:var(--mute)">·</small> <a href="backup/before-ai-templates/" style="color:var(--mute);font-size:13px">النسخة قبل قوالب الذكاء السحابي</a>
   <small style="color:var(--mute)">·</small> <a href="backup/before-per-file/" style="color:var(--mute);font-size:13px">النسخة قبل سؤال كل ملف على حدة</a> <small style="color:var(--mute)">·</small> <a href="backup/before-ipad-table/" style="color:var(--mute);font-size:13px">النسخة قبل لوحة المراجعة</a> <small style="color:var(--mute)">·</small> <a href="backup/table-view/" style="color:var(--mute);font-size:13px">لوحة المراجعة بالجدول</a> <small style="color:var(--mute)">· الإصدار <span id="ver"></span></small></p>
 </main>
 <div class="rwd" id="rw" hidden role="dialog" aria-modal="true" aria-labelledby="rwT">
@@ -503,7 +504,7 @@ body:not(.tab-z) #zSec{display:none!important}
     <section class="ipform" aria-label="بيانات الفاتورة">
       <div class="iph"><h3 id="ipdT"></h3><span id="ipdSt"></span></div>
       <div class="ipsum" id="ipdSum"></div>
-      <div class="ipbody" id="ipdBody"><div class="iptpl"><button type="button" id="ipdTpl">📐 تحديث قالب المورد</button><small>أو اضغط ⌖ بجانب أي خانة لتحديد مكانها على الفاتورة</small></div><div class="ipf" id="ipdF"></div><div id="ipdW"></div><button type="button" class="ghost" id="ipdList">فتح الفاتورة في القائمة (حذف، إعادة قراءة، ملاحظات)</button></div>
+      <div class="ipbody" id="ipdBody"><div class="iptpl"><button type="button" id="ipdAiTpl" class="aitpl">✨ تحديث القالب بالذكاء السحابي</button><button type="button" id="ipdTpl">📐 تحديث القالب يدويًا</button><small>أو اضغط ⌖ بجانب أي خانة لتحديد مكانها على الفاتورة</small></div><div class="ipf" id="ipdF"></div><div id="ipdW"></div><button type="button" class="ghost" id="ipdList">فتح الفاتورة في القائمة (حذف، إعادة قراءة، ملاحظات)</button></div>
       <div class="ipact"><button type="button" id="ipdPrev" aria-label="الفاتورة السابقة">→ السابقة</button><button type="button" id="ipdSkip">تخطٍ</button><button type="button" class="okb" id="ipdOk">✓ مدقق والتالية</button></div>
     </section>
   </div>
@@ -512,7 +513,7 @@ body:not(.tab-z) #zSec{display:none!important}
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202611291826'; window.APP_VERSION = V;
+(function () { var V = '202611300707'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -520,12 +521,12 @@ body:not(.tab-z) #zSec{display:none!important}
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202611291826"></script>
-<script src="parse.js?v=202611291826"></script>
-<script src="export.js?v=202611291826"></script>
-<script src="digits.js?v=202611291826"></script>
-<script src="split.js?v=202611291826"></script>
-<script src="simple.js?v=202611291826"></script>
+<script src="config.js?v=202611300707"></script>
+<script src="parse.js?v=202611300707"></script>
+<script src="export.js?v=202611300707"></script>
+<script src="digits.js?v=202611300707"></script>
+<script src="split.js?v=202611300707"></script>
+<script src="simple.js?v=202611300707"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
