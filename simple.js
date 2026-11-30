@@ -1838,53 +1838,94 @@
     for (const id in rvLive) { rvLive[id].ro.disconnect(); delete rvLive[id]; }
     list.concat(trash).forEach(x => { const h = document.getElementById('rvh-' + x.id); if (h) rvLive[x.id] = makeViewer(h, x); });
   }
+  // تفضيلات العارض: ملاءمة العرض أو الصفحة كاملة، والتكبير التلقائي على الخانة
+  const VPK = 'invoice-simple-viewer-v1';
+  let vpref = { fit: 'w', auto: true }; try { Object.assign(vpref, JSON.parse(localStorage.getItem(VPK) || '{}')); } catch { }
+  const saveVpref = () => { try { localStorage.setItem(VPK, JSON.stringify(vpref)); } catch { } };
+  const rotCache = new Map(); // صور الصفحات بعد التدوير (للعرض فقط)
+  async function rotSrc(src, r) {
+    if (!r) return src; const k = r + '|' + src; if (rotCache.has(k)) return rotCache.get(k);
+    const p = loadImg(src).then(im => { const c = document.createElement('canvas'), q = r % 180 !== 0; c.width = q ? im.naturalHeight : im.naturalWidth; c.height = q ? im.naturalWidth : im.naturalHeight;
+      const g = c.getContext('2d'); g.translate(c.width / 2, c.height / 2); g.rotate(r * Math.PI / 180); g.drawImage(im, -im.naturalWidth / 2, -im.naturalHeight / 2); return c.toDataURL('image/jpeg', .9); }).catch(() => src);
+    if (rotCache.size > 30) rotCache.clear(); rotCache.set(k, p); return p;
+  }
+  // تحويل مستطيل الخانة (نسب من الصفحة الأصلية) إلى الصفحة بعد التدوير باتجاه عقارب الساعة
+  const rotBox = (b, r) => r === 90 ? { x: 1 - b.y - b.h, y: b.x, w: b.h, h: b.w } : r === 180 ? { x: 1 - b.x - b.w, y: 1 - b.y - b.h, w: b.w, h: b.h } : r === 270 ? { x: b.y, y: 1 - b.x - b.w, w: b.h, h: b.w } : b;
   function makeViewer(host, x) {
-    const id = x.id, st = rv.st[id] = rv.st[id] || { pg: 0, zoom: 1, l: 0, t: 0 };
+    const id = x.id, st = rv.st[id] = rv.st[id] || { pg: 0, zoom: 1, l: 0, t: 0, rot: 0 };
+    if (st.rot == null) st.rot = 0;
     host.innerHTML = `<div class="rvtb" role="toolbar" aria-label="أدوات عرض الفاتورة">
-      <button type="button" data-z="-" aria-label="تصغير">−</button><span class="zl">100%</span><button type="button" data-z="+" aria-label="تكبير">+</button><button type="button" data-z="0">ملاءمة</button>
-      <span class="sp"></span><button type="button" data-p="-1" aria-label="الصفحة السابقة">›</button><span class="pg"></span><button type="button" data-p="1" aria-label="الصفحة التالية">‹</button>
+      <span class="grp"><button type="button" data-z="-" aria-label="تصغير">−</button><span class="zl">100%</span><button type="button" data-z="+" aria-label="تكبير">+</button></span>
+      <button type="button" data-fit="" title="بدّل بين ملاءمة عرض الصفحة وإظهار الصفحة كاملة"></button>
+      <button type="button" data-rot="1" aria-label="تدوير الصورة 90 درجة" title="تدوير الصورة (R)">⟳ تدوير</button>
+      <button type="button" data-auto="" aria-pressed="false" title="تكبير تلقائي على الخانة عند الضغط عليها">🎯 الخانة</button>
+      <button type="button" data-full="" aria-pressed="false" title="عرض الصورة بملء الشاشة (F)" aria-label="ملء الشاشة">⛶</button>
+      <span class="sp"></span><span class="grp pgs"><button type="button" data-p="-1" aria-label="الصفحة السابقة">›</button><span class="pg"></span><button type="button" data-p="1" aria-label="الصفحة التالية">‹</button></span>
       <span class="cap" aria-live="polite"></span></div>
-      <div class="rvvp" dir="ltr" tabindex="0" aria-label="صورة الفاتورة. اسحب للتحريك، والأسهم أيضًا"><div class="rvcv"><div class="rvpaper"><img alt="صفحة الفاتورة"><div class="rvpad"></div></div></div></div>`;
+      <div class="rvvp" dir="ltr" tabindex="0" aria-label="صورة الفاتورة. اسحب للتحريك، وإصبعان أو نقرتان للتكبير"><div class="rvcv"><div class="rvpaper"><img alt="صفحة الفاتورة"><div class="rvpad"></div></div></div></div>
+      <div class="rvthumbs" hidden role="group" aria-label="صفحات الملف"></div>`;
     const vp = host.querySelector('.rvvp'), paper = host.querySelector('.rvpaper'), img = paper.querySelector('img'), pad = paper.querySelector('.rvpad');
     const zl = host.querySelector('.zl'), pgl = host.querySelector('.pg'), cap = host.querySelector('.cap'), bPrev = host.querySelector('[data-p="-1"]'), bNext = host.querySelector('[data-p="1"]');
+    const bFit = host.querySelector('[data-fit]'), bAuto = host.querySelector('[data-auto]'), bFull = host.querySelector('[data-full]'), thumbs = host.querySelector('.rvthumbs');
     let pages = [], box = null;
-    const fitW = () => { const a = (img.naturalWidth || 1) / (img.naturalHeight || 1.3); return Math.max(160, Math.min(vp.clientWidth - 24, (vp.clientHeight - 24) * a)); };
+    const prefLbl = () => { bFit.textContent = vpref.fit === 'w' ? '⬚ كاملة' : '↔ العرض'; bAuto.setAttribute('aria-pressed', !!vpref.auto); };
+    prefLbl();
+    const fitW = () => { const a = (img.naturalWidth || 1) / (img.naturalHeight || 1.3), w = vp.clientWidth - 24; return Math.max(160, vpref.fit === 'w' ? w : Math.min(w, (vp.clientHeight - 24) * a)); };
+    const zBtns = z => { zl.textContent = Math.round(z * 100) + '%'; host.querySelector('[data-z="-"]').disabled = z <= 1; host.querySelector('[data-z="+"]').disabled = z >= 8; };
     function setZoom(z, cx, cy) {
-      z = Math.max(1, Math.min(6, z)); const a = paper.getBoundingClientRect();
+      z = Math.max(1, Math.min(8, z)); const a = paper.getBoundingClientRect();
       if (cx == null) { const v = vp.getBoundingClientRect(); cx = v.left + v.width / 2; cy = v.top + v.height / 2; }
       const fx = a.width ? (cx - a.left) / a.width : .5, fy = a.height ? (cy - a.top) / a.height : .5;
       st.zoom = z; paper.style.width = fitW() * z + 'px';
       const b = paper.getBoundingClientRect(); vp.scrollLeft += b.left + fx * b.width - cx; vp.scrollTop += b.top + fy * b.height - cy;
-      zl.textContent = Math.round(z * 100) + '%'; host.querySelector('[data-z="-"]').disabled = z <= 1; host.querySelector('[data-z="+"]').disabled = z >= 6;
+      zBtns(z);
     }
     let za = 0, gl = 0;
-    const anim = to => { to = Math.max(1, Math.min(6, to)); cancelAnimationFrame(za); if (RM) { setZoom(to); return; } const f = st.zoom, t0 = performance.now();
-      const s = t => { const q = Math.min(1, (t - t0) / 170); setZoom(f + (to - f) * (1 - (1 - q) ** 3)); if (q < 1) za = requestAnimationFrame(s); }; za = requestAnimationFrame(s); };
+    const anim = (to, cx, cy, done) => { to = Math.max(1, Math.min(8, to)); cancelAnimationFrame(za); if (RM) { setZoom(to, cx, cy); if (done) done(); return; } const f = st.zoom, t0 = performance.now();
+      const s = t => { const q = Math.min(1, (t - t0) / 180); setZoom(f + (to - f) * (1 - (1 - q) ** 3), cx, cy); if (q < 1) za = requestAnimationFrame(s); else if (done) done(); }; za = requestAnimationFrame(s); };
+    const vbox = () => box && box.pg === st.pg ? rotBox(box, st.rot) : null;
     function drawBox() {
       paper.querySelectorAll('.rvbox').forEach(e => e.remove());
-      if (box && box.pg === st.pg) { const d = document.createElement('div'); d.className = 'rvbox';
-        Object.assign(d.style, { left: (box.x - .006) * 100 + '%', top: (box.y - .004) * 100 + '%', width: (box.w + .012) * 100 + '%', height: (box.h + .008) * 100 + '%' });
+      const b = vbox(); if (b) { const d = document.createElement('div'); d.className = 'rvbox';
+        Object.assign(d.style, { left: (b.x - .006) * 100 + '%', top: (b.y - .004) * 100 + '%', width: (b.w + .012) * 100 + '%', height: (b.h + .008) * 100 + '%' });
         d.innerHTML = `<span>${esc(box.tag)}</span>`; paper.insertBefore(d, pad); }
     }
-    function scrollToBox() {
-      if (!box || box.pg !== st.pg) return;
+    function scrollToBox(center) {
+      const bx = vbox(); if (!bx) return;
       const b = paper.getBoundingClientRect(), v = vp.getBoundingClientRect();
-      vp.scrollTop += b.top + b.height * box.y - v.top - v.height / 3; vp.scrollLeft += b.left + b.width * (box.x + box.w / 2) - v.left - v.width / 2;
+      const top = b.top + b.height * (bx.y + bx.h / 2) - v.top - (center ? v.height / 2 : v.height / 3);
+      const left = b.left + b.width * (bx.x + bx.w / 2) - v.left - v.width / 2;
+      if (RM) { vp.scrollTop += top; vp.scrollLeft += left; } else vp.scrollBy({ top, left, behavior: 'smooth' });
     }
-    function showPg(i, keep) {
+    // تكبير يجعل الخانة واضحة: عرضها نحو 70% من العارض، دون أن تتجاوز ثلث ارتفاعه
+    function zoomToBox() {
+      const bx = vbox(); if (!bx || !img.naturalWidth) return scrollToBox();
+      const W = fitW(), H = W * img.naturalHeight / img.naturalWidth;
+      const z = Math.max(1, Math.min(4, (vp.clientWidth * .7) / (W * Math.max(bx.w, .05)), (vp.clientHeight * .33) / (H * Math.max(bx.h, .01))));
+      cancelAnimationFrame(za); setZoom(z); zBtns(z); scrollToBox(true);
+    }
+    function drawThumbs() {
+      const n = pages.length; thumbs.hidden = n < 2; if (n < 2) return;
+      thumbs.innerHTML = pages.map((u, i) => `<button type="button" data-tp="${i}" aria-label="صفحة ${i + 1}"${i === st.pg ? ' aria-current="true"' : ''}><img alt="" src="${esc(u)}"><span>${i + 1}</span></button>`).join('');
+      if (st.rot) thumbs.querySelectorAll('img').forEach(im => { im.style.transform = `rotate(${st.rot}deg)`; });
+    }
+    function showPg(i, keep, after) {
       const n = pages.length; st.pg = Math.max(0, Math.min(n - 1, i));
-      pgl.textContent = n > 1 ? `صفحة ${st.pg + 1} من ${n}` : ''; bPrev.hidden = bNext.hidden = n < 2; bPrev.disabled = st.pg === 0; bNext.disabled = st.pg === n - 1;
-      return new Promise(ok => { img.onload = () => { paper.style.width = fitW() * st.zoom + 'px'; zl.textContent = Math.round(st.zoom * 100) + '%';
-        host.querySelector('[data-z="-"]').disabled = st.zoom <= 1; host.querySelector('[data-z="+"]').disabled = st.zoom >= 6;
-        drawBox(); if (keep) { vp.scrollLeft = st.l; vp.scrollTop = st.t; } else { vp.scrollTop = 0; scrollToBox(); } ok(); }; img.onerror = ok;
-        if (img.getAttribute('src') === pages[st.pg]) img.onload(); else img.src = pages[st.pg]; });
+      pgl.textContent = n > 1 ? `صفحة ${st.pg + 1} من ${n}` : ''; host.querySelector('.pgs').hidden = n < 2; bPrev.disabled = st.pg === 0; bNext.disabled = st.pg === n - 1;
+      thumbs.querySelectorAll('[data-tp]').forEach(t => t.toggleAttribute('aria-current', +t.dataset.tp === st.pg));
+      const want = st.pg, rot = st.rot;
+      return rotSrc(pages[st.pg], st.rot).then(src => new Promise(ok => { if (want !== st.pg || rot !== st.rot) return ok();
+        img.onload = () => { paper.style.width = fitW() * st.zoom + 'px'; zBtns(st.zoom);
+          drawBox(); if (keep) { vp.scrollLeft = st.l; vp.scrollTop = st.t; } else if (after) after(); else { vp.scrollTop = 0; scrollToBox(); } ok(); }; img.onerror = ok;
+        if (img.getAttribute('src') === src && img.complete) img.onload(); else img.src = src; }));
     }
     const me = {
       focus(k) {
         box = boxFor(x, k, pages.length);
-        cap.textContent = !k ? '' : box ? `المكان المظلل: ${label(k)}` : `مكان «${label(k)}» غير معروف بعد. استخدم زر التحديد بجانب الخانة.`;
+        cap.textContent = !k ? '' : box ? `المكان المظلل: ${label(k)}` : `مكان «${label(k)}» غير معروف بعد. استخدم زر التحديد ⌖ بجانب الخانة.`;
         if (!pages.length) return;
-        if (box && box.pg !== st.pg) showPg(box.pg); else { drawBox(); scrollToBox(); }
+        const go = () => { drawBox(); if (vpref.auto) zoomToBox(); else scrollToBox(); };
+        if (box && box.pg !== st.pg) showPg(box.pg, false, go); else go();
       }
     };
     rvLoadPages(x).then(p => {
@@ -1894,27 +1935,37 @@
           <label class="btn primary">📎 إرفاق ملف الفاتورة<input type="file" accept="image/*,application/pdf" data-attach="${esc(id)}"></label></div>`; return; }
       const k = rv.cur[id]; box = boxFor(x, k, pages.length);
       if (k) cap.textContent = box ? `المكان المظلل: ${label(k)}` : '';
-      showPg(st.pg, true);
+      drawThumbs(); showPg(st.pg, true);
     });
     vp.addEventListener('scroll', () => { st.l = vp.scrollLeft; st.t = vp.scrollTop; }, { passive: true });
-    host.querySelector('.rvtb').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+    const setFull = on => { host.classList.toggle('rvfull', on); bFull.setAttribute('aria-pressed', on); bFull.textContent = on ? '✕ خروج' : '⛶'; requestAnimationFrame(() => { paper.style.width = fitW() * st.zoom + 'px'; drawBox(); }); };
+    host.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !host.contains(b)) return;
       if (b.dataset.z) anim(b.dataset.z === '+' ? st.zoom * 1.4 : b.dataset.z === '-' ? st.zoom / 1.4 : 1);
-      if (b.dataset.p) showPg(st.pg + +b.dataset.p); });
+      if (b.dataset.p) showPg(st.pg + +b.dataset.p);
+      if (b.dataset.tp) showPg(+b.dataset.tp);
+      if (b.dataset.fit !== undefined) { vpref.fit = vpref.fit === 'w' ? 'p' : 'w'; saveVpref(); prefLbl(); st.zoom = 1; paper.style.width = fitW() + 'px'; zBtns(1); vp.scrollTop = 0; drawBox(); }
+      if (b.dataset.rot) { st.rot = (st.rot + 90) % 360; st.zoom = 1; drawThumbs(); showPg(st.pg, false); }
+      if (b.dataset.auto !== undefined) { vpref.auto = !vpref.auto; saveVpref(); prefLbl(); if (vpref.auto && vbox()) zoomToBox(); }
+      if (b.dataset.full !== undefined) setFull(!host.classList.contains('rvfull'));
+    });
     vp.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); cancelAnimationFrame(za); setZoom(st.zoom * Math.exp(-e.deltaY * .0025), e.clientX, e.clientY); }, { passive: false });
+    host.addEventListener('keydown', e => { if (e.key === 'Escape' && host.classList.contains('rvfull')) { e.stopPropagation(); setFull(false); } }, true);
     vp.addEventListener('keydown', e => { const m = { ArrowLeft: [-60, 0], ArrowRight: [60, 0], ArrowUp: [0, -60], ArrowDown: [0, 60] }[e.key];
-      if (m) { e.preventDefault(); vp.scrollBy(m[0], m[1]); } else if (e.key === '+' || e.key === '=') { e.preventDefault(); anim(st.zoom * 1.25); }
+      if (m) { e.preventDefault(); e.stopPropagation(); vp.scrollBy(m[0], m[1]); } else if (e.key === '+' || e.key === '=') { e.preventDefault(); anim(st.zoom * 1.25); }
       else if (e.key === '-') { e.preventDefault(); anim(st.zoom / 1.25); } else if (e.key === '0') anim(1);
+      else if (e.key === 'r' || e.key === 'R') host.querySelector('[data-rot]').click(); else if (e.key === 'f' || e.key === 'F') bFull.click();
       else if (e.key === 'PageDown') { e.preventDefault(); showPg(st.pg + 1); } else if (e.key === 'PageUp') { e.preventDefault(); showPg(st.pg - 1); } });
     me.ro = new ResizeObserver(() => { if (img.naturalWidth) paper.style.width = fitW() * st.zoom + 'px'; }); me.ro.observe(vp);
-    // سحب للتحريك، وإصبعان للتكبير، مع انزلاق خفيف بعد الإفلات
-    const pts = new Map(); let pan = null, pinch = null, hold = false;
+    // سحب للتحريك، وإصبعان للتكبير، ونقرتان للتكبير السريع، مع انزلاق خفيف بعد الإفلات
+    const pts = new Map(); let pan = null, pinch = null, hold = false, lastTap = null;
     const two = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
     vp.addEventListener('pointerdown', e => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (e.target.closest('.rvnone')) return;
       cancelAnimationFrame(gl); cancelAnimationFrame(za); vp.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pts.size === 2) { pan = null; const t = two(); pinch = { d: t.d || 1, z: st.zoom, x: t.x, y: t.y }; hold = true; return; }
+      if (pts.size === 2) { pan = null; const t = two(); pinch = { d: t.d || 1, z: st.zoom, x: t.x, y: t.y }; hold = true; lastTap = null; return; }
       if (pts.size > 2 || hold) return; e.preventDefault();
-      pan = { x: e.clientX, y: e.clientY, l: vp.scrollLeft, t: vp.scrollTop, h: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }] };
+      pan = { x: e.clientX, y: e.clientY, l: vp.scrollLeft, t: vp.scrollTop, t0: e.timeStamp, h: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }] };
     });
     vp.addEventListener('pointermove', e => {
       if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1925,7 +1976,13 @@
       pts.delete(e.pointerId);
       if (pinch) { if (pts.size < 2) pinch = null; if (!pts.size) hold = false; return; }
       if (!pts.size) hold = false;
-      if (!pan) return; const h = pan.h, a = h[0], b = h[h.length - 1], dt = b.t - a.t; pan = null;
+      if (!pan) return; const h = pan.h, a = h[0], b = h[h.length - 1], dt = b.t - a.t, p0 = pan; pan = null;
+      // نقرة سريعة: نقرتان متتاليتان تكبّران عند الموضع أو ترجعان للملاءمة
+      if (e.type === 'pointerup' && Math.hypot(e.clientX - p0.x, e.clientY - p0.y) < 10 && e.timeStamp - p0.t0 < 300) {
+        if (lastTap && e.timeStamp - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) { lastTap = null; anim(st.zoom > 1.3 ? 1 : 2.5, e.clientX, e.clientY); }
+        else lastTap = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+        return;
+      }
       if (RM || e.type !== 'pointerup' || !(dt > 0) || e.timeStamp - b.t > 80) return;
       let vx = (b.x - a.x) / dt, vy = (b.y - a.y) / dt, l = performance.now();
       const s = t => { const d = Math.min(32, t - l); l = t; vp.scrollLeft -= vx * d; vp.scrollTop -= vy * d; const f = Math.pow(.94, d / 16); vx *= f; vy *= f; if (Math.hypot(vx, vy) > .02) gl = requestAnimationFrame(s); };
