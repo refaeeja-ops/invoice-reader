@@ -441,7 +441,8 @@ function doPost(e) {
 
 // ---------- القراءة السحابية (Gemini، المستوى المجاني) ----------
 // المفتاح يُحفظ في خصائص السكربت (لا يظهر في الإقرار ولا في التطبيق). التطبيق يرسل صور الفاتورة إلى هنا، وهنا تُرسل إلى Gemini.
-const AI_MODELS_ = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'];
+// لكل نموذج حصة مجانية مستقلة؛ نماذج Gemma في آخر القائمة حصتها اليومية أكبر بكثير (لكنها أقل دقة قليلًا)
+const AI_MODELS_ = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite', 'gemma-3-27b-it', 'gemma-3-12b-it'];
 function aiKey_() { return PropertiesService.getScriptProperties().getProperty('GEMINI_KEY') || ''; }
 function setAiKey() {
   const ui = SpreadsheetApp.getUi();
@@ -479,27 +480,32 @@ function aiCall_(parts, schema) {
   const prop = PropertiesService.getScriptProperties().getProperty('GEMINI_MODEL');
   const models = prop ? [prop].concat(AI_MODELS_.filter(m => m !== prop)) : AI_MODELS_;
   let last = { ok: false, error: 'تعذّر الاتصال بـ Gemini' }, limited = false;
+  const cache = CacheService.getScriptCache();
   for (let i = 0; i < models.length; i++) {
-    for (let think = 1; think >= 0; think--) {
-      const gc = { temperature: 0, responseMimeType: 'application/json' };
-      if (schema) gc.responseSchema = schema;
+    if (cache.get('ailim:' + models[i])) { limited = true; continue; } // انتهت حصته قبل قليل: لا نضيع الوقت عليه
+    const gemma = /^gemma/.test(models[i]);
+    for (let think = gemma ? 0 : 1; think >= 0; think--) {
+      const gc = { temperature: 0 };
+      if (!gemma) { gc.responseMimeType = 'application/json'; if (schema) gc.responseSchema = schema; } // Gemma لا يدعم وضع JSON: نطلبه في النص
       if (think) gc.thinkingConfig = { thinkingBudget: 0 }; // أسرع: بدون «تفكير» طويل
+      const pp = gemma && schema ? parts.concat([{ text: 'Answer with ONE JSON object only, no markdown, with keys: ' + Object.keys(schema.properties).join(', ') + '. items = [{description, quantity, unit_price, total}], boxes = [{field, page, box_2d}].' }]) : parts;
       const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + models[i] + ':generateContent', {
         method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key },
-        payload: JSON.stringify({ contents: [{ role: 'user', parts: parts }], generationConfig: gc })
+        payload: JSON.stringify({ contents: [{ role: 'user', parts: pp }], generationConfig: gc })
       });
       const code = res.getResponseCode(), txt = res.getContentText();
       if (code === 200) {
         try {
           const j = JSON.parse(txt), c = j.candidates && j.candidates[0], out = c && c.content && c.content.parts && c.content.parts.map(p => p.text || '').join('');
-          return { ok: true, model: models[i], data: JSON.parse(out) };
+          const m = String(out).match(/\{[\s\S]*\}/);
+          return { ok: true, model: models[i], data: JSON.parse(m ? m[0] : out) };
         } catch (e) { last = { ok: false, error: 'رد غير مفهوم من Gemini' }; break; }
       }
       let msg = ''; try { msg = JSON.parse(txt).error.message; } catch (e) { msg = txt.slice(0, 200); }
       if (code === 400 && think && /think/i.test(msg)) continue; // النموذج لا يقبل إعداد التفكير: نعيد بدونه
       if (code === 400 && /api key/i.test(msg)) return { ok: false, code: 'badkey', error: 'مفتاح Gemini غير صحيح' };
       if (code === 403) return { ok: false, code: 'badkey', error: 'مفتاح Gemini مرفوض: ' + msg };
-      if (code === 429) limited = true;
+      if (code === 429) { limited = true; cache.put('ailim:' + models[i], '1', /per\s*day|daily|PerDay/i.test(msg) ? 3600 : 60); }
       last = { ok: false, code: code === 429 ? 'limit' : 'err', error: code === 429 ? 'انتهت الحصة المجانية مؤقتًا' : 'Gemini: ' + msg };
       break; // ننتقل للنموذج التالي
     }
