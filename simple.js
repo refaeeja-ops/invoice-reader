@@ -904,12 +904,27 @@
     if (!excl.length) return '';
     const d = t => { try { return new Date(t).toLocaleString('ar-SA-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }); } catch { return ''; } };
     return `<section class="grp exgrp${exOpen ? '' : ' closed'}"><button type="button" class="gh" data-exgrp="1" aria-expanded="${exOpen}"><span class="ar" aria-hidden="true">${exOpen ? '▼' : '◀'}</span> <b>الملفات المستبعدة (${excl.length})</b> <small>لم تُقرأ. يمكنك قراءتها متى شئت</small></button>
-      ${exOpen ? `<ul class="exlist">${excl.slice().reverse().map(e => `<li><span class="trn"><b>📄 ${esc(e.file)}</b><small>${e.why === 'split' ? 'تُخطي من سؤال تقسيم الملف' : 'تُخطي أثناء القراءة'} · ${esc(d(e.at))}</small></span>
-        <span class="zbtns"><button type="button" data-exread="${esc(e.id)}">↩ قراءة الآن</button><button type="button" class="del" data-exdel="${esc(e.id)}">حذف نهائيًا</button></span>
+      ${exOpen ? `<ul class="exlist">${excl.slice().reverse().map(e => `<li><span class="trn"><b>📄 ${esc(e.file)}</b><small>${e.kind === 'inv' ? esc((e.x.vendor_name || 'مورد غير معروف') + (blank(e.x.total) ? '' : ' · ' + money(e.x.total))) + ' · تُخطيت في المراجعة' : e.why === 'split' ? 'تُخطي من سؤال تقسيم الملف' : 'تُخطي أثناء القراءة'} · ${esc(d(e.at))}</small></span>
+        <span class="zbtns"><button type="button" data-exread="${esc(e.id)}">${e.kind === 'inv' ? '↩ إرجاع للقائمة' : '↩ قراءة الآن'}</button><button type="button" class="del" data-exdel="${esc(e.id)}">حذف نهائيًا</button></span>
         ${exDelAsk === e.id ? `<div class="trask" role="alert"><b>حذف هذا الملف نهائيًا؟</b> يُحذف من المتصفح ولن يمكن قراءته من هنا.<div class="zbtns"><button type="button" class="del" data-exdelok="${esc(e.id)}">نعم، احذفه</button><button type="button" data-exdelno="1">إلغاء</button></div></div>` : ''}</li>`).join('')}</ul>` : ''}</section>`;
+  }
+  // فاتورة مقروءة تُستبعد من لوحة المراجعة: تخرج من القائمة (ومن Excel والإرسال) وتبقى بياناتها وصورتها
+  function exclInv(x) {
+    const i = list.indexOf(x); if (i < 0) return;
+    list.splice(i, 1); save();
+    const e = { id: x.id, kind: 'inv', x, file: x.file || x.file_name || 'فاتورة', sig: x.sig || '', fkey: x.fkey || '', at: new Date().toISOString(), why: 'review' };
+    excl = excl.filter(y => y.id !== e.id); excl.push(e); saveExcl();
+    undoBar('نُقلت الفاتورة إلى «الملفات المستبعدة» في آخر السجل', () => { exBack(x.id); }, () => { });
+  }
+  function exBack(id) {
+    const e = excl.find(y => y.id === id); if (!e || !e.x) return;
+    excl = excl.filter(y => y.id !== id); saveExcl();
+    if (!list.some(y => y.id === id)) { list.unshift(e.x); save(); }
+    draw(); if (ipd.open) ipdDraw(); toast('أُعيدت الفاتورة إلى القائمة');
   }
   async function exRead(id) {
     const e = excl.find(x => x.id === id); if (!e) return;
+    if (e.kind === 'inv') return exBack(id);
     const r = await IMG0.get('ex-' + id);
     if (!r || !r.buf) { toast('لم يُحفظ هذا الملف في المتصفح. ارفعه مرة أخرى'); return; }
     let f; try { f = new File([r.buf], r.name || e.name || 'invoice', { type: r.type || e.type || '' }); } catch { f = new Blob([r.buf], { type: r.type || e.type || '' }); f.name = e.name; }
@@ -2294,7 +2309,7 @@
     if (b.dataset.exread) exRead(b.dataset.exread);
     if (b.dataset.exdel) { exDelAsk = exDelAsk === b.dataset.exdel ? null : b.dataset.exdel; draw(); }
     if (b.dataset.exdelno) { exDelAsk = null; draw(); }
-    if (b.dataset.exdelok) { const id = b.dataset.exdelok; excl = excl.filter(x => x.id !== id); saveExcl(); IMG0.del('ex-' + id); exDelAsk = null; draw(); toast('حُذف الملف نهائيًا'); }
+    if (b.dataset.exdelok) { const id = b.dataset.exdelok, e0 = excl.find(x => x.id === id); excl = excl.filter(x => x.id !== id); saveExcl(); IMG0.del('ex-' + id); if (e0 && e0.kind === 'inv') IMG.del(id); exDelAsk = null; draw(); toast('حُذف الملف نهائيًا'); }
     if (b.id === 'aiSet') { showTab('z'); setTimeout(() => { const x = document.querySelector('.aibox'); if (x) x.scrollIntoView({ block: 'center' }); }, 50); }
     if (b.id === 'aiTog') { ai.off = !ai.off; if (!ai.off && ai.state !== 'ok') ai.state = ''; ai.pauseUntil = 0; try { localStorage.setItem(AIK, ai.off ? 'off' : 'on'); } catch { } drawSync(); toast(ai.off ? 'أُوقفت القراءة السحابية' : 'شُغّلت القراءة السحابية'); }
     if (b.id === 'zsOff') { const old = gs; gs = null; try { localStorage.setItem(GKEY, JSON.stringify({ url: GURL })); } catch { } drawSync();
@@ -2448,7 +2463,8 @@
     if (ipd.cur && !list.some(x => x.id === ipd.cur)) ipd.cur = null;
     if (!ipd.cur) { const o = ipdOrder(); const n = o.find(x => !x.verified) || o[0]; ipd.cur = n ? n.id : null; ipd.k = ''; }
     const G = ipdGroups(), x = ipd.cur && list.find(y => y.id === ipd.cur);
-    const sc = $('ipdVl').scrollTop; $('ipdVl').innerHTML = ipdVendors(G, x); $('ipdVl').scrollTop = sc;
+    const exi = excl.filter(e => e.kind === 'inv');
+    const sc = $('ipdVl').scrollTop; $('ipdVl').innerHTML = ipdVendors(G, x) + (exi.length ? `<div class="ivg ivex"><b>الملفات المستبعدة (${exi.length})</b><ul class="ivl">${exi.slice().reverse().map(e => `<li><span>${esc(e.x.invoice_number || e.file)} · ${esc(e.x.vendor_name || '')}</span><button type="button" data-exread="${esc(e.id)}">↩ إرجاع</button></li>`).join('')}</ul></div>` : ''); $('ipdVl').scrollTop = sc;
     const n = list.length, ok = list.filter(y => y.verified).length;
     $('ipdCnt').textContent = n ? `✓ ${ok} من ${n} مدققة` : '';
     $('ipdMain').hidden = !x; $('ipdNone').hidden = !!x;
@@ -2491,7 +2507,13 @@
       return;
     }
     if (b.id === 'ipdPrev') return ipdGo(-1);
-    if (b.id === 'ipdSkip') return ipdGo(1);
+    if (b.id === 'ipdSkip') { // تأكيد ثم نقل الفاتورة إلى «الملفات المستبعدة»
+      const x = ipd.cur && list.find(y => y.id === ipd.cur); if (!x) return;
+      if (b.dataset.arm !== x.id) { b.dataset.arm = x.id; b.textContent = 'تأكيد: استبعاد الفاتورة'; b.classList.add('arm'); setTimeout(() => { if (b.dataset.arm) { delete b.dataset.arm; b.textContent = 'تخطٍ'; b.classList.remove('arm'); } }, 5000); return; }
+      delete b.dataset.arm; b.textContent = 'تخطٍ'; b.classList.remove('arm');
+      const o = ipdOrder(), i = o.indexOf(x), n = o[i + 1] || o[i - 1];
+      exclInv(x); ipd.cur = n ? n.id : null; ipd.k = ''; draw(); ipdDraw(); return;
+    }
     if (b.id === 'ipdTpl') { if (ipd.cur) openReview(ipd.cur, 'inv'); return; }
     if (b.id === 'ipdAiTpl') { if (ipd.cur) aiTplUpdate(ipd.cur, b); return; }
     if (b.id === 'ipdList') { const id = ipdClose(); const c = id && $('c-' + id); if (c) c.scrollIntoView({ block: 'start' }); return; }
