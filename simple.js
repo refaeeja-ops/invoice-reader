@@ -693,10 +693,10 @@
     $('xl').disabled = !list.length; $('xl').textContent = `تنزيل ملف Excel${list.length ? ' (' + list.length + ')' : ''}`;
     const nIss = list.filter(x => issues(x).length).length;
     $('sum').textContent = list.length ? (nIss ? `${nIss} فاتورة فيها ملاحظات أو بيانات ناقصة` : 'كل الفواتير مكتملة') : '';
-    const pb = v => v.status === 'split' ? '' : v.status === 'working' ? (v.cancel ? '' : `<span class="pbtn"><button type="button" data-skip="${esc(v.id)}" data-how="del">✕ حذف</button></span>`)
-      : `<span class="pbtn">${queue.length > 1 && !v.later ? `<button type="button" data-skip="${esc(v.id)}" data-how="later">⏭ تجاوز لاحقًا</button>` : ''}<button type="button" data-skip="${esc(v.id)}" data-how="del">✕ حذف</button></span>`;
-    $('list').innerHTML = pend.map(v => `<article class="inv pend"><b>📄 ${esc(v.file)}</b> <span>${v.status === 'working' ? (v.cancel ? 'سيُحذف بعد انتهاء قراءته' : 'جارٍ القراءة…') : v.status === 'split' ? 'بانتظار اختيار طريقة قراءة الملف' : v.later ? 'مؤجل إلى الآخر' : 'بالانتظار'}</span>${pb(v)}</article>`).join('')
-      + (listHtml() || (pend.length ? '' : '<p class="empty">لا توجد فواتير بعد. ارفع فاتورة أو صوّرها للبدء.</p>'));
+    const pb = v => v.status === 'split' || v.cancel ? '' : `<span class="pbtn"><button type="button" data-skip="${esc(v.id)}" data-how="ask" aria-expanded="${exAsk === v.id}">⏭ تخطٍ</button>${v.status === 'working' ? '' : `<button type="button" data-skip="${esc(v.id)}" data-how="del">✕ حذف</button>`}</span>`
+      + (exAsk === v.id ? `<div class="trask" role="alert"><b>تخطي هذا الملف؟</b> لن يُقرأ الآن، ويُنقل إلى «الملفات المستبعدة» في آخر السجل لتقرأه لاحقًا إن أردت.<div class="zbtns"><button type="button" class="primary" data-skip="${esc(v.id)}" data-how="ex">نعم، استبعده</button><button type="button" data-skip="${esc(v.id)}" data-how="ask">إلغاء</button></div></div>` : '');
+    $('list').innerHTML = pend.map(v => `<article class="inv pend"><b>📄 ${esc(v.file)}</b> <span>${v.status === 'working' ? (v.cancel ? 'سيُنقل أو يُحذف بعد انتهاء قراءته' : 'جارٍ القراءة…') : v.status === 'split' ? 'بانتظار اختيار طريقة قراءة الملف' : v.later ? 'مؤجل إلى الآخر' : 'بالانتظار'}</span>${pb(v)}</article>`).join('')
+      + (listHtml() || (pend.length || excl.length ? '' : '<p class="empty">لا توجد فواتير بعد. ارفع فاتورة أو صوّرها للبدء.</p>')) + exclHtml();
     drawBar(); drawDups(); drawZones(); drawTrash(); drawWipe(); rvAllLabel(); sendLabel(); mountViewers();
     if (ipd.open) ipdDraw();
     if (keepWhy) { const t = $('dr-' + delAsk), ok = document.querySelector(`[data-delok="${CSS.escape(delAsk)}"]`); if (t) t.value = keepWhy; if (ok) ok.disabled = !keepWhy.trim(); }
@@ -831,7 +831,7 @@
   function addFiles(files, fromCam, kind) {
     // نقارن بما في القائمة وما في الانتظار وما يُقرأ الآن (ومنه ملف ينتظر اختيار طريقة التقسيم)
     const seen = new Set(list.flatMap(x => [x.sig, String(x.file || '').toLowerCase(), x.fkey]).filter(Boolean)
-      .concat(queue.flatMap(j => [j.sig0 || sig(j.file), j.fkey0 || fkeyOf(j.file)]), Object.values(live).flatMap(v => [v.sig, v.fkey]).filter(Boolean)));
+      .concat(excl.flatMap(e => [e.sig, e.fkey]), queue.flatMap(j => [j.sig0 || sig(j.file), j.fkey0 || fkeyOf(j.file)]), Object.values(live).flatMap(v => [v.sig, v.fkey]).filter(Boolean)));
     const all = [...(files || [])].filter(f => !/(^|\/)\./.test(pathOf(f))); // نتجاهل الملفات والمجلدات المخفية مثل .DS_Store
     const b = { kind: fromCam ? 'cam' : kind || 'files', total: all.length, added: 0, dups: [], other: [], read: 0, failed: 0 };
     const sub = new Set(all.map(f => pathOf(f).split('/')).filter(a => a.length > 2).map(a => a.slice(0, -1).join('/')));
@@ -888,7 +888,44 @@
     const o = queue.map((j, i) => [rank(j), i, j]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(a => a[2]);
     queue.length = 0; queue.push(...o);
   }
+  // ---------- الملفات المستبعدة: تُحفظ في آخر السجل ويمكن قراءتها لاحقًا ----------
+  const EXK = 'invoice-simple-excluded-v1';
+  let excl = []; try { excl = JSON.parse(localStorage.getItem(EXK)) || []; } catch { excl = []; }
+  const saveExcl = () => { try { localStorage.setItem(EXK, JSON.stringify(excl)); } catch { } };
+  let exAsk = null, exDelAsk = null, exOpen = true;
+  function exclude(job, why) {
+    const e = { id: job.id, file: (live[job.id] && live[job.id].file) || pathOf(job.file) || job.file.name || 'ملف', name: job.file.name || '', type: job.file.type || '', size: job.file.size || 0,
+      sig: job.sig0 || sig(job.file), fkey: job.fkey0 || fkeyOf(job.file), at: new Date().toISOString(), why };
+    excl = excl.filter(x => x.id !== e.id); excl.push(e); saveExcl();
+    IMG0.put2('ex-' + e.id, { buf: null }).then(() => job.file.arrayBuffer()).then(buf => IMG0.put2('ex-' + e.id, { buf, type: e.type, name: e.name })).catch(er => console.warn(er));
+    if (job.batch) { job.batch.excluded = (job.batch.excluded || 0) + 1; job.batch.added--; if (job.batch === upSum) drawSum(); }
+  }
+  function exclHtml() {
+    if (!excl.length) return '';
+    const d = t => { try { return new Date(t).toLocaleString('ar-SA-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }); } catch { return ''; } };
+    return `<section class="grp exgrp${exOpen ? '' : ' closed'}"><button type="button" class="gh" data-exgrp="1" aria-expanded="${exOpen}"><span class="ar" aria-hidden="true">${exOpen ? '▼' : '◀'}</span> <b>الملفات المستبعدة (${excl.length})</b> <small>لم تُقرأ. يمكنك قراءتها متى شئت</small></button>
+      ${exOpen ? `<ul class="exlist">${excl.slice().reverse().map(e => `<li><span class="trn"><b>📄 ${esc(e.file)}</b><small>${e.why === 'split' ? 'تُخطي من سؤال تقسيم الملف' : 'تُخطي أثناء القراءة'} · ${esc(d(e.at))}</small></span>
+        <span class="zbtns"><button type="button" data-exread="${esc(e.id)}">↩ قراءة الآن</button><button type="button" class="del" data-exdel="${esc(e.id)}">حذف نهائيًا</button></span>
+        ${exDelAsk === e.id ? `<div class="trask" role="alert"><b>حذف هذا الملف نهائيًا؟</b> يُحذف من المتصفح ولن يمكن قراءته من هنا.<div class="zbtns"><button type="button" class="del" data-exdelok="${esc(e.id)}">نعم، احذفه</button><button type="button" data-exdelno="1">إلغاء</button></div></div>` : ''}</li>`).join('')}</ul>` : ''}</section>`;
+  }
+  async function exRead(id) {
+    const e = excl.find(x => x.id === id); if (!e) return;
+    const r = await IMG0.get('ex-' + id);
+    if (!r || !r.buf) { toast('لم يُحفظ هذا الملف في المتصفح. ارفعه مرة أخرى'); return; }
+    let f; try { f = new File([r.buf], r.name || e.name || 'invoice', { type: r.type || e.type || '' }); } catch { f = new Blob([r.buf], { type: r.type || e.type || '' }); f.name = e.name; }
+    excl = excl.filter(x => x.id !== id); saveExcl(); IMG0.del('ex-' + id);
+    const nid = Date.now().toString(36) + '-x-' + Math.random().toString(36).slice(2, 6);
+    queue.push({ id: nid, file: f, sig0: e.sig, fkey0: e.fkey, split: e.why === 'split' ? false : undefined });
+    live[nid] = { status: 'queued', file: e.file, sig: e.sig, fkey: e.fkey };
+    draw(); pump(); toast('أُعيد الملف إلى قائمة القراءة');
+  }
   function skipJob(id, how) {
+    if (how === 'ask') { exAsk = exAsk === id ? null : id; draw(); return; }
+    if (how === 'ex') { exAsk = null;
+      const i = queue.findIndex(j => j.id === id);
+      if (i >= 0) { const j = queue.splice(i, 1)[0]; exclude(j, 'skip'); delete live[id]; draw(); toast('نُقل الملف إلى «الملفات المستبعدة» في آخر السجل'); return; }
+      if (curJob && curJob.id === id && !curJob.reread) { curJob.cancel = 'ex'; live[id].cancel = true; draw(); toast('سيُنقل الملف إلى «الملفات المستبعدة» بعد انتهاء قراءته الحالية'); }
+      return; }
     const i = queue.findIndex(j => j.id === id);
     if (i >= 0) {
       const j = queue[i];
@@ -930,7 +967,7 @@
         job.split = true; live[job.id].status = 'split'; draw(); say('جارٍ فحص صفحات الملف…');
         const more = queue.filter(j => !j.reread && !j.split && InvoiceSplit.isPdf(j.file)).length;
         let r; try { r = await InvoiceSplit.ask(job.file, { more }); } catch (e) { console.warn(e); r = { files: [job.file] }; }
-        if (!r) { delete live[job.id]; if (job.batch) { job.batch.skipped = (job.batch.skipped || 0) + 1; job.batch.added--; if (job.batch === upSum) drawSum(); } draw(); continue; }
+        if (!r) { exclude(job, 'split'); delete live[job.id]; draw(); toast('نُقل الملف إلى «الملفات المستبعدة» في آخر السجل'); continue; }
         if (r.files.length !== 1 || r.files[0] !== job.file) { // كل فاتورة تصبح ملفًا مستقلًا يُقرأ لوحده
           delete live[job.id];
           const subs = r.files.map((f, i) => ({ id: job.id + '-' + (i + 1), file: f, batch: job.batch, split: true, sig0: sig(job.file), fkey0: fkeyOf(job.file) }));
@@ -942,7 +979,7 @@
       }
       try {
         const { d, pages, src, plines } = await processFile(job.file, say);
-        if (job.cancel) { delete live[job.id]; if (job.batch) { job.batch.skipped = (job.batch.skipped || 0) + 1; job.batch.added--; if (job.batch === upSum) drawSum(); } draw(); continue; }
+        if (job.cancel) { if (job.cancel === 'ex') exclude(job, 'skip'); else if (job.batch) { job.batch.skipped = (job.batch.skipped || 0) + 1; job.batch.added--; if (job.batch === upSum) drawSum(); } delete live[job.id]; draw(); continue; }
         const x = { id: job.id, at: new Date().toISOString(), file: d.file, file_name: d.file_name, sig: job.sig0 || sig(job.file), fkey: job.fkey0 || fkeyOf(job.file),
           invoice_number: d.invoice_number || '', invoice_date: d.invoice_date || '', total: d.total ?? '', tax_amount: d.tax_amount ?? '',
           vendor_name: d.vendor_name || '', vendor_tax_number: d.vendor_tax_number || '', payment_method: payNorm(d.payment_method), note: '' };
@@ -953,7 +990,7 @@
         IMG.put(job.id, { pages, blob: job.file.size < 25e6 ? job.file : null });
       } catch (e) {
         console.error(e);
-        if (job.cancel) { delete live[job.id]; draw(); continue; }
+        if (job.cancel) { if (job.cancel === 'ex') exclude(job, 'skip'); delete live[job.id]; draw(); continue; }
         const x = { id: job.id, at: new Date().toISOString(), file: live[job.id].file, sig: job.sig0 || sig(job.file), fkey: job.fkey0 || fkeyOf(job.file), invoice_number: '', invoice_date: '', total: '', tax_amount: '', vendor_name: '', vendor_tax_number: '', payment_method: '', note: 'تعذّرت قراءة الملف تلقائيًا: أدخل البيانات يدويًا' };
         list.unshift(x); save(); IMG.put(job.id, { pages: [], blob: job.file }); if (job.batch) { job.batch.failed++; if (job.batch === upSum) drawSum(); }
       }
@@ -2253,6 +2290,11 @@
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'zsNow') zSync();
     if (b.dataset.skip) skipJob(b.dataset.skip, b.dataset.how);
+    if (b.dataset.exgrp) { exOpen = !exOpen; draw(); }
+    if (b.dataset.exread) exRead(b.dataset.exread);
+    if (b.dataset.exdel) { exDelAsk = exDelAsk === b.dataset.exdel ? null : b.dataset.exdel; draw(); }
+    if (b.dataset.exdelno) { exDelAsk = null; draw(); }
+    if (b.dataset.exdelok) { const id = b.dataset.exdelok; excl = excl.filter(x => x.id !== id); saveExcl(); IMG0.del('ex-' + id); exDelAsk = null; draw(); toast('حُذف الملف نهائيًا'); }
     if (b.id === 'aiSet') { showTab('z'); setTimeout(() => { const x = document.querySelector('.aibox'); if (x) x.scrollIntoView({ block: 'center' }); }, 50); }
     if (b.id === 'aiTog') { ai.off = !ai.off; if (!ai.off && ai.state !== 'ok') ai.state = ''; ai.pauseUntil = 0; try { localStorage.setItem(AIK, ai.off ? 'off' : 'on'); } catch { } drawSync(); toast(ai.off ? 'أُوقفت القراءة السحابية' : 'شُغّلت القراءة السحابية'); }
     if (b.id === 'zsOff') { const old = gs; gs = null; try { localStorage.setItem(GKEY, JSON.stringify({ url: GURL })); } catch { } drawSync();

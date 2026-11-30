@@ -254,7 +254,10 @@
             note(`تم تنزيل ملف مضغوط فيه ${gs.length} ملفات PDF.`);
           } catch (err) { console.error(err); note('تعذّر إنشاء الملفات.'); }
           b.disabled = false;
-        } else if (b === R('cancel')) close(null);
+        } else if (b === R('cancel')) { // تأكيد قبل الاستبعاد
+          if (b.dataset.arm) close(null);
+          else { b.dataset.arm = '1'; b.textContent = 'تأكيد: انقله إلى «الملفات المستبعدة»'; b.classList.add('del'); setTimeout(() => { if (!closed && b.dataset.arm) { delete b.dataset.arm; b.textContent = 'تخطي هذا الملف'; b.classList.remove('del'); } }, 5000); }
+        }
         else if (b === R('ok')) {
           b.disabled = true; b.textContent = 'جارٍ تجهيز الفواتير…';
           try { close({ files: S.mode === 'one' ? [file] : await toFiles(S) }); }
