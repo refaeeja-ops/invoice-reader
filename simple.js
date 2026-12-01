@@ -2484,19 +2484,51 @@
   function ipdSel(id) { ipd.cur = id; ipd.k = ''; ipdDraw(); $('ipdBody').scrollTop = 0; }
   function ipdGo(d) { const o = ipdOrder(), i = o.findIndex(x => x.id === ipd.cur); const n = o[i + d]; if (n) ipdSel(n.id); }
   function ipdNext(x) { const o = ipdOrder(), i = o.indexOf(x); const n = o.slice(i + 1).find(y => !y.verified) || o.find(y => !y.verified && y !== x); if (n) ipdSel(n.id); else { ipdDraw(); toast('تم تدقيق كل الفواتير المعروضة ✓'); } }
-  function ipdVerify(xs, msg) {
-    const prev = xs.map(x => [x, !!x.verified, x.vNote || '']);
-    xs.forEach(x => { x.verified = true; x.vNote = ''; }); save();
-    undoBar(msg, () => { prev.forEach(([x, v, n]) => { x.verified = v; x.vNote = n; }); save(); draw(); });
+  // ترقيم ملف الفاتورة عند التدقيق: الاسم = أكبر InvID في IncomeT (من الإقرار) + 1، ويُحفظ الاسم الأصلي
+  const extOf = x => { const m = String(x.orig_file_name || x.orig_file || x.file_name || x.file || '').match(/\.([a-z0-9]{2,5})$/i); return m ? '.' + m[1].toLowerCase() : ''; };
+  async function serialTake(n) {
+    if (!gs || !GURL) throw new Error('اربط التطبيق بالإقرار (البريد والرمز) حتى يُرقَّم الملف');
+    const r = await fetch(GURL, { method: 'POST', body: JSON.stringify({ email: gs.email, token: gs.token, action: 'serial', n }), redirect: 'follow' });
+    let j; try { j = await r.json(); } catch { j = null; }
+    if (!j || (j.ok && !j.from)) throw new Error('الإقرار لا يدعم ترقيم الملفات بعد: حدّث كود Apps Script وانشر نسخة جديدة');
+    if (!j.ok) throw new Error(j.error || 'تعذّر جلب الرقم من الإقرار');
+    return j.from;
   }
+  function serialSet(x, n) {
+    if (!x.serial) { x.orig_file = x.file || ''; x.orig_file_name = x.file_name || ''; }
+    const nm = n + extOf(x); x.serial = n; x.file = nm; x.file_name = nm;
+  }
+  async function serialFor(xs) { // يعيد رسالة خطأ إن تعذّر، والفواتير تبقى بأسمائها
+    const need = xs.filter(x => !x.serial); if (!need.length) return '';
+    try { const from = await serialTake(need.length); need.forEach((x, i) => serialSet(x, from + i)); save(); return ''; }
+    catch (e) { console.warn(e); return (e && e.message) || 'تعذّر الاتصال بالإقرار'; }
+  }
+  function ipdVerify(xs, msg, err) {
+    const prev = xs.map(x => [x, !!x.verified, x.vNote || '']);
+    const before = ipdVerify.pre || new Map(); ipdVerify.pre = null; // الأسماء قبل الترقيم الذي حصل للتو
+    xs.forEach(x => { x.verified = true; x.vNote = ''; }); save();
+    const fresh = xs.filter(x => x.serial && before.has(x) && !before.get(x).serial);
+    if (fresh.length === 1) msg += ' · اسم الملف الآن ' + fresh[0].file; else if (fresh.length) msg += ` · رُقّمت ملفاتها من ${fresh[0].serial} إلى ${fresh[fresh.length - 1].serial}`;
+    if (err) msg += ' · ⚠ لم يتغير اسم الملف: ' + err;
+    undoBar(msg, () => {
+      prev.forEach(([x, v, n]) => { x.verified = v; x.vNote = n; });
+      const nums = fresh.map(x => x.serial);
+      fresh.forEach(x => { const b = before.get(x); x.file = b.file; x.file_name = b.file_name; delete x.serial; delete x.orig_file; delete x.orig_file_name; });
+      if (fresh.length && gs && GURL) fetch(GURL, { method: 'POST', body: JSON.stringify({ email: gs.email, token: gs.token, action: 'serialFree', nums }), redirect: 'follow' }).catch(e => console.warn(e));
+      save(); draw(); if (ipd.open) ipdDraw();
+    });
+  }
+  const snapNames = xs => { ipdVerify.pre = new Map(xs.map(x => [x, { serial: x.serial, file: x.file, file_name: x.file_name }])); };
   $('ipdOpen').onclick = ipdOpen;
   $('ipdX').onclick = ipdClose;
-  $('ipd').addEventListener('click', e => {
+  $('ipd').addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b || b.closest('.rvtb')) return;
     if (b.dataset.ipf) { ipd.filt = b.dataset.ipf; $('ipd').querySelectorAll('[data-ipf]').forEach(z => z.setAttribute('aria-pressed', z === b)); const x = list.find(y => y.id === ipd.cur); if (x && !ipdShown(x)) ipd.cur = null; ipdDraw(); return; }
     if (b.dataset.ivi) { ipdSel(b.dataset.ivi); return; }
     if (b.dataset.ivg) { const g = ipdGroups().find(z => z.k === b.dataset.ivg); if (!g) return; const a = g.shown.length ? g.shown : g.xs; ipdSel((a.find(y => !y.verified) || a[0]).id); return; }
-    if (b.dataset.ipok) { const g = ipdGroups().find(z => z.k === b.dataset.ipok); if (!g) return; const xs = g.xs.filter(x => !x.verified && !issues(x).length); ipdVerify(xs, `عُلّمت ${xs.length} فاتورة سليمة من «${g.name}» مدققة`); ipdDraw(); return; }
+    if (b.dataset.ipok) { const g = ipdGroups().find(z => z.k === b.dataset.ipok); if (!g || ipd.busy) return; const o = ipdOrder(), xs = g.xs.filter(x => !x.verified && !issues(x).length).sort((p, q) => o.indexOf(p) - o.indexOf(q)); if (!xs.length) return;
+      ipd.busy = true; const t0 = b.textContent; b.disabled = true; b.textContent = 'جارٍ ترقيم الملفات…'; snapNames(xs); const err = await serialFor(xs); ipd.busy = false; b.disabled = false; b.textContent = t0;
+      ipdVerify(xs, `عُلّمت ${xs.length} فاتورة سليمة من «${g.name}» مدققة`, err); ipdDraw(); return; }
     if (b.dataset.ipcp) {
       const x = list.find(y => y.id === ipd.cur); if (!x) return; const k = b.dataset.ipcp, g = ipdGroups().find(z => z.k === (vKey(x) || '?'));
       const ys = g.xs.filter(y => y !== x && String(y[k] ?? '') !== String(x[k] ?? '')); if (!ys.length) { toast('كل فواتير المورد فيها القيمة نفسها'); return; }
@@ -2518,12 +2550,17 @@
     if (b.id === 'ipdAiTpl') { if (ipd.cur) aiTplUpdate(ipd.cur, b); return; }
     if (b.id === 'ipdList') { const id = ipdClose(); const c = id && $('c-' + id); if (c) c.scrollIntoView({ block: 'start' }); return; }
     if (b.id === 'ipdOk') {
-      const x = list.find(y => y.id === ipd.cur); if (!x) return;
-      if (!x.verified) {
-        const w = issues(x);
-        if (w.length && !ipd.armed) { ipd.armed = true; b.classList.add('arm'); b.textContent = 'فيها ملاحظات: اضغط مرة ثانية للتدقيق'; return; }
-        ipdVerify([x], w.length ? '⚠ عُلّمت مدققة وفيها ملاحظات: ' + w[0] : `عُلّمت فاتورة ${x.invoice_number || ''} مدققة`);
+      const x = list.find(y => y.id === ipd.cur); if (!x || ipd.busy) return;
+      const w = x.verified ? [] : issues(x);
+      if (w.length && !ipd.armed) { ipd.armed = true; b.classList.add('arm'); b.textContent = 'فيها ملاحظات: اضغط مرة ثانية للتدقيق'; return; }
+      let err = '';
+      if (!x.serial) { // تغيير اسم الملف قبل الانتقال للتالية
+        ipd.busy = true; b.disabled = true; b.textContent = 'جارٍ تغيير اسم الملف…'; snapNames([x]);
+        err = await serialFor([x]); ipd.busy = false; b.disabled = false;
       }
+      if (!x.verified) ipdVerify([x], w.length ? '⚠ عُلّمت مدققة وفيها ملاحظات: ' + w[0] : `عُلّمت فاتورة ${x.invoice_number || ''} مدققة`, err);
+      else { ipdVerify.pre = null; save(); toast(err ? '⚠ لم يتغير اسم الملف: ' + err : 'اسم الملف الآن ' + x.file); }
+      if (ipd.cur !== x.id) { ipdDraw(); return; } // المستخدم انتقل لفاتورة أخرى أثناء الانتظار
       ipdNext(x); return;
     }
   });
