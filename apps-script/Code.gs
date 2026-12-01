@@ -6,7 +6,7 @@
  * - يعطي التطبيق البيانات المرجعية (الموردين والمشاريع والمنتجات) ليقرأها مباشرة من الشيت.
  * - يحفظ «قوالب الموردين» (أماكن الخانات) في ورقة VendorTemplates حتى تظهر على كل الأجهزة.
  * - يستقبل فواتير الواجهة المبسطة في ورقة «فواتير التطبيق» (صف لكل فاتورة، يُحدَّث إن أُرسلت مرة أخرى).
- * - يعطي التطبيق رقمًا تسلسليًا لاسم ملف الفاتورة عند تدقيقها = أكبر InvID في ورقة IncomeT (أو InvoiceT) من ملف تختاره + 1.
+ * - يعطي التطبيق رقمًا تسلسليًا لاسم ملف الفاتورة عند تدقيقها = أكبر InvID في ورقة InvoiceT من ملف تختاره + 1.
  * - التحديث مسموح فقط لبريد إلكتروني أضافه المالك من قائمة «قارئ الفواتير» (لكل بريد رمز خاص)، ويُسجَّل البريد في EnteredBy.
  */
 
@@ -144,7 +144,7 @@ function onOpen() {
     .addItem('القراءة السحابية: اختبار المفتاح', 'testAiKey')
     .addItem('القراءة السحابية: إيقاف', 'removeAiKey')
     .addSeparator()
-    .addItem('ترقيم الملفات: ربط ملف أرقام الفواتير (IncomeT)', 'setSerialSheet')
+    .addItem('ترقيم الملفات: ربط ملف أرقام الفواتير (InvoiceT)', 'setSerialSheet')
     .addItem('ترقيم الملفات: عرض الرقم التالي', 'showSerial')
     .addSeparator()
     .addItem('طريقة الإعداد', 'showHelp')
@@ -327,7 +327,7 @@ function showHelp() {
     '3) اضغط Deploy ووافق على الصلاحيات، ثم انسخ رابط Web app.\n' +
     '4) من قائمة «قارئ الفواتير» ← «إضافة مستخدم مسموح له» لكل بريد (ابدأ ببريدك).\n' +
     '5) كل شخص يضع في التطبيق: الرابط + بريده + رمزه.\n' +
-    '6) لترقيم ملفات الفواتير عند التدقيق: «ترقيم الملفات: ربط ملف أرقام الفواتير» والصق رابط الملف الذي فيه IncomeT.\n' +
+    '6) لترقيم ملفات الفواتير عند التدقيق: «ترقيم الملفات: ربط ملف أرقام الفواتير» والصق رابط الملف الذي فيه InvoiceT.\n' +
     '7) (اختياري) للقراءة السحابية الأسرع والأدق: «القراءة السحابية: وضع مفتاح Gemini المجاني».\n' +
     'وللحماية الكاملة: شارك الشيت نفسه (زر Share) مع نفس الأشخاص فقط.',
     SpreadsheetApp.getUi().ButtonSet.OK);
@@ -453,9 +453,9 @@ function doPost(e) {
 const AI_MODELS_ = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite', 'gemma-3-27b-it', 'gemma-3-12b-it'];
 function aiKey_() { return PropertiesService.getScriptProperties().getProperty('GEMINI_KEY') || ''; }
 // ---------- ترقيم ملفات الفواتير عند التدقيق ----------
-// الرقم = أكبر InvID في ورقة IncomeT (وإن لم توجد: InvoiceT) من الملف المربوط + 1.
+// الرقم = أكبر InvID في ورقة InvoiceT من الملف المربوط + 1.
 // السكربت يتذكر آخر رقم أعطاه (SERIAL_LAST) حتى لا يتكرر الرقم لفاتورتين تُدققان قبل أن تُضافا للملف، ولو من جهازين.
-const SERIAL_SHEETS = ['IncomeT', 'InvoiceT'];
+const SERIAL_SHEETS = ['InvoiceT', 'IncomeT'];
 function serialBook_() {
   const id = PropertiesService.getScriptProperties().getProperty('SERIAL_SS');
   if (!id) throw new Error('لم يُربط ملف أرقام الفواتير بعد: من قائمة «قارئ الفواتير» اختر «ترقيم الملفات: ربط ملف أرقام الفواتير»');
@@ -463,7 +463,7 @@ function serialBook_() {
 }
 function serialMax_(book) {
   let sh = null; for (const n of SERIAL_SHEETS) { sh = sheet_(book, n); if (sh) break; }
-  if (!sh) throw new Error('لم أجد ورقة IncomeT ولا InvoiceT في ملف الأرقام «' + book.getName() + '»');
+  if (!sh) throw new Error('لم أجد ورقة InvoiceT في ملف الأرقام «' + book.getName() + '»');
   const v = values_(sh); if (!v.length) return { max: 0, sheet: sh.getName() };
   const c = v[0].map(x => str_(x).toLowerCase()).indexOf('invid');
   if (c < 0) throw new Error('لم أجد عمود InvID في ورقة ' + sh.getName());
@@ -490,7 +490,7 @@ function serialFree_(nums) {
 }
 function setSerialSheet() {
   const ui = SpreadsheetApp.getUi();
-  const r = ui.prompt('ربط ملف أرقام الفواتير', 'الصق رابط ملف Google Sheets الذي فيه ورقة IncomeT (عمود InvID).\nاسم ملف الفاتورة عند التدقيق = أكبر InvID + 1.', ui.ButtonSet.OK_CANCEL);
+  const r = ui.prompt('ربط ملف أرقام الفواتير', 'الصق رابط ملف Google Sheets الذي فيه ورقة InvoiceT (عمود InvID).\nاسم ملف الفاتورة عند التدقيق = أكبر InvID + 1.', ui.ButtonSet.OK_CANCEL);
   if (r.getSelectedButton() !== ui.Button.OK) return;
   const t = r.getResponseText().trim(), m = t.match(/\/d\/([A-Za-z0-9_-]{20,})/), id = m ? m[1] : t;
   if (!/^[A-Za-z0-9_-]{20,}$/.test(id)) { ui.alert('الرابط غير صحيح'); return; }

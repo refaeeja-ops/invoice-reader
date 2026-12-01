@@ -2484,7 +2484,7 @@
   function ipdSel(id) { ipd.cur = id; ipd.k = ''; ipdDraw(); $('ipdBody').scrollTop = 0; }
   function ipdGo(d) { const o = ipdOrder(), i = o.findIndex(x => x.id === ipd.cur); const n = o[i + d]; if (n) ipdSel(n.id); }
   function ipdNext(x) { const o = ipdOrder(), i = o.indexOf(x); const n = o.slice(i + 1).find(y => !y.verified) || o.find(y => !y.verified && y !== x); if (n) ipdSel(n.id); else { ipdDraw(); toast('تم تدقيق كل الفواتير المعروضة ✓'); } }
-  // ترقيم ملف الفاتورة عند التدقيق: الاسم = أكبر InvID في IncomeT (من الإقرار) + 1، ويُحفظ الاسم الأصلي
+  // ترقيم ملف الفاتورة عند التدقيق: الاسم = أكبر InvID في InvoiceT (من الإقرار) + 1، ويُحفظ الاسم الأصلي
   const extOf = x => { const m = String(x.orig_file_name || x.orig_file || x.file_name || x.file || '').match(/\.([a-z0-9]{2,5})$/i); return m ? '.' + m[1].toLowerCase() : ''; };
   async function serialTake(n) {
     if (!gs || !GURL) throw new Error('اربط التطبيق بالإقرار (البريد والرمز) حتى يُرقَّم الملف');
