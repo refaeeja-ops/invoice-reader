@@ -582,14 +582,14 @@
     const hide = (opt && opt.hide) || [], showF = F.filter(([k]) => !hide.includes(k));
     const w = issues(x);
     if (tr) return `<article class="inv trash" id="c-${esc(x.id)}" aria-label="فاتورة محذوفة">
-      <header><div><b>${esc(x.vendor_name || 'مورد غير معروف')}</b><small class="fp">📄 ${esc(x.file || '')}</small>${sentBadge(x)}</div><span class="amt">${esc(money(x.total))}</span></header>
+      <header><div><b>${esc(x.vendor_name || 'مورد غير معروف')}</b><small class="fp">📄 ${esc(x.file || '')}</small>${copyBadge(x)}${sentBadge(x)}</div><span class="amt">${esc(money(x.total))}</span></header>
       <fieldset disabled><div class="grid">${F.map(f => fieldHtml(x, f)).join('')}${projHtml(x)}
         <label class="f wide"><span>ملاحظات</span><textarea rows="2">${esc(x.note || '')}</textarea></label></div></fieldset>
       ${w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
       ${rvHtml(x)}</article>`;
     const dup = twinsOf(x).length > 0;
     return `<article class="inv${dup ? ' isdup' : ''}${opt && opt.odd ? ' odd' : ''}" id="c-${esc(x.id)}">
-      <header><div>${hide.includes('vendor_name') ? '' : `<b>${esc(x.vendor_name || 'مورد غير معروف')}</b>`}<small class="fp">📄 ${esc(x.file || '')}</small>${dupBadge(x)}${hide.includes('sent') ? '' : sentBadge(x)}</div><span class="hr"><span class="amt">${esc(money(x.total))}</span>${verSeg(x)}</span></header>
+      <header><div>${hide.includes('vendor_name') ? '' : `<b>${esc(x.vendor_name || 'مورد غير معروف')}</b>`}<small class="fp">📄 ${esc(x.file || '')}</small>${dupBadge(x)}${copyBadge(x)}${hide.includes('sent') ? '' : sentBadge(x)}</div><span class="hr"><span class="amt">${esc(money(x.total))}</span>${verSeg(x)}</span></header>
       ${x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : ''}
       <div class="grid">${showF.map(f => fieldHtml(x, f)).join('')}${hide.includes('project') ? '' : projHtml(x)}
         <label class="f wide"><span>ملاحظات</span><textarea data-id="${esc(x.id)}" data-k="note" rows="2" placeholder="اكتب أي إشكالية في الفاتورة">${esc(x.note || '')}</textarea></label></div>
@@ -752,7 +752,7 @@
     $('trSec').hidden = !trash.length; $('trCount').textContent = trash.length ? `(${trash.length})` : '';
     const d = s => { try { return new Date(s).toLocaleString('ar-SA-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }); } catch { return ''; } };
     $('trList').innerHTML = trash.map(x => { const id = esc(x.id), o = !!trOpen[x.id];
-      return `<li><div class="trrow"><span class="trn"><b>📄 ${esc(x.file || x.file_name || 'بدون اسم')}</b><small>${esc(x.vendor_name || 'مورد غير معروف')}${x.total !== '' && x.total != null ? ' · ' + esc(money(x.total)) : ''}${x.deletedAt ? ' · حُذفت ' + esc(d(x.deletedAt)) : ''}</small>${x.delReason ? `<span class="trwhy">سبب الحذف: ${esc(x.delReason)}</span>` : ''}${sentBadge(x)}</span>
+      return `<li><div class="trrow"><span class="trn"><b>📄 ${esc(x.file || x.file_name || 'بدون اسم')}</b><small>${esc(x.vendor_name || 'مورد غير معروف')}${x.total !== '' && x.total != null ? ' · ' + esc(money(x.total)) : ''}${x.deletedAt ? ' · حُذفت ' + esc(d(x.deletedAt)) : ''}</small>${x.delReason ? `<span class="trwhy">سبب الحذف: ${esc(x.delReason)}</span>` : ''}${copyBadge(x)}${sentBadge(x)}</span>
         <button type="button" data-trview="${id}" aria-expanded="${o}">${o ? 'إغلاق' : 'مراجعة'}</button><button type="button" data-trback="${id}">↩ استرجاع</button><button type="button" class="del" data-trdel="${id}">حذف نهائي</button>
         ${trAsk === x.id ? `<div class="trask" role="alert"><b>حذف هذه الفاتورة نهائيًا؟</b>ستُحذف بياناتها وصورتها من المتصفح ولا تظهر هنا بعد ذلك.<div class="zbtns"><button type="button" class="del" data-trok="${id}">نعم، احذف نهائيًا</button><button type="button" data-trno="">تراجع</button></div></div>` : ''}</div>
         ${o ? card(x, true) : ''}</li>`; }).join('');
@@ -769,7 +769,7 @@
     box.outerHTML = html;
     { const hb = c.querySelector('header b'); if (hb) hb.textContent = x.vendor_name || 'مورد غير معروف'; }
     c.querySelector('.amt').textContent = money(x.total);
-    const hd = c.querySelector('header > div'); if (hd) { const ob = hd.querySelector('.sb'); if (ob) { ob.remove(); hd.insertAdjacentHTML('beforeend', sentBadge(x)); } } if (!only) { sendLabel(); drawBar(); }
+    const hd = c.querySelector('header > div'); if (hd) { const ob = hd.querySelector('.sb'); if (ob) { ob.remove(); hd.insertAdjacentHTML('beforeend', sentBadge(x)); } const oc = hd.querySelector('.cpb'); if (oc) { const t = document.createElement('div'); t.innerHTML = copyBadge(x); if (t.firstChild) oc.replaceWith(t.firstChild); else oc.remove(); } } if (!only) { sendLabel(); drawBar(); }
     const ns = noSup(x), nb = c.querySelector('.nosupbox'); if (nb) nb.innerHTML = noSupHtml(x);
     F.forEach(([k]) => { const el = $(`f-${x.id}-${k}`); if (!el) return; const f = el.closest('.f'), m = blank(x[k]) && k !== 'payment_method';
       if (k === 'vendor_tax_number' || k === 'vendor_name') f.classList.toggle('nosup', ns);
@@ -2388,6 +2388,17 @@
   // ---------- إرسال الفواتير إلى Google Sheet (ورقة «فواتير التطبيق») ----------
   const sentSig = x => JSON.stringify([x.invoice_number, x.invoice_date, x.total, x.tax_amount, x.vendor_name, x.vendor_tax_number, x.payment_method, x.project || '', noteOf(x), x.file || '', !!x.deletedAt, x.delReason || '']) + (x.verified ? '|v' : '');
   const sendState = x => !x.sentAt ? (x.sendErr ? 'err' : 'new') : x.sentSig === sentSig(x) ? 'ok' : 'dirty';
+  // حالة نسخ ملف فاتورة «رفع جديد» إلى مجلد الوجهة (تظهر في القائمة وفي الفواتير المحذوفة)
+  function copyBadge(x) {
+    const d = x.drv; if (!d) return '';
+    const where = d.local ? 'مجلد الوجهة على الكمبيوتر' : 'مجلد الوجهة';
+    if (x.deletedAt) return x.drvRej ? '<small class="cpb rej">📁 نُقل الملف إلى «مرفوضة»</small>' : x.drvErr ? `<small class="cpb no">⚠ لم يُنقل الملف إلى «مرفوضة» بعد: ${esc(x.drvErr)}</small>` : '<small class="cpb wait">📁 سيُنقل الملف إلى «مرفوضة»</small>';
+    const c = x.drvCopy;
+    if (!c) return `<small class="cpb no">📁 لم يُنسخ إلى ${where} بعد (يُنسخ عند التدقيق)</small>`;
+    const nm = `<bdi dir="ltr">${esc(c.name)}</bdi>`, ln = c.url && /^https:/.test(c.url) ? ` <a href="${esc(c.url)}" target="_blank" rel="noopener">فتح</a>` : '';
+    if (!x.verified) return `<small class="cpb wait">📁 نُسخ إلى ${where} باسم ${nm}، ثم عُدّلت: دقّقها لتحديث النسخة${ln}</small>`;
+    return `<small class="cpb ok">📁 نُسخ إلى ${where} باسم ${nm}${ln}</small>`;
+  }
   function sentBadge(x) {
     if (!GURL && !x.sentAt) return '';
     const st = sendState(x);

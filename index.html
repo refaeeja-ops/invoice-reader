@@ -265,6 +265,7 @@ button,.btn{touch-action:manipulation}
 .wpbox{border:2px solid var(--stamp);border-radius:8px;padding:12px;display:grid;gap:8px;background:var(--warnbg)}
 .wpbox>b{color:var(--stamp);font-size:17px}.wpbox p{margin:0;font-size:14px}
 .wpbox input{font:inherit;font-size:18px;letter-spacing:.05em;direction:ltr;text-align:center;border:1.5px solid var(--line);border-radius:6px;padding:7px 9px;min-height:44px;max-width:220px;background:var(--paper);color:var(--ink)}
+.cpb{display:block;width:fit-content;max-width:100%;font-size:13px;font-weight:700;margin-top:4px;padding:2px 8px;border-radius:4px;border:1px solid currentColor;overflow-wrap:anywhere}.cpb.ok{color:var(--ok);background:#e3f4ea}.cpb.no{color:var(--stamp);background:var(--warnbg)}.cpb.wait{color:#7a4f00;background:#fff3d6}.cpb.rej{color:var(--mute);background:var(--soft)}.cpb a{color:inherit}
 .sb{display:inline-block;font-size:13px;font-weight:700;margin-top:4px;padding:2px 8px;border-radius:4px;border:1px solid currentColor}.sb.ok{color:var(--ok);background:#e3f4ea}.sb.dirty{color:#7a4f00;background:#fff3d6}.sb.err{color:var(--stamp);background:var(--warnbg)}
 .db{display:inline-block;font-size:13px;font-weight:700;margin:4px 0 0 6px;padding:2px 8px;border-radius:4px;color:#fff;background:var(--stamp)}
 .inv.isdup{border:2px solid var(--stamp)}
@@ -559,7 +560,7 @@ body:not(.tab-z) #zSec{display:none!important}
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612021739'; window.APP_VERSION = V;
+(function () { var V = '202612021817'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -567,12 +568,12 @@ body:not(.tab-z) #zSec{display:none!important}
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612021739"></script>
-<script src="parse.js?v=202612021739"></script>
-<script src="export.js?v=202612021739"></script>
-<script src="digits.js?v=202612021739"></script>
-<script src="split.js?v=202612021739"></script>
-<script src="simple.js?v=202612021739"></script>
+<script src="config.js?v=202612021817"></script>
+<script src="parse.js?v=202612021817"></script>
+<script src="export.js?v=202612021817"></script>
+<script src="digits.js?v=202612021817"></script>
+<script src="split.js?v=202612021817"></script>
+<script src="simple.js?v=202612021817"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
