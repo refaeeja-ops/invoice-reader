@@ -415,7 +415,7 @@
   // ---------- الحفظ: البيانات في localStorage، والصور والملف الأصلي في IndexedDB ----------
   const KEY = 'invoice-simple-v1';
   // حالة لوحة المراجعة (الجدول)
-  const ipd = { open: false, cur: null, filt: 'all', q: '', v: null, vid: null, k: '', armed: false };
+  const ipd = { open: false, cur: null, filt: 'all', q: '', v: null, vid: null, k: '', armed: false, busy: false, rej: null };
   let list = [];
   try { list = JSON.parse(localStorage.getItem(KEY)) || []; } catch { list = []; }
   const TK = 'invoice-simple-trash-v1';
@@ -566,6 +566,14 @@
   // ---------- التدقيق: مدقق / غير مدقق (اللون على الزر فقط) ----------
   const verSeg = x => `<span class="vseg" role="group" aria-label="حالة التدقيق"><button type="button" class="ok" data-ver="${esc(x.id)}" data-v="1" aria-pressed="${!!x.verified}">✓ مدقق</button><button type="button" class="no" data-ver="${esc(x.id)}" data-v="0" aria-pressed="${!x.verified}">✗ غير مدقق</button></span>`;
   // أي تعديل على فاتورة مدققة يرجعها «غير مدققة» مع إمكانية التراجع
+  // حذف فاتورة (مع السبب) إلى «الفواتير المحذوفة». فاتورة «رفع جديد» تُعد مرفوضة: يُنقل ملفها إلى مجلد «مرفوضة» بعد انتهاء مهلة التراجع
+  function trashInv(x, why, i) {
+    if (i == null) i = list.indexOf(x); if (i < 0) return;
+    x.delReason = why; list.splice(i, 1); x.deletedAt = new Date().toISOString(); trash.unshift(x); delete rrS[x.id]; save(); saveTrash(); draw(); if (ipd.open) ipdDraw();
+    undoBar(x.drv ? 'رُفضت الفاتورة ونُقلت إلى «الفواتير المحذوفة»، وسيُنقل ملفها إلى مجلد «مرفوضة»' : `نُقلت الفاتورة إلى «الفواتير المحذوفة» أسفل الصفحة`,
+      () => { trash.splice(trash.indexOf(x), 1); delete x.deletedAt; delete x.delReason; list.splice(Math.min(i, list.length), 0, x); save(); saveTrash(); draw(); if (ipd.open) ipdDraw(); },
+      () => { if (x.drv && x.deletedAt) drvReject(x); });
+  }
   function unverify(x, undoFn) {
     if (!x || !x.verified) return;
     x.verified = false; x.vNote = 'عُدّلت بعد التدقيق، فرجعت «غير مدققة». دقّقها من جديد.'; save();
@@ -744,7 +752,12 @@
   });
   document.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.ver) { const x = list.find(y => y.id === b.dataset.ver); if (x) setVerified(x, b.dataset.v === '1'); return; }
+    if (b.dataset.ver) { const x = list.find(y => y.id === b.dataset.ver); if (!x) return;
+      if (x.drv && b.dataset.v === '1' && !x.verified) { // فاتورة «رفع جديد»: تُنسخ أولًا إلى مجلد الوجهة
+        if (b.disabled) return; b.disabled = true; const t0 = b.textContent; b.textContent = 'جارٍ النسخ…';
+        const r = await drvApproveAll([x]); b.disabled = false; b.textContent = t0;
+        if (r.ok.length) { ipdVerify(r.ok, r.msg || 'عُلّمت الفاتورة مدققة', r.fresh); draw(); } return; }
+      setVerified(x, b.dataset.v === '1'); return; }
     if (b.dataset.del) {
       const x = list.find(y => y.id === b.dataset.del); if (!x) return;
       delAsk = x.id; draw(); const t = $('dr-' + x.id); if (t) { t.focus({ preventScroll: true }); t.scrollIntoView({ block: 'center', behavior: RM ? 'auto' : 'smooth' }); }
@@ -753,9 +766,8 @@
     if (b.dataset.delok) {
       const x = list.find(y => y.id === b.dataset.delok); if (!x) return;
       const why = ($('dr-' + x.id) || {}).value; if (!why || !why.trim()) { const t = $('dr-' + x.id); if (t) t.focus(); return; }
-      x.delReason = why.trim(); delAsk = null;
-      const i = list.indexOf(x); list.splice(i, 1); x.deletedAt = new Date().toISOString(); trash.unshift(x); delete rrS[x.id]; save(); saveTrash(); draw();
-      undoBar(`نُقلت الفاتورة إلى «الفواتير المحذوفة» أسفل الصفحة`, () => { trash.splice(trash.indexOf(x), 1); delete x.deletedAt; delete x.delReason; list.splice(i, 0, x); save(); saveTrash(); draw(); }, () => { });
+      delAsk = null; const i = list.indexOf(x);
+      trashInv(x, why.trim(), i);
     }
     if (b.dataset.view) view(b.dataset.view);
     if (b.dataset.rvw) openReview(b.dataset.rvw, b.dataset.rm);
@@ -838,16 +850,16 @@
     b.subDirs = sub.size; b.subFiles = all.filter(f => pathOf(f).split('/').length > 2).length;
     all.forEach((f, i) => {
       if (!isInv(f)) { b.other.push(pathOf(f)); return; }
-      const s = sig(f), fk = fkeyOf(f); if (!fromCam && (seen.has(s) || seen.has(fk))) { b.dups.push(pathOf(f)); return; } seen.add(s); seen.add(fk);
+      const s = sig(f), fk = fkeyOf(f); if (!fromCam && !f.drv && (seen.has(s) || seen.has(fk))) { b.dups.push(pathOf(f)); return; } seen.add(s); seen.add(fk);
       const id = Date.now().toString(36) + '-' + i + '-' + Math.random().toString(36).slice(2, 6);
-      queue.push({ id, file: f, batch: b }); live[id] = { status: 'queued', file: pathOf(f) || 'صورة من الكاميرا', sig: fromCam ? '' : s, fkey: fromCam ? '' : fk }; b.added++;
+      queue.push({ id, file: f, batch: b, drv: f.drv }); live[id] = { status: 'queued', file: pathOf(f) || 'صورة من الكاميرا', sig: fromCam ? '' : s, fkey: fromCam ? '' : fk }; b.added++;
     });
     if (!fromCam || b.dups.length || b.other.length) upSum = b;
     drawSum(); draw(); pump();
   }
   function drawSum() {
     const el = $('upSum'), b = upSum; el.hidden = !b; if (!b) return;
-    const where = b.kind === 'dir' ? 'عدد الملفات في المجلد' : b.kind === 'drop' ? 'عدد الملفات المسحوبة' : b.kind === 'cam' ? 'عدد الصور من الكاميرا' : 'عدد الملفات المختارة';
+    const where = b.kind === 'drive' ? 'عدد الملفات الجديدة في مجلد المصدر' : b.kind === 'dir' ? 'عدد الملفات في المجلد' : b.kind === 'drop' ? 'عدد الملفات المسحوبة' : b.kind === 'cam' ? 'عدد الصور من الكاميرا' : 'عدد الملفات المختارة';
     const left = b.added - b.read - b.failed;
     const names = (t, a) => a.length ? `<details><summary>${t} (${a.length})</summary><ul>${a.map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>` : '';
     el.innerHTML = `<div class="ushead"><b>ملخص آخر رفع</b><button type="button" class="usx" id="upSumX" aria-label="إغلاق الملخص">✕</button></div>
@@ -895,7 +907,7 @@
   let exAsk = null, exDelAsk = null, exOpen = true;
   function exclude(job, why) {
     const e = { id: job.id, file: (live[job.id] && live[job.id].file) || pathOf(job.file) || job.file.name || 'ملف', name: job.file.name || '', type: job.file.type || '', size: job.file.size || 0,
-      sig: job.sig0 || sig(job.file), fkey: job.fkey0 || fkeyOf(job.file), at: new Date().toISOString(), why };
+      sig: job.sig0 || sig(job.file), fkey: job.fkey0 || fkeyOf(job.file), at: new Date().toISOString(), why, drv: job.drv };
     excl = excl.filter(x => x.id !== e.id); excl.push(e); saveExcl();
     IMG0.put2('ex-' + e.id, { buf: null }).then(() => job.file.arrayBuffer()).then(buf => IMG0.put2('ex-' + e.id, { buf, type: e.type, name: e.name })).catch(er => console.warn(er));
     if (job.batch) { job.batch.excluded = (job.batch.excluded || 0) + 1; job.batch.added--; if (job.batch === upSum) drawSum(); }
@@ -930,7 +942,7 @@
     let f; try { f = new File([r.buf], r.name || e.name || 'invoice', { type: r.type || e.type || '' }); } catch { f = new Blob([r.buf], { type: r.type || e.type || '' }); f.name = e.name; }
     excl = excl.filter(x => x.id !== id); saveExcl(); IMG0.del('ex-' + id);
     const nid = Date.now().toString(36) + '-x-' + Math.random().toString(36).slice(2, 6);
-    queue.push({ id: nid, file: f, sig0: e.sig, fkey0: e.fkey, split: e.why === 'split' ? false : undefined });
+    queue.push({ id: nid, file: f, sig0: e.sig, fkey0: e.fkey, split: e.why === 'split' ? false : undefined, drv: e.drv });
     live[nid] = { status: 'queued', file: e.file, sig: e.sig, fkey: e.fkey };
     draw(); pump(); toast('أُعيد الملف إلى قائمة القراءة');
   }
@@ -985,7 +997,7 @@
         if (!r) { exclude(job, 'split'); delete live[job.id]; draw(); toast('نُقل الملف إلى «الملفات المستبعدة» في آخر السجل'); continue; }
         if (r.files.length !== 1 || r.files[0] !== job.file) { // كل فاتورة تصبح ملفًا مستقلًا يُقرأ لوحده
           delete live[job.id];
-          const subs = r.files.map((f, i) => ({ id: job.id + '-' + (i + 1), file: f, batch: job.batch, split: true, sig0: sig(job.file), fkey0: fkeyOf(job.file) }));
+          const subs = r.files.map((f, i) => ({ id: job.id + '-' + (i + 1), file: f, batch: job.batch, split: true, sig0: sig(job.file), fkey0: fkeyOf(job.file), drv: job.drv ? Object.assign({}, job.drv, { part: i + 1, parts: r.files.length }) : undefined }));
           subs.forEach(j => { live[j.id] = { status: 'queued', file: j.file.name, sig: j.sig0, fkey: j.fkey0 }; });
           if (job.batch) { job.batch.added += subs.length - 1; job.batch.splitFiles = (job.batch.splitFiles || 0) + 1; if (job.batch === upSum) drawSum(); }
           queue.unshift(...subs); draw(); continue;
@@ -998,6 +1010,7 @@
         const x = { id: job.id, at: new Date().toISOString(), file: d.file, file_name: d.file_name, sig: job.sig0 || sig(job.file), fkey: job.fkey0 || fkeyOf(job.file),
           invoice_number: d.invoice_number || '', invoice_date: d.invoice_date || '', total: d.total ?? '', tax_amount: d.tax_amount ?? '',
           vendor_name: d.vendor_name || '', vendor_tax_number: d.vendor_tax_number || '', payment_method: payNorm(d.payment_method), note: '' };
+        drvTag(x, job);
         const tm = aiTemplate(x, d, src.length); if (tm) aiTpl[tm]++;
         if (zoneFor(x)) { say('جارٍ تطبيق قالب المورد…'); try { await applyZones(x, src, plines, d._via === 'ai'); } catch (e) { console.warn(e); } }
         x.loc = Object.assign({}, d._loc || {}, locAll(x, plines)); if (d._via) { x.via = d._via; x.viaTier = d._tier; }
@@ -1007,6 +1020,7 @@
         console.error(e);
         if (job.cancel) { if (job.cancel === 'ex') exclude(job, 'skip'); delete live[job.id]; draw(); continue; }
         const x = { id: job.id, at: new Date().toISOString(), file: live[job.id].file, sig: job.sig0 || sig(job.file), fkey: job.fkey0 || fkeyOf(job.file), invoice_number: '', invoice_date: '', total: '', tax_amount: '', vendor_name: '', vendor_tax_number: '', payment_method: '', note: 'تعذّرت قراءة الملف تلقائيًا: أدخل البيانات يدويًا' };
+        drvTag(x, job);
         list.unshift(x); save(); IMG.put(job.id, { pages: [], blob: job.file }); if (job.batch) { job.batch.failed++; if (job.batch === upSum) drawSum(); }
       }
       delete live[job.id]; done++; draw();
@@ -2453,8 +2467,10 @@
     $('ipdT').textContent = `فاتورة ${i + 1} من ${g.xs.length}`;
     $('ipdSt').innerHTML = x.verified ? '<span class="ipill ok">✓ مدققة</span>' : w.length ? `<span class="ipill bad">${w.length} ملاحظة</span>` : '<span class="ipill">جاهزة للتدقيق</span>';
     $('ipdSum').innerHTML = `<span>${esc(g.name)}</span><b>مجموع المورد: ${esc(money(g.t))}</b>`;
-    $('ipdFn').innerHTML = `<bdi>${esc(x.file || '')}</bdi>`;
+    $('ipdFn').innerHTML = `<bdi>${esc(x.file || '')}</bdi>` + (x.drv ? ` <small class="drvt">☁️ من «رفع جديد»${x.drv.parts > 1 ? ` · فاتورة ${x.drv.part} من ${x.drv.parts} في الملف` : ''}</small>` : '');
+    $('ipdRej').hidden = !x.drv; $('ipdRej').closest('.ipact').classList.toggle('has-rej', !!x.drv);
     $('ipdW').innerHTML = (w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>') + (ns ? `<p class="nosupline">⚠ مورد غير مسجل في قائمة الموردين في الإقرار، سيُضاف عند النقل.</p>` : '') + (x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : '') + rrHtml(x);
+    $('ipdD').innerHTML = drvHtml(x);
     const o = ipdOrder(); $('ipdPrev').disabled = o.indexOf(x) <= 0;
     const b = $('ipdOk'); ipd.armed = false; b.classList.remove('arm'); b.textContent = x.verified ? '✓ مدققة — التالية' : '✓ مدقق والتالية';
     const bad = ipdBad(x); F.forEach(([k]) => { const el = $('ipf-' + k); if (el) el.classList.toggle('bad', bad.has(k)); });
@@ -2484,19 +2500,22 @@
   function ipdSel(id) { ipd.cur = id; ipd.k = ''; ipdDraw(); $('ipdBody').scrollTop = 0; }
   function ipdGo(d) { const o = ipdOrder(), i = o.findIndex(x => x.id === ipd.cur); const n = o[i + d]; if (n) ipdSel(n.id); }
   function ipdNext(x) { const o = ipdOrder(), i = o.indexOf(x); const n = o.slice(i + 1).find(y => !y.verified) || o.find(y => !y.verified && y !== x); if (n) ipdSel(n.id); else { ipdDraw(); toast('تم تدقيق كل الفواتير المعروضة ✓'); } }
-  function ipdVerify(xs, msg) {
+  function ipdVerify(xs, msg, fresh) {
     const prev = xs.map(x => [x, !!x.verified, x.vNote || '']);
-    xs.forEach(x => { x.verified = true; x.vNote = ''; }); save();
-    undoBar(msg, () => { prev.forEach(([x, v, n]) => { x.verified = v; x.vNote = n; }); save(); draw(); });
+    xs.forEach(x => { x.verified = true; x.vNote = ''; drvSent(x); }); save();
+    undoBar(msg, () => { prev.forEach(([x, v, n]) => { x.verified = v; x.vNote = n; }); (fresh || []).forEach(drvUndo); save(); draw(); if (ipd.open) ipdDraw(); });
   }
   $('ipdOpen').onclick = ipdOpen;
   $('ipdX').onclick = ipdClose;
-  $('ipd').addEventListener('click', e => {
+  $('ipd').addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b || b.closest('.rvtb')) return;
     if (b.dataset.ipf) { ipd.filt = b.dataset.ipf; $('ipd').querySelectorAll('[data-ipf]').forEach(z => z.setAttribute('aria-pressed', z === b)); const x = list.find(y => y.id === ipd.cur); if (x && !ipdShown(x)) ipd.cur = null; ipdDraw(); return; }
     if (b.dataset.ivi) { ipdSel(b.dataset.ivi); return; }
     if (b.dataset.ivg) { const g = ipdGroups().find(z => z.k === b.dataset.ivg); if (!g) return; const a = g.shown.length ? g.shown : g.xs; ipdSel((a.find(y => !y.verified) || a[0]).id); return; }
-    if (b.dataset.ipok) { const g = ipdGroups().find(z => z.k === b.dataset.ipok); if (!g) return; const xs = g.xs.filter(x => !x.verified && !issues(x).length); ipdVerify(xs, `عُلّمت ${xs.length} فاتورة سليمة من «${g.name}» مدققة`); ipdDraw(); return; }
+    if (b.dataset.ipok) { const g = ipdGroups().find(z => z.k === b.dataset.ipok); if (!g || ipd.busy) return; const o = ipdOrder(); let xs = g.xs.filter(x => !x.verified && !issues(x).length).sort((p, q) => o.indexOf(p) - o.indexOf(q)); if (!xs.length) return;
+      let fresh = [], m = '';
+      if (xs.some(x => x.drv)) { ipd.busy = true; b.disabled = true; b.textContent = 'جارٍ النسخ إلى مجلد الوجهة…'; const r = await drvApproveAll(xs); ipd.busy = false; xs = r.ok; fresh = r.fresh; m = r.err ? ' · ⚠ ' + r.err : ''; }
+      if (xs.length) ipdVerify(xs, `عُلّمت ${xs.length} فاتورة سليمة من «${g.name}» مدققة` + m, fresh); else if (m) toast(m.slice(3)); ipdDraw(); return; }
     if (b.dataset.ipcp) {
       const x = list.find(y => y.id === ipd.cur); if (!x) return; const k = b.dataset.ipcp, g = ipdGroups().find(z => z.k === (vKey(x) || '?'));
       const ys = g.xs.filter(y => y !== x && String(y[k] ?? '') !== String(x[k] ?? '')); if (!ys.length) { toast('كل فواتير المورد فيها القيمة نفسها'); return; }
@@ -2518,13 +2537,30 @@
     if (b.id === 'ipdAiTpl') { if (ipd.cur) aiTplUpdate(ipd.cur, b); return; }
     if (b.id === 'ipdList') { const id = ipdClose(); const c = id && $('c-' + id); if (c) c.scrollIntoView({ block: 'start' }); return; }
     if (b.id === 'ipdOk') {
-      const x = list.find(y => y.id === ipd.cur); if (!x) return;
+      const x = list.find(y => y.id === ipd.cur); if (!x || ipd.busy) return;
       if (!x.verified) {
         const w = issues(x);
         if (w.length && !ipd.armed) { ipd.armed = true; b.classList.add('arm'); b.textContent = 'فيها ملاحظات: اضغط مرة ثانية للتدقيق'; return; }
-        ipdVerify([x], w.length ? '⚠ عُلّمت مدققة وفيها ملاحظات: ' + w[0] : `عُلّمت فاتورة ${x.invoice_number || ''} مدققة`);
+        let msg = w.length ? '⚠ عُلّمت مدققة وفيها ملاحظات: ' + w[0] : `عُلّمت فاتورة ${x.invoice_number || ''} مدققة`, fresh = [];
+        if (x.drv) { // «رفع جديد»: رقم تسلسلي ونسخة في مجلد الوجهة قبل الانتقال للتالية
+          ipd.busy = true; b.disabled = true; b.textContent = 'جارٍ النسخ إلى مجلد الوجهة…';
+          const r = await drvApproveAll([x]); ipd.busy = false; b.disabled = false;
+          if (!r.ok.length) { b.textContent = '✓ مدقق والتالية'; toast('⚠ لم تُعتمد الفاتورة: ' + r.err); return; }
+          fresh = r.fresh; msg += r.msg;
+        }
+        ipdVerify([x], msg, fresh);
+        if (ipd.cur !== x.id) { ipdDraw(); return; }
+        if (r0dup(x)) { ipdDraw(); toast('⚠ فاتورة مشابهة: اعتُمدت ونُسخت مع ملاحظة. اضغط «التالية» للمتابعة'); return; } // نبقى عليها حتى يُقرأ التحذير
       }
       ipdNext(x); return;
+    }
+    if (b.id === 'ipdRej') { const x = ipd.cur && list.find(y => y.id === ipd.cur); if (!x) return; ipd.rej = ipd.rej === x.id ? null : x.id; ipdDraw(); if (ipd.rej) { const t = $('ipdRejW'); if (t) t.focus(); } return; }
+    if (b.id === 'ipdRejNo') { ipd.rej = null; ipdDraw(); return; }
+    if (b.id === 'ipdRejOk') {
+      const x = ipd.cur && list.find(y => y.id === ipd.cur); if (!x) return; const w = ($('ipdRejW') || {}).value || '';
+      if (!w.trim()) { const t = $('ipdRejW'); if (t) t.focus(); return; }
+      const o = ipdOrder(), i = o.indexOf(x), n = o.slice(i + 1).find(y => !y.verified) || o[i + 1] || o[i - 1]; ipd.rej = null;
+      ipd.cur = n && n !== x ? n.id : null; ipd.k = ''; trashInv(x, 'مرفوضة: ' + w.trim()); return;
     }
   });
   $('ipd').addEventListener('change', e => {
@@ -2547,6 +2583,168 @@
   $('ipdQ').addEventListener('input', e => { ipd.q = e.target.value.trim(); const x = list.find(y => y.id === ipd.cur); if (x && !ipdShown(x)) ipd.cur = null; ipdDraw(); });
   document.addEventListener('keydown', e => { if (!ipd.open || e.target.closest('input,select,textarea') || !$('pj').hidden) return; if (e.key === 'Escape') ipdClose(); else if (e.key === 'ArrowDown') { e.preventDefault(); ipdGo(1); } else if (e.key === 'ArrowUp') { e.preventDefault(); ipdGo(-1); } });
   if (location.hash === '#review') setTimeout(ipdOpen, 0);
+
+  // ---------- «رفع جديد»: فواتير من مجلد في Google Drive (عن طريق سكربت الإقرار) ----------
+  // x.drv = {src: معرّف الملف المصدر, name, part, parts}. عند التدقيق: رقم تسلسلي + نسخة في مجلد الوجهة (x.drvCopy).
+  // المرفوضة (المحذوفة مع السبب) تُنقل إلى «مرفوضة» (x.drvRej). الملف المصدر يُنقل لسلة Drive بعد انتهاء كل فواتيره.
+  const fi = { st: null, busy: false, after: false };
+  const extOf = n => { const m = String(n || '').match(/\.([a-z0-9]{2,5})$/i); return m ? '.' + m[1].toLowerCase() : ''; };
+  const r0dup = x => !!(x.drvCopy && x.drvCopy.dupOf && x.drvCopy.dupOf.length && x.drvCopy.fresh);
+  function drvTag(x, job) { if (job.drv) x.drv = { src: job.drv.src, name: job.drv.name, part: job.drv.part || 1, parts: job.drv.parts || 1 }; }
+  const drvAll = () => list.concat(trash, excl.filter(e => e.kind === 'inv' && e.x).map(e => e.x));
+  const blob64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(new Error('تعذّرت قراءة الملف')); r.readAsDataURL(b); });
+  function fiNeed() {
+    if (!GURL) { toast('رابط الإقرار غير مضبوط في التطبيق'); return false; }
+    if (!gs) { toast('اربط التطبيق بالإقرار أولًا: اكتب بريدك ورمز الدخول'); showTab('z'); const f = $('zsEmail'); if (f) { f.scrollIntoView({ block: 'center', behavior: RM ? 'auto' : 'smooth' }); setTimeout(() => f.focus({ preventScroll: true }), 300); } return false; }
+    return true;
+  }
+  async function fiCall(body) {
+    const r = await fetch(GURL, { method: 'POST', body: JSON.stringify({ email: gs.email, token: gs.token, ...body }), redirect: 'follow' });
+    let j; try { j = await r.json(); } catch { throw new Error('رد غير متوقع من الإقرار. تحقق من الاتصال'); }
+    if (!j.fi) throw new Error(j.ok === false && j.error ? j.error : 'الإقرار لا يدعم «رفع جديد» بعد: حدّث كود Apps Script وانشر نسخة جديدة (New version)');
+    if (j.state) fi.st = j.state.lite ? null : j.state;
+    return j;
+  }
+  const invOf = x => { const n2s = v => { const t = n2(v); return typeof t === 'number' ? t : (t || ''); };
+    return { InvoiceNo: String(x.invoice_number || ''), Date: x.invoice_date || '', Total: n2s(x.total), Vat: n2s(x.tax_amount), Vendor: x.vendor_name || '',
+      VATID: x.vendor_tax_number || '', Payment: x.payment_method || '', Project: x.project || '', Note: noteOf(x), File: x.file || '' }; };
+  async function drvApprove(x) {
+    const d = x.drv, had = !!x.drvCopy;
+    let b64 = '', ext = extOf(d.name) || '.pdf';
+    if (d.parts > 1) { const r = await IMG.get(x.id); if (!r || !r.blob) throw new Error('ملف هذه الفاتورة غير محفوظ في المتصفح'); b64 = await blob64(r.blob); ext = '.pdf'; }
+    const j = await fiCall({ action: 'fiApprove', id: x.id, srcId: d.src, part: d.part, parts: d.parts, ext, b64, mime: 'application/pdf', inv: invOf(x) });
+    if (!j.ok) throw new Error(j.error || 'تعذّر النسخ إلى مجلد الوجهة');
+    if (!had) { x.orig_file = x.file; x.orig_file_name = x.file_name; }
+    x.drvCopy = { serial: j.serial, name: j.name, url: j.url || '', dupOf: j.dupOf || [], fresh: true };
+    x.file = x.file_name = j.name; x.serial = j.serial; x._drvSent = j.row || 1;
+    if (j.note && !String(x.note || '').includes(j.note)) x.note = [x.note, j.note].filter(Boolean).join(' | ');
+    save(); return !had;
+  }
+  // يعتمد فواتير «رفع جديد» واحدة واحدة (الفواتير العادية تمر كما هي)
+  async function drvApproveAll(xs) {
+    const ok = [], fresh = [], dups = []; let err = '';
+    drvAll().forEach(y => { if (y.drvCopy) y.drvCopy.fresh = false; });
+    for (const x of xs) {
+      if (!x.drv) { ok.push(x); continue; }
+      try { if (await drvApprove(x)) fresh.push(x); ok.push(x); if (x.drvCopy.dupOf.length) dups.push(x); }
+      catch (e) { console.warn(e); err = err || ((e && e.message) || 'تعذّر الاتصال بالإقرار'); }
+    }
+    const srcs = [...new Set(ok.filter(x => x.drv).map(x => x.drv.src))];
+    let msg = '';
+    if (ok.length === 1 && ok[0].drvCopy) msg = ' · اسم الملف الآن \u2066' + ok[0].drvCopy.name + '\u2069'; else if (fresh.length) msg = ` · نُسخت ${fresh.length} فاتورة إلى مجلد الوجهة`;
+    if (dups.length) msg += ` · ⚠ ${dups.length === 1 ? 'مشابهة للفاتورة رقم ' + dups[0].drvCopy.dupOf.join('، ') : dups.length + ' فواتير مشابهة لفواتير سابقة'}`;
+    setTimeout(() => srcs.forEach(drvSettle), 7500); // بعد مهلة التراجع
+    return { ok, fresh, err, msg };
+  }
+  function drvSent(x) { if (!x._drvSent) return; x.sentAt = new Date().toISOString(); x.sentRow = x._drvSent; delete x._drvSent; delete x.sendErr; x.sentSig = sentSig(x); }
+  function drvUndo(x) {
+    if (!x.drvCopy || !x.drv) return; const d = x.drv;
+    fiCall({ action: 'fiUndo', id: x.id, srcId: d.src }).catch(e => toast('⚠ تعذّر إلغاء النسخة من مجلد الوجهة: ' + e.message));
+    if (x.orig_file != null) { x.file = x.orig_file; x.file_name = x.orig_file_name; }
+    ['drvCopy', 'serial', 'orig_file', 'orig_file_name'].forEach(k => delete x[k]);
+    x.note = String(x.note || '').split(' | ').filter(t => !/^مشابهة للفاتورة رقم/.test(t)).join(' | ');
+    drvAll().forEach(y => { if (y.drv && y.drv.src === d.src) delete y.drvGone; });
+  }
+  async function drvReject(x) {
+    const d = x.drv; if (!d || x.drvRej || x.drvCopy) return;
+    try {
+      let b64 = '';
+      if (d.parts > 1) { const r = await IMG.get(x.id); if (!r || !r.blob) throw new Error('ملف الفاتورة غير محفوظ في المتصفح'); b64 = await blob64(r.blob); }
+      const j = await fiCall({ action: 'fiReject', srcId: d.src, part: d.part, parts: d.parts, name: d.name, b64 });
+      if (!j.ok) throw new Error(j.error || 'تعذّر النقل');
+      x.drvRej = true; delete x.drvErr; saveTrash(); await drvSettle(d.src);
+    } catch (e) { x.drvErr = (e && e.message) || 'تعذّر الاتصال'; saveTrash(); toast('⚠ لم يُنقل ملف الفاتورة المرفوضة إلى «مرفوضة»: ' + x.drvErr + '. سأحاول مرة أخرى عند «رفع جديد»'); }
+  }
+  // الملف المصدر يُنقل لسلة Drive بعد اعتماد أو رفض كل فواتيره
+  async function drvSettle(src) {
+    const xs = drvAll().filter(y => y.drv && y.drv.src === src); if (!xs.length || xs.every(y => y.drvGone)) return;
+    const parts = xs[0].drv.parts || 1, ap = xs.filter(y => y.drvCopy && !y.deletedAt && y.verified), rj = xs.filter(y => y.drvRej);
+    const done = new Set(ap.concat(rj).map(y => y.drv.part || 1)); if (done.size < parts) return;
+    if (parts === 1 && !ap.length) { xs.forEach(y => { y.drvGone = true; }); save(); saveTrash(); return; } // نُقل كما هو إلى «مرفوضة»
+    try { const j = await fiCall({ action: 'fiDone', srcId: src }); if (j.ok) { xs.forEach(y => { y.drvGone = true; }); save(); saveTrash(); } } catch (e) { console.warn(e); }
+  }
+  async function drvPending() {
+    for (const x of trash.filter(y => y.drv && !y.drvRej && !y.drvCopy)) await drvReject(x);
+    for (const s of [...new Set(drvAll().filter(y => y.drv && !y.drvGone).map(y => y.drv.src))]) await drvSettle(s);
+  }
+  function drvHtml(x) {
+    if (!x.drv) return ''; const c = x.drvCopy;
+    return (c ? `<p class="okline">📁 نُسخت إلى مجلد الوجهة باسم <bdi dir="ltr">${esc(c.name)}</bdi>${c.url ? ` · <a href="${esc(c.url)}" target="_blank" rel="noopener">فتح النسخة</a>` : ''}</p>` : '')
+      + (c && c.dupOf.length ? `<p class="drvdup" role="alert">⚠ مشابهة للفاتورة رقم ${esc(c.dupOf.join('، '))} (نفس المورد ونفس رقم الفاتورة). اعتُمدت ونُسخت مع ملاحظة، وصفّها في الإقرار باللون الأحمر.</p>` : '')
+      + (ipd.rej === x.id ? `<div class="iprej"><label for="ipdRejW"><b>سبب الرفض</b> <small>يُنقل ملفها إلى مجلد «مرفوضة» داخل مجلد المصدر</small></label><input id="ipdRejW" autocomplete="off"><div class="zbtns"><button type="button" class="del" id="ipdRejOk">رفض الفاتورة</button><button type="button" id="ipdRejNo">إلغاء</button></div></div>` : '');
+  }
+  // نافذة المجلدات
+  const FIK = [['src', 'fiSrc'], ['dst', 'fiDst'], ['exp', 'fiExp']];
+  function fiWarn(st) {
+    if (!st || !(st.src.set || st.dst.set || st.exp.set)) return '';
+    const w = [];
+    if (!st.src.ok) w.push(st.src.set ? `لم أجد مجلد الفواتير الجديدة${st.src.name ? ' «' + st.src.name + '»' : ''}` : 'لم يُحدد مجلد الفواتير الجديدة');
+    if (!st.dst.ok) w.push(st.dst.set ? `لم أجد مجلد الفواتير المقروءة${st.dst.name ? ' «' + st.dst.name + '»' : ''}` : 'لم يُحدد مجلد الفواتير المقروءة');
+    if (!st.exp.ok) w.push(st.exp.set ? `لم أستطع فتح ملف أرقام الفواتير${st.exp.name ? ' «' + st.exp.name + '»' : ''}` : 'لم يُحدد ملف أرقام الفواتير');
+    if (st.same) w.push('مجلد المصدر والوجهة نفس المجلد');
+    return w.length ? '⚠ ' + w.join('، ') + '. حدّث بيانات المجلدات ثم احفظ.' : '';
+  }
+  async function fiOpen(warn, after) {
+    if (!fiNeed()) return;
+    fi.after = !!after; $('fi').hidden = false; document.body.style.overflow = 'hidden';
+    if (!fi.st) { $('fiWarn').hidden = true; FIK.forEach(([, id]) => { $(id + 'S').textContent = 'جارٍ التحميل…'; }); try { await fiCall({ action: 'fiState' }); } catch (e) { $('fiWarn').hidden = false; $('fiWarn').textContent = e.message; } }
+    const st = fi.st, w = warn != null ? warn : fiWarn(st);
+    $('fiWarn').hidden = !w; $('fiWarn').textContent = w || '';
+    FIK.forEach(([k, id]) => { const o = st && st[k], el = $(id), sm = $(id + 'S');
+      el.classList.remove('bad'); el.value = o && o.ok ? o.url : '';
+      sm.className = o && o.set && !o.ok ? 'bad' : ''; sm.textContent = !o || !o.set ? 'لم يُحدد بعد' : o.ok ? '✓ الحالي: ' + o.name : '✗ «' + (o.name || 'المحدد سابقًا') + '» غير موجود أو لا يمكن الوصول إليه'; });
+    setTimeout(() => { const e = FIK.map(([, id]) => $(id)).find(el => !el.value) || $('fiSrc'); e.focus(); }, 50);
+  }
+  function fiClose() { $('fi').hidden = true; document.body.style.overflow = ipd.open ? 'hidden' : ''; }
+  $('fiClose').onclick = fiClose;
+  $('fi').addEventListener('keydown', e => { if (e.key === 'Escape') fiClose(); });
+  $('fiForm').addEventListener('submit', async e => {
+    e.preventDefault(); const b = $('fiSave'); if (b.disabled) return;
+    b.disabled = true; b.textContent = 'جارٍ التحقق من المجلدات…';
+    try {
+      const j = await fiCall({ action: 'fiSet', src: $('fiSrc').value.trim(), dst: $('fiDst').value.trim(), exp: $('fiExp').value.trim() });
+      if (!j.ok) {
+        $('fiWarn').hidden = false; $('fiWarn').textContent = '⚠ ' + (j.error || 'تعذّر الحفظ');
+        FIK.forEach(([k, id]) => { const m = j.err && j.err[k]; $(id).classList.toggle('bad', !!m); if (m) { $(id + 'S').className = 'bad'; $(id + 'S').textContent = '✗ ' + m; } });
+        return;
+      }
+      fiClose(); toast('حُفظت بيانات المجلدات في الإقرار ✓');
+      if (fi.after) fiRun();
+    } catch (er) { $('fiWarn').hidden = false; $('fiWarn').textContent = '⚠ ' + er.message; }
+    finally { b.disabled = false; b.textContent = 'حفظ'; }
+  });
+  function fiBtn() { const b = $('fiBtn'); b.disabled = fi.busy; b.textContent = fi.busy ? '☁️ جارٍ الجلب…' : '☁️ رفع جديد'; }
+  async function fiRun() {
+    if (fi.busy || !fiNeed()) return;
+    fi.busy = true; fiBtn();
+    try {
+      status('جارٍ فحص مجلدات «رفع جديد»…');
+      const j = await fiCall({ action: 'fiList' });
+      if (!j.ok) throw new Error(j.error || 'تعذّر قراءة المجلد');
+      if (!j.files) { status(''); fiOpen(null, true); return; }
+      await drvPending();
+      const known = new Set(drvAll().map(y => y.drv && y.drv.src).concat(excl.map(e => (e.drv && e.drv.src) || (e.x && e.x.drv && e.x.drv.src)),
+        queue.map(q => q.drv && q.drv.src), curJob && curJob.drv ? [curJob.drv.src] : []).filter(Boolean));
+      const nw = j.files.filter(f => !known.has(f.id)), src = j.state.src.name;
+      if (!nw.length) { status(''); toast(j.files.length ? `كل ملفات «${src}» موجودة في التطبيق. أكمل مراجعتها` : `لا توجد فواتير جديدة في «${src}»`); if (j.files.length) ipdOpen(); return; }
+      const files = [], bad = [];
+      for (let i = 0; i < nw.length; i++) {
+        const m = nw[i]; status(`جارٍ جلب الملف ${i + 1} من ${nw.length} من «${src}»…`); progress((i + 0.5) / nw.length);
+        try {
+          const r = await fiCall({ action: 'fiFile', id: m.id }); if (!r.ok) throw new Error(r.error || 'تعذّر الجلب');
+          const bin = atob(r.b64), u8 = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
+          let f; try { f = new File([u8], r.name || m.name, { type: r.mime || m.mime }); } catch { f = new Blob([u8], { type: r.mime || m.mime }); f.name = r.name || m.name; }
+          f.drv = { src: m.id, name: r.name || m.name, part: 1, parts: 1 }; files.push(f);
+        } catch (e) { bad.push(m.name + ': ' + e.message); }
+      }
+      progress(null); status('');
+      if (files.length) { addFiles(files, false, 'drive'); ipdOpen(); }
+      toast((files.length ? `أُضيف ${files.length} ملف من «${src}» للقراءة` : '') + (bad.length ? (files.length ? ' · ' : '') + `⚠ تعذّر جلب ${bad.length}: ${bad[0]}` : ''));
+    } catch (e) { console.warn(e); progress(null); status('⚠ ' + ((e && e.message) || 'تعذّر الاتصال بالإقرار'), true); }
+    finally { fi.busy = false; fiBtn(); }
+  }
+  $('fiBtn').onclick = fiRun;
+  $('fiCfg').onclick = () => fiOpen(null, false);
 
   // ---------- التبويبات: الفواتير / قوالب الموردين ----------
   function showTab(t) {

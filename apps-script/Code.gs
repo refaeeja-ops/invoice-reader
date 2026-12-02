@@ -6,6 +6,7 @@
  * - يعطي التطبيق البيانات المرجعية (الموردين والمشاريع والمنتجات) ليقرأها مباشرة من الشيت.
  * - يحفظ «قوالب الموردين» (أماكن الخانات) في ورقة VendorTemplates حتى تظهر على كل الأجهزة.
  * - يستقبل فواتير الواجهة المبسطة في ورقة «فواتير التطبيق» (صف لكل فاتورة، يُحدَّث إن أُرسلت مرة أخرى).
+ * - «رفع جديد»: يقرأ الفواتير من مجلد في Drive، وعند التدقيق ينسخها لمجلد الوجهة باسم «الرقم الضريبي-التسلسلي» (التسلسلي = أكبر InvID في InvoiceT + 1).
  * - التحديث مسموح فقط لبريد إلكتروني أضافه المالك من قائمة «قارئ الفواتير» (لكل بريد رمز خاص)، ويُسجَّل البريد في EnteredBy.
  */
 
@@ -98,16 +99,19 @@ function colOf_(sh, name) {
   let c = h.indexOf(name); if (c < 0) { c = h.filter(Boolean).length ? sh.getLastColumn() : 0; sh.getRange(1, c + 1).setValue(name); }
   return c;
 }
-function appInvoices_(ss, list, who) {
+function appInvoices_(ss, list, who, opt) {
   const sh = appSheet_(ss), rows = values_(sh), now = new Date();
-  const byId = {}, byKey = {};
+  const byId = {}, byKey = {}, dupOk = {};
+  // فواتير «رفع جديد» المشابهة اعتُمدت عمدًا مع ملاحظة: لا تُرفض عند إعادة إرسالها
+  const dc = rows.length ? rows[0].map(str_).indexOf(FI_COLS.ser) : -1;
+  if (dc >= 0) rows.slice(1).forEach(r => { if (str_(r[dc])) dupOk[str_(r[0])] = 1; });
   rows.slice(1).forEach((r, i) => { const id = str_(r[0]); if (id) byId[id] = i + 2;
     if (str_(r[1]) && !/^محذوفة/.test(str_(r[11]))) byKey[vendKey_(r[6], r[5]) + '|' + invKey_(r[1])] = id; });
   const out = [], add = [];
   (list || []).forEach(d => {
     const id = str_(d.id); if (!id) return;
     const key = vendKey_(d.VATID, d.Vendor) + '|' + invKey_(d.InvoiceNo);
-    if (!d.Deleted && str_(d.InvoiceNo) && byKey[key] && byKey[key] !== id) { out.push({ id, skipped: 'نفس رقم الفاتورة ونفس المورد موجودة في الإقرار' }); return; }
+    if (!(opt && opt.allow) && !dupOk[id] && !d.Deleted && str_(d.InvoiceNo) && byKey[key] && byKey[key] !== id) { out.push({ id, skipped: 'نفس رقم الفاتورة ونفس المورد موجودة في الإقرار' }); return; }
     const date = d.Date && /^\d{4}-\d{2}-\d{2}$/.test(d.Date) ? new Date(d.Date + 'T00:00:00') : safe_(d.Date);
     const row = [id, safe_(d.InvoiceNo), date, num_(d.Total), num_(d.Vat), safe_(d.Vendor), str_(d.VATID).replace(/\D/g, ''), safe_(d.Payment), safe_(d.Project), safe_(d.Note), safe_(d.File),
       d.Deleted ? 'محذوفة' + (d.DeleteReason ? ': ' + safe_(d.DeleteReason) : '') : 'نشطة', who, now];
@@ -142,6 +146,8 @@ function onOpen() {
     .addItem('القراءة السحابية: وضع مفتاح Gemini المجاني', 'setAiKey')
     .addItem('القراءة السحابية: اختبار المفتاح', 'testAiKey')
     .addItem('القراءة السحابية: إيقاف', 'removeAiKey')
+    .addSeparator()
+    .addItem('رفع جديد: عرض المجلدات والرقم التالي', 'showFolders')
     .addSeparator()
     .addItem('طريقة الإعداد', 'showHelp')
     .addToUi();
@@ -324,6 +330,7 @@ function showHelp() {
     '4) من قائمة «قارئ الفواتير» ← «إضافة مستخدم مسموح له» لكل بريد (ابدأ ببريدك).\n' +
     '5) كل شخص يضع في التطبيق: الرابط + بريده + رمزه.\n' +
     '6) (اختياري) للقراءة السحابية الأسرع والأدق: «القراءة السحابية: وضع مفتاح Gemini المجاني».\n' +
+    '7) «رفع جديد»: اضغط الزر في التطبيق والصق رابط مجلد الفواتير الجديدة ومجلد الفواتير المقروءة وملف أرقام الفواتير (الذي فيه InvoiceT). عند أول نشر بعد هذه الإضافة وافق على صلاحية Google Drive.\n' +
     'وللحماية الكاملة: شارك الشيت نفسه (زر Share) مع نفس الأشخاص فقط.',
     SpreadsheetApp.getUi().ButtonSet.OK);
 }
@@ -385,9 +392,18 @@ function doPost(e) {
     if (!t.ok && t.code === 'badkey') { if (old) P.setProperty('GEMINI_KEY', old); else P.deleteProperty('GEMINI_KEY'); }
     return json_(t.ok ? { ok: true, model: t.model } : { ok: false, code: t.code, error: t.error });
   }
-  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  if (/^fi(State|List|File)$/.test(body.action || '')) { // «رفع جديد»: قراءة فقط، بلا قفل
+    const ss0 = SpreadsheetApp.getActiveSpreadsheet();
+    try { return json_(body.action === 'fiState' ? { ok: true, fi: 1, state: fiState_(ss0).st } : body.action === 'fiList' ? fiList_(ss0) : fiFile_(ss0, body)); }
+    catch (er) { return json_({ ok: false, fi: 1, error: String(er && er.message || er) }); }
+  }
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (/^fi(Set|Approve|Reject|Done|Undo)$/.test(body.action || '')) {
+      try { const f = { fiSet: fiSet_, fiApprove: fiApprove_, fiReject: fiReject_, fiDone: fiDone_, fiUndo: fiUndo_ }[body.action]; return json_(f(ss, body, who)); }
+      catch (er) { return json_({ ok: false, fi: 1, error: String(er && er.message || er) }); }
+    }
     if (body.action === 'appInvoices') {
       const results = appInvoices_(ss, body.invoices, who);
       if (!body.copy) return json_({ ok: true, results });
@@ -543,4 +559,178 @@ function aiRead_(body) {
   if (body.text) parts.push({ text: 'Text layer of the PDF (may help):\n' + String(body.text).slice(0, 20000) });
   if (body.hint) parts.push({ text: 'Known layout of this vendor\'s invoices (where each value usually is; page "last" = last page): ' + String(body.hint).slice(0, 2000) + '. Read the values at those places, but trust what is printed.' });
   return aiCall_(parts, AI_SCHEMA_, body.tier === 'light' ? 'light' : 'best');
+}
+
+// ---------- «رفع جديد»: فواتير من مجلد في Google Drive ----------
+// المجلدات وملف أرقام الفواتير تُحفظ في ورقة «إعدادات التطبيق» في الإقرار، وتُعدّل من التطبيق.
+// عند «مدقق والتالية»: الرقم التسلسلي = أكبر InvID في ورقة InvoiceT من ملف الأرقام + 1 (ولا يتكرر: يُحفظ آخر رقم أُعطي)،
+// وتُنسخ الفاتورة إلى مجلد الوجهة باسم «الرقم الضريبي للمورد-التسلسلي» (أو «بدون-التسلسلي»)، وتُسجل في «فواتير التطبيق».
+// الفاتورة المشابهة (نفس المورد ونفس رقم الفاتورة) تُعتمد وتُنسخ مع ملاحظة، ويُلوَّن صفها بالأحمر.
+// المرفوضة تُنقل إلى مجلد فرعي «مرفوضة» داخل مجلد المصدر، والملف المصدر يُنقل لسلة Drive بعد نسخ كل فواتيره.
+const CFG_SHEET = 'إعدادات التطبيق', CFG_HEAD = ['الإعداد', 'المعرّف', 'الاسم', 'الرابط', 'آخر تحديث', 'بواسطة'];
+const CFG_SRC = 'مجلد الفواتير الجديدة', CFG_DST = 'مجلد الفواتير المقروءة', CFG_EXP = 'ملف أرقام الفواتير (InvoiceT)';
+const REJ_FOLDER = 'مرفوضة', FI_LAST = 'FI_SERIAL_LAST', FI_RED = '#f4cccc';
+const FI_COLS = { ser: 'التسلسلي', url: 'ملف الوجهة', dup: 'مشابهة للفاتورة' };
+function cfgSheet_(ss) {
+  let sh = sheet_(ss, CFG_SHEET);
+  if (!sh) { sh = ss.insertSheet(CFG_SHEET); sh.getRange(1, 1, 1, CFG_HEAD.length).setValues([CFG_HEAD]).setFontWeight('bold'); sh.setFrozenRows(1); if (sh.setRightToLeft) sh.setRightToLeft(true); }
+  return sh;
+}
+function cfgRead_(ss) {
+  const o = {}; values_(sheet_(ss, CFG_SHEET)).slice(1).forEach(r => { if (str_(r[0])) o[str_(r[0])] = { id: str_(r[1]), name: str_(r[2]) }; });
+  return o;
+}
+function cfgWrite_(ss, key, id, name, url, who) {
+  const sh = cfgSheet_(ss), v = values_(sh); let row = v.findIndex((r, i) => i > 0 && str_(r[0]) === key) + 1;
+  if (!row) row = Math.max(sh.getLastRow(), 1) + 1;
+  sh.getRange(row, 1, 1, CFG_HEAD.length).setValues([[key, id, name, url, new Date(), who]]);
+}
+const driveId_ = t => { t = str_(t); const m = t.match(/\/folders\/([A-Za-z0-9_-]{15,})/) || t.match(/\/d\/([A-Za-z0-9_-]{15,})/) || t.match(/[?&]id=([A-Za-z0-9_-]{15,})/); const id = m ? m[1] : t; return /^[A-Za-z0-9_-]{15,}$/.test(id) ? id : ''; };
+function folderOk_(id) { if (!id) return null; try { const f = DriveApp.getFolderById(id); return f.isTrashed() ? null : f; } catch (e) { return null; } }
+function bookOk_(id) { if (!id) return null; try { return SpreadsheetApp.openById(id); } catch (e) { return null; } }
+function fiState_(ss, lite) { // lite: مجلد المصدر فقط (أسرع، لجلب الملفات ونقلها)
+  const c = cfgRead_(ss), s = c[CFG_SRC] || {}, d = c[CFG_DST] || {}, x = c[CFG_EXP] || {};
+  const sf = folderOk_(s.id), df = lite ? null : folderOk_(d.id), bk = lite ? null : bookOk_(x.id);
+  const st = {
+    src: { set: !!s.id, ok: !!sf, name: sf ? sf.getName() : s.name || '', url: sf ? sf.getUrl() : '' },
+    dst: { set: !!d.id, ok: !!df, name: df ? df.getName() : d.name || '', url: df ? df.getUrl() : '' },
+    exp: { set: !!x.id, ok: !!bk, name: bk ? bk.getName() : x.name || '', url: bk ? bk.getUrl() : '' }
+  };
+  st.same = !!(s.id && s.id === d.id);
+  if (lite) st.lite = true;
+  st.ready = st.src.ok && st.dst.ok && st.exp.ok && !st.same;
+  return { st, sf, df, bk };
+}
+function fiSet_(ss, b, who) {
+  const err = {}, src = driveId_(b.src), dst = driveId_(b.dst), exp = driveId_(b.exp);
+  const sf = folderOk_(src), df = folderOk_(dst), bk = bookOk_(exp);
+  if (!sf) err.src = src ? 'لم أستطع فتح هذا المجلد (تأكد من الرابط وأن حساب الإقرار يستطيع الوصول إليه)' : 'الصق رابط المجلد';
+  if (!df) err.dst = dst ? 'لم أستطع فتح هذا المجلد (تأكد من الرابط وأن حساب الإقرار يستطيع الوصول إليه)' : 'الصق رابط المجلد';
+  if (sf && df && src === dst) err.dst = 'مجلد الوجهة يجب أن يختلف عن مجلد المصدر';
+  if (!bk) err.exp = exp ? 'لم أستطع فتح هذا الملف (تأكد من الرابط وأن حساب الإقرار يستطيع فتحه)' : 'الصق رابط الملف';
+  else { try { serialMax_(bk); } catch (e) { err.exp = String(e && e.message || e); } }
+  if (Object.keys(err).length) return { ok: false, fi: 1, err, error: 'راجع الخانات المعلَّمة' };
+  cfgWrite_(ss, CFG_SRC, src, sf.getName(), sf.getUrl(), who);
+  cfgWrite_(ss, CFG_DST, dst, df.getName(), df.getUrl(), who);
+  const c = cfgRead_(ss); if ((c[CFG_EXP] || {}).id !== exp) PropertiesService.getScriptProperties().deleteProperty(FI_LAST);
+  cfgWrite_(ss, CFG_EXP, exp, bk.getName(), bk.getUrl(), who);
+  return { ok: true, fi: 1, state: fiState_(ss).st };
+}
+const FI_TYPES_ = /^(application\/pdf|image\/(jpeg|png|webp|gif|bmp|heic|heif))$/i;
+function fiList_(ss) {
+  const S = fiState_(ss); if (!S.st.ready) return { ok: true, fi: 1, state: S.st, files: null };
+  const out = [], it = S.sf.getFiles();
+  while (it.hasNext() && out.length < 300) {
+    const f = it.next(); if (f.isTrashed() || !FI_TYPES_.test(f.getMimeType())) continue;
+    out.push({ id: f.getId(), name: f.getName(), mime: f.getMimeType(), size: f.getSize(), at: f.getLastUpdated().toISOString() });
+  }
+  out.sort((a, b) => a.at < b.at ? -1 : 1);
+  return { ok: true, fi: 1, state: S.st, files: out };
+}
+// الملف لا يُعطى ولا يُغيَّر إلا إن كان داخل مجلد المصدر
+function inFolder_(f, folder) { const p = f.getParents(), id = folder.getId(); while (p.hasNext()) if (p.next().getId() === id) return true; return false; }
+function srcFile_(id, sf) {
+  let f; try { f = DriveApp.getFileById(String(id || '')); } catch (e) { return null; }
+  return inFolder_(f, sf) ? f : null;
+}
+function fiFile_(ss, b) {
+  const S = fiState_(ss, true); if (!S.st.src.ok) return { ok: false, fi: 1, code: 'folders', state: S.st, error: 'مجلد المصدر غير موجود' };
+  const f = srcFile_(b.id, S.sf); if (!f || f.isTrashed()) return { ok: false, fi: 1, error: 'الملف لم يعد في مجلد المصدر' };
+  if (f.getSize() > 25e6) return { ok: false, fi: 1, error: 'الملف أكبر من 25 ميجابايت: ارفعه من «اختيار ملفات»' };
+  return { ok: true, fi: 1, name: f.getName(), mime: f.getMimeType(), b64: Utilities.base64Encode(f.getBlob().getBytes()) };
+}
+function serialMax_(book) {
+  const sh = sheet_(book, 'InvoiceT'); if (!sh) throw new Error('لم أجد ورقة InvoiceT في الملف «' + book.getName() + '»');
+  const v = values_(sh); if (!v.length) return 0;
+  const c = v[0].map(x => str_(x).toLowerCase()).indexOf('invid'); if (c < 0) throw new Error('لم أجد عمود InvID في ورقة InvoiceT');
+  let max = 0; v.slice(1).forEach(r => { const n = Number(str_(r[c])); if (isFinite(n) && n > max) max = n; });
+  return max;
+}
+// الفواتير المشابهة: نفس المورد (الرقم الضريبي المختصر) ونفس رقم الفاتورة، في InvoiceT بملف الأرقام وفي «فواتير التطبيق»
+function fiDups_(book, app, C, id, vat, no) {
+  const out = [], k = invKey_(no), short = vatShort_(vat); if (!k) return out;
+  const sup = sheet_(book, 'SuppliersT'), inv = sheet_(book, 'InvoiceT');
+  if (short !== null && sup && inv) {
+    const sv = values_(sup), sh = sv[0].map(str_), cs = hIdx_(sh, 'SupID'), cv = hIdx_(sh, 'VATID'), ids = {};
+    if (cs >= 0 && cv >= 0) sv.slice(1).forEach(r => { if (vatShort_(r[cv]) === short) ids[str_(r[cs])] = 1; });
+    const iv = values_(inv), ih = iv[0].map(str_), ci = hIdx_(ih, 'InvID'), cn = hIdx_(ih, 'InvoiceNo'), cp = hIdx_(ih, 'SupID');
+    if (ci >= 0 && cn >= 0 && cp >= 0) iv.slice(1).forEach(r => { if (ids[str_(r[cp])] && invKey_(r[cn]) === k) out.push(str_(r[ci])); });
+  }
+  const me = vendKey_(vat, '') + '|' + k;
+  values_(app).slice(1).forEach(r => { if (str_(r[0]) !== id && str_(r[C.ser]) && !/^محذوفة/.test(str_(r[11])) && short !== null && vendKey_(r[6], '') + '|' + invKey_(r[1]) === me) out.push(str_(r[C.ser])); });
+  return out.filter((v, i, a) => v && a.indexOf(v) === i);
+}
+function fiCols_(app) { return { ser: colOf_(app, FI_COLS.ser), url: colOf_(app, FI_COLS.url), dup: colOf_(app, FI_COLS.dup) }; }
+function fiRow_(app, id) { const v = values_(app); for (let i = 1; i < v.length; i++) if (str_(v[i][0]) === id) return { row: i + 1, r: v[i] }; return null; }
+function fiApprove_(ss, b, who) {
+  const S = fiState_(ss); if (!S.st.ready) return { ok: false, fi: 1, code: 'folders', state: S.st, error: 'تحقق من مجلدات «رفع جديد»' };
+  const id = str_(b.id), inv = b.inv || {}; if (!id) return { ok: false, fi: 1, error: 'فاتورة بلا معرّف' };
+  const vat = vatDigits_(inv.VATID);
+  if (vat && BLOCKED_VAT_.indexOf(Number(vat.slice(0, 10))) >= 0) return { ok: false, fi: 1, error: 'الرقم الضريبي ' + vat + ' ليس رقم المورد (رقمنا كمشترٍ). صحّحه ثم دقّق الفاتورة' };
+  const app = appSheet_(ss), C = fiCols_(app), old = fiRow_(app, id);
+  let serial = old && str_(old.r[C.ser]) ? Number(str_(old.r[C.ser])) : 0, isNew = false;
+  const P = PropertiesService.getScriptProperties();
+  if (!serial) { serial = Math.max(serialMax_(S.bk), Number(P.getProperty(FI_LAST) || 0)) + 1; isNew = true; }
+  const dups = fiDups_(S.bk, app, C, id, vat, inv.InvoiceNo);
+  const ext = (String(b.ext || '').match(/^\.[a-z0-9]{2,5}$/i) || ['.pdf'])[0].toLowerCase();
+  const name = (vat.length === 15 && vatShort_(vat) !== null ? vat : 'بدون') + '-' + serial + ext;
+  // الملف في مجلد الوجهة: نُعيد تسمية النسخة السابقة إن وُجدت، وإلا ننشئ نسخة جديدة
+  let file = null; const oldId = old ? driveId_(old.r[C.url]) : '';
+  if (oldId) { try { file = DriveApp.getFileById(oldId); if (file.isTrashed()) file.setTrashed(false); if (file.getName() !== name) file.setName(name); } catch (e) { file = null; } }
+  if (!file) {
+    if (b.b64) file = S.df.createFile(Utilities.newBlob(Utilities.base64Decode(String(b.b64)), b.mime || 'application/pdf', name));
+    else { const src = srcFile_(b.srcId, S.sf); if (!src || src.isTrashed()) return { ok: false, fi: 1, error: 'ملف الفاتورة لم يعد في مجلد المصدر' }; file = src.makeCopy(name, S.df); }
+  }
+  const note = dups.length ? 'مشابهة للفاتورة رقم ' + dups.join('، ') : '';
+  const d = Object.assign({}, inv, { id, File: name, Verified: true, Deleted: false });
+  if (note && String(d.Note || '').indexOf(note) < 0) d.Note = [d.Note, note].filter(Boolean).join(' | ');
+  const res = appInvoices_(ss, [d], who, { allow: true })[0] || {};
+  if (!res.row) return { ok: false, fi: 1, error: res.skipped || 'تعذّر تسجيل الفاتورة في الإقرار' };
+  app.getRange(res.row, C.ser + 1).setValue(serial);
+  app.getRange(res.row, C.url + 1).setValue(file.getUrl());
+  app.getRange(res.row, C.dup + 1).setValue(dups.join('، '));
+  app.getRange(res.row, 1, 1, app.getLastColumn()).setBackground(dups.length ? FI_RED : null);
+  if (isNew) P.setProperty(FI_LAST, String(serial));
+  return { ok: true, fi: 1, serial, name, url: file.getUrl(), dupOf: dups, note, row: res.row };
+}
+function rejFolder_(sf) { const it = sf.getFoldersByName(REJ_FOLDER); return it.hasNext() ? it.next() : sf.createFolder(REJ_FOLDER); }
+function fiReject_(ss, b) {
+  const S = fiState_(ss, true); if (!S.st.src.ok) return { ok: false, fi: 1, code: 'folders', state: S.st, error: 'مجلد المصدر غير موجود' };
+  const rf = rejFolder_(S.sf), parts = Number(b.parts) || 1;
+  if (parts > 1) {
+    if (!b.b64) return { ok: false, fi: 1, error: 'ملف الفاتورة غير محفوظ في المتصفح' };
+    const base = String(b.name || 'فاتورة').replace(/\.[a-z0-9]{2,5}$/i, '');
+    rf.createFile(Utilities.newBlob(Utilities.base64Decode(String(b.b64)), 'application/pdf', base + ' - فاتورة ' + (Number(b.part) || 1) + ' من ' + parts + '.pdf'));
+    return { ok: true, fi: 1 };
+  }
+  const f = srcFile_(b.srcId, S.sf); if (!f) return { ok: true, fi: 1, gone: true };
+  if (f.isTrashed()) f.setTrashed(false);
+  f.moveTo(rf); return { ok: true, fi: 1 };
+}
+function fiDone_(ss, b) {
+  const S = fiState_(ss, true); if (!S.st.src.ok) return { ok: false, fi: 1, code: 'folders', state: S.st, error: 'مجلد المصدر غير موجود' };
+  const f = srcFile_(b.srcId, S.sf); if (f && !f.isTrashed()) f.setTrashed(true);
+  return { ok: true, fi: 1 };
+}
+// تراجع عن اعتماد فاتورة: تُحذف النسخة، ويُعاد الملف المصدر، ويُعاد الرقم إن كان آخر رقم أُعطي
+function fiUndo_(ss, b) {
+  const app = appSheet_(ss), C = fiCols_(app), o = fiRow_(app, str_(b.id)), P = PropertiesService.getScriptProperties();
+  if (o) {
+    const fid = driveId_(o.r[C.url]); if (fid) { try { DriveApp.getFileById(fid).setTrashed(true); } catch (e) { } }
+    const s = Number(str_(o.r[C.ser])); if (s && Number(P.getProperty(FI_LAST) || 0) === s) P.setProperty(FI_LAST, String(s - 1));
+    app.getRange(o.row, 12).setValue('محذوفة: أُلغي اعتماد الفاتورة');
+    [C.ser, C.url, C.dup].forEach(c => app.getRange(o.row, c + 1).setValue(''));
+    app.getRange(o.row, 1, 1, app.getLastColumn()).setBackground(null);
+  }
+  const sf = fiState_(ss, true).sf, f = sf && b.srcId ? srcFile_(b.srcId, sf) : null; if (f && f.isTrashed()) f.setTrashed(false);
+  return { ok: true, fi: 1 };
+}
+// تشغيل مرة واحدة من المحرر بعد لصق الكود: يطلب صلاحية Google Drive التي يحتاجها «رفع جديد»
+function authorizeDrive() { DriveApp.getRootFolder().getName(); Logger.log('تمت الموافقة على صلاحية Drive ✓'); }
+function showFolders() {
+  const ui = SpreadsheetApp.getUi(), S = fiState_(SpreadsheetApp.getActiveSpreadsheet()).st;
+  const line = (t, x) => t + ': ' + (x.set ? (x.ok ? x.name + ' ✓' : (x.name || '') + ' ✗ غير موجود أو لا يمكن الوصول إليه') : 'لم يُحدد بعد');
+  let next = '';
+  try { const bk = fiState_(SpreadsheetApp.getActiveSpreadsheet()).bk; if (bk) next = '\nالرقم التسلسلي التالي: ' + (Math.max(serialMax_(bk), Number(PropertiesService.getScriptProperties().getProperty(FI_LAST) || 0)) + 1); } catch (e) { next = '\n' + (e && e.message || e); }
+  ui.alert('رفع جديد', [line(CFG_SRC, S.src), line(CFG_DST, S.dst), line(CFG_EXP, S.exp)].join('\n') + next + '\n\nتعديل المجلدات يكون من زر «⚙️» بجانب «رفع جديد» في التطبيق.', ui.ButtonSet.OK);
 }

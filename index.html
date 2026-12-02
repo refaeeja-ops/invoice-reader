@@ -129,6 +129,18 @@ button,.btn{touch-action:manipulation}
 .pjin h2{font-size:20px}
 .pjin form{display:flex;gap:8px}
 .pjin form input{flex:1;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:5px;padding:7px 9px;min-height:44px;background:var(--paper);color:var(--ink)}
+.figrp{display:inline-flex;gap:4px}.btn.fic{padding-inline:12px;min-width:0}
+.fiin label{display:grid;gap:2px;margin-top:4px}.fiin label small{color:var(--mute);font-size:13px}
+.fiin input{font:inherit;font-size:15px;border:1px solid var(--line);border-radius:5px;padding:7px 9px;min-height:44px;background:var(--paper);color:var(--ink);width:100%}
+.fiin input.bad{border:2px solid var(--stamp)}.fiin small.bad{color:var(--stamp);font-weight:700}
+.fiin>small{font-size:13px;color:var(--mute);margin-top:-8px}
+.fiw{background:#fff3cd;border:2px solid #111;color:#111;border-radius:6px;padding:8px 10px;font-weight:700}
+.fih{color:var(--mute);font-size:14px}.fibtns{display:flex;gap:8px}.fibtns button{flex:1}
+#ipdRej.rej{color:var(--stamp);border-color:var(--stamp)}
+.ipact button{white-space:nowrap}.ipact.has-rej button:not(.okb){padding-inline:10px}.ipact.has-rej .okb{font-size:16px}#ipdD:empty{display:none}#ipdD{margin-bottom:8px}
+.drvdup{background:#f4cccc;border:2px solid var(--stamp);color:#111;border-radius:6px;padding:8px 10px;font-weight:700;margin:6px 0}
+.iprej{border:2px solid var(--stamp);border-radius:6px;padding:10px;display:grid;gap:6px;margin:6px 0}.iprej input{font:inherit;border:1px solid var(--line);border-radius:5px;padding:7px 9px;min-height:44px}
+.drvt{color:var(--mute);font-weight:400}
 .pjask{border:2px solid var(--blue);border-radius:6px;padding:10px 12px;display:grid;gap:6px}
 .pjask b{font-size:16px}.pjask span{color:var(--mute);font-size:14px}
 .pjask div{display:flex;gap:8px}.pjask div button{flex:1}
@@ -397,7 +409,7 @@ body:not(.tab-z) #zSec{display:none!important}
 .ipf .bad{border-color:var(--stamp);background:var(--warnbg)}
 .ipbody .warn{margin:0}
 .ipbody .ghost{background:transparent;border:0;color:var(--blue);text-decoration:underline;min-height:40px;justify-self:start;padding:0;font-size:14px}
-.ipact{display:grid;grid-template-columns:auto auto 1fr;gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--cardline);background:var(--soft)}
+.ipact{display:grid;grid-template-columns:auto auto auto 1fr;gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--cardline);background:var(--soft)}
 .ipact .okb{min-height:56px;font-size:18px}
 .ipact .okb.arm{background:var(--stamp);border-color:var(--stamp);font-size:14px}
 @media (max-width:1100px){.ipapp{grid-template-columns:230px minmax(0,1fr) 350px}}
@@ -419,6 +431,7 @@ body:not(.tab-z) #zSec{display:none!important}
         <label class="btn primary">📷 تصوير فاتورة<input id="cam" type="file" accept="image/*" capture="environment"></label>
         <label class="btn">📄 اختيار ملفات<input id="pick" type="file" accept="image/*,application/pdf" multiple></label>
         <label class="btn">📂 اختيار مجلد<input id="dir" type="file" webkitdirectory multiple></label>
+        <span class="figrp"><button type="button" class="btn" id="fiBtn">☁️ رفع جديد</button><button type="button" class="btn fic" id="fiCfg" aria-label="تعديل مجلدات «رفع جديد»" title="تعديل مجلدات «رفع جديد»">⚙️</button></span>
       </div>
     </div>
     <p class="ailine" id="aiLine" hidden></p>
@@ -450,7 +463,7 @@ body:not(.tab-z) #zSec{display:none!important}
     <div class="wpbox" id="wpBox" hidden role="alert"></div>
   </section>
   <p style="text-align:center;margin:0"><a href="full.html" style="color:var(--mute);font-size:13px">النسخة الكاملة السابقة</a> <small style="color:var(--mute)">·</small> <a href="backup/before-split/" style="color:var(--mute);font-size:13px">النسخة قبل تقسيم الملفات</a> <small style="color:var(--mute)">·</small> <a href="backup/before-ai/" style="color:var(--mute);font-size:13px">النسخة قبل القراءة السحابية</a> <small style="color:var(--mute)">·</small> <a href="backup/before-ai-templates/" style="color:var(--mute);font-size:13px">النسخة قبل قوالب الذكاء السحابي</a>
-  <small style="color:var(--mute)">·</small> <a href="backup/before-per-file/" style="color:var(--mute);font-size:13px">النسخة قبل سؤال كل ملف على حدة</a> <small style="color:var(--mute)">·</small> <a href="backup/before-ipad-table/" style="color:var(--mute);font-size:13px">النسخة قبل لوحة المراجعة</a> <small style="color:var(--mute)">·</small> <a href="backup/table-view/" style="color:var(--mute);font-size:13px">لوحة المراجعة بالجدول</a> <small style="color:var(--mute)">·</small> <a href="backup/before-viewer-nav/" style="color:var(--mute);font-size:13px">النسخة قبل تحسين عارض الفاتورة</a> <small style="color:var(--mute)">· الإصدار <span id="ver"></span></small></p>
+  <small style="color:var(--mute)">·</small> <a href="backup/before-per-file/" style="color:var(--mute);font-size:13px">النسخة قبل سؤال كل ملف على حدة</a> <small style="color:var(--mute)">·</small> <a href="backup/before-ipad-table/" style="color:var(--mute);font-size:13px">النسخة قبل لوحة المراجعة</a> <small style="color:var(--mute)">·</small> <a href="backup/table-view/" style="color:var(--mute);font-size:13px">لوحة المراجعة بالجدول</a> <small style="color:var(--mute)">·</small> <a href="backup/before-viewer-nav/" style="color:var(--mute);font-size:13px">النسخة قبل تحسين عارض الفاتورة</a> <small style="color:var(--mute)">·</small> <a href="backup/before-folder-import/" style="color:var(--mute);font-size:13px">النسخة قبل «رفع جديد»</a> <small style="color:var(--mute)">· الإصدار <span id="ver"></span></small></p>
 </main>
 <div class="rwd" id="rw" hidden role="dialog" aria-modal="true" aria-labelledby="rwT">
   <div class="rwbox">
@@ -504,6 +517,20 @@ body:not(.tab-z) #zSec{display:none!important}
     <button id="pjClose">إغلاق</button>
   </div>
 </div>
+<div class="pj" id="fi" hidden role="dialog" aria-modal="true" aria-labelledby="fiT">
+  <form class="pjin fiin" id="fiForm">
+    <h2 id="fiT">مجلدات «رفع جديد»</h2>
+    <p class="fiw" id="fiWarn" hidden role="alert"></p>
+    <p class="fih">افتح المجلد في Google Drive وانسخ رابطه من شريط العنوان، ثم الصقه هنا. تُحفظ البيانات في الإقرار.</p>
+    <label for="fiSrc"><b>مجلد الفواتير الجديدة (المصدر)</b><small>يقرأ التطبيق الفواتير منه، وتُحذف ملفاته بعد نسخها</small></label>
+    <input id="fiSrc" dir="ltr" autocomplete="off" placeholder="https://drive.google.com/drive/folders/…"><small id="fiSrcS"></small>
+    <label for="fiDst"><b>مجلد الفواتير المقروءة (الوجهة)</b><small>تُنسخ إليه الفواتير المدققة باسم «الرقم الضريبي-التسلسلي»</small></label>
+    <input id="fiDst" dir="ltr" autocomplete="off" placeholder="https://drive.google.com/drive/folders/…"><small id="fiDstS"></small>
+    <label for="fiExp"><b>ملف أرقام الفواتير</b><small>الملف الذي فيه ورقة InvoiceT (التسلسلي = أكبر InvID + 1)</small></label>
+    <input id="fiExp" dir="ltr" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…"><small id="fiExpS"></small>
+    <div class="fibtns"><button class="primary" id="fiSave">حفظ</button><button type="button" id="fiClose">إلغاء</button></div>
+  </form>
+</div>
 <section class="ipd" id="ipd" hidden role="dialog" aria-modal="true" aria-labelledby="ipdH">
   <header class="ipbar"><h2 id="ipdH">مراجعة الفواتير حسب المورد</h2><span class="cnt" id="ipdCnt"></span>
     <div class="seg" role="group" aria-label="عرض"><button type="button" data-ipf="all" aria-pressed="true">الكل</button><button type="button" data-ipf="iss" aria-pressed="false">فيها ملاحظات</button><button type="button" data-ipf="unver" aria-pressed="false">غير مدققة</button><button type="button" data-ipf="ver" aria-pressed="false">مدققة</button></div>
@@ -515,8 +542,8 @@ body:not(.tab-z) #zSec{display:none!important}
     <section class="ipform" aria-label="بيانات الفاتورة">
       <div class="iph"><h3 id="ipdT"></h3><span id="ipdSt"></span></div>
       <div class="ipsum" id="ipdSum"></div>
-      <div class="ipbody" id="ipdBody"><div class="iptpl"><button type="button" id="ipdAiTpl" class="aitpl">✨ تحديث القالب بالذكاء السحابي</button><button type="button" id="ipdTpl">📐 تحديث القالب يدويًا</button><small>أو اضغط ⌖ بجانب أي خانة لتحديد مكانها على الفاتورة</small></div><div class="ipf" id="ipdF"></div><div id="ipdW"></div><button type="button" class="ghost" id="ipdList">فتح الفاتورة في القائمة (حذف، إعادة قراءة، ملاحظات)</button></div>
-      <div class="ipact"><button type="button" id="ipdPrev" aria-label="الفاتورة السابقة">→ السابقة</button><button type="button" id="ipdSkip">تخطٍ</button><button type="button" class="okb" id="ipdOk">✓ مدقق والتالية</button></div>
+      <div class="ipbody" id="ipdBody"><div id="ipdD"></div><div class="iptpl"><button type="button" id="ipdAiTpl" class="aitpl">✨ تحديث القالب بالذكاء السحابي</button><button type="button" id="ipdTpl">📐 تحديث القالب يدويًا</button><small>أو اضغط ⌖ بجانب أي خانة لتحديد مكانها على الفاتورة</small></div><div class="ipf" id="ipdF"></div><div id="ipdW"></div><button type="button" class="ghost" id="ipdList">فتح الفاتورة في القائمة (حذف، إعادة قراءة، ملاحظات)</button></div>
+      <div class="ipact"><button type="button" id="ipdPrev" aria-label="الفاتورة السابقة">→ السابقة</button><button type="button" id="ipdSkip">تخطٍ</button><button type="button" id="ipdRej" class="rej" hidden>✕ رفض</button><button type="button" class="okb" id="ipdOk">✓ مدقق والتالية</button></div>
     </section>
   </div>
 </section>
@@ -524,7 +551,7 @@ body:not(.tab-z) #zSec{display:none!important}
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612020657'; window.APP_VERSION = V;
+(function () { var V = '202612020821'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -532,12 +559,12 @@ body:not(.tab-z) #zSec{display:none!important}
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612020657"></script>
-<script src="parse.js?v=202612020657"></script>
-<script src="export.js?v=202612020657"></script>
-<script src="digits.js?v=202612020657"></script>
-<script src="split.js?v=202612020657"></script>
-<script src="simple.js?v=202612020657"></script>
+<script src="config.js?v=202612020821"></script>
+<script src="parse.js?v=202612020821"></script>
+<script src="export.js?v=202612020821"></script>
+<script src="digits.js?v=202612020821"></script>
+<script src="split.js?v=202612020821"></script>
+<script src="simple.js?v=202612020821"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
