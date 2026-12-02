@@ -2531,9 +2531,10 @@
     $('ipdSt').innerHTML = x.verified ? '<span class="ipill ok">✓ مدققة</span>' : w.length ? `<span class="ipill bad">${w.length} ملاحظة</span>` : '<span class="ipill">جاهزة للتدقيق</span>';
     $('ipdSum').innerHTML = `<span>${esc(g.name)}</span><b>مجموع المورد: ${esc(money(g.t))}</b>`;
     $('ipdFn').innerHTML = `<bdi>${esc(x.file || '')}</bdi>` + (x.drv ? ` <small class="drvt">☁️ من «رفع جديد»${x.drv.parts > 1 ? ` · فاتورة ${x.drv.part} من ${x.drv.parts} في الملف` : ''}</small>` : '');
-    $('ipdRej').hidden = !x.drv || !!x.verified || !!x.drvCopy; $('ipdRej').closest('.ipact').classList.toggle('has-rej', !!x.drv);
+    $('ipdRej').hidden = !x.drv || !!x.verified || !!x.drvCopy; $('ipdUnv').hidden = !x.verified; $('ipdSkip').hidden = !!x.verified;
+    $('ipdRej').closest('.ipact').classList.toggle('has-rej', !$('ipdRej').hidden || !$('ipdUnv').hidden);
     $('ipdW').innerHTML = (w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>') + (ns ? `<p class="nosupline">⚠ مورد غير مسجل في قائمة الموردين في الإقرار، سيُضاف عند النقل.</p>` : '') + (x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : '') + rrHtml(x);
-    $('ipdD').innerHTML = drvHtml(x);
+    $('ipdD').innerHTML = skipHtml(x) + drvHtml(x);
     const o = ipdOrder(); $('ipdPrev').disabled = o.indexOf(x) <= 0;
     const b = $('ipdOk'); ipd.armed = false; b.classList.remove('arm');
     const more = ipdLeft(x); // الزر الأخضر يعمل فقط إن بقيت فواتير للمراجعة (أو تحذير مكررة ينتظر «إنهاء»)
@@ -2601,10 +2602,19 @@
       return;
     }
     if (b.id === 'ipdPrev') return ipdGo(-1);
-    if (b.id === 'ipdSkip') { // تأكيد ثم نقل الفاتورة إلى «الملفات المستبعدة»
+    if (b.id === 'ipdSkip') { // يعرض أثر التخطي وزر تأكيد
       const x = ipd.cur && list.find(y => y.id === ipd.cur); if (!x) return;
-      if (b.dataset.arm !== x.id) { b.dataset.arm = x.id; b.textContent = 'تأكيد: استبعاد الفاتورة'; b.classList.add('arm'); setTimeout(() => { if (b.dataset.arm) { delete b.dataset.arm; b.textContent = 'تخطٍ'; b.classList.remove('arm'); } }, 5000); return; }
-      delete b.dataset.arm; b.textContent = 'تخطٍ'; b.classList.remove('arm');
+      ipd.skip = ipd.skip === x.id ? null : x.id; ipd.rej = null; ipdDraw(); if (ipd.skip) { $('ipdBody').scrollTop = 0; const t = $('ipdSkipOk'); if (t) t.focus(); } return;
+    }
+    if (b.id === 'ipdSkipNo') { ipd.skip = null; ipdDraw(); return; }
+    if (b.id === 'ipdUnv') { // إلغاء التدقيق
+      const x = ipd.cur && list.find(y => y.id === ipd.cur); if (!x || !x.verified) return;
+      const pv = x.vNote || ''; x.verified = false; x.vNote = ''; save(); draw(); ipdDraw();
+      undoBar('أُلغي تدقيق الفاتورة' + (x.drvCopy ? '. نسختها في مجلد الوجهة باقية، وتُحدَّث عند تدقيقها من جديد' : ''), () => { x.verified = true; x.vNote = pv; save(); draw(); if (ipd.open) ipdDraw(); });
+      return;
+    }
+    if (b.id === 'ipdSkipOk') {
+      const x = ipd.cur && list.find(y => y.id === ipd.cur); if (!x) return; ipd.skip = null;
       const o = ipdOrder(), i = o.indexOf(x), n = o[i + 1] || o[i - 1];
       exclInv(x); ipd.cur = n ? n.id : null; ipd.k = ''; draw(); ipdDraw(); ipdMaybeDone(); return;
     }
@@ -2629,7 +2639,7 @@
       }
       ipdNext(x); return;
     }
-    if (b.id === 'ipdRej') { const x = ipd.cur && list.find(y => y.id === ipd.cur); if (!x) return; ipd.rej = ipd.rej === x.id ? null : x.id; ipdDraw(); if (ipd.rej) { const t = $('ipdRejW'); if (t) t.focus(); } return; }
+    if (b.id === 'ipdRej') { const x = ipd.cur && list.find(y => y.id === ipd.cur); if (!x) return; ipd.rej = ipd.rej === x.id ? null : x.id; ipd.skip = null; ipdDraw(); if (ipd.rej) { const t = $('ipdRejW'); if (t) t.focus(); } return; }
     if (b.id === 'ipdRejNo') { ipd.rej = null; ipdDraw(); return; }
     if (b.id === 'ipdRejOk') {
       const x = ipd.cur && list.find(y => y.id === ipd.cur); if (!x) return; const w = ($('ipdRejW') || {}).value || '';
@@ -2789,6 +2799,15 @@
     for (const x of trash.filter(y => y.drv && !y.drvRej && !y.drvCopy && !y.drvCopyDel)) await drvReject(x);
     for (const x of trash.filter(y => y.drv && y.drvCopy)) await drvDropCopy(x);
     for (const s of [...new Set(drvAll().filter(y => y.drv && !y.drvGone).map(y => y.drv.src))]) await drvSettle(s);
+  }
+  function skipHtml(x) {
+    if (ipd.skip !== x.id) return '';
+    return `<div class="ipskip" role="alertdialog" aria-labelledby="ipskT"><b id="ipskT">تخطي هذه الفاتورة؟</b>
+      <ul><li>تخرج من المراجعة إلى «الملفات المستبعدة» أسفل قائمة الموردين، ويمكنك إرجاعها متى شئت بزر «↩ إرجاع».</li>
+      <li>لا تُدقق ولا تُنقل إلى الإقرار ولا تدخل ملف Excel.</li>
+      ${x.drv ? '<li>لا تأخذ رقمًا تسلسليًا، ويبقى ملفها في مجلد المصدر كما هو (لا يُنسخ ولا يُحذف ولا يُنقل إلى «مرفوضة»).</li>' : ''}
+      <li>إن كانت الفاتورة غير صالحة استخدم ${x.drv ? '«✕ رفض»' : '«حذف الفاتورة»'} بدلًا من التخطي.</li></ul>
+      <div class="zbtns"><button type="button" class="primary" id="ipdSkipOk">تأكيد التخطي</button><button type="button" id="ipdSkipNo">إلغاء</button></div></div>`;
   }
   function drvHtml(x) {
     if (!x.drv) return ''; const c = x.drvCopy;

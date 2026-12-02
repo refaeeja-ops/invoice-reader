@@ -138,7 +138,7 @@ button,.btn{touch-action:manipulation}
 .fih{color:var(--mute);font-size:14px}.fimode{display:flex}.fimode button{flex:1}#fiDrv{display:grid;gap:12px}.filoc{display:grid;gap:10px}
 .filrow{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:6px;padding:8px 10px}.filrow span{display:grid;gap:2px}.filrow small{color:var(--mute);font-size:13px}.filrow small.ok{color:var(--ok);font-weight:700}.filrow small.bad{color:var(--stamp);font-weight:700}.filrow button{flex:none}.fibtns{display:flex;gap:8px}.fibtns button{flex:1}
 #ipdRej.rej{color:var(--stamp);border-color:var(--stamp)}
-.ipact button{white-space:nowrap}.ipact.has-rej button:not(.okb){padding-inline:10px}.ipact.has-rej .okb{font-size:16px}#ipdD:empty{display:none}#ipdD{margin-bottom:8px}
+.ipact button{white-space:nowrap}.ipact.has-rej button:not(.okb){padding-inline:10px}.ipact.has-rej .okb{font-size:16px}#ipdD:empty{display:none}.ipskip{border:2px solid var(--blue);border-radius:6px;padding:10px 12px;display:grid;gap:6px;margin:6px 0;background:var(--soft)}.ipskip ul{margin:0;padding-inline-start:18px;display:grid;gap:3px;font-size:14px}#ipdD{margin-bottom:8px}
 .drvdup{background:#f4cccc;border:2px solid var(--stamp);color:#111;border-radius:6px;padding:8px 10px;font-weight:700;margin:6px 0}
 .iprej{border:2px solid var(--stamp);border-radius:6px;padding:10px;display:grid;gap:6px;margin:6px 0}.iprej input{font:inherit;border:1px solid var(--line);border-radius:5px;padding:7px 9px;min-height:44px}
 .drvt{color:var(--mute);font-weight:400}
@@ -552,7 +552,7 @@ body:not(.tab-z) #zSec{display:none!important}
       <div class="iph"><h3 id="ipdT"></h3><span id="ipdSt"></span></div>
       <div class="ipsum" id="ipdSum"></div>
       <div class="ipbody" id="ipdBody"><div id="ipdD"></div><div class="iptpl"><button type="button" id="ipdAiTpl" class="aitpl">✨ تحديث القالب بالذكاء السحابي</button><button type="button" id="ipdTpl">📐 تحديث القالب يدويًا</button><small>أو اضغط ⌖ بجانب أي خانة لتحديد مكانها على الفاتورة</small></div><div class="ipf" id="ipdF"></div><div id="ipdW"></div><button type="button" class="ghost" id="ipdList">فتح الفاتورة في القائمة (حذف، إعادة قراءة، ملاحظات)</button></div>
-      <div class="ipact"><button type="button" id="ipdPrev" aria-label="الفاتورة السابقة">→ السابقة</button><button type="button" id="ipdSkip">تخطٍ</button><button type="button" id="ipdRej" class="rej" hidden>✕ رفض</button><button type="button" class="okb" id="ipdOk">✓ مدقق والتالية</button></div>
+      <div class="ipact"><button type="button" id="ipdPrev" aria-label="الفاتورة السابقة">→ السابقة</button><button type="button" id="ipdSkip">تخطٍ</button><button type="button" id="ipdRej" class="rej" hidden>✕ رفض</button><button type="button" id="ipdUnv" hidden>↩ إلغاء التدقيق</button><button type="button" class="okb" id="ipdOk">✓ مدقق والتالية</button></div>
     </section>
   </div>
 </section>
@@ -560,7 +560,7 @@ body:not(.tab-z) #zSec{display:none!important}
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612021853'; window.APP_VERSION = V;
+(function () { var V = '202612021901'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -568,12 +568,12 @@ body:not(.tab-z) #zSec{display:none!important}
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612021853"></script>
-<script src="parse.js?v=202612021853"></script>
-<script src="export.js?v=202612021853"></script>
-<script src="digits.js?v=202612021853"></script>
-<script src="split.js?v=202612021853"></script>
-<script src="simple.js?v=202612021853"></script>
+<script src="config.js?v=202612021901"></script>
+<script src="parse.js?v=202612021901"></script>
+<script src="export.js?v=202612021901"></script>
+<script src="digits.js?v=202612021901"></script>
+<script src="split.js?v=202612021901"></script>
+<script src="simple.js?v=202612021901"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
