@@ -144,7 +144,7 @@
   const GC = ['#1838b8', '#a34400', '#0b6a35', '#6a1b9a', '#8f0d18', '#00606b'];
 
   // يفتح الملف ويعرض نافذة التقسيم إن كان أكثر من صفحة.
-  // النتيجة: { files: [File...] } أو null إن اختار المستخدم تخطي الملف. كل ملف يُسأل عنه على حدة
+  // النتيجة: { files: [File...] } أو null إن اختار المستخدم حذف الملف. كل ملف يُسأل عنه على حدة
   async function ask(file, opt) {
     opt = opt || {};
     if (!isPdf(file) || !window.pdfjsLib) return { files: [file] };
@@ -180,7 +180,7 @@
         </div>
         <div class="spft">
           <button type="button" class="primary" data-r="ok" disabled>اختر طريقة القراءة</button>
-          <button type="button" data-r="cancel">تخطي هذا الملف</button>
+          <button type="button" data-r="cancel">✕ حذف هذا الملف</button>
           <span class="grow"></span>
           ${opt.more ? `<span class="spmore">بعد هذا الملف: ${opt.more} ${opt.more === 1 ? 'ملف PDF آخر' : 'ملفات PDF أخرى'}، وكل ملف متعدد الصفحات يُسأل عنه على حدة</span>` : ''}
         </div></div>`;
@@ -254,9 +254,9 @@
             note(`تم تنزيل ملف مضغوط فيه ${gs.length} ملفات PDF.`);
           } catch (err) { console.error(err); note('تعذّر إنشاء الملفات.'); }
           b.disabled = false;
-        } else if (b === R('cancel')) { // تأكيد قبل الاستبعاد
+        } else if (b === R('cancel')) { // تأكيد قبل الحذف
           if (b.dataset.arm) close(null);
-          else { b.dataset.arm = '1'; b.textContent = 'تأكيد: انقله إلى «الملفات المستبعدة»'; b.classList.add('del'); setTimeout(() => { if (!closed && b.dataset.arm) { delete b.dataset.arm; b.textContent = 'تخطي هذا الملف'; b.classList.remove('del'); } }, 5000); }
+          else { b.dataset.arm = '1'; b.textContent = 'تأكيد: احذفه ولا تقرأه'; b.classList.add('del'); setTimeout(() => { if (!closed && b.dataset.arm) { delete b.dataset.arm; b.textContent = '✕ حذف هذا الملف'; b.classList.remove('del'); } }, 5000); }
         }
         else if (b === R('ok')) {
           b.disabled = true; b.textContent = 'جارٍ تجهيز الفواتير…';
