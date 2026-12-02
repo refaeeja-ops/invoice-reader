@@ -2533,7 +2533,10 @@
     $('ipdW').innerHTML = (w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>') + (ns ? `<p class="nosupline">⚠ مورد غير مسجل في قائمة الموردين في الإقرار، سيُضاف عند النقل.</p>` : '') + (x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : '') + rrHtml(x);
     $('ipdD').innerHTML = drvHtml(x);
     const o = ipdOrder(); $('ipdPrev').disabled = o.indexOf(x) <= 0;
-    const b = $('ipdOk'); ipd.armed = false; b.classList.remove('arm'); b.textContent = x.verified ? '✓ مدققة — التالية' : '✓ مدقق والتالية';
+    const b = $('ipdOk'); ipd.armed = false; b.classList.remove('arm');
+    const more = ipdLeft(x); // الزر الأخضر يعمل فقط إن بقيت فواتير للمراجعة (أو تحذير مكررة ينتظر «إنهاء»)
+    b.disabled = x.verified && !more && !r0dup(x);
+    b.textContent = !x.verified ? '✓ مدقق والتالية' : more ? '✓ مدققة — التالية' : r0dup(x) ? '✓ إنهاء والعودة للقائمة' : '✓ لا توجد فواتير أخرى';
     const bad = ipdBad(x); F.forEach(([k]) => { const el = $('ipf-' + k); if (el) el.classList.toggle('bad', bad.has(k)); });
   }
   function ipdDraw() {
@@ -2560,7 +2563,16 @@
     return id; }
   function ipdSel(id) { ipd.cur = id; ipd.k = ''; ipdDraw(); $('ipdBody').scrollTop = 0; }
   function ipdGo(d) { const o = ipdOrder(), i = o.findIndex(x => x.id === ipd.cur); const n = o[i + d]; if (n) ipdSel(n.id); }
-  function ipdNext(x) { const o = ipdOrder(), i = o.indexOf(x); const n = o.slice(i + 1).find(y => !y.verified) || o.find(y => !y.verified && y !== x); if (n) ipdSel(n.id); else { ipdDraw(); toast('تم تدقيق كل الفواتير المعروضة ✓'); } }
+  function ipdNext(x) { const o = ipdOrder(), i = o.indexOf(x); const n = o.slice(i + 1).find(y => !y.verified) || o.find(y => !y.verified && y !== x); if (n) ipdSel(n.id); else if (!ipdMaybeDone()) { ipdDraw(); toast(ipdReading() ? 'بقية الملفات قيد القراءة، ستظهر هنا عند جاهزيتها' : 'تم تدقيق كل الفواتير المعروضة ✓'); } }
+  // هل بقي شيء للمراجعة؟ (فاتورة غير مدققة، أو ملفات قيد القراءة)
+  const ipdReading = () => !!(queue.length || busy);
+  const ipdLeft = x => list.some(y => y !== x && !y.verified) || ipdReading();
+  // بعد معالجة كل الفواتير: تُغلق لوحة المراجعة ويعود المستخدم للواجهة الرئيسية
+  function ipdMaybeDone() {
+    if (!ipd.open || list.some(y => !y.verified) || ipdReading()) return false;
+    ipdClose(); window.scrollTo({ top: 0, behavior: RM ? 'auto' : 'smooth' });
+    toast('تمت معالجة كل الفواتير ✓'); return true;
+  }
   function ipdVerify(xs, msg, fresh) {
     const prev = xs.map(x => [x, !!x.verified, x.vNote || '']);
     xs.forEach(x => { x.verified = true; x.vNote = ''; drvSent(x); }); save();
@@ -2576,7 +2588,7 @@
     if (b.dataset.ipok) { const g = ipdGroups().find(z => z.k === b.dataset.ipok); if (!g || ipd.busy) return; const o = ipdOrder(); let xs = g.xs.filter(x => !x.verified && !issues(x).length).sort((p, q) => o.indexOf(p) - o.indexOf(q)); if (!xs.length) return;
       let fresh = [], m = '';
       if (xs.some(x => x.drv)) { ipd.busy = true; b.disabled = true; b.textContent = 'جارٍ النسخ إلى مجلد الوجهة…'; const r = await drvApproveAll(xs); ipd.busy = false; xs = r.ok; fresh = r.fresh; m = r.err ? ' · ⚠ ' + r.err : ''; }
-      if (xs.length) ipdVerify(xs, `عُلّمت ${xs.length} فاتورة سليمة من «${g.name}» مدققة` + m, fresh); else if (m) toast(m.slice(3)); ipdDraw(); return; }
+      if (xs.length) ipdVerify(xs, `عُلّمت ${xs.length} فاتورة سليمة من «${g.name}» مدققة` + m, fresh); else if (m) toast(m.slice(3)); ipdDraw(); if (!xs.some(r0dup)) ipdMaybeDone(); return; }
     if (b.dataset.ipcp) {
       const x = list.find(y => y.id === ipd.cur); if (!x) return; const k = b.dataset.ipcp, g = ipdGroups().find(z => z.k === (vKey(x) || '?'));
       const ys = g.xs.filter(y => y !== x && String(y[k] ?? '') !== String(x[k] ?? '')); if (!ys.length) { toast('كل فواتير المورد فيها القيمة نفسها'); return; }
@@ -2592,7 +2604,7 @@
       if (b.dataset.arm !== x.id) { b.dataset.arm = x.id; b.textContent = 'تأكيد: استبعاد الفاتورة'; b.classList.add('arm'); setTimeout(() => { if (b.dataset.arm) { delete b.dataset.arm; b.textContent = 'تخطٍ'; b.classList.remove('arm'); } }, 5000); return; }
       delete b.dataset.arm; b.textContent = 'تخطٍ'; b.classList.remove('arm');
       const o = ipdOrder(), i = o.indexOf(x), n = o[i + 1] || o[i - 1];
-      exclInv(x); ipd.cur = n ? n.id : null; ipd.k = ''; draw(); ipdDraw(); return;
+      exclInv(x); ipd.cur = n ? n.id : null; ipd.k = ''; draw(); ipdDraw(); ipdMaybeDone(); return;
     }
     if (b.id === 'ipdTpl') { if (ipd.cur) openReview(ipd.cur, 'inv'); return; }
     if (b.id === 'ipdAiTpl') { if (ipd.cur) aiTplUpdate(ipd.cur, b); return; }
@@ -2621,7 +2633,7 @@
       const x = ipd.cur && list.find(y => y.id === ipd.cur); if (!x) return; const w = ($('ipdRejW') || {}).value || '';
       if (!w.trim()) { const t = $('ipdRejW'); if (t) t.focus(); return; }
       const o = ipdOrder(), i = o.indexOf(x), n = o.slice(i + 1).find(y => !y.verified) || o[i + 1] || o[i - 1]; ipd.rej = null;
-      ipd.cur = n && n !== x ? n.id : null; ipd.k = ''; trashInv(x, 'مرفوضة: ' + w.trim()); return;
+      ipd.cur = n && n !== x ? n.id : null; ipd.k = ''; trashInv(x, 'مرفوضة: ' + w.trim()); ipdMaybeDone(); return;
     }
   });
   $('ipd').addEventListener('change', e => {
