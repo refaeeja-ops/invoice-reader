@@ -740,8 +740,7 @@
     $('xl').disabled = !list.length; $('xl').textContent = `تنزيل ملف Excel${list.length ? ' (' + list.length + ')' : ''}`;
     const nIss = list.filter(x => issues(x).length).length;
     $('sum').textContent = list.length ? (nIss ? `${nIss} فاتورة فيها ملاحظات أو بيانات ناقصة` : 'كل الفواتير مكتملة') : '';
-    const pb = v => v.status === 'split' || v.cancel ? '' : `<span class="pbtn"><button type="button" data-skip="${esc(v.id)}" data-how="ask" aria-expanded="${exAsk === v.id}">⏭ تخطٍ</button>${v.status === 'working' ? '' : `<button type="button" data-skip="${esc(v.id)}" data-how="del">✕ حذف</button>`}</span>`
-      + (exAsk === v.id ? `<div class="trask" role="alert"><b>تخطي هذا الملف؟</b> لن يُقرأ الآن، ويُنقل إلى «الملفات المستبعدة» في آخر السجل لتقرأه لاحقًا إن أردت.<div class="zbtns"><button type="button" class="primary" data-skip="${esc(v.id)}" data-how="ex">نعم، استبعده</button><button type="button" data-skip="${esc(v.id)}" data-how="ask">إلغاء</button></div></div>` : '');
+    const pb = v => v.status === 'split' || v.cancel || v.status === 'working' ? '' : `<span class="pbtn">${v.status === 'working' ? '' : `<button type="button" data-skip="${esc(v.id)}" data-how="del">✕ حذف</button>`}</span>`;
     $('list').innerHTML = pend.map(v => `<article class="inv pend"><b>📄 ${esc(v.file)}</b> <span>${v.status === 'working' ? (v.cancel ? 'سيُنقل أو يُحذف بعد انتهاء قراءته' : 'جارٍ القراءة…') : v.status === 'split' ? 'بانتظار اختيار طريقة قراءة الملف' : v.later ? 'مؤجل إلى الآخر' : 'بالانتظار'}</span>${pb(v)}</article>`).join('')
       + (listHtml() || (pend.length || excl.length ? '' : '<p class="empty">لا توجد فواتير بعد. ارفع فاتورة أو صوّرها للبدء.</p>')) + exclHtml();
     drawBar(); drawDups(); drawZones(); drawTrash(); drawWipe(); rvAllLabel(); sendLabel(); mountViewers();
@@ -947,7 +946,7 @@
   const EXK = 'invoice-simple-excluded-v1';
   let excl = []; try { excl = JSON.parse(localStorage.getItem(EXK)) || []; } catch { excl = []; }
   const saveExcl = () => { try { localStorage.setItem(EXK, JSON.stringify(excl)); } catch { } };
-  let exAsk = null, exDelAsk = null, exOpen = true;
+  let exDelAsk = null, exOpen = true;
   function exclude(job, why) {
     const e = { id: job.id, file: (live[job.id] && live[job.id].file) || pathOf(job.file) || job.file.name || 'ملف', name: job.file.name || '', type: job.file.type || '', size: job.file.size || 0,
       sig: job.sig0 || sig(job.file), fkey: job.fkey0 || fkeyOf(job.file), at: new Date().toISOString(), why, drv: job.drv };
@@ -990,12 +989,6 @@
     draw(); pump(); toast('أُعيد الملف إلى قائمة القراءة');
   }
   function skipJob(id, how) {
-    if (how === 'ask') { exAsk = exAsk === id ? null : id; draw(); return; }
-    if (how === 'ex') { exAsk = null;
-      const i = queue.findIndex(j => j.id === id);
-      if (i >= 0) { const j = queue.splice(i, 1)[0]; exclude(j, 'skip'); delete live[id]; draw(); toast('نُقل الملف إلى «الملفات المستبعدة» في آخر السجل'); return; }
-      if (curJob && curJob.id === id && !curJob.reread) { curJob.cancel = 'ex'; live[id].cancel = true; draw(); toast('سيُنقل الملف إلى «الملفات المستبعدة» بعد انتهاء قراءته الحالية'); }
-      return; }
     const i = queue.findIndex(j => j.id === id);
     if (i >= 0) {
       const j = queue[i];
@@ -2531,10 +2524,10 @@
     $('ipdSt').innerHTML = x.verified ? '<span class="ipill ok">✓ مدققة</span>' : w.length ? `<span class="ipill bad">${w.length} ملاحظة</span>` : '<span class="ipill">جاهزة للتدقيق</span>';
     $('ipdSum').innerHTML = `<span>${esc(g.name)}</span><b>مجموع المورد: ${esc(money(g.t))}</b>`;
     $('ipdFn').innerHTML = `<bdi>${esc(x.file || '')}</bdi>` + (x.drv ? ` <small class="drvt">☁️ من «رفع جديد»${x.drv.parts > 1 ? ` · فاتورة ${x.drv.part} من ${x.drv.parts} في الملف` : ''}</small>` : '');
-    $('ipdRej').hidden = !x.drv || !!x.verified || !!x.drvCopy; $('ipdUnv').hidden = !x.verified; $('ipdSkip').hidden = !!x.verified;
+    $('ipdRej').hidden = !x.drv || !!x.verified || !!x.drvCopy; $('ipdUnv').hidden = !x.verified;
     $('ipdRej').closest('.ipact').classList.toggle('has-rej', !$('ipdRej').hidden || !$('ipdUnv').hidden);
     $('ipdW').innerHTML = (w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>') + (ns ? `<p class="nosupline">⚠ مورد غير مسجل في قائمة الموردين في الإقرار، سيُضاف عند النقل.</p>` : '') + (x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : '') + rrHtml(x);
-    $('ipdD').innerHTML = skipHtml(x) + drvHtml(x);
+    $('ipdD').innerHTML = drvHtml(x);
     const o = ipdOrder(); $('ipdPrev').disabled = o.indexOf(x) <= 0;
     const b = $('ipdOk'); ipd.armed = false; b.classList.remove('arm');
     const more = ipdLeft(x); // الزر الأخضر يعمل فقط إن بقيت فواتير للمراجعة (أو تحذير مكررة ينتظر «إنهاء»)
@@ -2602,21 +2595,11 @@
       return;
     }
     if (b.id === 'ipdPrev') return ipdGo(-1);
-    if (b.id === 'ipdSkip') { // يعرض أثر التخطي وزر تأكيد
-      const x = ipd.cur && list.find(y => y.id === ipd.cur); if (!x) return;
-      ipd.skip = ipd.skip === x.id ? null : x.id; ipd.rej = null; ipdDraw(); if (ipd.skip) { $('ipdBody').scrollTop = 0; const t = $('ipdSkipOk'); if (t) t.focus(); } return;
-    }
-    if (b.id === 'ipdSkipNo') { ipd.skip = null; ipdDraw(); return; }
     if (b.id === 'ipdUnv') { // إلغاء التدقيق
       const x = ipd.cur && list.find(y => y.id === ipd.cur); if (!x || !x.verified) return;
       const pv = x.vNote || ''; x.verified = false; x.vNote = ''; save(); draw(); ipdDraw();
       undoBar('أُلغي تدقيق الفاتورة' + (x.drvCopy ? '. نسختها في مجلد الوجهة باقية، وتُحدَّث عند تدقيقها من جديد' : ''), () => { x.verified = true; x.vNote = pv; save(); draw(); if (ipd.open) ipdDraw(); });
       return;
-    }
-    if (b.id === 'ipdSkipOk') {
-      const x = ipd.cur && list.find(y => y.id === ipd.cur); if (!x) return; ipd.skip = null;
-      const o = ipdOrder(), i = o.indexOf(x), n = o[i + 1] || o[i - 1];
-      exclInv(x); ipd.cur = n ? n.id : null; ipd.k = ''; draw(); ipdDraw(); ipdMaybeDone(); return;
     }
     if (b.id === 'ipdTpl') { if (ipd.cur) openReview(ipd.cur, 'inv'); return; }
     if (b.id === 'ipdAiTpl') { if (ipd.cur) aiTplUpdate(ipd.cur, b); return; }
@@ -2639,7 +2622,7 @@
       }
       ipdNext(x); return;
     }
-    if (b.id === 'ipdRej') { const x = ipd.cur && list.find(y => y.id === ipd.cur); if (!x) return; ipd.rej = ipd.rej === x.id ? null : x.id; ipd.skip = null; ipdDraw(); if (ipd.rej) { const t = $('ipdRejW'); if (t) t.focus(); } return; }
+    if (b.id === 'ipdRej') { const x = ipd.cur && list.find(y => y.id === ipd.cur); if (!x) return; ipd.rej = ipd.rej === x.id ? null : x.id; ipdDraw(); if (ipd.rej) { const t = $('ipdRejW'); if (t) t.focus(); } return; }
     if (b.id === 'ipdRejNo') { ipd.rej = null; ipdDraw(); return; }
     if (b.id === 'ipdRejOk') {
       const x = ipd.cur && list.find(y => y.id === ipd.cur); if (!x) return; const w = ($('ipdRejW') || {}).value || '';
@@ -2799,15 +2782,6 @@
     for (const x of trash.filter(y => y.drv && !y.drvRej && !y.drvCopy && !y.drvCopyDel)) await drvReject(x);
     for (const x of trash.filter(y => y.drv && y.drvCopy)) await drvDropCopy(x);
     for (const s of [...new Set(drvAll().filter(y => y.drv && !y.drvGone).map(y => y.drv.src))]) await drvSettle(s);
-  }
-  function skipHtml(x) {
-    if (ipd.skip !== x.id) return '';
-    return `<div class="ipskip" role="alertdialog" aria-labelledby="ipskT"><b id="ipskT">تخطي هذه الفاتورة؟</b>
-      <ul><li>تخرج من المراجعة إلى «الملفات المستبعدة» أسفل قائمة الموردين، ويمكنك إرجاعها متى شئت بزر «↩ إرجاع».</li>
-      <li>لا تُدقق ولا تُنقل إلى الإقرار ولا تدخل ملف Excel.</li>
-      ${x.drv ? '<li>لا تأخذ رقمًا تسلسليًا، ويبقى ملفها في مجلد المصدر كما هو (لا يُنسخ ولا يُحذف ولا يُنقل إلى «مرفوضة»).</li>' : ''}
-      <li>إن كانت الفاتورة غير صالحة استخدم ${x.drv ? '«✕ رفض»' : '«حذف الفاتورة»'} بدلًا من التخطي.</li></ul>
-      <div class="zbtns"><button type="button" class="primary" id="ipdSkipOk">تأكيد التخطي</button><button type="button" id="ipdSkipNo">إلغاء</button></div></div>`;
   }
   function drvHtml(x) {
     if (!x.drv) return ''; const c = x.drvCopy;

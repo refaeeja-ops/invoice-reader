@@ -249,7 +249,7 @@ button,.btn{touch-action:manipulation}
 .zsform{display:flex;flex-wrap:wrap;gap:8px}.zsform input{flex:1 1 180px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:6px;padding:7px 9px;min-height:44px;background:var(--paper);color:var(--ink)}
 .inv.pend .pbtn{display:inline-flex;gap:6px;flex-wrap:wrap;margin-inline-start:8px}.inv.pend .pbtn button{min-height:34px;padding:2px 10px;font-size:13px}
 .inv.pend .trask{flex-basis:100%;margin-top:8px}.exgrp .exlist{list-style:none;margin:0;padding:6px 10px}.exgrp .exlist li{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--cardline)}.exgrp .trn{display:flex;flex-direction:column}.exgrp .trn small{color:var(--mute)}.exgrp .trask{flex-basis:100%}
-#ipdSkip.arm{background:#ffe600;border-color:#111;color:#111;font-weight:700}.ivex{padding:10px;border-top:2px solid var(--line)}.ivex li{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 0;font-size:13px}.ivex li button{min-height:32px;padding:2px 10px;font-size:12px;width:auto;flex:none;border:1px solid var(--line)!important;background:var(--paper)!important;border-radius:6px}
+.ivex{padding:10px;border-top:2px solid var(--line)}.ivex li{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 0;font-size:13px}.ivex li button{min-height:32px;padding:2px 10px;font-size:12px;width:auto;flex:none;border:1px solid var(--line)!important;background:var(--paper)!important;border-radius:6px}
 .ailine{margin:8px 0 0;font-size:14px;color:var(--mute)}.ailine b{color:var(--ink)}.ailine button{min-height:32px;padding:2px 10px;font-size:13px;margin-inline-start:6px}
 .aibox{border-top:1px solid var(--line,#ccc);margin-top:12px;padding-top:10px}.aibox p{margin:0 0 6px}
 .zson{color:var(--ok)}.zserr{color:var(--stamp)!important}
@@ -552,7 +552,7 @@ body:not(.tab-z) #zSec{display:none!important}
       <div class="iph"><h3 id="ipdT"></h3><span id="ipdSt"></span></div>
       <div class="ipsum" id="ipdSum"></div>
       <div class="ipbody" id="ipdBody"><div id="ipdD"></div><div class="iptpl"><button type="button" id="ipdAiTpl" class="aitpl">✨ تحديث القالب بالذكاء السحابي</button><button type="button" id="ipdTpl">📐 تحديث القالب يدويًا</button><small>أو اضغط ⌖ بجانب أي خانة لتحديد مكانها على الفاتورة</small></div><div class="ipf" id="ipdF"></div><div id="ipdW"></div><button type="button" class="ghost" id="ipdList">فتح الفاتورة في القائمة (حذف، إعادة قراءة، ملاحظات)</button></div>
-      <div class="ipact"><button type="button" id="ipdPrev" aria-label="الفاتورة السابقة">→ السابقة</button><button type="button" id="ipdSkip">تخطٍ</button><button type="button" id="ipdRej" class="rej" hidden>✕ رفض</button><button type="button" id="ipdUnv" hidden>↩ إلغاء التدقيق</button><button type="button" class="okb" id="ipdOk">✓ مدقق والتالية</button></div>
+      <div class="ipact"><button type="button" id="ipdPrev" aria-label="الفاتورة السابقة">→ السابقة</button><button type="button" id="ipdRej" class="rej" hidden>✕ رفض</button><button type="button" id="ipdUnv" hidden>↩ إلغاء التدقيق</button><button type="button" class="okb" id="ipdOk">✓ مدقق والتالية</button></div>
     </section>
   </div>
 </section>
@@ -560,7 +560,7 @@ body:not(.tab-z) #zSec{display:none!important}
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612021901'; window.APP_VERSION = V;
+(function () { var V = '202612021908'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -568,12 +568,12 @@ body:not(.tab-z) #zSec{display:none!important}
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612021901"></script>
-<script src="parse.js?v=202612021901"></script>
-<script src="export.js?v=202612021901"></script>
-<script src="digits.js?v=202612021901"></script>
-<script src="split.js?v=202612021901"></script>
-<script src="simple.js?v=202612021901"></script>
+<script src="config.js?v=202612021908"></script>
+<script src="parse.js?v=202612021908"></script>
+<script src="export.js?v=202612021908"></script>
+<script src="digits.js?v=202612021908"></script>
+<script src="split.js?v=202612021908"></script>
+<script src="simple.js?v=202612021908"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
