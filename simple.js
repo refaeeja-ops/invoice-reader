@@ -1014,8 +1014,8 @@
         const tm = aiTemplate(x, d, src.length); if (tm) aiTpl[tm]++;
         if (zoneFor(x)) { say('جارٍ تطبيق قالب المورد…'); try { await applyZones(x, src, plines, d._via === 'ai'); } catch (e) { console.warn(e); } }
         x.loc = Object.assign({}, d._loc || {}, locAll(x, plines)); if (d._via) { x.via = d._via; x.viaTier = d._tier; }
+        await IMG.put(job.id, { pages, blob: job.file.size < 25e6 ? job.file : null }); // قبل ظهورها في القائمة حتى تظهر صورتها فورًا
         list.unshift(x); save(); if (job.batch) { job.batch.read++; if (job.batch === upSum) drawSum(); }
-        IMG.put(job.id, { pages, blob: job.file.size < 25e6 ? job.file : null });
       } catch (e) {
         console.error(e);
         if (job.cancel) { if (job.cancel === 'ex') exclude(job, 'skip'); delete live[job.id]; draw(); continue; }
@@ -1898,7 +1898,8 @@
   async function rvLoadPages(x) {
     if (rvPages[x.id]) return rvPages[x.id];
     const rec = await getRec(x.id, x);
-    return (rvPages[x.id] = (rec && rec.pages) || []);
+    const p = (rec && rec.pages) || []; if (p.length) rvPages[x.id] = p; // لا نحفظ «لا توجد صورة» قبل اكتمال حفظها
+    return p;
   }
   function mountViewers() {
     for (const id in rvLive) { rvLive[id].ro.disconnect(); delete rvLive[id]; }
