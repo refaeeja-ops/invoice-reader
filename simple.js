@@ -2494,10 +2494,10 @@
     $('ipdSt').innerHTML = x.verified ? '<span class="ipill ok">✓ مدققة</span>' : w.length ? `<span class="ipill bad">${w.length} ملاحظة</span>` : '<span class="ipill">جاهزة للتدقيق</span>';
     $('ipdSum').innerHTML = `<span>${esc(g.name)}</span><b>مجموع المورد: ${esc(money(g.t))}</b>`;
     $('ipdFn').innerHTML = `<bdi>${esc(x.file || '')}</bdi>` + (x.drv ? ` <small class="drvt">☁️ من «رفع جديد»${x.drv.parts > 1 ? ` · فاتورة ${x.drv.part} من ${x.drv.parts} في الملف` : ''}</small>` : '');
-    $('ipdRej').hidden = !x.drv || !!x.verified || !!x.drvCopy; $('ipdUnv').hidden = !x.verified;
+    $('ipdRej').hidden = !!x.verified; $('ipdUnv').hidden = !x.verified;
     $('ipdRej').closest('.ipact').classList.toggle('has-rej', !$('ipdRej').hidden || !$('ipdUnv').hidden);
     $('ipdW').innerHTML = (w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>') + (ns ? `<p class="nosupline">⚠ مورد غير مسجل في قائمة الموردين في الإقرار، سيُضاف عند النقل.</p>` : '') + (x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : '') + rrHtml(x);
-    $('ipdD').innerHTML = drvHtml(x);
+    $('ipdD').innerHTML = delHtml(x) + drvHtml(x);
     const o = ipdOrder(); $('ipdPrev').disabled = o.indexOf(x) <= 0;
     const b = $('ipdOk'); ipd.armed = false; b.classList.remove('arm');
     const more = ipdLeft(x); // الزر الأخضر يعمل فقط إن بقيت فواتير للمراجعة (أو تحذير مكررة ينتظر «إنهاء»)
@@ -2597,7 +2597,7 @@
       const x = ipd.cur && list.find(y => y.id === ipd.cur); if (!x) return; const w = ($('ipdRejW') || {}).value || '';
       if (!w.trim()) { const t = $('ipdRejW'); if (t) t.focus(); return; }
       const o = ipdOrder(), i = o.indexOf(x), n = o.slice(i + 1).find(y => !y.verified) || o[i + 1] || o[i - 1]; ipd.rej = null;
-      ipd.cur = n && n !== x ? n.id : null; ipd.k = ''; trashInv(x, 'مرفوضة: ' + w.trim()); ipdMaybeDone(); return;
+      ipd.cur = n && n !== x ? n.id : null; ipd.k = ''; trashInv(x, (x.drv ? 'مرفوضة: ' : '') + w.trim()); ipdMaybeDone(); return;
     }
   });
   $('ipd').addEventListener('change', e => {
@@ -2617,6 +2617,7 @@
     if (ov) undoBar('عدّلت فاتورة مدققة فرجعت غير مدققة', () => { x[k] = old; if (!oe && x.edited) delete x.edited[k]; if (oz) (x.zsrc = x.zsrc || {})[k] = oz; x.verified = ov; x.vNote = on; save(); draw(); });
     ipdDraw();
   });
+  $('ipd').addEventListener('input', e => { if (e.target.id === 'ipdRejW') { const k = $('ipdRejOk'); if (k) k.disabled = !e.target.value.trim(); } });
   $('ipd').addEventListener('change', e => { if (e.target.id === 'ipdIs') { ipdSel(e.target.value); return; } if (e.target.id !== 'ipdVs') return; const g = ipdGroups().find(z => z.k === e.target.value); if (!g) return; const a = g.shown.length ? g.shown : g.xs; ipdSel((a.find(y => !y.verified) || a[0]).id); });
   $('ipd').addEventListener('focusin', e => { const el = e.target; if (!el.closest('#ipdF')) return; const k = el.dataset.ik; if (!k || !ipd.v) return; ipd.k = k; rv.cur[ipd.cur] = k; ipd.v.focus(k); });
   $('ipdQ').addEventListener('input', e => { ipd.q = e.target.value.trim(); const x = list.find(y => y.id === ipd.cur); if (x && !ipdShown(x)) ipd.cur = null; ipdDraw(); });
@@ -2753,11 +2754,15 @@
     for (const x of trash.filter(y => y.drv && y.drvCopy)) await drvDropCopy(x);
     for (const s of [...new Set(drvAll().filter(y => y.drv && !y.drvGone).map(y => y.drv.src))]) await drvSettle(s);
   }
+  function delHtml(x) { // حذف الفاتورة من لوحة المراجعة: السبب إلزامي
+    if (ipd.rej !== x.id) return '';
+    return `<div class="iprej"><label for="ipdRejW"><b>سبب الحذف (إلزامي)</b> <small>${x.drv ? 'يُنقل ملفها إلى مجلد «مرفوضة» داخل مجلد المصدر' + (x.drvCopy ? '، وتُحذف نسختها من مجلد الوجهة' : '') : 'تنتقل إلى «الفواتير المحذوفة» مع السبب، ويمكن استرجاعها'}</small></label><input id="ipdRejW" autocomplete="off" placeholder="مثال: فاتورة مكررة، أو ليست لنا"><div class="zbtns"><button type="button" class="del" id="ipdRejOk" disabled>حذف الفاتورة</button><button type="button" id="ipdRejNo">إلغاء</button></div></div>`;
+  }
   function drvHtml(x) {
     if (!x.drv) return ''; const c = x.drvCopy;
     return (c ? `<p class="okline">📁 نُسخت إلى مجلد الوجهة${x.drv.local ? ' على الكمبيوتر' : ''} باسم <bdi dir="ltr">${esc(c.name)}</bdi>${c.url ? ` · <a href="${esc(c.url)}" target="_blank" rel="noopener">فتح النسخة</a>` : ''}</p>` : '')
       + (c && c.dupOf.length ? `<p class="drvdup" role="alert">⚠ مشابهة للفاتورة رقم ${esc(c.dupOf.join('، '))} (نفس المورد ونفس رقم الفاتورة). اعتُمدت ونُسخت مع ملاحظة، وصفّها في الإقرار باللون الأحمر.</p>` : '')
-      + (ipd.rej === x.id ? `<div class="iprej"><label for="ipdRejW"><b>سبب الرفض</b> <small>يُنقل ملفها إلى مجلد «مرفوضة» داخل مجلد المصدر</small></label><input id="ipdRejW" autocomplete="off"><div class="zbtns"><button type="button" class="del" id="ipdRejOk">رفض الفاتورة</button><button type="button" id="ipdRejNo">إلغاء</button></div></div>` : '');
+      ;
   }
   // نافذة المجلدات
   const FIK = [['src', 'fiSrc'], ['dst', 'fiDst'], ['exp', 'fiExp']];
