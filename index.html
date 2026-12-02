@@ -401,7 +401,7 @@ body:not(.tab-z) #zSec{display:none!important}
 .ipbody .ghost{background:transparent;border:0;color:var(--blue);text-decoration:underline;min-height:40px;justify-self:start;padding:0;font-size:14px}
 .ipact{display:grid;grid-template-columns:auto auto auto 1fr;gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--cardline);background:var(--soft)}
 .ipact .okb{min-height:56px;font-size:18px}
-.ipact .okb.arm{background:var(--stamp);border-color:var(--stamp);font-size:14px}
+.ipact .okb.arm{background:#ffd23f;border-color:#8a6d00;color:#111;font-size:14px}
 @media (max-width:1100px){.ipapp{grid-template-columns:minmax(0,1fr) 350px}}
 @media (max-width:900px){.ipapp{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,50%) minmax(0,50%)}.ipmid,.ipform{grid-column:1}.ipmid{border-inline-end:0;border-bottom:1px solid var(--cardline)}}
 @media (max-width:640px){.ipd{overflow:auto}.ipapp{display:flex;flex-direction:column;flex:none}.ipven{flex:none}.ipmid{height:52vh;flex:none}.ipform{min-height:0}.ipbody{overflow:visible}#ipdQ{width:100%}.ipbar .cnt{flex:none}}
@@ -548,7 +548,7 @@ body:not(.tab-z) #zSec{display:none!important}
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612021943'; window.APP_VERSION = V;
+(function () { var V = '202612021944'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -556,12 +556,12 @@ body:not(.tab-z) #zSec{display:none!important}
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612021943"></script>
-<script src="parse.js?v=202612021943"></script>
-<script src="export.js?v=202612021943"></script>
-<script src="digits.js?v=202612021943"></script>
-<script src="split.js?v=202612021943"></script>
-<script src="simple.js?v=202612021943"></script>
+<script src="config.js?v=202612021944"></script>
+<script src="parse.js?v=202612021944"></script>
+<script src="export.js?v=202612021944"></script>
+<script src="digits.js?v=202612021944"></script>
+<script src="split.js?v=202612021944"></script>
+<script src="simple.js?v=202612021944"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
