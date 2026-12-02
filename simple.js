@@ -88,7 +88,9 @@
   const workers = {};
   let deep = false; // إعادة القراءة: كل المحاولات بدل التوقف عند أول نتيجة مقبولة
   let ocrBase = 0, ocrSpan = 1;
+  let lastOcr = 0;
   async function getWorker(lang) {
+    lastOcr = Date.now();
     if (workers[lang]) return workers[lang];
     status(lang === 'ara+eng' ? 'جارٍ تجهيز قارئ النص العربي والإنجليزي…' : 'جارٍ تجهيز قارئ الأرقام الهندية… (مرة واحدة فقط)');
     workers[lang] = Tesseract.createWorker(lang, 1, {
@@ -226,6 +228,26 @@
     return loc;
   }
 
+  // ---------- الاتصال بالإقرار: كل الطلبات تمر من هنا (مهلة، ورسالة واضحة، وإعادة محاولة مرة إن كان الإقرار مشغولًا) ----------
+  // البريد والرمز داخل الطلب نفسه (POST) لا في الرابط، حتى لا يُحفظا في سجل المتصفح
+  async function gsPost(body, opt) {
+    opt = opt || {}; const cfg = opt.cfg || gs || {};
+    for (let i = 0; ; i++) {
+      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), opt.ms || 90000);
+      let j;
+      try {
+        const r = await fetch(GURL, { method: 'POST', body: JSON.stringify({ email: cfg.email, token: cfg.token, ...body }), redirect: 'follow', signal: ctl.signal });
+        try { j = await r.json(); } catch { throw new Error(opt.bad || 'رد غير متوقع من الإقرار. تحقق من الاتصال'); }
+      } catch (e) {
+        if (e && e.name === 'AbortError') throw new Error('انتهت مهلة الاتصال بالإقرار. تحقق من الإنترنت ثم أعد المحاولة');
+        if (e instanceof TypeError) throw new Error('تعذّر الاتصال بالإقرار. تحقق من الإنترنت');
+        throw e;
+      } finally { clearTimeout(tm); }
+      if (j && j.busy && !opt.noRetry && i < 1) { await new Promise(ok => setTimeout(ok, 4000)); continue; }
+      return j;
+    }
+  }
+
   // ---------- القراءة السحابية (Gemini المجاني عبر الإقرار) ----------
   // الصور تُرسل إلى سكربت الإقرار، وهو يرسلها إلى Gemini بالمفتاح المحفوظ عنده. إن تعذّرت نرجع للقراءة داخل المتصفح.
   const AIK = 'invoice-simple-ai-v1';
@@ -245,8 +267,7 @@
     if (text) body.text = text.slice(0, 20000);
     if (opt.tier) body.tier = opt.tier;
     if (opt.hint) body.hint = opt.hint;
-    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 60000);
-    let j; try { const r = await fetch(GURL, { method: 'POST', body: JSON.stringify(body), redirect: 'follow', signal: ctl.signal }); j = await r.json(); } finally { clearTimeout(tm); }
+    const j = await gsPost(body, { ms: 60000, noRetry: true });
     if (j && j.ok && !j.data) { ai.state = 'old'; drawSync(); throw new Error('old'); }
     if (!j || !j.ok) {
       const c = j && j.code;
@@ -422,7 +443,12 @@
   let trash; try { trash = JSON.parse(localStorage.getItem(TK)) || []; } catch { trash = []; }
   const saveTrash = () => { try { localStorage.setItem(TK, JSON.stringify(trash)); } catch { toast('مساحة المتصفح ممتلئة'); } };
   const trOpen = {}; let trAsk = null, delAsk = null;
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { toast('مساحة المتصفح ممتلئة: نزّل ملف Excel ثم احذف الفواتير القديمة'); } };
+  let saveT = 0, dupIdx = null;
+  const save = () => { clearTimeout(saveT); saveT = 0; dupIdx = null; try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { toast('مساحة المتصفح ممتلئة: نزّل ملف Excel ثم احذف الفواتير القديمة'); } };
+  // أثناء الكتابة في الخانات: الحفظ بعد توقف الكتابة بثلث ثانية (وفورًا عند إغلاق الصفحة أو الانتقال لتطبيق آخر)
+  const saveSoon = () => { dupIdx = null; clearTimeout(saveT); saveT = setTimeout(save, 300); };
+  const flushSave = () => { if (saveT) save(); };
+  addEventListener('pagehide', flushSave); document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); });
   const DB = (name, store) => {
     let p = null;
     const db = () => p || (p = new Promise((ok, no) => { try { const r = indexedDB.open(name, 1); r.onupgradeneeded = () => r.result.createObjectStore(store); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch (e) { no(e); } }));
@@ -497,12 +523,19 @@
     if (/^3\d{9}$/.test(d) && !P.blockedVat(d)) return 'v:' + d;
     const n = vNameKey(x.vendor_name); return n ? 'n:' + n : '';
   }
-  const invKey = v => P.normDigits(String(v ?? '')).toUpperCase().replace(/[\s\-_\/#.]+/g, '').replace(/^0+(?=.)/, '');
+  // رقم الفاتورة للمقارنة: نفس القاعدة في الإقرار (أرقام عربية ← إنجليزية، بدون رموز ومسافات، بدون أصفار في أوله)
+  const invKey = v => P.normDigits(String(v ?? '')).toUpperCase().replace(/[^\p{L}\p{N}]+/gu, '').replace(/^0+(?=.)/, '');
   const dupKey = x => { const v = vKey(x), n = invKey(x.invoice_number); return v && n ? v + '|' + n : ''; };
-  const twinsOf = x => { const k = dupKey(x); if (!k) return []; const a = list.filter(y => dupKey(y) === k); return a.length < 2 || a.every(y => y.notDup === k) ? [] : a.filter(y => y !== x); };
+  // فهرس المكررات: يُبنى مرة واحدة لكل عملية (بدل مقارنة كل فاتورة بكل الفواتير في كل مرة) ويُمسح عند الحفظ وبعد انتهاء العملية الحالية
+  const dupMap = () => {
+    if (dupIdx && dupIdx.list === list && dupIdx.n === list.length) return dupIdx.m;
+    const m = new Map(); list.forEach(y => { const k = dupKey(y); if (k) (m.get(k) || m.set(k, []).get(k)).push(y); });
+    dupIdx = { list, n: list.length, m }; queueMicrotask(() => { dupIdx = null; }); return m;
+  };
+  const twinsOf = x => { const k = dupKey(x); if (!k) return []; const a = dupMap().get(k) || []; return a.length < 2 || a.every(y => y.notDup === k) ? [] : a.filter(y => y !== x); };
   // مجموعات الفواتير المكررة (نفس المورد ونفس رقم الفاتورة)
   function dupGroups() {
-    const m = new Map(); list.forEach(x => { const k = dupKey(x); if (k) (m.get(k) || m.set(k, []).get(k)).push(x); });
+    const m = dupMap();
     return [...m.entries()].filter(([k, a]) => a.length > 1 && !a.every(y => y.notDup === k)).map(e => e[1]);
   }
   const noteOf = x => [x.note, ...issues(x)].filter(Boolean).join(' | ');
@@ -529,10 +562,16 @@
   async function supSync() {
     if (!gs || !GURL) return;
     try {
-      const r = await fetch(GURL + (GURL.includes('?') ? '&' : '?') + 'email=' + encodeURIComponent(gs.email) + '&token=' + encodeURIComponent(gs.token), { redirect: 'follow' });
-      const j = await r.json(); if (!j.ok || !j.sheets || !j.sheets.SuppliersT) return;
-      const t = j.sheets.SuppliersT, h = (t[0] || []).map(v => String(v).trim().toLowerCase()), c = h.indexOf('vatid'); if (c < 0) return;
-      const v = [...new Set(t.slice(1).map(r => vatShort(r[c])).filter(Boolean))];
+      // أرقام الموردين فقط (طلب خفيف). الإقرار القديم لا يعرفه: نرجع للطريقة السابقة
+      let v, j = await gsPost({ action: 'sup' });
+      if (j && j.ok && Array.isArray(j.vats)) v = j.vats.map(vatShort).filter(Boolean);
+      else {
+        const r = await fetch(GURL + (GURL.includes('?') ? '&' : '?') + 'email=' + encodeURIComponent(gs.email) + '&token=' + encodeURIComponent(gs.token), { redirect: 'follow' });
+        j = await r.json(); if (!j.ok || !j.sheets || !j.sheets.SuppliersT) return;
+        const t = j.sheets.SuppliersT, h = (t[0] || []).map(v => String(v).trim().toLowerCase()), c = h.indexOf('vatid'); if (c < 0) return;
+        v = t.slice(1).map(r => vatShort(r[c])).filter(Boolean);
+      }
+      v = [...new Set(v)];
       supVats = new Set(v); try { localStorage.setItem(SUPK, JSON.stringify({ at: Date.now(), v })); } catch (e) { }
       draw();
     } catch (e) { console.warn(e); }
@@ -719,17 +758,18 @@
         ${o ? card(x, true) : ''}</li>`; }).join('');
   }
   // تحديث ملاحظات وحالة بطاقة واحدة بدون إعادة رسم (حتى لا يضيع مكان الكتابة)
-  function refreshCard(x, only) {
+  // peers: الفواتير التي قد تتغير حالة تكرارها فقط (بدون تحديد: كل الفواتير)
+  function refreshCard(x, only, peers) {
     const c = $('c-' + x.id); if (!c) return;
     c.classList.toggle('isdup', twinsOf(x).length > 0);
     { const hd = c.querySelector('header > div'), od = hd && hd.querySelector('.db'); if (od) od.remove(); if (hd) hd.querySelector('.fp').insertAdjacentHTML('afterend', dupBadge(x)); }
-    if (!only) { list.forEach(y => { if (y !== x) refreshCard(y, true); }); drawDups(); }
+    if (!only) { (peers || list).forEach(y => { if (y !== x) refreshCard(y, true); }); drawDups(); }
     const w = issues(x), box = c.querySelector('.warn, .okline');
     const html = w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>';
     box.outerHTML = html;
     { const hb = c.querySelector('header b'); if (hb) hb.textContent = x.vendor_name || 'مورد غير معروف'; }
     c.querySelector('.amt').textContent = money(x.total);
-    const hd = c.querySelector('header > div'); if (hd) { const ob = hd.querySelector('.sb'); if (ob) { ob.remove(); hd.insertAdjacentHTML('beforeend', sentBadge(x)); } } sendLabel(); drawBar();
+    const hd = c.querySelector('header > div'); if (hd) { const ob = hd.querySelector('.sb'); if (ob) { ob.remove(); hd.insertAdjacentHTML('beforeend', sentBadge(x)); } } if (!only) { sendLabel(); drawBar(); }
     const ns = noSup(x), nb = c.querySelector('.nosupbox'); if (nb) nb.innerHTML = noSupHtml(x);
     F.forEach(([k]) => { const el = $(`f-${x.id}-${k}`); if (!el) return; const f = el.closest('.f'), m = blank(x[k]) && k !== 'payment_method';
       if (k === 'vendor_tax_number' || k === 'vendor_name') f.classList.toggle('nosup', ns);
@@ -742,13 +782,15 @@
     if (e.target.dataset.delwhy) { const ok = document.querySelector(`[data-delok="${CSS.escape(e.target.dataset.delwhy)}"]`); if (ok) ok.disabled = !e.target.value.trim(); return; }
     const el = e.target, id = el.dataset.id, k = el.dataset.k; if (!id || !k) return;
     const x = list.find(y => y.id === id); if (!x) return;
+    const k0 = dupKey(x);
     let v = el.value.trim();
     if (k === 'total' || k === 'tax_amount') v = n2(v);
     if (k === 'vendor_tax_number') v = P.normDigits(v).replace(/\s/g, '');
     if (x.verified && String(x[k] ?? '') !== String(v ?? '')) { const old = x[k], oe = !!(x.edited && x.edited[k]);
       unverify(x, () => { x[k] = old; if (!oe && x.edited) delete x.edited[k]; });
       x[k] = v; (x.edited = x.edited || {})[k] = 1; if (x.zsrc) delete x.zsrc[k]; save(); draw(); const f = document.querySelector(`[data-id="${CSS.escape(id)}"][data-k="${CSS.escape(k)}"]`); if (f) { f.focus({ preventScroll: true }); try { f.setSelectionRange(f.value.length, f.value.length); } catch { } } return; }
-    x[k] = v; (x.edited = x.edited || {})[k] = 1; if (x.zsrc) delete x.zsrc[k]; save(); refreshCard(x);
+    x[k] = v; (x.edited = x.edited || {})[k] = 1; if (x.zsrc) delete x.zsrc[k]; saveSoon();
+    const k1 = dupKey(x); refreshCard(x, false, list.filter(y => { const d = dupKey(y); return d && (d === k0 || d === k1); }));
   });
   document.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -990,6 +1032,7 @@
         deep = false; delete live[job.id]; done++; draw(); continue;
       }
       // ملف PDF بأكثر من صفحة: نسأل المستخدم هل هو فاتورة واحدة أو كل صفحة فاتورة أو يحدد بنفسه
+      if (!job.split && job.pages === 1) job.split = true; // عدد صفحاته معروف من ترتيب القائمة: ملف بصفحة واحدة لا يحتاج فتحه مرة أخرى لسؤال التقسيم
       if (!job.split && window.InvoiceSplit && InvoiceSplit.isPdf(job.file)) {
         job.split = true; live[job.id].status = 'split'; draw(); say('جارٍ فحص صفحات الملف…');
         const more = queue.filter(j => !j.reread && !j.split && InvoiceSplit.isPdf(j.file)).length;
@@ -1223,7 +1266,14 @@
       .then(async w => { await w.setParameters({ preserve_interword_spaces: '1' }); return w; });
     try { return await zw; } catch (e) { zw = null; throw e; }
   }
-  const serial = fn => (zq = zq.then(fn, fn));
+  let zBusy = 0, lastZone = 0;
+  const serial = fn => { const run = async () => { zBusy++; try { return await fn(); } finally { zBusy--; lastZone = Date.now(); } }; return (zq = zq.then(run, run)); };
+  // قارئ النص يأخذ ذاكرة كبيرة (مهم على الآيباد): نغلقه بعد دقيقتين بلا استخدام، ويُجهَّز من جديد تلقائيًا عند الحاجة
+  setInterval(() => {
+    const t = Date.now();
+    if (!busy && Object.keys(workers).length && t - lastOcr > 120000) for (const k in workers) { const p = workers[k]; delete workers[k]; p.then(w => w.terminate()).catch(() => { }); }
+    if (zw && !zBusy && t - lastZone > 120000) { const p = zw; zw = null; p.then(w => w.terminate()).catch(() => { }); }
+  }, 30000);
   // قراءة النص داخل مستطيل: من نص PDF الرقمي إن وُجد، وإلا بقراءة المنطقة المقصوصة فقط
   function readRegion(src, r) {
     if (src.items && src.items.length) {
@@ -2221,9 +2271,12 @@
   let zTimer = 0;
   function zMark(k) { if (!k) return; zpend[k] = 1; try { localStorage.setItem(ZPK, JSON.stringify(zpend)); } catch { } clearTimeout(zTimer); if (gs) zTimer = setTimeout(zSync, 8000); drawSync(); }
   async function gsCall(cfg, body) {
-    const r = body ? await fetch(GURL, { method: 'POST', body: JSON.stringify({ email: cfg.email, token: cfg.token, ...body }), redirect: 'follow' })
-      : await fetch(GURL + (GURL.includes('?') ? '&' : '?') + 'action=zones&email=' + encodeURIComponent(cfg.email) + '&token=' + encodeURIComponent(cfg.token), { redirect: 'follow' });
-    let j; try { j = await r.json(); } catch { throw new Error('رد غير متوقع من الإقرار. تأكد أن Apps Script حُدّث بالنسخة الجديدة'); }
+    const bad = 'رد غير متوقع من الإقرار. تأكد أن Apps Script حُدّث بالنسخة الجديدة';
+    let j = await gsPost(body || { action: 'zonesGet' }, { cfg, bad });
+    if (!body && j && j.ok && !j.zones) { // الإقرار القديم لا يعرف zonesGet: نقرأ القوالب بالطريقة السابقة
+      const r = await fetch(GURL + (GURL.includes('?') ? '&' : '?') + 'action=zones&email=' + encodeURIComponent(cfg.email) + '&token=' + encodeURIComponent(cfg.token), { redirect: 'follow' });
+      try { j = await r.json(); } catch { throw new Error(bad); }
+    }
     if (!j.ok) throw new Error(j.error || 'تعذّر الاتصال بالإقرار');
     if (!j.zones) throw new Error('الإقرار لا يدعم القوالب بعد: حدّث كود Apps Script وانشر نسخة جديدة');
     return j;
@@ -2299,8 +2352,7 @@
     const key = $('aiKey').value.trim(), go = $('aiKeyGo'); if (!key) return;
     go.disabled = true; go.textContent = 'جارٍ الحفظ والاختبار…';
     try {
-      const r = await fetch(GURL, { method: 'POST', body: JSON.stringify({ email: gs.email, token: gs.token, action: 'setAiKey', key }), redirect: 'follow' });
-      const j = await r.json();
+      const j = await gsPost({ action: 'setAiKey', key });
       if (j.ok && j.model) { ai.state = 'ok'; ai.pauseUntil = 0; drawSync(); toast('تم حفظ المفتاح ويعمل ✓'); return; }
       if (j.ok) { ai.state = 'old'; drawSync(); toast('حدّث كود Apps Script في الإقرار أولًا'); return; }
       toast(j.error || 'تعذّر حفظ المفتاح');
@@ -2361,11 +2413,8 @@
     sending = true; sendLabel();
     const sig = new Map(items.map(x => [x.id, sentSig(x)]));
     try {
-      const n2s = v => { const t = n2(v); return typeof t === 'number' ? t : (t || ''); };
-      const invoices = items.map(x => ({ id: x.id, InvoiceNo: String(x.invoice_number || ''), Date: x.invoice_date || '', Total: n2s(x.total), Vat: n2s(x.tax_amount), Vendor: x.vendor_name || '',
-        VATID: x.vendor_tax_number || '', Payment: x.payment_method || '', Project: x.project || '', Note: noteOf(x), File: x.file || '', Deleted: !!x.deletedAt, DeleteReason: x.delReason || '', Verified: !!x.verified }));
-      const r = await fetch(GURL, { method: 'POST', body: JSON.stringify(items.length ? { email: gs.email, token: gs.token, action: 'appInvoices', invoices, copy: true } : { email: gs.email, token: gs.token, action: 'copyToInvoiceT' }), redirect: 'follow' });
-      let j; try { j = await r.json(); } catch { throw new Error('رد غير متوقع من الإقرار'); }
+      const invoices = items.map(x => ({ id: x.id, ...invOf(x), Deleted: !!x.deletedAt, DeleteReason: x.delReason || '', Verified: !!x.verified }));
+      const j = await gsPost(items.length ? { action: 'appInvoices', invoices, copy: true } : { action: 'copyToInvoiceT' }, { ms: 360000 });
       if (!j.ok) throw new Error(j.error || 'تعذّر الإرسال');
       if (!j.results) throw new Error('الإقرار لا يستقبل الفواتير بعد: حدّث كود Apps Script وانشر نسخة جديدة');
       let ok = 0, sk = 0; const now = new Date().toISOString(), all = list.concat(trash);
@@ -2569,6 +2618,7 @@
     if (el.dataset.proj) { setTimeout(ipdDraw, 0); return; } // يحفظه معالج المشروع العام
     const id = el.dataset.iid, k = el.dataset.ik; if (!id || !k) return;
     const x = list.find(y => y.id === id); if (!x) return;
+    const k0 = dupKey(x);
     let v = el.value.trim();
     if (k === 'total' || k === 'tax_amount') v = n2(v);
     if (k === 'vendor_tax_number') v = P.normDigits(v).replace(/\s/g, '');
@@ -2618,8 +2668,7 @@
     return true;
   }
   async function fiCall(body) {
-    const r = await fetch(GURL, { method: 'POST', body: JSON.stringify({ email: gs.email, token: gs.token, ...body }), redirect: 'follow' });
-    let j; try { j = await r.json(); } catch { throw new Error('رد غير متوقع من الإقرار. تحقق من الاتصال'); }
+    const j = await gsPost(body, { ms: 180000 });
     if (!j.fi) throw new Error(j.ok === false && j.error ? j.error : 'الإقرار لا يدعم «رفع جديد» بعد: حدّث كود Apps Script وانشر نسخة جديدة (New version)');
     if (j.state) fi.st = j.state.lite ? null : j.state;
     return j;

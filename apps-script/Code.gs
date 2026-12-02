@@ -73,7 +73,10 @@ function appSheet_(ss) {
 // نص يبدأ بـ = أو + أو - أو @ قد يُفسَّر معادلة: نضيف قبله علامة '
 const safe_ = v => { const t = String(v == null ? '' : v); return /^[=+\-@]/.test(t) && !/^-?\d+(\.\d+)?$/.test(t) ? "'" + t : t; };
 const num_ = v => v === '' || v == null || isNaN(Number(v)) ? safe_(v) : Number(v);
-const vendKey_ = (vat, name) => { const d = str_(vat).replace(/\D/g, ''); return d.length === 15 ? 'v' + d : 'n' + str_(name).toLowerCase().replace(/[^0-9a-z\u0600-\u06ff]/g, ''); };
+// قاعدة التكرار الموحدة (نفسها في التطبيق): المورد = الرقم الضريبي المختصر (أول 10 خانات) وإلا الاسم بعد التوحيد، ورقم الفاتورة بعد التوحيد
+const normD_ = v => String(v == null ? '' : v).replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 1776));
+const nameKey_ = s => normD_(str_(s)).toLowerCase().replace(/[إأآا]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[^\p{L}\p{N}]+/gu, '');
+const vendKey_ = (vat, name) => { const n = vatShort_(normD_(vat)); return n !== null ? 'v' + n : 'n' + nameKey_(name); };
 // عمود «الرقم الضريبي المختصر» = أول 10 خانات من اليسار من الرقم الضريبي. يُضاف في نهاية الترويسة إن لم يوجد، ويُعبّأ لكل الصفوف
 const APP_SHORT_COL = 'الرقم الضريبي المختصر';
 // الرقم المختصر يُكتب رقمًا صحيحًا (integer) لا نصًا
@@ -83,7 +86,15 @@ const vatDigits_ = v => typeof v === 'number' && isFinite(v) ? v.toFixed(0) : St
 // أرقام لا تُقبل أبدًا كرقم للمورد (رقمنا كمشترٍ المطبوع على الفواتير)
 const BLOCKED_VAT_ = [3112734016];
 const vatShort_ = v => { const d = vatDigits_(v).slice(0, 10); return /^3\d{9}$/.test(d) && BLOCKED_VAT_.indexOf(Number(d)) < 0 ? Number(d) : null; };
-function fillAppShort_(sh) {
+// rows: أرقام الصفوف التي تغيّرت فقط (أسرع عند اعتماد فاتورة واحدة)؛ بدونها يُعبّأ العمود كله
+function fillAppShort_(sh, rows) {
+  if (rows && rows.length && rows.length <= 5) {
+    const lc = sh.getLastColumn(), h = sh.getRange(1, 1, 1, lc).getValues()[0].map(str_); let c = h.indexOf(APP_SHORT_COL);
+    if (c < 0) { c = lc; sh.getRange(1, c + 1).setValue(APP_SHORT_COL); }
+    rows.forEach(rn => { const raw = sh.getRange(rn, 7).getValue(), n = vatShort_(raw), d = vatDigits_(raw);
+      const rg = sh.getRange(rn, c + 1); rg.setNumberFormat('0'); rg.setValue(n !== null ? n : d ? 'غير صالح: ' + d : ''); });
+    return;
+  }
   const v = values_(sh); if (!v.length) return;
   const h = v[0].map(str_); let c = h.indexOf(APP_SHORT_COL);
   if (c < 0) { c = h.length; sh.getRange(1, c + 1).setValue(APP_SHORT_COL); }
@@ -125,7 +136,7 @@ function appInvoices_(ss, list, who, opt) {
     sh.getRange(r0, 1, add.length, APP_HEAD.length).setValues(add);
     out.forEach(o => { if (o.add !== undefined) { o.row = r0 + o.add; delete o.add; } });
   }
-  fillAppShort_(sh);
+  fillAppShort_(sh, out.filter(o => o.row).map(o => o.row));
   // حالة التدقيق لكل فاتورة أُرسلت
   const vc = colOf_(sh, VER_COL), vById = {};
   (list || []).forEach(d => { if (str_(d.id)) vById[str_(d.id)] = verTxt_(d.Verified); });
@@ -253,9 +264,13 @@ function copyApp_(ss) {
   if (hIdx_(ih, INV_VER_COL) < 0) ensureCol_(invSh, ih, INV_VER_COL);
   const I = n => hIdx_(ih, n);
   const avc = ah.indexOf(VER_COL), invRowById = {};
-  let maxInv = 0; const existing = {};
-  iv.slice(1).forEach((r, k) => { const id = Number(r[I('InvID')]); if (id > maxInv) maxInv = id; if (str_(r[I('InvID')])) invRowById[str_(r[I('InvID')])] = k + 2; if (str_(r[I('InvoiceNo')])) existing[str_(r[I('SupID')]) + '|' + invKey_(r[I('InvoiceNo')])] = r[I('InvID')]; });
-  const newSup = [], newInv = [], marks = [], verUpd = [], now = new Date();
+  let maxInv = 0; const existing = {}, usedId = {};
+  iv.slice(1).forEach((r, k) => { const id = Number(r[I('InvID')]); if (id > maxInv) maxInv = id; if (id > 0) usedId[id] = 1; if (str_(r[I('InvID')])) invRowById[str_(r[I('InvID')])] = k + 2; if (str_(r[I('InvoiceNo')])) existing[str_(r[I('SupID')]) + '|' + invKey_(r[I('InvoiceNo')])] = r[I('InvID')]; });
+  // فواتير «رفع جديد»: InvID = رقمها التسلسلي (نفس الرقم في اسم ملفها). نحجز هذه الأرقام حتى لا تأخذها فاتورة أخرى
+  const scol = ah.indexOf(FI_COLS.ser), reserved = {};
+  if (scol >= 0) av.slice(1).forEach(r => { const n = Number(str_(r[scol])); if (n > 0 && !str_(r[ac]) && !/^محذوفة/.test(str_(r[11]))) reserved[n] = 1; });
+  const nextId_ = () => { do { ++maxInv; } while (usedId[maxInv] || reserved[maxInv]); return maxInv; };
+  const newSup = [], newInv = [], marks = [], verUpd = [], now = new Date(), ids = [];
   let copied = 0, dup = 0, skippedDel = 0, skippedNo = 0, skippedVat = 0, already = 0;
   const supLines = [], invLines = [], skipLines = [];
   av.slice(1).forEach((r, k) => {
@@ -279,7 +294,12 @@ function copyApp_(ss) {
     }
     const key = str_(sup) + '|' + invKey_(no);
     if (existing[key]) { dup++; marks.push([rowNo, existing[key]]); skipLines.push('صف ' + rowNo + ' (' + name + ' ' + no + '): موجودة مسبقًا في InvoiceT برقم InvID ' + existing[key]); return; }
-    const id = ++maxInv, row = ih.map(() => '');
+    const ser = scol >= 0 ? Number(str_(r[scol])) : 0;
+    let id;
+    if (ser > 0 && !usedId[ser]) { id = ser; if (id > maxInv) maxInv = id; }
+    else { id = nextId_(); if (ser > 0) warn.push('صف ' + rowNo + ' (' + name + ' ' + no + '): الرقم التسلسلي ' + ser + ' مستخدم مسبقًا كـ InvID في InvoiceT، فأُعطيت الفاتورة InvID ' + id + '.'); }
+    usedId[id] = 1; ids.push(id);
+    const row = ih.map(() => '');
     row[I('InvID')] = id; row[I('InvoiceNo')] = no; row[I('SupID')] = sup; row[I('InvDate')] = r[2]; row[I('Invamount')] = r[3]; row[I('InvVat')] = r[4];
     row[I('Paymethod')] = r[7]; row[I('EnteredBy')] = 'application'; row[I('InvNote')] = [str_(r[10]), str_(r[0])].filter(Boolean).join(' | ');
     row[I('RevDate')] = r[13] || now; row[I('VATID')] = vat; row[I(INV_VER_COL)] = verTxt_(avc >= 0 ? str_(r[avc]) : '');
@@ -289,10 +309,13 @@ function copyApp_(ss) {
   });
   if (newSup.length) { const r0 = supSh.getLastRow() + 1; supSh.getRange(r0, S('VATID') + 1, newSup.length, 1).setNumberFormat('0'); supSh.getRange(r0, 1, newSup.length, sh.length).setValues(newSup); }
   if (newInv.length) { const r0 = invSh.getLastRow() + 1; invSh.getRange(r0, I('InvoiceNo') + 1, newInv.length, 1).setNumberFormat('@'); invSh.getRange(r0, I('VATID') + 1, newInv.length, 1).setNumberFormat('@'); invSh.getRange(r0, 1, newInv.length, ih.length).setValues(newInv); }
-  marks.forEach(([rn, id]) => app.getRange(rn, ac + 1).setValue(id));
+  if (marks.length) { // عمود «InvID في InvoiceT» يُكتب مرة واحدة بدل خلية خلية
+    const col = av.slice(1).map(r => [ac < r.length ? r[ac] : '']); marks.forEach(([rn, id]) => { col[rn - 2][0] = id; });
+    app.getRange(2, ac + 1, col.length, 1).setValues(col);
+  }
   verUpd.forEach(([ir, v]) => invSh.getRange(ir, I(INV_VER_COL) + 1).setValue(v));
   const lim = (a, n) => a.length > n ? a.slice(0, n).concat(['... و' + (a.length - n) + ' أخرى (التفاصيل كاملة في ورقة «سجل النسخ»)']) : a;
-  const msg = 'نُسخت ' + copied + ' فاتورة إلى InvoiceT' + (copied ? ' (InvID من ' + (maxInv - copied + 1) + ' إلى ' + maxInv + ')' : '') + '.' +
+  const msg = 'نُسخت ' + copied + ' فاتورة إلى InvoiceT' + (copied ? ' (InvID من ' + Math.min.apply(null, ids) + ' إلى ' + Math.max.apply(null, ids) + ')' : '') + '.' +
     '\n\nموردون جدد أُضيفوا إلى SuppliersT: ' + newSup.length + (supLines.length ? '\n' + lim(supLines, 15).join('\n') : ' (كل الموردين موجودون مسبقًا)') +
     (invLines.length ? '\n\nالفواتير المنسوخة:\n' + lim(invLines, 15).join('\n') : '') +
     (already ? '\n\nنُسخت في مرة سابقة فلم تُكرر: ' + already : '') +
@@ -346,7 +369,7 @@ function values_(sh) {
   return sh.getRange(1, 1, sh.getLastRow(), sh.getLastColumn()).getValues();
 }
 const str_ = v => String(v == null ? '' : v).trim().replace(/\.0+$/, '');
-const invKey_ = s => str_(s).toLowerCase().replace(/[^0-9a-zء-ي]/g, '').replace(/^0+(?=.)/, '');
+const invKey_ = s => normD_(str_(s)).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '').replace(/^0+(?=.)/, '');
 const dKey_ = v => v instanceof Date ? Utilities.formatDate(v, (typeof Session !== 'undefined' && Session.getScriptTimeZone()) || 'GMT', 'yyyy-MM-dd') : str_(v).slice(0, 10);
 // مفتاح التكرار: المورّد + رقم الفاتورة. للمورد غير المسجل (SupID فارغ) نضيف التاريخ حتى لا تتصادم فواتير موردين مختلفين
 const dupKey_ = (sup, no, date) => str_(sup) === '' ? '|' + invKey_(no) + '|' + dKey_(date) : str_(sup) + '|' + invKey_(no);
@@ -357,6 +380,7 @@ function doGet(e) {
   if (!auth_(p.email, p.token)) return json_({ ok: false, error: 'هذا البريد غير مسموح له أو الرمز غير صحيح' });
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   if (p.action === 'hashes') return json_({ ok: true, hashes: hashes_(ss) });
+  if (p.action === 'sup') return json_(supVats_(ss));
   if (p.action === 'zones') { const z = zonesRead_(ss); return json_({ ok: true, title: ss.getName(), zones: z.zones, deleted: z.deleted, ai: !!aiKey_() }); }
   const out = { ok: true, title: ss.getName(), sheets: {}, hashes: hashes_(ss) };
   REF_SHEETS.forEach(n => { out.sheets[n] = values_(sheet_(ss, n)).map(r => r.map(v => v instanceof Date ? Utilities.formatDate(v, 'GMT', 'yyyy-MM-dd') : v)); });
@@ -370,6 +394,13 @@ function doGet(e) {
   return json_(out);
 }
 
+// أرقام الموردين المختصرة في SuppliersT فقط (لتنبيه «مورد غير مسجل») بدل كل الجداول المرجعية
+function supVats_(ss) {
+  const t = values_(sheet_(ss, 'SuppliersT')); if (!t.length) return { ok: true, vats: [] };
+  const c = hIdx_(t[0].map(str_), 'VATID'); if (c < 0) return { ok: true, vats: [] };
+  const out = {}; t.slice(1).forEach(r => { const n = vatShort_(r[c]); if (n !== null) out[n] = 1; });
+  return { ok: true, vats: Object.keys(out) };
+}
 // التطبيق يرسل الفواتير المعتمدة: POST {email, token, invoices:[...]}
 // يضيف عمودًا في نهاية الترويسة إن لم يكن موجودًا (مثل VATID)
 function ensureCol_(sh, head, name) {
@@ -392,12 +423,17 @@ function doPost(e) {
     if (!t.ok && t.code === 'badkey') { if (old) P.setProperty('GEMINI_KEY', old); else P.deleteProperty('GEMINI_KEY'); }
     return json_(t.ok ? { ok: true, model: t.model } : { ok: false, code: t.code, error: t.error });
   }
+  // قراءة فقط (بدون قفل): القوالب وأرقام الموردين. تُرسل بطلب POST حتى لا يظهر الرمز في الرابط
+  if (body.action === 'zonesGet') { const ss1 = SpreadsheetApp.getActiveSpreadsheet(), z = zonesRead_(ss1); return json_({ ok: true, title: ss1.getName(), zones: z.zones, deleted: z.deleted, ai: !!aiKey_() }); }
+  if (body.action === 'sup') return json_(supVats_(SpreadsheetApp.getActiveSpreadsheet()));
   if (/^fi(State|List|File)$/.test(body.action || '')) { // «رفع جديد»: قراءة فقط، بلا قفل
     const ss0 = SpreadsheetApp.getActiveSpreadsheet();
     try { return json_(body.action === 'fiState' ? { ok: true, fi: 1, state: fiState_(ss0).st } : body.action === 'fiList' ? fiList_(ss0) : fiFile_(ss0, body)); }
     catch (er) { return json_({ ok: false, fi: 1, error: String(er && er.message || er) }); }
   }
-  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  // الإقرار مشغول بطلب آخر أكثر من 30 ثانية: رسالة واضحة بدل صفحة خطأ (والتطبيق يعيد المحاولة تلقائيًا)
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return json_({ ok: false, busy: true, fi: /^fi/.test(body.action || '') ? 1 : undefined, error: 'الإقرار مشغول بطلب آخر الآن. أعد المحاولة بعد لحظات' });
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     if (/^fi(Set|Approve|Reject|Done|Undo)$/.test(body.action || '')) {
@@ -430,6 +466,7 @@ function doPost(e) {
     (body.invoices || []).forEach(d => {
       const key = dupKey_(d.SupID, d.InvoiceNo, d.Date);
       if (!d.InvoiceNo) { skipped.push({ id: d.id, reason: 'بدون رقم فاتورة' }); return; }
+      const bv = vatDigits_(d.VATID); if (bv && BLOCKED_VAT_.indexOf(Number(bv.slice(0, 10))) >= 0) { skipped.push({ id: d.id, reason: 'الرقم الضريبي ' + bv + ' ليس رقم المورد (رقمنا كمشترٍ)' }); return; }
       const fh = str_(d.FileHash).toLowerCase();
       if (fh && known[fh]) { skipped.push({ id: d.id, reason: 'نفس ملف الفاتورة أُرسل سابقًا (InvID ' + known[fh] + ')', invId: known[fh], byFile: true }); return; }
       if (existing[key]) { skipped.push({ id: d.id, reason: 'موجودة مسبقًا (InvID ' + existing[key] + ')', invId: existing[key] }); return; }
@@ -647,40 +684,43 @@ function fiFile_(ss, b) {
   if (f.getSize() > 25e6) return { ok: false, fi: 1, error: 'الملف أكبر من 25 ميجابايت: ارفعه من «اختيار ملفات»' };
   return { ok: true, fi: 1, name: f.getName(), mime: f.getMimeType(), b64: Utilities.base64Encode(f.getBlob().getBytes()) };
 }
-function serialMax_(book) {
-  const sh = sheet_(book, 'InvoiceT'); if (!sh) throw new Error('لم أجد ورقة InvoiceT في الملف «' + book.getName() + '»');
-  const v = values_(sh); if (!v.length) return 0;
+function serialMax_(book, v) {
+  if (!v) { const sh = sheet_(book, 'InvoiceT'); if (!sh) throw new Error('لم أجد ورقة InvoiceT في الملف «' + book.getName() + '»'); v = values_(sh); }
+  if (!v.length) return 0;
   const c = v[0].map(x => str_(x).toLowerCase()).indexOf('invid'); if (c < 0) throw new Error('لم أجد عمود InvID في ورقة InvoiceT');
   let max = 0; v.slice(1).forEach(r => { const n = Number(str_(r[c])); if (isFinite(n) && n > max) max = n; });
   return max;
 }
 // الفواتير المشابهة: نفس المورد (الرقم الضريبي المختصر) ونفس رقم الفاتورة، في InvoiceT بملف الأرقام وفي «فواتير التطبيق»
-function fiDups_(book, app, C, id, vat, no) {
+function fiDups_(book, app, C, id, vat, no, invV, appV) {
   const out = [], k = invKey_(no), short = vatShort_(vat); if (!k) return out;
-  const sup = sheet_(book, 'SuppliersT'), inv = sheet_(book, 'InvoiceT');
+  const sup = sheet_(book, 'SuppliersT'), inv = invV ? true : sheet_(book, 'InvoiceT');
   if (short !== null && sup && inv) {
     const sv = values_(sup), sh = sv[0].map(str_), cs = hIdx_(sh, 'SupID'), cv = hIdx_(sh, 'VATID'), ids = {};
     if (cs >= 0 && cv >= 0) sv.slice(1).forEach(r => { if (vatShort_(r[cv]) === short) ids[str_(r[cs])] = 1; });
-    const iv = values_(inv), ih = iv[0].map(str_), ci = hIdx_(ih, 'InvID'), cn = hIdx_(ih, 'InvoiceNo'), cp = hIdx_(ih, 'SupID');
+    const iv = invV || values_(inv); if (!iv.length) return out; const ih = iv[0].map(str_), ci = hIdx_(ih, 'InvID'), cn = hIdx_(ih, 'InvoiceNo'), cp = hIdx_(ih, 'SupID');
     if (ci >= 0 && cn >= 0 && cp >= 0) iv.slice(1).forEach(r => { if (ids[str_(r[cp])] && invKey_(r[cn]) === k) out.push(str_(r[ci])); });
   }
   const me = vendKey_(vat, '') + '|' + k;
-  values_(app).slice(1).forEach(r => { if (str_(r[0]) !== id && str_(r[C.ser]) && !/^محذوفة/.test(str_(r[11])) && short !== null && vendKey_(r[6], '') + '|' + invKey_(r[1]) === me) out.push(str_(r[C.ser])); });
+  (appV || values_(app)).slice(1).forEach(r => { if (str_(r[0]) !== id && str_(r[C.ser]) && !/^محذوفة/.test(str_(r[11])) && short !== null && vendKey_(r[6], '') + '|' + invKey_(r[1]) === me) out.push(str_(r[C.ser])); });
   return out.filter((v, i, a) => v && a.indexOf(v) === i);
 }
 function fiCols_(app) { return { ser: colOf_(app, FI_COLS.ser), url: colOf_(app, FI_COLS.url), dup: colOf_(app, FI_COLS.dup) }; }
-function fiRow_(app, id) { const v = values_(app); for (let i = 1; i < v.length; i++) if (str_(v[i][0]) === id) return { row: i + 1, r: v[i] }; return null; }
+function fiRow_(app, id, v) { v = v || values_(app); for (let i = 1; i < v.length; i++) if (str_(v[i][0]) === id) return { row: i + 1, r: v[i] }; return null; }
 function fiApprove_(ss, b, who) {
   const S = fiState_(ss), local = !!b.local; // local: المجلدات على كمبيوتر المستخدم، والتطبيق ينسخ الملف بنفسه
   if (local ? !S.st.exp.ok : !S.st.ready) return { ok: false, fi: 1, code: local ? 'exp' : 'folders', state: S.st, error: local ? 'لم أستطع فتح ملف أرقام الفواتير. حدّثه من ⚙️' : 'تحقق من مجلدات «رفع جديد»' };
   const id = str_(b.id), inv = b.inv || {}; if (!id) return { ok: false, fi: 1, error: 'فاتورة بلا معرّف' };
   const vat = vatDigits_(inv.VATID);
   if (vat && BLOCKED_VAT_.indexOf(Number(vat.slice(0, 10))) >= 0) return { ok: false, fi: 1, error: 'الرقم الضريبي ' + vat + ' ليس رقم المورد (رقمنا كمشترٍ). صحّحه ثم دقّق الفاتورة' };
-  const app = appSheet_(ss), C = fiCols_(app), old = fiRow_(app, id);
+  // كل جدول يُقرأ مرة واحدة فقط في هذا الاعتماد
+  const app = appSheet_(ss), C = fiCols_(app), appV = values_(app), old = fiRow_(app, id, appV);
+  const invSh = sheet_(S.bk, 'InvoiceT'); if (!invSh) return { ok: false, fi: 1, error: 'لم أجد ورقة InvoiceT في الملف «' + S.bk.getName() + '»' };
+  const invV = values_(invSh);
   let serial = old && str_(old.r[C.ser]) ? Number(str_(old.r[C.ser])) : 0, isNew = false;
   const P = PropertiesService.getScriptProperties();
-  if (!serial) { serial = Math.max(serialMax_(S.bk), Number(P.getProperty(FI_LAST) || 0)) + 1; isNew = true; }
-  const dups = fiDups_(S.bk, app, C, id, vat, inv.InvoiceNo);
+  if (!serial) { serial = Math.max(serialMax_(S.bk, invV), Number(P.getProperty(FI_LAST) || 0)) + 1; isNew = true; }
+  const dups = fiDups_(S.bk, app, C, id, vat, inv.InvoiceNo, invV, appV);
   const ext = (String(b.ext || '').match(/^\.[a-z0-9]{2,5}$/i) || ['.pdf'])[0].toLowerCase();
   const name = (vat.length === 15 && vatShort_(vat) !== null ? vat : 'بدون') + '-' + serial + ext;
   // الملف في مجلد الوجهة: نُعيد تسمية النسخة السابقة إن وُجدت، وإلا ننشئ نسخة جديدة

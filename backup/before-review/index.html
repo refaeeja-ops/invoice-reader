@@ -129,6 +129,19 @@ button,.btn{touch-action:manipulation}
 .pjin h2{font-size:20px}
 .pjin form{display:flex;gap:8px}
 .pjin form input{flex:1;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:5px;padding:7px 9px;min-height:44px;background:var(--paper);color:var(--ink)}
+.figrp{display:inline-flex;gap:4px}.btn.fic{padding-inline:12px;min-width:0}
+.fiin label{display:grid;gap:2px;margin-top:4px}.fiin label small{color:var(--mute);font-size:13px}
+.fiin input{font:inherit;font-size:15px;border:1px solid var(--line);border-radius:5px;padding:7px 9px;min-height:44px;background:var(--paper);color:var(--ink);width:100%}
+.fiin input.bad{border:2px solid var(--stamp)}.fiin small.bad{color:var(--stamp);font-weight:700}
+.fiin>small{font-size:13px;color:var(--mute);margin-top:-8px}
+.fiw{background:#fff3cd;border:2px solid #111;color:#111;border-radius:6px;padding:8px 10px;font-weight:700}
+.fih{color:var(--mute);font-size:14px}.fimode{display:flex}.fimode button{flex:1}#fiDrv{display:grid;gap:12px}.filoc{display:grid;gap:10px}
+.filrow{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:6px;padding:8px 10px}.filrow span{display:grid;gap:2px}.filrow small{color:var(--mute);font-size:13px}.filrow small.ok{color:var(--ok);font-weight:700}.filrow small.bad{color:var(--stamp);font-weight:700}.filrow button{flex:none}.fibtns{display:flex;gap:8px}.fibtns button{flex:1}
+#ipdRej.rej{color:var(--stamp);border-color:var(--stamp)}
+.ipact button{white-space:nowrap}.ipact.has-rej button:not(.okb){padding-inline:10px}.ipact.has-rej .okb{font-size:16px}#ipdD:empty{display:none}#ipdD{margin-bottom:8px}
+.drvdup{background:#f4cccc;border:2px solid var(--stamp);color:#111;border-radius:6px;padding:8px 10px;font-weight:700;margin:6px 0}
+.iprej{border:2px solid var(--stamp);border-radius:6px;padding:10px;display:grid;gap:6px;margin:6px 0}.iprej input{font:inherit;border:1px solid var(--line);border-radius:5px;padding:7px 9px;min-height:44px}
+.drvt{color:var(--mute);font-weight:400}
 .pjask{border:2px solid var(--blue);border-radius:6px;padding:10px 12px;display:grid;gap:6px}
 .pjask b{font-size:16px}.pjask span{color:var(--mute);font-size:14px}
 .pjask div{display:flex;gap:8px}.pjask div button{flex:1}
@@ -192,6 +205,15 @@ button,.btn{touch-action:manipulation}
 .rv>h3 .tg{min-height:38px;padding:4px 12px;font-size:14px;flex:none}
 .rvtb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px}
 .rvtb button{min-width:44px;padding:4px 10px}
+.rvtb .grp{display:inline-flex;align-items:center;gap:4px}
+.rvtb [data-auto][aria-pressed=true],.rvtb [data-full][aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.rvthumbs{display:flex;gap:6px;overflow-x:auto;padding:6px 8px;background:#1d2029;direction:rtl;flex:none}
+.rvthumbs button{flex:none;min-height:0;width:58px;height:76px;padding:2px;background:#fff;border:2px solid transparent;border-radius:4px;overflow:hidden;position:relative}
+.rvthumbs button[aria-current]{border-color:var(--ld3);box-shadow:0 0 0 2px #111}
+.rvthumbs img{width:100%;height:100%;object-fit:contain;display:block}
+.rvthumbs span{position:absolute;bottom:0;inset-inline-start:0;background:#111;color:#fff;font-size:11px;padding:0 5px;border-radius:0 3px 0 0}
+.rvh.rvfull{position:fixed;inset:0;z-index:70;background:var(--paper);display:flex;flex-direction:column;height:100dvh!important;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.rvh.rvfull .rvvp{flex:1;height:auto!important;max-height:none!important}
 .rvtb .zl{min-width:3.4em;text-align:center;font-variant-numeric:tabular-nums}
 .rvtb .sp{flex:1}.rvtb .pg{white-space:nowrap}
 .rvtb .cap{font-size:13px;color:var(--mute);flex-basis:100%}
@@ -225,6 +247,9 @@ button,.btn{touch-action:manipulation}
 .zsync{margin-bottom:12px;display:grid;gap:6px}.zsync:empty{display:none}
 .zsync p{margin:0;font-size:14px}.zsync small{color:var(--mute);font-size:13px}
 .zsform{display:flex;flex-wrap:wrap;gap:8px}.zsform input{flex:1 1 180px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:6px;padding:7px 9px;min-height:44px;background:var(--paper);color:var(--ink)}
+.inv.pend .pbtn{display:inline-flex;gap:6px;flex-wrap:wrap;margin-inline-start:8px}.inv.pend .pbtn button{min-height:34px;padding:2px 10px;font-size:13px}
+.inv.pend .trask{flex-basis:100%;margin-top:8px}.exgrp .exlist{list-style:none;margin:0;padding:6px 10px}.exgrp .exlist li{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--cardline)}.exgrp .trn{display:flex;flex-direction:column}.exgrp .trn small{color:var(--mute)}.exgrp .trask{flex-basis:100%}
+#ipdSkip.arm{background:#ffe600;border-color:#111;color:#111;font-weight:700}.ivex{padding:10px;border-top:2px solid var(--line)}.ivex li{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 0;font-size:13px}.ivex li button{min-height:32px;padding:2px 10px;font-size:12px;width:auto;flex:none;border:1px solid var(--line)!important;background:var(--paper)!important;border-radius:6px}
 .ailine{margin:8px 0 0;font-size:14px;color:var(--mute)}.ailine b{color:var(--ink)}.ailine button{min-height:32px;padding:2px 10px;font-size:13px;margin-inline-start:6px}
 .aibox{border-top:1px solid var(--line,#ccc);margin-top:12px;padding-top:10px}.aibox p{margin:0 0 6px}
 .zson{color:var(--ok)}.zserr{color:var(--stamp)!important}
@@ -333,76 +358,70 @@ body:not(.tab-z) #zSec{display:none!important}
 .mr-f{display:grid;gap:6px;padding:8px}
 .mr-f .chk{font-size:13px;color:var(--mute)}.mr-f .chk.bad{color:var(--stamp);font-weight:700}
 .mr-f .pkbtns{position:static;padding:0;margin:0}
-/* لوحة المراجعة حسب المورد (جدول + لوحة جانبية)، مصممة للآيباد بالعرض */
+/* لوحة المراجعة حسب المورد: الموردون | صورة الفاتورة | الخانات — مصممة للآيباد بالعرض */
 .ipdopen{background:var(--ink);border-color:var(--ink);color:var(--ld1);font-weight:700}
 .ipd{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;flex-direction:column;height:100dvh}
-.ipbar{background:var(--band);color:#fff;display:flex;align-items:center;gap:12px;padding:8px max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left));min-height:56px}
-.ipbar h2{font-size:20px;flex:1}
-.ipbar button{background:#fff;color:var(--band);font-weight:700;border-color:#fff}
-.iptools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 16px;background:var(--paper);border-bottom:1px solid var(--cardline)}
-.ipd .seg{display:flex;border:1.5px solid var(--blue);border-radius:8px;overflow:hidden}
-.ipd .seg button{border:0;border-radius:0;min-height:42px;color:var(--blue);padding:6px 14px}
-.ipd .seg button+button{border-inline-start:1.5px solid var(--blue)}
-.ipd .seg button[aria-pressed=true]{background:var(--blue);color:#fff;font-weight:700}
-#ipdQ{font:inherit;min-height:42px;padding:4px 10px;border:1.5px solid var(--line);border-radius:8px;width:260px;max-width:100%}
-.ipbulk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--tplbg);border:1px solid #111;border-radius:8px;padding:4px 8px;margin-inline-start:auto}
-.ipd select{font:inherit;min-height:40px;padding:2px 6px;border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);max-width:150px}
-.ipd .okb{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:700}
-.ipwrap{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr)}
-.ipwrap.open{grid-template-columns:minmax(0,1fr) minmax(360px,46%)}
-.iptbl{overflow:auto;min-height:0;-webkit-overflow-scrolling:touch}
-.ipd table{width:100%;border-collapse:collapse;background:var(--paper);font-size:15px}
-.ipd th,.ipd td{padding:6px 8px;text-align:start;border-bottom:1px solid var(--cardline);vertical-align:middle}
-.ipd thead th{position:sticky;top:0;background:#e9ecf4;font-size:13px;color:var(--lbl);z-index:2;white-space:nowrap}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-tr.igh td{background:var(--soft);border-top:2px solid var(--line)}
-.igh .in{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
-.igh .tg{min-height:40px;min-width:40px;padding:0;border:0;background:transparent;font-size:15px}
-.igh b{font-size:16px}.igh .k{font-size:13px;color:var(--mute)}.igh .k b{font-size:13px;color:var(--ink);unicode-bidi:isolate}
-.igh .sp{margin-inline-start:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.igh .okb{min-height:38px;font-size:14px;padding:4px 12px}
-.ipill{font-size:13px;font-weight:700;border:1px solid var(--mute);color:var(--mute);border-radius:999px;padding:1px 9px;white-space:nowrap;background:#fff}
-.ipill.ok{color:var(--ok);border-color:var(--ok);background:#e3f4ea}.ipill.bad{color:var(--stamp);border-color:var(--stamp);background:var(--warnbg)}
-tr.ir{cursor:pointer}
-tr.ir[aria-selected=true] td{background:#e6ebff;box-shadow:inset 0 2px 0 var(--blue),inset 0 -2px 0 var(--blue)}
-tr.ir.done td{color:var(--mute)}
-.ipd td.num{direction:ltr;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.ipd td.cb,.ipd th.cb{width:44px}.ipd td.cb input{width:24px;height:24px}
-.ipd td.st,.ipd th.st{width:30px}
-.ipd .dot{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid var(--mute)}
+.ipbar{background:var(--band);color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left))}
+.ipbar h2{font-size:19px}.ipbar .cnt{font-size:14px;opacity:.95;flex:1;white-space:nowrap}
+.ipbar .seg{display:flex;border:1.5px solid #fff;border-radius:8px;overflow:hidden}
+.ipbar .seg button{border:0;border-radius:0;min-height:40px;background:transparent;color:#fff;padding:4px 12px;font-size:15px}
+.ipbar .seg button+button{border-inline-start:1.5px solid #fff}
+.ipbar .seg button[aria-pressed=true]{background:#fff;color:var(--band);font-weight:700}
+#ipdQ{font:inherit;font-size:15px;min-height:40px;padding:4px 10px;border:1.5px solid #fff;border-radius:8px;width:200px;max-width:100%}
+.ipx{background:#fff;color:var(--band);font-weight:700;border-color:#fff;min-height:40px}
+.ipapp{flex:1;min-height:0;display:grid;grid-template-columns:270px minmax(0,1fr) 390px}
+.ipven{background:var(--paper);border-inline-end:1px solid var(--cardline);overflow:auto;min-height:0;-webkit-overflow-scrolling:touch}
+.ipven h3{font-size:14px;color:var(--mute);margin:0;padding:10px 14px 4px}
+.ivg{border-bottom:1px solid var(--cardline)}
+.ivh{width:100%;border:0;border-radius:0;display:grid;gap:3px;justify-items:stretch;text-align:start;padding:9px 14px;min-height:62px;background:var(--paper)}
+.ivh b{font-size:15px;line-height:1.3}
+.ivh .m{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
+.ivh .pr{height:6px;background:#d3d8e6;border-radius:3px;overflow:hidden}.ivh .pr i{display:block;height:100%;background:var(--ok)}
+.ivg.cur .ivh{background:var(--soft);box-shadow:inset -5px 0 0 var(--blue)}
+.ivl{list-style:none;margin:0;padding:0 0 4px;background:var(--soft)}
+.ivl button{width:100%;border:0;border-radius:0;background:transparent;justify-content:flex-start;gap:8px;padding:6px 14px 6px 10px;min-height:46px;font-size:14px}
+.ivl button[aria-current]{background:var(--paper);font-weight:700;box-shadow:inset -5px 0 0 var(--ld3)}
+.ivl .no{flex:1;text-align:start;unicode-bidi:isolate}.ivl .am{direction:ltr;font-variant-numeric:tabular-nums}
+.ivok{padding:4px 10px 10px;background:var(--soft)}.ivok .okb{width:100%;min-height:40px;font-size:14px}
+.ipd .dot{display:inline-block;flex:none;width:13px;height:13px;border-radius:50%;border:2px solid var(--mute)}
 .ipd .dot.ok{background:var(--ok);border-color:var(--ok)}.ipd .dot.bad{background:var(--stamp);border-color:var(--stamp)}
-.ipd td.iss{color:var(--stamp);font-size:13px;font-weight:500;max-width:260px}
-.ipd .okt{color:var(--ok)}
-.ipd td.iss .cl{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.ipd td.iss small{display:block;color:var(--mute)}
-.iempty{padding:30px!important;text-align:center!important;color:var(--mute)}
-.ipwrap.open .ih{display:none}
-.ippane{background:var(--paper);border-inline-start:3px solid var(--blue);display:flex;flex-direction:column;min-height:0}
-.iph{display:flex;gap:6px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--cardline)}
-.iph h3{font-size:17px;flex:1;margin:0;line-height:1.3;font-family:"Readex Pro","IBM Plex Sans Arabic",sans-serif}
-.iph h3 small{display:block;font:500 13px "IBM Plex Sans Arabic",sans-serif;color:var(--mute);overflow-wrap:anywhere}
-.iph button{min-width:46px;padding:4px 10px}
-.ipv{height:48%;flex:none;display:flex;flex-direction:column;border-bottom:1px solid var(--cardline)}
+.ipill{font-size:12px;font-weight:700;border:1px solid var(--mute);color:var(--mute);border-radius:999px;padding:0 8px;white-space:nowrap;background:#fff}
+.ipill.ok{color:var(--ok);border-color:var(--ok);background:#e3f4ea}.ipill.bad{color:var(--stamp);border-color:var(--stamp);background:var(--warnbg)}
+.ipd .okb{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:700}
+.iempty{padding:30px;text-align:center;color:var(--mute);margin:0;grid-column:2/-1}
+.ipmid{display:flex;flex-direction:column;min-height:0;border-inline-end:1px solid var(--cardline)}
+.iphd{background:var(--paper);padding:4px 12px;font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between;border-bottom:1px solid var(--cardline)}
+.ipv{flex:1;min-height:0;display:flex;flex-direction:column}
 .ipv .rvvp{flex:1;height:auto!important;max-height:none!important}
-.ipbody{flex:1;overflow:auto;padding:10px 12px;display:grid;gap:10px;align-content:start}
+.ipform{background:var(--paper);display:flex;flex-direction:column;min-height:0}
+.ipd #ipdMain[hidden]+.ipform{display:none}
+.iph{display:flex;gap:8px;align-items:center;padding:10px 14px 4px}
+.iph h3{font-size:18px;flex:1;margin:0;font-family:"Readex Pro","IBM Plex Sans Arabic",sans-serif}
+.ipsum{padding:6px 14px;background:var(--soft);font-size:14px;display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:space-between;border-block:1px solid var(--cardline)}
+.ipbody{flex:1;overflow:auto;padding:10px 14px;display:grid;gap:10px;align-content:start;-webkit-overflow-scrolling:touch}
 .ipf{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
 .ipf .f{display:grid;gap:2px}.ipf .f.w{grid-column:1/-1}
+.ipf .fl{display:flex;justify-content:space-between;align-items:center;gap:6px}
 .ipf label{font-size:13px;font-weight:700;color:var(--lbl)}.ipf label em{font-style:normal;color:var(--blue);font-size:12px}
-.ipf input,.ipf select{font:inherit;font-size:16px;min-height:44px;width:100%;max-width:none;padding:4px 10px;border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+.iptpl{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.iptpl button{min-height:40px;font-size:14px;padding:4px 12px}.iptpl .aitpl{border-color:var(--blue);color:var(--blue);font-weight:700}.iptpl small{color:var(--mute);font-size:12px}
+.ipf .fsp{flex:1}.ipf .fl .pkb{min-height:34px;min-width:38px;padding:0 6px}.ipf .fl .zb{font-size:11px}
+.ipf .cpall{min-height:30px;padding:0 4px;border:0;background:transparent;color:var(--blue);text-decoration:underline;font-size:12px}
+.ipf input,.ipf select{font:inherit;font-size:16px;min-height:46px;width:100%;padding:4px 10px;border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
 .ipf .bad{border-color:var(--stamp);background:var(--warnbg)}
 .ipbody .warn{margin:0}
-.ipbody .ghost{background:transparent;border:0;color:var(--blue);text-decoration:underline;min-height:40px;justify-self:start;padding:0}
-.ipact{padding:8px 12px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--cardline);background:var(--soft);display:flex}
-.ipact .okb{flex:1;min-height:54px;font-size:18px}
-.ipact .okb.arm{background:var(--stamp);border-color:var(--stamp);font-size:15px}
-.ipfoot{padding:6px 16px calc(6px + env(safe-area-inset-bottom));background:var(--paper);border-top:1px solid var(--cardline);font-size:14px;display:flex;gap:16px;flex-wrap:wrap}
-.ipfoot .g{color:var(--ok)}.ipfoot .r{color:var(--stamp)}
-@media (max-width:860px){.ipwrap.open{grid-template-columns:minmax(0,1fr)}.ippane{position:fixed;inset:0;z-index:45;border:0}.ih{display:none}.ipd td.iss{max-width:150px}}
+.ipbody .ghost{background:transparent;border:0;color:var(--blue);text-decoration:underline;min-height:40px;justify-self:start;padding:0;font-size:14px}
+.ipact{display:grid;grid-template-columns:auto auto auto 1fr;gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--cardline);background:var(--soft)}
+.ipact .okb{min-height:56px;font-size:18px}
+.ipact .okb.arm{background:var(--stamp);border-color:var(--stamp);font-size:14px}
+@media (max-width:1100px){.ipapp{grid-template-columns:230px minmax(0,1fr) 350px}}
+@media (max-width:900px){.ipapp{grid-template-columns:220px minmax(0,1fr);grid-template-rows:minmax(0,45%) minmax(0,55%)}.ipven{grid-row:1/3}.ipmid,.ipform{grid-column:2}.ipmid{border-inline-end:0;border-bottom:1px solid var(--cardline)}}
+@media (max-width:640px){.ipd{overflow:auto}.ipapp{display:flex;flex-direction:column;flex:none}.ipven{max-height:30vh}.ipmid{height:52vh;flex:none}.ipform{min-height:0}.ipbody{overflow:visible}#ipdQ{width:100%}.ipbar .cnt{flex:none}}
 </style>
 </head>
 <body>
 <header class="top">
-  <p style="margin:0 0 8px"><span style="background:#ffe600;color:#111;font-weight:700;padding:1px 10px;border-radius:3px;font-size:14px">نسخة احتياطية: لوحة المراجعة بالجدول (29 نوفمبر 2026)</span> <a href="../../" style="color:#fff;font-size:14px">الانتقال للنسخة الحالية</a></p>
   <h1>قراءة الفواتير</h1>
+  <p style="margin:0 0 8px"><span style="background:#ffe600;color:#111;font-weight:700;padding:1px 10px;border-radius:3px;font-size:14px">نسخة احتياطية للعرض فقط: النسخة قبل تنفيذ المراجعة الشاملة (2 ديسمبر 2026)</span> <a href="../../" style="color:#fff;font-size:14px">الانتقال للنسخة الحالية</a><br><small style="color:#fff">التعديلات هنا لا تُحفظ ولا تُرسل إلى الإقرار، ولا يُحذف أو يُنقل أي ملف.</small></p>
   <p>صوّر الفاتورة أو ارفعها، راجع البيانات وأكمل الناقص، ثم نزّل ملف Excel.</p>
 </header>
 <main>
@@ -414,6 +433,7 @@ tr.ir.done td{color:var(--mute)}
         <label class="btn primary">📷 تصوير فاتورة<input id="cam" type="file" accept="image/*" capture="environment"></label>
         <label class="btn">📄 اختيار ملفات<input id="pick" type="file" accept="image/*,application/pdf" multiple></label>
         <label class="btn">📂 اختيار مجلد<input id="dir" type="file" webkitdirectory multiple></label>
+        <span class="figrp"><button type="button" class="btn" id="fiBtn">☁️ رفع جديد</button><button type="button" class="btn fic" id="fiCfg" aria-label="تعديل مجلدات «رفع جديد»" title="تعديل مجلدات «رفع جديد»">⚙️</button></span>
       </div>
     </div>
     <p class="ailine" id="aiLine" hidden></p>
@@ -422,7 +442,7 @@ tr.ir.done td{color:var(--mute)}
     <div class="upsum" id="upSum" hidden aria-live="polite"></div>
   </section>
   <section class="slip" aria-labelledby="lT">
-    <div class="lhead"><h2 id="lT">الفواتير <span id="count"></span></h2><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="ipdopen" id="ipdOpen">📋 لوحة المراجعة حسب المورد</button><button class="gssend" id="gsSend" hidden>☁️ إرسال إلى الإقرار</button><button class="rvall" id="rvAll" aria-pressed="false">👁 إظهار صور كل الفواتير</button><button class="pjopen" id="pjOpen">قائمة المشاريع</button><button class="primary" id="xl" disabled>تنزيل ملف Excel</button></span><span class="note" id="sum"></span></div>
+    <div class="lhead"><h2 id="lT">الفواتير <span id="count"></span></h2><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="ipdopen" id="ipdOpen">📋 مراجعة الفواتير حسب المورد</button><button class="gssend" id="gsSend" hidden>☁️ إرسال إلى الإقرار</button><button class="rvall" id="rvAll" aria-pressed="false">👁 إظهار صور كل الفواتير</button><button class="pjopen" id="pjOpen">قائمة المشاريع</button><button class="primary" id="xl" disabled>تنزيل ملف Excel</button></span><span class="note" id="sum"></span></div>
     <div id="gsRep" class="gsrep" hidden role="status"></div>
     <div id="dupBox" class="dupbox" hidden role="alert"></div>
     <div id="lbar" class="lbar" hidden aria-label="تجميع وترتيب الفواتير"></div>
@@ -444,8 +464,7 @@ tr.ir.done td{color:var(--mute)}
     <button type="button" class="del" id="wpBtn">🗑 تصدير وحذف جميع الفواتير</button>
     <div class="wpbox" id="wpBox" hidden role="alert"></div>
   </section>
-  <p style="text-align:center;margin:0"><a href="../../full.html" style="color:var(--mute);font-size:13px">النسخة الكاملة السابقة</a> <small style="color:var(--mute)">·</small> <a href="../before-split/" style="color:var(--mute);font-size:13px">النسخة قبل تقسيم الملفات</a> <small style="color:var(--mute)">·</small> <a href="../before-ai/" style="color:var(--mute);font-size:13px">النسخة قبل القراءة السحابية</a>
-  <small style="color:var(--mute)">·</small> <a href="../before-per-file/" style="color:var(--mute);font-size:13px">النسخة قبل سؤال كل ملف على حدة</a> <small style="color:var(--mute)">·</small> <a href="../before-ipad-table/" style="color:var(--mute);font-size:13px">النسخة قبل لوحة المراجعة بالجدول</a> <small style="color:var(--mute)">· الإصدار <span id="ver"></span></small></p>
+  <p style="text-align:center;margin:0"><a href="../../" style="color:var(--mute);font-size:13px">النسخة الحالية</a> <small style="color:var(--mute)">·</small> <a href="../before-local-folders/" style="color:var(--mute);font-size:13px">النسخة قبل المجلدات المحلية</a></p>
 </main>
 <div class="rwd" id="rw" hidden role="dialog" aria-modal="true" aria-labelledby="rwT">
   <div class="rwbox">
@@ -499,27 +518,62 @@ tr.ir.done td{color:var(--mute)}
     <button id="pjClose">إغلاق</button>
   </div>
 </div>
+<div class="pj" id="fi" hidden role="dialog" aria-modal="true" aria-labelledby="fiT">
+  <form class="pjin fiin" id="fiForm">
+    <h2 id="fiT">مجلدات «رفع جديد»</h2>
+    <p class="fiw" id="fiWarn" hidden role="alert"></p>
+    <div class="seg fimode" id="fiMode" role="group" aria-label="مكان المجلدات" hidden><button type="button" data-fim="drive" aria-pressed="true">☁️ Google Drive</button><button type="button" data-fim="local" aria-pressed="false">💻 مجلدات هذا الكمبيوتر</button></div>
+    <div class="filoc" id="fiLoc" hidden>
+      <p class="fih">اختر المجلدين من هذا الكمبيوتر. يتذكرهما المتصفح، وقد يطلب منك السماح بالوصول عند أول «رفع جديد» في كل مرة تفتح فيها المتصفح.</p>
+      <div class="filrow"><span><b>مجلد الفواتير الجديدة (المصدر)</b><small id="fiLsrcS">لم يُحدد بعد</small></span><button type="button" id="fiLsrc">📂 اختيار المجلد</button></div>
+      <div class="filrow"><span><b>مجلد الفواتير المقروءة (الوجهة)</b><small id="fiLdstS">لم يُحدد بعد</small></span><button type="button" id="fiLdst">📂 اختيار المجلد</button></div>
+    </div>
+    <div id="fiDrv">
+    <p class="fih">افتح المجلد في Google Drive وانسخ رابطه من شريط العنوان، ثم الصقه هنا. تُحفظ البيانات في الإقرار.</p>
+    <label for="fiSrc"><b>مجلد الفواتير الجديدة (المصدر)</b><small>يقرأ التطبيق الفواتير منه، وتُحذف ملفاته بعد نسخها</small></label>
+    <input id="fiSrc" dir="ltr" autocomplete="off" placeholder="https://drive.google.com/drive/folders/…"><small id="fiSrcS"></small>
+    <label for="fiDst"><b>مجلد الفواتير المقروءة (الوجهة)</b><small>تُنسخ إليه الفواتير المدققة باسم «الرقم الضريبي-التسلسلي»</small></label>
+    <input id="fiDst" dir="ltr" autocomplete="off" placeholder="https://drive.google.com/drive/folders/…"><small id="fiDstS"></small>
+    </div>
+    <label for="fiExp"><b>ملف أرقام الفواتير</b><small>الملف الذي فيه ورقة InvoiceT (التسلسلي = أكبر InvID + 1)</small></label>
+    <input id="fiExp" dir="ltr" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…"><small id="fiExpS"></small>
+    <div class="fibtns"><button class="primary" id="fiSave">حفظ</button><button type="button" id="fiClose">إلغاء</button></div>
+  </form>
+</div>
 <section class="ipd" id="ipd" hidden role="dialog" aria-modal="true" aria-labelledby="ipdH">
-  <header class="ipbar"><h2 id="ipdH">لوحة المراجعة حسب المورد</h2><button type="button" id="ipdX">✕ إغلاق اللوحة</button></header>
-  <div class="iptools">
+  <header class="ipbar"><h2 id="ipdH">مراجعة الفواتير حسب المورد</h2><span class="cnt" id="ipdCnt"></span>
     <div class="seg" role="group" aria-label="عرض"><button type="button" data-ipf="all" aria-pressed="true">الكل</button><button type="button" data-ipf="iss" aria-pressed="false">فيها ملاحظات</button><button type="button" data-ipf="unver" aria-pressed="false">غير مدققة</button><button type="button" data-ipf="ver" aria-pressed="false">مدققة</button></div>
-    <input type="search" id="ipdQ" placeholder="بحث: رقم فاتورة، مبلغ، مورد" aria-label="بحث في الفواتير">
-    <div class="ipbulk" id="ipdBulk" hidden><b id="ipdBn"></b><select id="ipdBp" aria-label="المشروع للفواتير المحددة"><option value="">تعيين المشروع…</option></select><button type="button" class="okb" id="ipdBok">✓ تدقيق المحدد</button><button type="button" id="ipdBx">إلغاء التحديد</button></div>
+    <input type="search" id="ipdQ" placeholder="بحث: رقم، مبلغ، مورد" aria-label="بحث في الفواتير"><button type="button" class="ipx" id="ipdX">✕ إغلاق</button></header>
+  <div class="ipapp">
+    <aside class="ipven" aria-label="الموردون"><h3>الموردون</h3><div id="ipdVl"></div></aside>
+    <p class="iempty" id="ipdNone" hidden></p>
+    <section class="ipmid" aria-label="صورة الفاتورة" id="ipdMain"><div class="iphd"><span id="ipdFn"></span><span>اضغط أي خانة لتظليل مكانها في الفاتورة</span></div><div class="rvh ipv" id="ipdV"></div></section>
+    <section class="ipform" aria-label="بيانات الفاتورة">
+      <div class="iph"><h3 id="ipdT"></h3><span id="ipdSt"></span></div>
+      <div class="ipsum" id="ipdSum"></div>
+      <div class="ipbody" id="ipdBody"><div id="ipdD"></div><div class="iptpl"><button type="button" id="ipdAiTpl" class="aitpl">✨ تحديث القالب بالذكاء السحابي</button><button type="button" id="ipdTpl">📐 تحديث القالب يدويًا</button><small>أو اضغط ⌖ بجانب أي خانة لتحديد مكانها على الفاتورة</small></div><div class="ipf" id="ipdF"></div><div id="ipdW"></div><button type="button" class="ghost" id="ipdList">فتح الفاتورة في القائمة (حذف، إعادة قراءة، ملاحظات)</button></div>
+      <div class="ipact"><button type="button" id="ipdPrev" aria-label="الفاتورة السابقة">→ السابقة</button><button type="button" id="ipdSkip">تخطٍ</button><button type="button" id="ipdRej" class="rej" hidden>✕ رفض</button><button type="button" class="okb" id="ipdOk">✓ مدقق والتالية</button></div>
+    </section>
   </div>
-  <div class="ipwrap" id="ipdWrap">
-    <div class="iptbl"><table><thead><tr><th class="cb"><span class="sr">تحديد</span></th><th class="st"><span class="sr">الحالة</span></th><th>رقم الفاتورة</th><th>التاريخ</th><th>الإجمالي</th><th class="ih">الضريبة</th><th class="ih">طريقة الدفع</th><th>المشروع</th><th>الملاحظات</th></tr></thead><tbody id="ipdTb"></tbody></table></div>
-    <aside class="ippane" id="ipdPane" hidden aria-label="تفاصيل الفاتورة">
-      <div class="iph"><h3 id="ipdT"></h3><button type="button" id="ipdPrev" aria-label="الفاتورة السابقة">→</button><button type="button" id="ipdNext" aria-label="الفاتورة التالية">←</button><button type="button" id="ipdClose" aria-label="إغلاق التفاصيل">✕</button></div>
-      <div class="rvh ipv" id="ipdV"></div>
-      <div class="ipbody"><div class="ipf" id="ipdF"></div><div id="ipdW"></div><button type="button" class="ghost" id="ipdList">فتح الفاتورة في القائمة (حذف، إعادة قراءة، ملاحظات)</button></div>
-      <div class="ipact"><button type="button" class="okb" id="ipdOk">✓ مدقق والتالية</button></div>
-    </aside>
-  </div>
-  <div class="ipfoot" id="ipdFoot"></div>
 </section>
 <div class="undo" id="undo" hidden><span></span><button>تراجع</button></div>
 <div class="toast" id="toast" role="status"></div>
-<script>window.APP_VERSION = '202611291817 (نسخة احتياطية)';</script>
+<script>
+/* نسخة احتياطية للعرض فقط: لا تحفظ أي تعديل ولا تحذف ولا ترسل إلى الإقرار، حتى لا تغيّر بيانات النسخة الحالية (نفس المتصفح) */
+(function () {
+  var no = function () { throw new DOMException('نسخة للعرض فقط', 'ReadOnlyError'); };
+  var S = Storage.prototype, set = S.setItem, rm = S.removeItem, own = function (k) { return /^invoice-/.test(String(k)); };
+  S.setItem = function (k, v) { if (own(k)) return; return set.call(this, k, v); };
+  S.removeItem = function (k) { if (own(k)) return; return rm.call(this, k); };
+  S.clear = function () { };
+  if (window.IDBObjectStore) ['put', 'add', 'delete', 'clear'].forEach(function (m) { IDBObjectStore.prototype[m] = no; });
+  var rej = function () { return Promise.reject(new DOMException('نسخة للعرض فقط', 'NotAllowedError')); };
+  if (window.FileSystemDirectoryHandle) FileSystemDirectoryHandle.prototype.removeEntry = rej;
+  if (window.FileSystemFileHandle) FileSystemFileHandle.prototype.createWritable = rej;
+  var f = window.fetch;
+  window.fetch = function (u, o) { if (/script\.google/.test(String(u && u.url || u))) return rej(); return f.apply(this, arguments); };
+})();
+</script>
 <script src="../../vendor/pdf.min.js"></script>
 <script src="../../vendor/jsQR.js"></script>
 <script src="../../vendor/tesseract.min.js"></script>
@@ -529,6 +583,5 @@ tr.ir.done td{color:var(--mute)}
 <script src="digits.js"></script>
 <script src="split.js"></script>
 <script src="simple.js"></script>
-<script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

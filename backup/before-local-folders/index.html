@@ -419,8 +419,8 @@ body:not(.tab-z) #zSec{display:none!important}
 </head>
 <body>
 <header class="top">
-  <p style="margin:0 0 8px"><span style="background:#ffe600;color:#111;font-weight:700;padding:1px 10px;border-radius:3px;font-size:14px">نسخة احتياطية: قبل المجلدات المحلية (2 ديسمبر 2026)</span> <a href="../../" style="color:#fff;font-size:14px">الانتقال للنسخة الحالية</a></p>
   <h1>قراءة الفواتير</h1>
+  <p style="margin:0 0 8px"><span style="background:#ffe600;color:#111;font-weight:700;padding:1px 10px;border-radius:3px;font-size:14px">نسخة احتياطية للعرض فقط: النسخة قبل المجلدات المحلية (2 ديسمبر 2026)</span> <a href="../../" style="color:#fff;font-size:14px">الانتقال للنسخة الحالية</a><br><small style="color:#fff">التعديلات هنا لا تُحفظ ولا تُرسل إلى الإقرار، ولا يُحذف أو يُنقل أي ملف.</small></p>
   <p>صوّر الفاتورة أو ارفعها، راجع البيانات وأكمل الناقص، ثم نزّل ملف Excel.</p>
 </header>
 <main>
@@ -463,8 +463,7 @@ body:not(.tab-z) #zSec{display:none!important}
     <button type="button" class="del" id="wpBtn">🗑 تصدير وحذف جميع الفواتير</button>
     <div class="wpbox" id="wpBox" hidden role="alert"></div>
   </section>
-  <p style="text-align:center;margin:0"><a href="../../full.html" style="color:var(--mute);font-size:13px">النسخة الكاملة السابقة</a> <small style="color:var(--mute)">·</small> <a href="../before-split/" style="color:var(--mute);font-size:13px">النسخة قبل تقسيم الملفات</a> <small style="color:var(--mute)">·</small> <a href="../before-ai/" style="color:var(--mute);font-size:13px">النسخة قبل القراءة السحابية</a> <small style="color:var(--mute)">·</small> <a href="../before-ai-templates/" style="color:var(--mute);font-size:13px">النسخة قبل قوالب الذكاء السحابي</a>
-  <small style="color:var(--mute)">·</small> <a href="../before-per-file/" style="color:var(--mute);font-size:13px">النسخة قبل سؤال كل ملف على حدة</a> <small style="color:var(--mute)">·</small> <a href="../before-ipad-table/" style="color:var(--mute);font-size:13px">النسخة قبل لوحة المراجعة</a> <small style="color:var(--mute)">·</small> <a href="../table-view/" style="color:var(--mute);font-size:13px">لوحة المراجعة بالجدول</a> <small style="color:var(--mute)">·</small> <a href="../before-viewer-nav/" style="color:var(--mute);font-size:13px">النسخة قبل تحسين عارض الفاتورة</a> <small style="color:var(--mute)">·</small> <a href="../before-folder-import/" style="color:var(--mute);font-size:13px">النسخة قبل «رفع جديد»</a> <small style="color:var(--mute)">· الإصدار <span id="ver"></span></small></p>
+  <p style="text-align:center;margin:0"><a href="../../" style="color:var(--mute);font-size:13px">النسخة الحالية</a> <small style="color:var(--mute)">·</small> <a href="../before-review/" style="color:var(--mute);font-size:13px">النسخة قبل تنفيذ المراجعة</a></p>
 </main>
 <div class="rwd" id="rw" hidden role="dialog" aria-modal="true" aria-labelledby="rwT">
   <div class="rwbox">
@@ -550,6 +549,22 @@ body:not(.tab-z) #zSec{display:none!important}
 </section>
 <div class="undo" id="undo" hidden><span></span><button>تراجع</button></div>
 <div class="toast" id="toast" role="status"></div>
+<script>
+/* نسخة احتياطية للعرض فقط: لا تحفظ أي تعديل ولا تحذف ولا ترسل إلى الإقرار، حتى لا تغيّر بيانات النسخة الحالية (نفس المتصفح) */
+(function () {
+  var no = function () { throw new DOMException('نسخة للعرض فقط', 'ReadOnlyError'); };
+  var S = Storage.prototype, set = S.setItem, rm = S.removeItem, own = function (k) { return /^invoice-/.test(String(k)); };
+  S.setItem = function (k, v) { if (own(k)) return; return set.call(this, k, v); };
+  S.removeItem = function (k) { if (own(k)) return; return rm.call(this, k); };
+  S.clear = function () { };
+  if (window.IDBObjectStore) ['put', 'add', 'delete', 'clear'].forEach(function (m) { IDBObjectStore.prototype[m] = no; });
+  var rej = function () { return Promise.reject(new DOMException('نسخة للعرض فقط', 'NotAllowedError')); };
+  if (window.FileSystemDirectoryHandle) FileSystemDirectoryHandle.prototype.removeEntry = rej;
+  if (window.FileSystemFileHandle) FileSystemFileHandle.prototype.createWritable = rej;
+  var f = window.fetch;
+  window.fetch = function (u, o) { if (/script\.google/.test(String(u && u.url || u))) return rej(); return f.apply(this, arguments); };
+})();
+</script>
 <script src="../../vendor/pdf.min.js"></script>
 <script src="../../vendor/jsQR.js"></script>
 <script src="../../vendor/tesseract.min.js"></script>

@@ -514,7 +514,7 @@
   function gsUi() {
     $('gsBox').hidden = !GURL;
     $('gsState').textContent = gs ? `(مربوط باسم ${gs.email || '—'} ✓)` : '(غير مربوط)'; $('gsState').classList.toggle('on', !!gs);
-    $('gsSend').hidden = !GURL; $('gsLoad').hidden = !gs; $('gsForget').hidden = !gs;
+    $('gsSend').hidden = true; // الإرسال إلى الإقرار من التطبيق الرئيسي فقط (طريق واحد إلى InvoiceT) $('gsLoad').hidden = !gs; $('gsForget').hidden = !gs;
     if (gs) { $('gsEmail').value = gs.email || ''; $('gsToken').value = gs.token; }
   }
   async function gsGet(cfg) {
@@ -541,6 +541,7 @@
   $('gsForget').onclick = () => { gs = null; localStorage.setItem(GKEY, JSON.stringify({ url: GURL })); $('gsEmail').value = ''; $('gsToken').value = ''; gsUi(); toast('أُلغي الربط مع Google Sheet'); };
   $('gsLoad').onclick = async () => { try { await gsLoadRef(gs); } catch (e) { toast((e && e.message) || 'تعذّر التحديث من الشيت'); } };
   $('gsSend').onclick = async () => {
+    return amsg('الإرسال إلى الإقرار أصبح من التطبيق الرئيسي فقط (زر «نقل إلى الإقرار»)، حتى تمر كل الفواتير بنفس الطريق ونفس فحص التكرار.', true);
     if (!gs) return amsg('Google Sheet غير مربوط. اربطه من تبويب «تحميل الفواتير» ← «البيانات المرجعية والربط».', true);
     const appr = all().filter(x => x._approved && !x._sent);
     if (!appr.length) return amsg(all().some(x => x._approved) ? 'كل الفواتير المعتمدة أُرسلت إلى Google Sheet سابقًا.' : 'لا توجد فواتير معتمدة. اعتمد الفواتير أولًا من تبويب «المراجعة».', true);
