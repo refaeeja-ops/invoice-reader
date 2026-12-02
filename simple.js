@@ -2475,17 +2475,18 @@
     const pk = k === 'project' ? '' : `<button type="button" class="pkb${blank(v) && k !== 'payment_method' ? ' need' : ''}" data-pick="${esc(x.id)}" data-pk="${k}" aria-label="حدد مكان ${esc(lb)} على الفاتورة وحدّث قالب المورد" title="حدد مكان ${esc(lb)} على الفاتورة وحدّث قالب المورد">${PICK_ICON}</button>`;
     return `<div class="f${k === 'vendor_name' || k === 'vendor_tax_number' ? ' w' : ''}"><span class="fl"><label for="ipf-${k}">${esc(lb)}${x.edited && x.edited[k] ? ' <em>عدّلتَه</em>' : ''}</label>${zb}<span class="fsp"></span>${cp}${pk}</span>${inp}</div>`;
   }
-  function ipdVendors(G, x) { // الموردون في قائمة منسدلة، وتحتها فواتير المورد المختار
+  function ipdVendors(G, x) { // شريط علوي: قائمة منسدلة للموردين وبجانبها قائمة منسدلة لفواتير المورد المختار
     const gk = x ? (vKey(x) || '?') : '';
     const gs = G.filter(g => g.shown.length || g.k === gk);
     if (!gs.length) return '<p class="iempty">لا توجد فواتير بهذا الاختيار.</p>';
     const g = gs.find(z => z.k === gk) || gs[0], clean = g.xs.filter(y => !y.verified && !issues(y).length).length;
-    const opt = z => `<option value="${esc(z.k)}"${z.k === g.k ? ' selected' : ''}>${z.done === z.xs.length ? '✓ ' : z.bad ? '⚠ ' : ''}${esc(z.name)} (${z.done}/${z.xs.length})</option>`;
-    return `<div class="ivsel"><label for="ipdVs">الموردون (${gs.length})</label><select id="ipdVs">${gs.map(opt).join('')}</select>
-      <div class="ivh ivm"><span class="m"><span>✓ ${g.done} من ${g.xs.length} مدققة</span>${g.bad ? `<span class="ipill bad">${g.bad} فيها ملاحظات</span>` : g.done === g.xs.length ? '<span class="ipill ok">تمت ✓</span>' : ''}</span>
-      <span class="pr"><i style="width:${g.xs.length ? g.done / g.xs.length * 100 : 0}%"></i></span></div></div>
-      <div class="ivg cur"><ul class="ivl">${g.shown.map(y => { const w = issues(y).length; return `<li><button type="button" data-ivi="${esc(y.id)}"${y.id === ipd.cur ? ' aria-current="true"' : ''}><span class="dot ${y.verified ? 'ok' : w ? 'bad' : ''}" aria-hidden="true"></span><span class="no">${esc(y.invoice_number || 'بدون رقم')}</span><span class="am">${esc(money(y.total))}</span></button></li>`; }).join('')}</ul>
-      ${clean ? `<div class="ivok"><button type="button" class="okb" data-ipok="${esc(g.k)}">✓ تدقيق السليمة (${clean})</button></div>` : ''}</div>`;
+    const vo = z => `<option value="${esc(z.k)}"${z.k === g.k ? ' selected' : ''}>${z.done === z.xs.length ? '✓ ' : z.bad ? '⚠ ' : ''}${esc(z.name)} (${z.done}/${z.xs.length})</option>`;
+    const io = y => `<option value="${esc(y.id)}"${y.id === ipd.cur ? ' selected' : ''}>${y.verified ? '✓' : issues(y).length ? '⚠' : '○'} ${esc(y.invoice_number || 'بدون رقم')} · ${esc(money(y.total))}</option>`;
+    const iv = g.shown.some(y => y.id === ipd.cur) ? g.shown : (x ? [x] : []).concat(g.shown);
+    return `<label class="ivf"><span>المورد (${gs.length})</span><select id="ipdVs">${gs.map(vo).join('')}</select></label>
+      <label class="ivf"><span>الفاتورة (${iv.length})</span><select id="ipdIs">${iv.map(io).join('')}</select></label>
+      <span class="ivp"><span class="pr"><i style="width:${g.xs.length ? g.done / g.xs.length * 100 : 0}%"></i></span><small>✓ ${g.done} من ${g.xs.length} مدققة${g.bad ? ` · <b class="bad">${g.bad} فيها ملاحظات</b>` : ''}</small></span>
+      ${clean ? `<button type="button" class="okb" data-ipok="${esc(g.k)}">✓ تدقيق السليمة (${clean})</button>` : ''}`;
   }
   function ipdInfo(x, g) {
     const w = issues(x), ns = noSup(x) && !P.blockedVat(x.vendor_tax_number), i = g.xs.indexOf(x);
@@ -2548,7 +2549,6 @@
     const b = e.target.closest('button'); if (!b || b.closest('.rvtb')) return;
     if (b.dataset.ipf) { ipd.filt = b.dataset.ipf; $('ipd').querySelectorAll('[data-ipf]').forEach(z => z.setAttribute('aria-pressed', z === b)); const x = list.find(y => y.id === ipd.cur); if (x && !ipdShown(x)) ipd.cur = null; ipdDraw(); return; }
     if (b.dataset.ivi) { ipdSel(b.dataset.ivi); return; }
-    if (b.dataset.ivg) { const g = ipdGroups().find(z => z.k === b.dataset.ivg); if (!g) return; const a = g.shown.length ? g.shown : g.xs; ipdSel((a.find(y => !y.verified) || a[0]).id); return; }
     if (b.dataset.ipok) { const g = ipdGroups().find(z => z.k === b.dataset.ipok); if (!g || ipd.busy) return; const o = ipdOrder(); let xs = g.xs.filter(x => !x.verified && !issues(x).length).sort((p, q) => o.indexOf(p) - o.indexOf(q)); if (!xs.length) return;
       let fresh = [], m = '';
       if (xs.some(x => x.drv)) { ipd.busy = true; b.disabled = true; b.textContent = 'جارٍ النسخ إلى مجلد الوجهة…'; const r = await drvApproveAll(xs); ipd.busy = false; xs = r.ok; fresh = r.fresh; m = r.err ? ' · ⚠ ' + r.err : ''; }
@@ -2616,7 +2616,7 @@
     if (ov) undoBar('عدّلت فاتورة مدققة فرجعت غير مدققة', () => { x[k] = old; if (!oe && x.edited) delete x.edited[k]; if (oz) (x.zsrc = x.zsrc || {})[k] = oz; x.verified = ov; x.vNote = on; save(); draw(); });
     ipdDraw();
   });
-  $('ipd').addEventListener('change', e => { if (e.target.id !== 'ipdVs') return; const g = ipdGroups().find(z => z.k === e.target.value); if (!g) return; const a = g.shown.length ? g.shown : g.xs; ipdSel((a.find(y => !y.verified) || a[0]).id); });
+  $('ipd').addEventListener('change', e => { if (e.target.id === 'ipdIs') { ipdSel(e.target.value); return; } if (e.target.id !== 'ipdVs') return; const g = ipdGroups().find(z => z.k === e.target.value); if (!g) return; const a = g.shown.length ? g.shown : g.xs; ipdSel((a.find(y => !y.verified) || a[0]).id); });
   $('ipd').addEventListener('focusin', e => { const el = e.target; if (!el.closest('#ipdF')) return; const k = el.dataset.ik; if (!k || !ipd.v) return; ipd.k = k; rv.cur[ipd.cur] = k; ipd.v.focus(k); });
   $('ipdQ').addEventListener('input', e => { ipd.q = e.target.value.trim(); const x = list.find(y => y.id === ipd.cur); if (x && !ipdShown(x)) ipd.cur = null; ipdDraw(); });
   document.addEventListener('keydown', e => { if (!ipd.open || e.target.closest('input,select,textarea') || !$('pj').hidden) return; if (e.key === 'Escape') ipdClose(); else if (e.key === 'ArrowDown') { e.preventDefault(); ipdGo(1); } else if (e.key === 'ArrowUp') { e.preventDefault(); ipdGo(-1); } });

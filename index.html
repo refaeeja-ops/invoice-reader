@@ -370,27 +370,14 @@ body:not(.tab-z) #zSec{display:none!important}
 .ipbar .seg button[aria-pressed=true]{background:#fff;color:var(--band);font-weight:700}
 #ipdQ{font:inherit;font-size:15px;min-height:40px;padding:4px 10px;border:1.5px solid #fff;border-radius:8px;width:200px;max-width:100%}
 .ipx{background:#fff;color:var(--band);font-weight:700;border-color:#fff;min-height:40px}
-.ipapp{flex:1;min-height:0;display:grid;grid-template-columns:270px minmax(0,1fr) 390px}
-.ipven{background:var(--paper);border-inline-end:1px solid var(--cardline);overflow:auto;min-height:0;-webkit-overflow-scrolling:touch}
-.ipven h3{font-size:14px;color:var(--mute);margin:0;padding:10px 14px 4px}
-.ivg{border-bottom:1px solid var(--cardline)}
-.ivh{width:100%;border:0;border-radius:0;display:grid;gap:3px;justify-items:stretch;text-align:start;padding:9px 14px;min-height:62px;background:var(--paper)}
-.ivh b{font-size:15px;line-height:1.3}
-.ivh .m{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
-.ivh .pr{height:6px;background:#d3d8e6;border-radius:3px;overflow:hidden}.ivh .pr i{display:block;height:100%;background:var(--ok)}
-.ivg.cur .ivh{background:var(--soft);box-shadow:inset -5px 0 0 var(--blue)}
-.ivsel{padding:6px 12px 10px;border-bottom:1px solid var(--cardline);display:grid;gap:6px}.ivsel label{font-size:13px;color:var(--mute)}.ivsel select{width:100%;min-height:44px;font-size:15px;font-weight:700;padding:6px 10px;border:2px solid var(--blue);border-radius:8px;background:var(--paper);color:var(--ink,#111)}.ivh.ivm{min-height:0;padding:0;background:none}
-.ivl{list-style:none;margin:0;padding:0 0 4px;background:var(--soft)}
-.ivl button{width:100%;border:0;border-radius:0;background:transparent;justify-content:flex-start;gap:8px;padding:6px 14px 6px 10px;min-height:46px;font-size:14px}
-.ivl button[aria-current]{background:var(--paper);font-weight:700;box-shadow:inset -5px 0 0 var(--ld3)}
-.ivl .no{flex:1;text-align:start;unicode-bidi:isolate}.ivl .am{direction:ltr;font-variant-numeric:tabular-nums}
-.ivok{padding:4px 10px 10px;background:var(--soft)}.ivok .okb{width:100%;min-height:40px;font-size:14px}
+.ipapp{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 390px;grid-template-rows:auto minmax(0,1fr)}
+.ipven{grid-column:1/-1;background:var(--soft);border-bottom:1px solid var(--cardline);display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 12px;padding:6px 12px}.ivf{display:grid;gap:2px;font-size:12px;color:var(--mute);flex:1 1 220px;max-width:380px}.ivf select{width:100%;min-height:40px;font-size:15px;font-weight:700;padding:4px 8px;border:2px solid var(--blue);border-radius:8px;background:var(--paper);color:#111}.ivp{display:grid;gap:3px;flex:0 1 200px;padding-bottom:4px}.ivp small{font-size:12px;color:var(--mute)}.ivp .bad{color:var(--stamp)}.ivp .pr{height:6px;background:#d3d8e6;border-radius:3px;overflow:hidden}.ivp .pr i{display:block;height:100%;background:var(--ok)}.ipven .okb{min-height:40px;font-size:14px;padding:4px 12px;width:auto}.ipven .iempty{padding:6px}
 .ipd .dot{display:inline-block;flex:none;width:13px;height:13px;border-radius:50%;border:2px solid var(--mute)}
 .ipd .dot.ok{background:var(--ok);border-color:var(--ok)}.ipd .dot.bad{background:var(--stamp);border-color:var(--stamp)}
 .ipill{font-size:12px;font-weight:700;border:1px solid var(--mute);color:var(--mute);border-radius:999px;padding:0 8px;white-space:nowrap;background:#fff}
 .ipill.ok{color:var(--ok);border-color:var(--ok);background:#e3f4ea}.ipill.bad{color:var(--stamp);border-color:var(--stamp);background:var(--warnbg)}
 .ipd .okb{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:700}
-.iempty{padding:30px;text-align:center;color:var(--mute);margin:0;grid-column:2/-1}
+.iempty{padding:30px;text-align:center;color:var(--mute);margin:0;grid-column:1/-1}
 .ipmid{display:flex;flex-direction:column;min-height:0;border-inline-end:1px solid var(--cardline)}
 .iphd{background:var(--paper);padding:4px 12px;font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between;border-bottom:1px solid var(--cardline)}
 .ipv{flex:1;min-height:0;display:flex;flex-direction:column}
@@ -405,7 +392,7 @@ body:not(.tab-z) #zSec{display:none!important}
 .ipf .f{display:grid;gap:2px}.ipf .f.w{grid-column:1/-1}
 .ipf .fl{display:flex;justify-content:space-between;align-items:center;gap:6px}
 .ipf label{font-size:13px;font-weight:700;color:var(--lbl)}.ipf label em{font-style:normal;color:var(--blue);font-size:12px}
-.iptpl{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.iptpl button{min-height:40px;font-size:14px;padding:4px 12px}.iptpl .aitpl{border-color:var(--blue);color:var(--blue);font-weight:700}.iptpl small{color:var(--mute);font-size:12px}
+.iptpl{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.iptpl{font-size:13px;color:var(--mute)}.iptpl button{min-height:32px;font-size:13px;padding:2px 10px;width:auto}.iptpl .aitpl{border-color:var(--blue);color:var(--blue);font-weight:700}.iptpl small{color:var(--mute);font-size:12px}
 .ipf .fsp{flex:1}.ipf .fl .pkb{min-height:34px;min-width:38px;padding:0 6px}.ipf .fl .zb{font-size:11px}
 .ipf .cpall{min-height:30px;padding:0 4px;border:0;background:transparent;color:var(--blue);text-decoration:underline;font-size:12px}
 .ipf input,.ipf select{font:inherit;font-size:16px;min-height:46px;width:100%;padding:4px 10px;border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
@@ -415,9 +402,9 @@ body:not(.tab-z) #zSec{display:none!important}
 .ipact{display:grid;grid-template-columns:auto auto auto 1fr;gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--cardline);background:var(--soft)}
 .ipact .okb{min-height:56px;font-size:18px}
 .ipact .okb.arm{background:var(--stamp);border-color:var(--stamp);font-size:14px}
-@media (max-width:1100px){.ipapp{grid-template-columns:230px minmax(0,1fr) 350px}}
-@media (max-width:900px){.ipapp{grid-template-columns:220px minmax(0,1fr);grid-template-rows:minmax(0,45%) minmax(0,55%)}.ipven{grid-row:1/3}.ipmid,.ipform{grid-column:2}.ipmid{border-inline-end:0;border-bottom:1px solid var(--cardline)}}
-@media (max-width:640px){.ipd{overflow:auto}.ipapp{display:flex;flex-direction:column;flex:none}.ipven{max-height:30vh}.ipmid{height:52vh;flex:none}.ipform{min-height:0}.ipbody{overflow:visible}#ipdQ{width:100%}.ipbar .cnt{flex:none}}
+@media (max-width:1100px){.ipapp{grid-template-columns:minmax(0,1fr) 350px}}
+@media (max-width:900px){.ipapp{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,50%) minmax(0,50%)}.ipmid,.ipform{grid-column:1}.ipmid{border-inline-end:0;border-bottom:1px solid var(--cardline)}}
+@media (max-width:640px){.ipd{overflow:auto}.ipapp{display:flex;flex-direction:column;flex:none}.ipven{flex:none}.ipmid{height:52vh;flex:none}.ipform{min-height:0}.ipbody{overflow:visible}#ipdQ{width:100%}.ipbar .cnt{flex:none}}
 </style>
 </head>
 <body>
@@ -546,13 +533,13 @@ body:not(.tab-z) #zSec{display:none!important}
     <div class="seg" role="group" aria-label="عرض"><button type="button" data-ipf="all" aria-pressed="true">الكل</button><button type="button" data-ipf="iss" aria-pressed="false">فيها ملاحظات</button><button type="button" data-ipf="unver" aria-pressed="false">غير مدققة</button><button type="button" data-ipf="ver" aria-pressed="false">مدققة</button></div>
     <input type="search" id="ipdQ" placeholder="بحث: رقم، مبلغ، مورد" aria-label="بحث في الفواتير"><button type="button" class="ipx" id="ipdX">✕ إغلاق</button></header>
   <div class="ipapp">
-    <aside class="ipven" aria-label="الموردون"><div id="ipdVl"></div></aside>
+    <nav class="ipven" aria-label="اختيار المورد والفاتورة" id="ipdVl"></nav>
     <p class="iempty" id="ipdNone" hidden></p>
     <section class="ipmid" aria-label="صورة الفاتورة" id="ipdMain"><div class="iphd"><span id="ipdFn"></span><span>اضغط أي خانة لتظليل مكانها في الفاتورة</span></div><div class="rvh ipv" id="ipdV"></div></section>
     <section class="ipform" aria-label="بيانات الفاتورة">
       <div class="iph"><h3 id="ipdT"></h3><span id="ipdSt"></span></div>
       <div class="ipsum" id="ipdSum"></div>
-      <div class="ipbody" id="ipdBody"><div id="ipdD"></div><div class="iptpl"><button type="button" id="ipdAiTpl" class="aitpl">✨ تحديث القالب بالذكاء السحابي</button><button type="button" id="ipdTpl">📐 تحديث القالب يدويًا</button><small>أو اضغط ⌖ بجانب أي خانة لتحديد مكانها على الفاتورة</small></div><div class="ipf" id="ipdF"></div><div id="ipdW"></div><button type="button" class="ghost" id="ipdList">فتح الفاتورة في القائمة (حذف، إعادة قراءة، ملاحظات)</button></div>
+      <div class="ipbody" id="ipdBody"><div id="ipdD"></div><div class="iptpl"><span>القالب:</span><button type="button" id="ipdAiTpl" class="aitpl" title="تحديث قالب المورد بالذكاء السحابي">✨ ذكي</button><button type="button" id="ipdTpl" title="تحديث قالب المورد يدويًا">📐 يدوي</button><small>أو ⌖ بجانب الخانة</small></div><div class="ipf" id="ipdF"></div><div id="ipdW"></div><button type="button" class="ghost" id="ipdList">فتح الفاتورة في القائمة (حذف، إعادة قراءة، ملاحظات)</button></div>
       <div class="ipact"><button type="button" id="ipdPrev" aria-label="الفاتورة السابقة">→ السابقة</button><button type="button" id="ipdRej" class="rej" hidden>✕ رفض</button><button type="button" id="ipdUnv" hidden>↩ إلغاء التدقيق</button><button type="button" class="okb" id="ipdOk">✓ مدقق والتالية</button></div>
     </section>
   </div>
@@ -561,7 +548,7 @@ body:not(.tab-z) #zSec{display:none!important}
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612021924'; window.APP_VERSION = V;
+(function () { var V = '202612021929'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -569,12 +556,12 @@ body:not(.tab-z) #zSec{display:none!important}
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612021924"></script>
-<script src="parse.js?v=202612021924"></script>
-<script src="export.js?v=202612021924"></script>
-<script src="digits.js?v=202612021924"></script>
-<script src="split.js?v=202612021924"></script>
-<script src="simple.js?v=202612021924"></script>
+<script src="config.js?v=202612021929"></script>
+<script src="parse.js?v=202612021929"></script>
+<script src="export.js?v=202612021929"></script>
+<script src="digits.js?v=202612021929"></script>
+<script src="split.js?v=202612021929"></script>
+<script src="simple.js?v=202612021929"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
