@@ -2502,7 +2502,8 @@
     const b = $('ipdOk'); ipd.armed = false; b.classList.remove('arm');
     const more = ipdLeft(x); // الزر الأخضر يعمل فقط إن بقيت فواتير للمراجعة (أو تحذير مكررة ينتظر «إنهاء»)
     b.disabled = x.verified && !more && !r0dup(x);
-    b.textContent = !x.verified ? '✓ مدقق والتالية' : more ? '✓ مدققة — التالية' : r0dup(x) ? '✓ إنهاء والعودة للقائمة' : '✓ لا توجد فواتير أخرى';
+    const incomplete = !x.verified && issues(x).length > 0; b.classList.toggle('warn', incomplete); // لون أصفر من البداية إن كانت بياناتها ناقصة
+    b.textContent = !x.verified ? (incomplete ? '⚠ بياناتها ناقصة: اعتمد البيانات والتالية' : '✓ اعتمد البيانات والتالية') : more ? '✓ معتمدة — التالية' : r0dup(x) ? '✓ إنهاء والعودة للقائمة' : '✓ لا توجد فواتير أخرى';
     const bad = ipdBad(x); F.forEach(([k]) => { const el = $('ipf-' + k); if (el) el.classList.toggle('bad', bad.has(k)); });
   }
   function ipdDraw() {
@@ -2576,12 +2577,12 @@
       const x = list.find(y => y.id === ipd.cur); if (!x || ipd.busy) return;
       if (!x.verified) {
         const w = issues(x);
-        if (w.length && !ipd.armed) { ipd.armed = true; b.classList.add('arm'); b.textContent = '⚠ بياناتها ناقصة: اضغط مرة أخرى لاعتمادها كما هي'; return; }
+        if (w.length && !ipd.armed) { ipd.armed = true; b.classList.add('arm'); b.textContent = '⚠ اضغط مرة أخرى لاعتمادها رغم النقص'; return; }
         let msg = w.length ? '⚠ عُلّمت مدققة وفيها ملاحظات: ' + w[0] : `عُلّمت فاتورة ${x.invoice_number || ''} مدققة`, fresh = [];
         if (x.drv) { // «رفع جديد»: رقم تسلسلي ونسخة في مجلد الوجهة قبل الانتقال للتالية
           ipd.busy = true; b.disabled = true; b.textContent = 'جارٍ النسخ إلى مجلد الوجهة…';
           const r = await drvApproveAll([x]); ipd.busy = false; b.disabled = false;
-          if (!r.ok.length) { b.textContent = '✓ مدقق والتالية'; toast('⚠ لم تُعتمد الفاتورة: ' + r.err); return; }
+          if (!r.ok.length) { b.textContent = '✓ اعتمد البيانات والتالية'; toast('⚠ لم تُعتمد الفاتورة: ' + r.err); return; }
           fresh = r.fresh; msg += r.msg;
         }
         ipdVerify([x], msg, fresh);
