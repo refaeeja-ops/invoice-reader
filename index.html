@@ -540,7 +540,7 @@ body:not(.tab-z) #zSec{display:none!important}
       <div class="iph"><h3 id="ipdT"></h3><span id="ipdSt"></span></div>
       <div class="ipsum" id="ipdSum"></div>
       <div class="ipbody" id="ipdBody"><div id="ipdD"></div><div class="iptpl"><span>القالب:</span><button type="button" id="ipdAiTpl" class="aitpl" title="تحديث قالب المورد بالذكاء السحابي">✨ ذكي</button><button type="button" id="ipdTpl" title="تحديث قالب المورد يدويًا">📐 يدوي</button><small>أو ⌖ بجانب الخانة</small></div><div class="ipf" id="ipdF"></div><div id="ipdW"></div><button type="button" class="ghost" id="ipdList">فتح الفاتورة في القائمة (حذف، إعادة قراءة، ملاحظات)</button></div>
-      <div class="ipact"><button type="button" id="ipdPrev" aria-label="الفاتورة السابقة">→ السابقة</button><button type="button" id="ipdRej" class="rej" hidden>✕ رفض</button><button type="button" id="ipdUnv" hidden>↩ إلغاء التدقيق</button><button type="button" class="okb" id="ipdOk">✓ اعتمد البيانات</button></div>
+      <div class="ipact"><button type="button" id="ipdPrev" aria-label="الفاتورة السابقة">→ السابقة</button><button type="button" id="ipdRej" class="rej" hidden>✕ رفض</button><button type="button" id="ipdUnv" hidden>↩ إلغاء التدقيق</button><button type="button" class="okb" id="ipdOk">✓ اعتمد البيانات؟</button></div>
     </section>
   </div>
 </section>
@@ -548,7 +548,7 @@ body:not(.tab-z) #zSec{display:none!important}
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612021951'; window.APP_VERSION = V;
+(function () { var V = '202612021952'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -556,12 +556,12 @@ body:not(.tab-z) #zSec{display:none!important}
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612021951"></script>
-<script src="parse.js?v=202612021951"></script>
-<script src="export.js?v=202612021951"></script>
-<script src="digits.js?v=202612021951"></script>
-<script src="split.js?v=202612021951"></script>
-<script src="simple.js?v=202612021951"></script>
+<script src="config.js?v=202612021952"></script>
+<script src="parse.js?v=202612021952"></script>
+<script src="export.js?v=202612021952"></script>
+<script src="digits.js?v=202612021952"></script>
+<script src="split.js?v=202612021952"></script>
+<script src="simple.js?v=202612021952"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
