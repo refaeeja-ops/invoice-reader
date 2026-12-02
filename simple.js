@@ -2576,7 +2576,7 @@
       const x = list.find(y => y.id === ipd.cur); if (!x || ipd.busy) return;
       if (!x.verified) {
         const w = issues(x);
-        if (w.length && !ipd.armed) { ipd.armed = true; b.classList.add('arm'); b.textContent = 'فيها ملاحظات: اضغط مرة ثانية للتدقيق'; return; }
+        if (w.length && !ipd.armed) { ipd.armed = true; b.classList.add('arm'); b.textContent = '⚠ بياناتها ناقصة: اضغط مرة أخرى لاعتمادها كما هي'; return; }
         let msg = w.length ? '⚠ عُلّمت مدققة وفيها ملاحظات: ' + w[0] : `عُلّمت فاتورة ${x.invoice_number || ''} مدققة`, fresh = [];
         if (x.drv) { // «رفع جديد»: رقم تسلسلي ونسخة في مجلد الوجهة قبل الانتقال للتالية
           ipd.busy = true; b.disabled = true; b.textContent = 'جارٍ النسخ إلى مجلد الوجهة…';
