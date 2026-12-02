@@ -602,6 +602,14 @@ function fiState_(ss, lite) { // lite: مجلد المصدر فقط (أسرع، 
   return { st, sf, df, bk };
 }
 function fiSet_(ss, b, who) {
+  if (b.expOnly) { // المجلدات على كمبيوتر المستخدم: نحفظ ملف الأرقام فقط
+    const e = driveId_(b.exp), k = bookOk_(e); let m = k ? '' : (e ? 'لم أستطع فتح هذا الملف (تأكد من الرابط وأن حساب الإقرار يستطيع فتحه)' : 'الصق رابط الملف');
+    if (k) { try { serialMax_(k); } catch (er) { m = String(er && er.message || er); } }
+    if (m) return { ok: false, fi: 1, err: { exp: m }, error: 'راجع الخانات المعلَّمة' };
+    if ((cfgRead_(ss)[CFG_EXP] || {}).id !== e) PropertiesService.getScriptProperties().deleteProperty(FI_LAST);
+    cfgWrite_(ss, CFG_EXP, e, k.getName(), k.getUrl(), who);
+    return { ok: true, fi: 1, state: fiState_(ss).st };
+  }
   const err = {}, src = driveId_(b.src), dst = driveId_(b.dst), exp = driveId_(b.exp);
   const sf = folderOk_(src), df = folderOk_(dst), bk = bookOk_(exp);
   if (!sf) err.src = src ? 'لم أستطع فتح هذا المجلد (تأكد من الرابط وأن حساب الإقرار يستطيع الوصول إليه)' : 'الصق رابط المجلد';
@@ -663,7 +671,8 @@ function fiDups_(book, app, C, id, vat, no) {
 function fiCols_(app) { return { ser: colOf_(app, FI_COLS.ser), url: colOf_(app, FI_COLS.url), dup: colOf_(app, FI_COLS.dup) }; }
 function fiRow_(app, id) { const v = values_(app); for (let i = 1; i < v.length; i++) if (str_(v[i][0]) === id) return { row: i + 1, r: v[i] }; return null; }
 function fiApprove_(ss, b, who) {
-  const S = fiState_(ss); if (!S.st.ready) return { ok: false, fi: 1, code: 'folders', state: S.st, error: 'تحقق من مجلدات «رفع جديد»' };
+  const S = fiState_(ss), local = !!b.local; // local: المجلدات على كمبيوتر المستخدم، والتطبيق ينسخ الملف بنفسه
+  if (local ? !S.st.exp.ok : !S.st.ready) return { ok: false, fi: 1, code: local ? 'exp' : 'folders', state: S.st, error: local ? 'لم أستطع فتح ملف أرقام الفواتير. حدّثه من ⚙️' : 'تحقق من مجلدات «رفع جديد»' };
   const id = str_(b.id), inv = b.inv || {}; if (!id) return { ok: false, fi: 1, error: 'فاتورة بلا معرّف' };
   const vat = vatDigits_(inv.VATID);
   if (vat && BLOCKED_VAT_.indexOf(Number(vat.slice(0, 10))) >= 0) return { ok: false, fi: 1, error: 'الرقم الضريبي ' + vat + ' ليس رقم المورد (رقمنا كمشترٍ). صحّحه ثم دقّق الفاتورة' };
@@ -675,8 +684,9 @@ function fiApprove_(ss, b, who) {
   const ext = (String(b.ext || '').match(/^\.[a-z0-9]{2,5}$/i) || ['.pdf'])[0].toLowerCase();
   const name = (vat.length === 15 && vatShort_(vat) !== null ? vat : 'بدون') + '-' + serial + ext;
   // الملف في مجلد الوجهة: نُعيد تسمية النسخة السابقة إن وُجدت، وإلا ننشئ نسخة جديدة
-  let file = null; const oldId = old ? driveId_(old.r[C.url]) : '';
-  if (oldId) { try { file = DriveApp.getFileById(oldId); if (file.isTrashed()) file.setTrashed(false); if (file.getName() !== name) file.setName(name); } catch (e) { file = null; } }
+  let file = null; const oldId = old && !local ? driveId_(old.r[C.url]) : '';
+  if (local) file = { getUrl: () => 'على الكمبيوتر: ' + name };
+  else if (oldId) { try { file = DriveApp.getFileById(oldId); if (file.isTrashed()) file.setTrashed(false); if (file.getName() !== name) file.setName(name); } catch (e) { file = null; } }
   if (!file) {
     if (b.b64) file = S.df.createFile(Utilities.newBlob(Utilities.base64Decode(String(b.b64)), b.mime || 'application/pdf', name));
     else { const src = srcFile_(b.srcId, S.sf); if (!src || src.isTrashed()) return { ok: false, fi: 1, error: 'ملف الفاتورة لم يعد في مجلد المصدر' }; file = src.makeCopy(name, S.df); }

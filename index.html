@@ -135,7 +135,8 @@ button,.btn{touch-action:manipulation}
 .fiin input.bad{border:2px solid var(--stamp)}.fiin small.bad{color:var(--stamp);font-weight:700}
 .fiin>small{font-size:13px;color:var(--mute);margin-top:-8px}
 .fiw{background:#fff3cd;border:2px solid #111;color:#111;border-radius:6px;padding:8px 10px;font-weight:700}
-.fih{color:var(--mute);font-size:14px}.fibtns{display:flex;gap:8px}.fibtns button{flex:1}
+.fih{color:var(--mute);font-size:14px}.fimode{display:flex}.fimode button{flex:1}#fiDrv{display:grid;gap:12px}.filoc{display:grid;gap:10px}
+.filrow{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:6px;padding:8px 10px}.filrow span{display:grid;gap:2px}.filrow small{color:var(--mute);font-size:13px}.filrow small.ok{color:var(--ok);font-weight:700}.filrow small.bad{color:var(--stamp);font-weight:700}.filrow button{flex:none}.fibtns{display:flex;gap:8px}.fibtns button{flex:1}
 #ipdRej.rej{color:var(--stamp);border-color:var(--stamp)}
 .ipact button{white-space:nowrap}.ipact.has-rej button:not(.okb){padding-inline:10px}.ipact.has-rej .okb{font-size:16px}#ipdD:empty{display:none}#ipdD{margin-bottom:8px}
 .drvdup{background:#f4cccc;border:2px solid var(--stamp);color:#111;border-radius:6px;padding:8px 10px;font-weight:700;margin:6px 0}
@@ -463,7 +464,7 @@ body:not(.tab-z) #zSec{display:none!important}
     <div class="wpbox" id="wpBox" hidden role="alert"></div>
   </section>
   <p style="text-align:center;margin:0"><a href="full.html" style="color:var(--mute);font-size:13px">النسخة الكاملة السابقة</a> <small style="color:var(--mute)">·</small> <a href="backup/before-split/" style="color:var(--mute);font-size:13px">النسخة قبل تقسيم الملفات</a> <small style="color:var(--mute)">·</small> <a href="backup/before-ai/" style="color:var(--mute);font-size:13px">النسخة قبل القراءة السحابية</a> <small style="color:var(--mute)">·</small> <a href="backup/before-ai-templates/" style="color:var(--mute);font-size:13px">النسخة قبل قوالب الذكاء السحابي</a>
-  <small style="color:var(--mute)">·</small> <a href="backup/before-per-file/" style="color:var(--mute);font-size:13px">النسخة قبل سؤال كل ملف على حدة</a> <small style="color:var(--mute)">·</small> <a href="backup/before-ipad-table/" style="color:var(--mute);font-size:13px">النسخة قبل لوحة المراجعة</a> <small style="color:var(--mute)">·</small> <a href="backup/table-view/" style="color:var(--mute);font-size:13px">لوحة المراجعة بالجدول</a> <small style="color:var(--mute)">·</small> <a href="backup/before-viewer-nav/" style="color:var(--mute);font-size:13px">النسخة قبل تحسين عارض الفاتورة</a> <small style="color:var(--mute)">·</small> <a href="backup/before-folder-import/" style="color:var(--mute);font-size:13px">النسخة قبل «رفع جديد»</a> <small style="color:var(--mute)">· الإصدار <span id="ver"></span></small></p>
+  <small style="color:var(--mute)">·</small> <a href="backup/before-per-file/" style="color:var(--mute);font-size:13px">النسخة قبل سؤال كل ملف على حدة</a> <small style="color:var(--mute)">·</small> <a href="backup/before-ipad-table/" style="color:var(--mute);font-size:13px">النسخة قبل لوحة المراجعة</a> <small style="color:var(--mute)">·</small> <a href="backup/table-view/" style="color:var(--mute);font-size:13px">لوحة المراجعة بالجدول</a> <small style="color:var(--mute)">·</small> <a href="backup/before-viewer-nav/" style="color:var(--mute);font-size:13px">النسخة قبل تحسين عارض الفاتورة</a> <small style="color:var(--mute)">·</small> <a href="backup/before-folder-import/" style="color:var(--mute);font-size:13px">النسخة قبل «رفع جديد»</a> <small style="color:var(--mute)">·</small> <a href="backup/before-local-folders/" style="color:var(--mute);font-size:13px">النسخة قبل المجلدات المحلية</a> <small style="color:var(--mute)">· الإصدار <span id="ver"></span></small></p>
 </main>
 <div class="rwd" id="rw" hidden role="dialog" aria-modal="true" aria-labelledby="rwT">
   <div class="rwbox">
@@ -521,11 +522,19 @@ body:not(.tab-z) #zSec{display:none!important}
   <form class="pjin fiin" id="fiForm">
     <h2 id="fiT">مجلدات «رفع جديد»</h2>
     <p class="fiw" id="fiWarn" hidden role="alert"></p>
+    <div class="seg fimode" id="fiMode" role="group" aria-label="مكان المجلدات" hidden><button type="button" data-fim="drive" aria-pressed="true">☁️ Google Drive</button><button type="button" data-fim="local" aria-pressed="false">💻 مجلدات هذا الكمبيوتر</button></div>
+    <div class="filoc" id="fiLoc" hidden>
+      <p class="fih">اختر المجلدين من هذا الكمبيوتر. يتذكرهما المتصفح، وقد يطلب منك السماح بالوصول عند أول «رفع جديد» في كل مرة تفتح فيها المتصفح.</p>
+      <div class="filrow"><span><b>مجلد الفواتير الجديدة (المصدر)</b><small id="fiLsrcS">لم يُحدد بعد</small></span><button type="button" id="fiLsrc">📂 اختيار المجلد</button></div>
+      <div class="filrow"><span><b>مجلد الفواتير المقروءة (الوجهة)</b><small id="fiLdstS">لم يُحدد بعد</small></span><button type="button" id="fiLdst">📂 اختيار المجلد</button></div>
+    </div>
+    <div id="fiDrv">
     <p class="fih">افتح المجلد في Google Drive وانسخ رابطه من شريط العنوان، ثم الصقه هنا. تُحفظ البيانات في الإقرار.</p>
     <label for="fiSrc"><b>مجلد الفواتير الجديدة (المصدر)</b><small>يقرأ التطبيق الفواتير منه، وتُحذف ملفاته بعد نسخها</small></label>
     <input id="fiSrc" dir="ltr" autocomplete="off" placeholder="https://drive.google.com/drive/folders/…"><small id="fiSrcS"></small>
     <label for="fiDst"><b>مجلد الفواتير المقروءة (الوجهة)</b><small>تُنسخ إليه الفواتير المدققة باسم «الرقم الضريبي-التسلسلي»</small></label>
     <input id="fiDst" dir="ltr" autocomplete="off" placeholder="https://drive.google.com/drive/folders/…"><small id="fiDstS"></small>
+    </div>
     <label for="fiExp"><b>ملف أرقام الفواتير</b><small>الملف الذي فيه ورقة InvoiceT (التسلسلي = أكبر InvID + 1)</small></label>
     <input id="fiExp" dir="ltr" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…"><small id="fiExpS"></small>
     <div class="fibtns"><button class="primary" id="fiSave">حفظ</button><button type="button" id="fiClose">إلغاء</button></div>
@@ -551,7 +560,7 @@ body:not(.tab-z) #zSec{display:none!important}
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612020821'; window.APP_VERSION = V;
+(function () { var V = '202612021216'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -559,12 +568,12 @@ body:not(.tab-z) #zSec{display:none!important}
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612020821"></script>
-<script src="parse.js?v=202612020821"></script>
-<script src="export.js?v=202612020821"></script>
-<script src="digits.js?v=202612020821"></script>
-<script src="split.js?v=202612020821"></script>
-<script src="simple.js?v=202612020821"></script>
+<script src="config.js?v=202612021216"></script>
+<script src="parse.js?v=202612021216"></script>
+<script src="export.js?v=202612021216"></script>
+<script src="digits.js?v=202612021216"></script>
+<script src="split.js?v=202612021216"></script>
+<script src="simple.js?v=202612021216"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
