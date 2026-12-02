@@ -371,7 +371,7 @@ body:not(.tab-z) #zSec{display:none!important}
 #ipdQ{font:inherit;font-size:15px;min-height:40px;padding:4px 10px;border:1.5px solid #fff;border-radius:8px;width:200px;max-width:100%}
 .ipx{background:#fff;color:var(--band);font-weight:700;border-color:#fff;min-height:40px}
 .ipapp{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 390px;grid-template-rows:auto minmax(0,1fr)}
-.ipven{grid-column:1/-1;background:var(--soft);border-bottom:1px solid var(--cardline);display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 12px;padding:6px 12px}.ivf{display:grid;gap:2px;font-size:12px;color:var(--mute);flex:1 1 220px;max-width:380px}.ivf select{width:100%;min-height:40px;font-size:15px;font-weight:700;padding:4px 8px;border:2px solid var(--blue);border-radius:8px;background:var(--paper);color:#111}.ivp{display:grid;gap:3px;flex:0 1 200px;padding-bottom:4px}.ivp small{font-size:12px;color:var(--mute)}.ivp .bad{color:var(--stamp)}.ivp .pr{height:6px;background:#d3d8e6;border-radius:3px;overflow:hidden}.ivp .pr i{display:block;height:100%;background:var(--ok)}.ipven .okb{min-height:40px;font-size:14px;padding:4px 12px;width:auto}.ipven .iempty{padding:6px}
+.ipven{grid-column:1/-1;background:var(--soft);border-bottom:1px solid var(--cardline);display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 12px;padding:6px 12px}.ivf{display:grid;gap:2px;font-size:12px;color:var(--mute);flex:1 1 220px;max-width:380px}.ivf select{width:100%;min-height:40px;font-size:15px;font-weight:700;padding:4px 8px;border:2px solid var(--blue);border-radius:8px;background:var(--paper);color:#111}.ivp{display:grid;gap:3px;flex:0 1 200px;padding-bottom:4px}.ivp small{font-size:12px;color:var(--mute)}.ivp .bad{color:var(--stamp)}.ivp .pr{height:6px;background:#d3d8e6;border-radius:3px;overflow:hidden}.ivp .pr i{display:block;height:100%;background:var(--ok)}.ipven .iempty{padding:6px}
 .ipd .dot{display:inline-block;flex:none;width:13px;height:13px;border-radius:50%;border:2px solid var(--mute)}
 .ipd .dot.ok{background:var(--ok);border-color:var(--ok)}.ipd .dot.bad{background:var(--stamp);border-color:var(--stamp)}
 .ipill{font-size:12px;font-weight:700;border:1px solid var(--mute);color:var(--mute);border-radius:999px;padding:0 8px;white-space:nowrap;background:#fff}
@@ -548,7 +548,7 @@ body:not(.tab-z) #zSec{display:none!important}
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612021958'; window.APP_VERSION = V;
+(function () { var V = '202612022051'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -556,12 +556,12 @@ body:not(.tab-z) #zSec{display:none!important}
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612021958"></script>
-<script src="parse.js?v=202612021958"></script>
-<script src="export.js?v=202612021958"></script>
-<script src="digits.js?v=202612021958"></script>
-<script src="split.js?v=202612021958"></script>
-<script src="simple.js?v=202612021958"></script>
+<script src="config.js?v=202612022051"></script>
+<script src="parse.js?v=202612022051"></script>
+<script src="export.js?v=202612022051"></script>
+<script src="digits.js?v=202612022051"></script>
+<script src="split.js?v=202612022051"></script>
+<script src="simple.js?v=202612022051"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

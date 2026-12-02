@@ -2479,14 +2479,13 @@
     const gk = x ? (vKey(x) || '?') : '';
     const gs = G.filter(g => g.shown.length || g.k === gk);
     if (!gs.length) return '<p class="iempty">لا توجد فواتير بهذا الاختيار.</p>';
-    const g = gs.find(z => z.k === gk) || gs[0], clean = g.xs.filter(y => !y.verified && !issues(y).length).length;
+    const g = gs.find(z => z.k === gk) || gs[0];
     const vo = z => `<option value="${esc(z.k)}"${z.k === g.k ? ' selected' : ''}>${z.done === z.xs.length ? '✓ ' : z.bad ? '⚠ ' : ''}${esc(z.name)} (${z.done}/${z.xs.length})</option>`;
     const io = y => `<option value="${esc(y.id)}"${y.id === ipd.cur ? ' selected' : ''}>${y.verified ? '✓' : issues(y).length ? '⚠' : '○'} ${esc(y.invoice_number || 'بدون رقم')} · ${esc(money(y.total))}</option>`;
     const iv = g.shown.some(y => y.id === ipd.cur) ? g.shown : (x ? [x] : []).concat(g.shown);
     return `<label class="ivf"><span>المورد (${gs.length})</span><select id="ipdVs">${gs.map(vo).join('')}</select></label>
       <label class="ivf"><span>الفاتورة (${iv.length})</span><select id="ipdIs">${iv.map(io).join('')}</select></label>
-      <span class="ivp"><span class="pr"><i style="width:${g.xs.length ? g.done / g.xs.length * 100 : 0}%"></i></span><small>✓ ${g.done} من ${g.xs.length} مدققة${g.bad ? ` · <b class="bad">${g.bad} فيها ملاحظات</b>` : ''}</small></span>
-      ${clean ? `<button type="button" class="okb" data-ipok="${esc(g.k)}">✓ تدقيق السليمة (${clean})</button>` : ''}`;
+      <span class="ivp"><span class="pr"><i style="width:${g.xs.length ? g.done / g.xs.length * 100 : 0}%"></i></span><small>✓ ${g.done} من ${g.xs.length} مدققة${g.bad ? ` · <b class="bad">${g.bad} فيها ملاحظات</b>` : ''}</small></span>`;
   }
   function ipdInfo(x, g) {
     const w = issues(x), ns = noSup(x) && !P.blockedVat(x.vendor_tax_number), i = g.xs.indexOf(x);
@@ -2550,10 +2549,6 @@
     const b = e.target.closest('button'); if (!b || b.closest('.rvtb')) return;
     if (b.dataset.ipf) { ipd.filt = b.dataset.ipf; $('ipd').querySelectorAll('[data-ipf]').forEach(z => z.setAttribute('aria-pressed', z === b)); const x = list.find(y => y.id === ipd.cur); if (x && !ipdShown(x)) ipd.cur = null; ipdDraw(); return; }
     if (b.dataset.ivi) { ipdSel(b.dataset.ivi); return; }
-    if (b.dataset.ipok) { const g = ipdGroups().find(z => z.k === b.dataset.ipok); if (!g || ipd.busy) return; const o = ipdOrder(); let xs = g.xs.filter(x => !x.verified && !issues(x).length).sort((p, q) => o.indexOf(p) - o.indexOf(q)); if (!xs.length) return;
-      let fresh = [], m = '';
-      if (xs.some(x => x.drv)) { ipd.busy = true; b.disabled = true; b.textContent = 'جارٍ النسخ إلى مجلد الوجهة…'; const r = await drvApproveAll(xs); ipd.busy = false; xs = r.ok; fresh = r.fresh; m = r.err ? ' · ⚠ ' + r.err : ''; }
-      if (xs.length) ipdVerify(xs, `عُلّمت ${xs.length} فاتورة سليمة من «${g.name}» مدققة` + m, fresh); else if (m) toast(m.slice(3)); ipdDraw(); if (!xs.some(r0dup)) ipdMaybeDone(); return; }
     if (b.dataset.ipcp) {
       const x = list.find(y => y.id === ipd.cur); if (!x) return; const k = b.dataset.ipcp, g = ipdGroups().find(z => z.k === (vKey(x) || '?'));
       const ys = g.xs.filter(y => y !== x && String(y[k] ?? '') !== String(x[k] ?? '')); if (!ys.length) { toast('كل فواتير المورد فيها القيمة نفسها'); return; }
