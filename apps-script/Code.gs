@@ -6,7 +6,6 @@
  * - يعطي التطبيق البيانات المرجعية (الموردين والمشاريع والمنتجات) ليقرأها مباشرة من الشيت.
  * - يحفظ «قوالب الموردين» (أماكن الخانات) في ورقة VendorTemplates حتى تظهر على كل الأجهزة.
  * - يستقبل فواتير الواجهة المبسطة في ورقة «فواتير التطبيق» (صف لكل فاتورة، يُحدَّث إن أُرسلت مرة أخرى).
- * - يعطي التطبيق رقمًا تسلسليًا لاسم ملف الفاتورة عند تدقيقها = أكبر InvID في ورقة InvoiceT من ملف تختاره + 1.
  * - التحديث مسموح فقط لبريد إلكتروني أضافه المالك من قائمة «قارئ الفواتير» (لكل بريد رمز خاص)، ويُسجَّل البريد في EnteredBy.
  */
 
@@ -143,9 +142,6 @@ function onOpen() {
     .addItem('القراءة السحابية: وضع مفتاح Gemini المجاني', 'setAiKey')
     .addItem('القراءة السحابية: اختبار المفتاح', 'testAiKey')
     .addItem('القراءة السحابية: إيقاف', 'removeAiKey')
-    .addSeparator()
-    .addItem('ترقيم الملفات: ربط ملف أرقام الفواتير (InvoiceT)', 'setSerialSheet')
-    .addItem('ترقيم الملفات: عرض الرقم التالي', 'showSerial')
     .addSeparator()
     .addItem('طريقة الإعداد', 'showHelp')
     .addToUi();
@@ -327,8 +323,7 @@ function showHelp() {
     '3) اضغط Deploy ووافق على الصلاحيات، ثم انسخ رابط Web app.\n' +
     '4) من قائمة «قارئ الفواتير» ← «إضافة مستخدم مسموح له» لكل بريد (ابدأ ببريدك).\n' +
     '5) كل شخص يضع في التطبيق: الرابط + بريده + رمزه.\n' +
-    '6) لترقيم ملفات الفواتير عند التدقيق: «ترقيم الملفات: ربط ملف أرقام الفواتير» والصق رابط الملف الذي فيه InvoiceT.\n' +
-    '7) (اختياري) للقراءة السحابية الأسرع والأدق: «القراءة السحابية: وضع مفتاح Gemini المجاني».\n' +
+    '6) (اختياري) للقراءة السحابية الأسرع والأدق: «القراءة السحابية: وضع مفتاح Gemini المجاني».\n' +
     'وللحماية الكاملة: شارك الشيت نفسه (زر Share) مع نفس الأشخاص فقط.',
     SpreadsheetApp.getUi().ButtonSet.OK);
 }
@@ -392,8 +387,6 @@ function doPost(e) {
   }
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    if (body.action === 'serial') return json_(serialTake_(body.n));
-    if (body.action === 'serialFree') return json_(serialFree_(body.nums));
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     if (body.action === 'appInvoices') {
       const results = appInvoices_(ss, body.invoices, who);
@@ -452,64 +445,6 @@ function doPost(e) {
 // لكل نموذج حصة مجانية مستقلة؛ نماذج Gemma في آخر القائمة حصتها اليومية أكبر بكثير (لكنها أقل دقة قليلًا)
 const AI_MODELS_ = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite', 'gemma-3-27b-it', 'gemma-3-12b-it'];
 function aiKey_() { return PropertiesService.getScriptProperties().getProperty('GEMINI_KEY') || ''; }
-// ---------- ترقيم ملفات الفواتير عند التدقيق ----------
-// الرقم = أكبر InvID في ورقة InvoiceT من الملف المربوط + 1.
-// السكربت يتذكر آخر رقم أعطاه (SERIAL_LAST) حتى لا يتكرر الرقم لفاتورتين تُدققان قبل أن تُضافا للملف، ولو من جهازين.
-const SERIAL_SHEETS = ['InvoiceT', 'IncomeT'];
-function serialBook_() {
-  const id = PropertiesService.getScriptProperties().getProperty('SERIAL_SS');
-  if (!id) throw new Error('لم يُربط ملف أرقام الفواتير بعد: من قائمة «قارئ الفواتير» اختر «ترقيم الملفات: ربط ملف أرقام الفواتير»');
-  return SpreadsheetApp.openById(id);
-}
-function serialMax_(book) {
-  let sh = null; for (const n of SERIAL_SHEETS) { sh = sheet_(book, n); if (sh) break; }
-  if (!sh) throw new Error('لم أجد ورقة InvoiceT في ملف الأرقام «' + book.getName() + '»');
-  const v = values_(sh); if (!v.length) return { max: 0, sheet: sh.getName() };
-  const c = v[0].map(x => str_(x).toLowerCase()).indexOf('invid');
-  if (c < 0) throw new Error('لم أجد عمود InvID في ورقة ' + sh.getName());
-  let max = 0; v.slice(1).forEach(r => { const n = Number(str_(r[c])); if (isFinite(n) && n > max) max = n; });
-  return { max, sheet: sh.getName() };
-}
-function serialTake_(n) {
-  n = Math.max(1, Math.min(500, Math.floor(Number(n) || 1)));
-  try {
-    const m = serialMax_(serialBook_()), P = PropertiesService.getScriptProperties();
-    const last = Number(P.getProperty('SERIAL_LAST') || 0), from = Math.max(m.max, last) + 1;
-    P.setProperty('SERIAL_LAST', String(from + n - 1));
-    return { ok: true, from, n, max: m.max, sheet: m.sheet };
-  } catch (er) { return { ok: false, error: String(er && er.message || er) }; }
-}
-// تراجع عن تدقيق: يُعاد الرقم إن كان آخر رقم أُعطي (حتى لا تبقى فجوة)
-function serialFree_(nums) {
-  const P = PropertiesService.getScriptProperties(), set = {};
-  (nums || []).forEach(x => { set[Number(x)] = 1; });
-  let last = Number(P.getProperty('SERIAL_LAST') || 0); const was = last;
-  while (last > 0 && set[last]) last--;
-  if (last !== was) P.setProperty('SERIAL_LAST', String(last));
-  return { ok: true, last };
-}
-function setSerialSheet() {
-  const ui = SpreadsheetApp.getUi();
-  const r = ui.prompt('ربط ملف أرقام الفواتير', 'الصق رابط ملف Google Sheets الذي فيه ورقة InvoiceT (عمود InvID).\nاسم ملف الفاتورة عند التدقيق = أكبر InvID + 1.', ui.ButtonSet.OK_CANCEL);
-  if (r.getSelectedButton() !== ui.Button.OK) return;
-  const t = r.getResponseText().trim(), m = t.match(/\/d\/([A-Za-z0-9_-]{20,})/), id = m ? m[1] : t;
-  if (!/^[A-Za-z0-9_-]{20,}$/.test(id)) { ui.alert('الرابط غير صحيح'); return; }
-  try {
-    const book = SpreadsheetApp.openById(id), x = serialMax_(book);
-    const P = PropertiesService.getScriptProperties();
-    if (P.getProperty('SERIAL_SS') !== id) P.deleteProperty('SERIAL_LAST');
-    P.setProperty('SERIAL_SS', id);
-    ui.alert('تم الربط ✓', 'الملف: ' + book.getName() + '\nالورقة: ' + x.sheet + '\nأكبر InvID الآن: ' + x.max + '\nأول ملف يُدقق سيأخذ الرقم: ' + (x.max + 1), ui.ButtonSet.OK);
-  } catch (er) { ui.alert('تعذّر فتح الملف', String(er && er.message || er) + '\nتأكد أن حسابك يستطيع فتح الملف.', ui.ButtonSet.OK); }
-}
-function showSerial() {
-  const ui = SpreadsheetApp.getUi();
-  try {
-    const book = serialBook_(), x = serialMax_(book), last = Number(PropertiesService.getScriptProperties().getProperty('SERIAL_LAST') || 0);
-    ui.alert('ترقيم الملفات', 'الملف: ' + book.getName() + ' (' + x.sheet + ')\nأكبر InvID: ' + x.max + '\nآخر رقم أعطاه التطبيق: ' + (last || '—') + '\nالرقم التالي: ' + (Math.max(x.max, last) + 1), ui.ButtonSet.OK);
-  } catch (er) { ui.alert(String(er && er.message || er)); }
-}
-
 function setAiKey() {
   const ui = SpreadsheetApp.getUi();
   const r = ui.prompt('مفتاح Gemini المجاني',
