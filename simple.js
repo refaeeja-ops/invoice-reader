@@ -436,7 +436,7 @@
   // ---------- الحفظ: البيانات في localStorage، والصور والملف الأصلي في IndexedDB ----------
   const KEY = 'invoice-simple-v1';
   // حالة لوحة المراجعة (الجدول)
-  const ipd = { open: false, cur: null, filt: 'all', q: '', v: null, vid: null, k: '', armed: false, busy: false, rej: null };
+  const ipd = { pend: new Set(), chain: Promise.resolve(), open: false, cur: null, filt: 'all', q: '', v: null, vid: null, k: '', armed: false, busy: false, rej: null };
   let list = [];
   try { list = JSON.parse(localStorage.getItem(KEY)) || []; } catch { list = []; }
   const TK = 'invoice-simple-trash-v1';
@@ -2481,7 +2481,7 @@
     if (!gs.length) return '<p class="iempty">لا توجد فواتير بهذا الاختيار.</p>';
     const g = gs.find(z => z.k === gk) || gs[0];
     const vo = z => `<option value="${esc(z.k)}"${z.k === g.k ? ' selected' : ''}>${z.done === z.xs.length ? '✓ ' : z.bad ? '⚠ ' : ''}${esc(z.name)} (${z.done}/${z.xs.length})</option>`;
-    const io = y => `<option value="${esc(y.id)}"${y.id === ipd.cur ? ' selected' : ''}>${y.verified ? '✓' : issues(y).length ? '⚠' : '○'} ${esc(y.invoice_number || 'بدون رقم')} · ${esc(money(y.total))}</option>`;
+    const io = y => `<option value="${esc(y.id)}"${y.id === ipd.cur ? ' selected' : ''}>${y.verified ? '✓' : ipd.pend.has(y.id) ? '⏳' : issues(y).length ? '⚠' : '○'} ${esc(y.invoice_number || 'بدون رقم')} · ${esc(money(y.total))}</option>`;
     const iv = g.shown.some(y => y.id === ipd.cur) ? g.shown : (x ? [x] : []).concat(g.shown);
     return `<label class="ivf"><span>المورد (${gs.length})</span><select id="ipdVs">${gs.map(vo).join('')}</select></label>
       <label class="ivf"><span>الفاتورة (${iv.length})</span><select id="ipdIs">${iv.map(io).join('')}</select></label>
@@ -2502,7 +2502,9 @@
     const more = ipdLeft(x); // الزر الأخضر يعمل فقط إن بقيت فواتير للمراجعة (أو تحذير مكررة ينتظر «إنهاء»)
     b.disabled = x.verified && !more && !r0dup(x);
     const incomplete = !x.verified && issues(x).length > 0; b.classList.toggle('warn', incomplete); // لون أصفر من البداية إن كانت بياناتها ناقصة
-    b.textContent = !x.verified ? (incomplete ? '⚠ بياناتها ناقصة: اعتمد البيانات؟' : '✓ اعتمد البيانات؟') : more ? '✓ معتمدة' : r0dup(x) ? '✓ إنهاء والعودة للقائمة' : '✓ لا توجد فواتير أخرى';
+    if (ipd.pend.has(x.id)) { b.disabled = true; b.classList.remove('warn'); b.textContent = '⏳ جارٍ النسخ…'; $('ipdRej').hidden = true; }
+    else if (x.drv && !x.verified && ipd.pend.size) { b.disabled = true; b.classList.remove('warn'); b.textContent = '⏳ انتظر انتهاء النسخ…'; } // فاتورة واحدة فقط في الخلفية
+    else b.textContent = !x.verified ? (incomplete ? '⚠ بياناتها ناقصة: اعتمد البيانات؟' : '✓ اعتمد البيانات؟') : more ? '✓ معتمدة' : r0dup(x) ? '✓ إنهاء والعودة للقائمة' : '✓ لا توجد فواتير أخرى';
     const bad = ipdBad(x); F.forEach(([k]) => { const el = $('ipf-' + k); if (el) el.classList.toggle('bad', bad.has(k)); });
   }
   function ipdDraw() {
@@ -2528,10 +2530,10 @@
     return id; }
   function ipdSel(id) { ipd.cur = id; ipd.k = ''; ipdDraw(); $('ipdBody').scrollTop = 0; }
   function ipdGo(d) { const o = ipdOrder(), i = o.findIndex(x => x.id === ipd.cur); const n = o[i + d]; if (n) ipdSel(n.id); }
-  function ipdNext(x) { const o = ipdOrder(), i = o.indexOf(x); const n = o.slice(i + 1).find(y => !y.verified) || o.find(y => !y.verified && y !== x); if (n) ipdSel(n.id); else if (!ipdMaybeDone()) { ipdDraw(); toast(ipdReading() ? 'بقية الملفات قيد القراءة، ستظهر هنا عند جاهزيتها' : 'تم تدقيق كل الفواتير المعروضة ✓'); } }
+  function ipdNext(x) { const o = ipdOrder(), i = o.indexOf(x); const todo = y => !y.verified && !ipd.pend.has(y.id); const n = o.slice(i + 1).find(todo) || o.find(y => todo(y) && y !== x); if (n) ipdSel(n.id); else if (ipd.pend.size) ipdDraw(); else if (!ipdMaybeDone()) { ipdDraw(); toast(ipdReading() ? 'بقية الملفات قيد القراءة، ستظهر هنا عند جاهزيتها' : 'تم تدقيق كل الفواتير المعروضة ✓'); } }
   // هل بقي شيء للمراجعة؟ (فاتورة غير مدققة، أو ملفات قيد القراءة)
   const ipdReading = () => !!(queue.length || busy);
-  const ipdLeft = x => list.some(y => y !== x && !y.verified) || ipdReading();
+  const ipdLeft = x => list.some(y => y !== x && !y.verified && !ipd.pend.has(y.id)) || ipdReading();
   // بعد معالجة كل الفواتير: تُغلق لوحة المراجعة ويعود المستخدم للواجهة الرئيسية
   function ipdMaybeDone() {
     if (!ipd.open || list.some(y => !y.verified) || ipdReading()) return false;
@@ -2574,11 +2576,16 @@
         const w = issues(x);
         if (w.length && !ipd.armed) { ipd.armed = true; b.classList.add('arm'); b.textContent = '⚠ اضغط مرة أخرى لاعتمادها رغم النقص'; return; }
         let msg = w.length ? '⚠ عُلّمت مدققة وفيها ملاحظات: ' + w[0] : `عُلّمت فاتورة ${x.invoice_number || ''} مدققة`, fresh = [];
-        if (x.drv) { // «رفع جديد»: رقم تسلسلي ونسخة في مجلد الوجهة قبل الانتقال للتالية
-          ipd.busy = true; b.disabled = true; b.textContent = 'جارٍ النسخ إلى مجلد الوجهة…';
-          const r = await drvApproveAll([x]); ipd.busy = false; b.disabled = false;
-          if (!r.ok.length) { b.textContent = '✓ اعتمد البيانات؟'; toast('⚠ لم تُعتمد الفاتورة: ' + r.err); return; }
-          fresh = r.fresh; msg += r.msg;
+        if (x.drv) { // «رفع جديد»: النسخ إلى مجلد الوجهة يجري في الخلفية (بالترتيب) ونعرض الفاتورة التالية فورًا
+          if (ipd.pend.size) return; ipd.pend.add(x.id); const no = x.invoice_number || x.file || ''; // لا تُعالج في الخلفية أكثر من فاتورة واحدة const no = x.invoice_number || x.file || '';
+          ipd.chain = ipd.chain.then(async () => {
+            let r; try { r = await drvApproveAll([x]); } catch (e) { r = { ok: [], err: (e && e.message) || 'تعذّر الاتصال' }; }
+            ipd.pend.delete(x.id);
+            if (!r.ok.length) toast(`⚠ لم تُعتمد الفاتورة ${no}: ${r.err}. ارجع إليها واضغط «اعتمد البيانات؟» من جديد`);
+            else { ipdVerify([x], msg + r.msg, r.fresh); if (r0dup(x)) toast(`⚠ الفاتورة ${no} مشابهة للفاتورة رقم ${x.drvCopy.dupOf.join('، ')}: اعتُمدت ونُسخت مع ملاحظة`); }
+            draw(); if (ipd.open) { ipdDraw(); if (!ipd.pend.size) ipdMaybeDone(); }
+          }).catch(e => { console.error(e); ipd.pend.delete(x.id); if (ipd.open) ipdDraw(); });
+          ipdNext(x); return;
         }
         ipdVerify([x], msg, fresh);
         if (ipd.cur !== x.id) { ipdDraw(); return; }
@@ -2591,7 +2598,7 @@
     if (b.id === 'ipdRejOk') {
       const x = ipd.cur && list.find(y => y.id === ipd.cur); if (!x) return; const w = ($('ipdRejW') || {}).value || '';
       if (!w.trim()) { const t = $('ipdRejW'); if (t) t.focus(); return; }
-      const o = ipdOrder(), i = o.indexOf(x), n = o.slice(i + 1).find(y => !y.verified) || o[i + 1] || o[i - 1]; ipd.rej = null;
+      const o = ipdOrder(), i = o.indexOf(x), n = o.slice(i + 1).find(y => !y.verified && !ipd.pend.has(y.id)) || o[i + 1] || o[i - 1]; ipd.rej = null;
       ipd.cur = n && n !== x ? n.id : null; ipd.k = ''; trashInv(x, (x.drv ? 'مرفوضة: ' : '') + w.trim()); ipdMaybeDone(); return;
     }
   });
