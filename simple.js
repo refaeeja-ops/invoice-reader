@@ -901,7 +901,7 @@
   }
   function drawSum() {
     const el = $('upSum'), b = upSum; el.hidden = !b; if (!b) return;
-    const where = b.kind === 'drive' ? 'عدد الملفات الجديدة في مجلد المصدر' : b.kind === 'dir' ? 'عدد الملفات في المجلد' : b.kind === 'drop' ? 'عدد الملفات المسحوبة' : b.kind === 'cam' ? 'عدد الصور من الكاميرا' : 'عدد الملفات المختارة';
+    const where = b.kind === 'drive' ? 'عدد الملفات الجديدة في مجلد المصدر' : b.kind === 'dir' ? 'عدد الملفات في المجلد' : b.kind === 'drop' ? 'عدد الملفات المسحوبة' : b.kind === 'paste' ? 'عدد الملفات الملصقة' : b.kind === 'cam' ? 'عدد الصور من الكاميرا' : 'عدد الملفات المختارة';
     const left = b.added - b.read - b.failed;
     const names = (t, a) => a.length ? `<details><summary>${t} (${a.length})</summary><ul>${a.map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>` : '';
     el.innerHTML = `<div class="ushead"><b>ملخص آخر رفع</b><button type="button" class="usx" id="upSumX" aria-label="إغلاق الملخص">✕</button></div>
@@ -1043,6 +1043,25 @@
   $('dir').addEventListener('change', e => { addFiles(e.target.files, false, 'dir'); e.target.value = ''; });
   $('cam').addEventListener('change', e => { addFiles(e.target.files, true); e.target.value = ''; });
   const drop = $('drop');
+  // مساحة اللصق: صورة أو PDF من الحافظة (⌘V / Ctrl+V، أو لصق على الآيباد)
+  function pasteFiles(e) {
+    const cd = e.clipboardData; if (!cd) return false;
+    let fs = [...(cd.files || [])]; if (!fs.length) fs = [...(cd.items || [])].filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(Boolean);
+    if (!fs.length) return false;
+    const t = new Date(), st = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0') + '_' + String(t.getHours()).padStart(2, '0') + String(t.getMinutes()).padStart(2, '0') + String(t.getSeconds()).padStart(2, '0');
+    fs = fs.map((f, i) => { const generic = !f.name || /^image\.\w+$/i.test(f.name); if (!generic) return f; const ext = (f.type.split('/')[1] || 'png').replace('jpeg', 'jpg').replace(/\+.*/, ''); try { return new File([f], `ملصق-${st}${fs.length > 1 ? '-' + (i + 1) : ''}.${ext}`, { type: f.type }); } catch { return f; } });
+    e.preventDefault(); addFiles(fs, false, 'paste'); return true;
+  }
+  const pz = $('pz');
+  pz.addEventListener('paste', e => { if (!pasteFiles(e)) { e.preventDefault(); toast('لا يوجد في الحافظة صورة أو ملف PDF. انسخ الفاتورة أولًا ثم الصقها هنا'); } pz.textContent = ''; });
+  pz.addEventListener('beforeinput', e => { if (e.inputType !== 'insertFromPaste') e.preventDefault(); });
+  pz.addEventListener('input', () => { pz.textContent = ''; });
+  pz.addEventListener('drop', () => setTimeout(() => { pz.textContent = ''; }, 0));
+  document.addEventListener('paste', e => { // لصق في أي مكان من الصفحة الرئيسية (خارج خانات الكتابة)
+    if (e.target === pz || e.target.closest && e.target.closest('input,textarea,select,[contenteditable="true"]') || !$('ipd').hidden) return;
+    if (document.querySelector('dialog[open], .pk:not([hidden])')) return;
+    pasteFiles(e);
+  });
   ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
   // السحب والإفلات: نقرأ المجلدات وكل المجلدات الفرعية تحتها

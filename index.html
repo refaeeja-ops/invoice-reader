@@ -20,6 +20,7 @@ main{max-width:1000px;margin:-56px auto 48px;padding:0 max(3vw,12px);display:gri
 .drop{border:2px dashed var(--line);border-radius:6px;padding:22px 14px;text-align:center}
 .drop.over{border-color:var(--blue);background:var(--soft)}
 .drop p{margin:0;color:var(--mute)}
+.pz{margin:14px auto 0;max-width:560px;min-height:110px;background:#fff;border:2px solid var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;padding:12px;color:var(--mute);font-size:16px;cursor:text;caret-color:transparent;outline:none;-webkit-user-select:text;user-select:text}.pz:empty::before{content:"📋 الصق الفاتورة هنا (صورة أو PDF) أو اسحبها وأفلتها";pointer-events:none}.pz:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(26,58,190,.2)}.pz:focus:empty::before{content:"📋 الآن: ⌘V أو Ctrl+V، وعلى الآيباد اضغط مطولًا ثم «لصق»"}.drop.over .pz{border-color:var(--blue);background:var(--soft)}
 .btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px}
 button,.btn{font:inherit;font-weight:500;min-height:44px;padding:8px 18px;border-radius:6px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;position:relative;text-decoration:none}
 button:focus-visible,.btn:focus-within,input:focus-visible,textarea:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
@@ -423,6 +424,7 @@ body:not(.tab-z) #zSec{display:none!important}
         <label class="btn">📂 اختيار مجلد<input id="dir" type="file" webkitdirectory multiple></label>
         <span class="figrp"><button type="button" class="btn" id="fiBtn">☁️ رفع جديد</button><button type="button" class="btn fic" id="fiCfg" aria-label="تعديل مجلدات «رفع جديد»" title="تعديل مجلدات «رفع جديد»">⚙️</button></span>
       </div>
+      <div class="pz" id="pz" contenteditable="true" role="textbox" inputmode="none" spellcheck="false" aria-label="مساحة لصق الفاتورة: الصق هنا صورة أو ملف PDF، أو اسحب الملف وأفلته"></div>
     </div>
     <p class="ailine" id="aiLine" hidden></p>
     <div class="prog" id="prog"><div class="bar"><i id="barI"></i></div></div>
@@ -548,7 +550,7 @@ body:not(.tab-z) #zSec{display:none!important}
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612022102'; window.APP_VERSION = V;
+(function () { var V = '202612022111'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -556,12 +558,12 @@ body:not(.tab-z) #zSec{display:none!important}
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612022102"></script>
-<script src="parse.js?v=202612022102"></script>
-<script src="export.js?v=202612022102"></script>
-<script src="digits.js?v=202612022102"></script>
-<script src="split.js?v=202612022102"></script>
-<script src="simple.js?v=202612022102"></script>
+<script src="config.js?v=202612022111"></script>
+<script src="parse.js?v=202612022111"></script>
+<script src="export.js?v=202612022111"></script>
+<script src="digits.js?v=202612022111"></script>
+<script src="split.js?v=202612022111"></script>
+<script src="simple.js?v=202612022111"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
