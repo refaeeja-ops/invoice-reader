@@ -379,6 +379,7 @@ body:not(.tab-z) #zSec{display:none!important}
 .ivh .m{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
 .ivh .pr{height:6px;background:#d3d8e6;border-radius:3px;overflow:hidden}.ivh .pr i{display:block;height:100%;background:var(--ok)}
 .ivg.cur .ivh{background:var(--soft);box-shadow:inset -5px 0 0 var(--blue)}
+.ivsel{padding:6px 12px 10px;border-bottom:1px solid var(--cardline);display:grid;gap:6px}.ivsel label{font-size:13px;color:var(--mute)}.ivsel select{width:100%;min-height:44px;font-size:15px;font-weight:700;padding:6px 10px;border:2px solid var(--blue);border-radius:8px;background:var(--paper);color:var(--ink,#111)}.ivh.ivm{min-height:0;padding:0;background:none}
 .ivl{list-style:none;margin:0;padding:0 0 4px;background:var(--soft)}
 .ivl button{width:100%;border:0;border-radius:0;background:transparent;justify-content:flex-start;gap:8px;padding:6px 14px 6px 10px;min-height:46px;font-size:14px}
 .ivl button[aria-current]{background:var(--paper);font-weight:700;box-shadow:inset -5px 0 0 var(--ld3)}
@@ -545,7 +546,7 @@ body:not(.tab-z) #zSec{display:none!important}
     <div class="seg" role="group" aria-label="عرض"><button type="button" data-ipf="all" aria-pressed="true">الكل</button><button type="button" data-ipf="iss" aria-pressed="false">فيها ملاحظات</button><button type="button" data-ipf="unver" aria-pressed="false">غير مدققة</button><button type="button" data-ipf="ver" aria-pressed="false">مدققة</button></div>
     <input type="search" id="ipdQ" placeholder="بحث: رقم، مبلغ، مورد" aria-label="بحث في الفواتير"><button type="button" class="ipx" id="ipdX">✕ إغلاق</button></header>
   <div class="ipapp">
-    <aside class="ipven" aria-label="الموردون"><h3>الموردون</h3><div id="ipdVl"></div></aside>
+    <aside class="ipven" aria-label="الموردون"><div id="ipdVl"></div></aside>
     <p class="iempty" id="ipdNone" hidden></p>
     <section class="ipmid" aria-label="صورة الفاتورة" id="ipdMain"><div class="iphd"><span id="ipdFn"></span><span>اضغط أي خانة لتظليل مكانها في الفاتورة</span></div><div class="rvh ipv" id="ipdV"></div></section>
     <section class="ipform" aria-label="بيانات الفاتورة">
@@ -560,7 +561,7 @@ body:not(.tab-z) #zSec{display:none!important}
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612021908'; window.APP_VERSION = V;
+(function () { var V = '202612021917'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -568,12 +569,12 @@ body:not(.tab-z) #zSec{display:none!important}
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612021908"></script>
-<script src="parse.js?v=202612021908"></script>
-<script src="export.js?v=202612021908"></script>
-<script src="digits.js?v=202612021908"></script>
-<script src="split.js?v=202612021908"></script>
-<script src="simple.js?v=202612021908"></script>
+<script src="config.js?v=202612021917"></script>
+<script src="parse.js?v=202612021917"></script>
+<script src="export.js?v=202612021917"></script>
+<script src="digits.js?v=202612021917"></script>
+<script src="split.js?v=202612021917"></script>
+<script src="simple.js?v=202612021917"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
