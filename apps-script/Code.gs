@@ -767,11 +767,13 @@ function fiUndo_(ss, b) {
   const app = appSheet_(ss), C = fiCols_(app), o = fiRow_(app, str_(b.id)), P = PropertiesService.getScriptProperties();
   if (o) {
     const fid = driveId_(o.r[C.url]); if (fid) { try { DriveApp.getFileById(fid).setTrashed(true); } catch (e) { } }
-    const s = Number(str_(o.r[C.ser])); if (s && Number(P.getProperty(FI_LAST) || 0) === s) P.setProperty(FI_LAST, String(s - 1));
-    app.getRange(o.row, 12).setValue('محذوفة: أُلغي اعتماد الفاتورة');
-    [C.ser, C.url, C.dup].forEach(c => app.getRange(o.row, c + 1).setValue(''));
+    // keep: حذف فاتورة اعتُمدت سابقًا: تُحذف النسخة فقط، ويبقى رقمها التسلسلي محجوزًا في الصف
+    const s = Number(str_(o.r[C.ser])); if (!b.keep && s && Number(P.getProperty(FI_LAST) || 0) === s) P.setProperty(FI_LAST, String(s - 1));
+    app.getRange(o.row, 12).setValue(b.keep ? 'محذوفة' + (b.why ? ': ' + safe_(String(b.why).slice(0, 300)) : '') : 'محذوفة: أُلغي اعتماد الفاتورة');
+    (b.keep ? [C.url] : [C.ser, C.url, C.dup]).forEach(c => app.getRange(o.row, c + 1).setValue(''));
     app.getRange(o.row, 1, 1, app.getLastColumn()).setBackground(null);
   }
+  if (b.keep) return { ok: true, fi: 1 };
   const sf = fiState_(ss, true).sf, f = sf && b.srcId ? srcFile_(b.srcId, sf) : null; if (f && f.isTrashed()) f.setTrashed(false);
   return { ok: true, fi: 1 };
 }

@@ -611,7 +611,7 @@
     x.delReason = why; list.splice(i, 1); x.deletedAt = new Date().toISOString(); trash.unshift(x); delete rrS[x.id]; save(); saveTrash(); draw(); if (ipd.open) ipdDraw();
     undoBar(x.drv ? 'رُفضت الفاتورة ونُقلت إلى «الفواتير المحذوفة»، وسيُنقل ملفها إلى مجلد «مرفوضة»' : `نُقلت الفاتورة إلى «الفواتير المحذوفة» أسفل الصفحة`,
       () => { trash.splice(trash.indexOf(x), 1); delete x.deletedAt; delete x.delReason; list.splice(Math.min(i, list.length), 0, x); save(); saveTrash(); draw(); if (ipd.open) ipdDraw(); },
-      () => { if (x.drv && x.deletedAt) drvReject(x); });
+      () => { if (x.drv && x.deletedAt) { if (x.drvCopy) drvDropCopy(x); else drvReject(x); } });
   }
   function unverify(x, undoFn) {
     if (!x || !x.verified) return;
@@ -802,6 +802,7 @@
       setVerified(x, b.dataset.v === '1'); return; }
     if (b.dataset.del) {
       const x = list.find(y => y.id === b.dataset.del); if (!x) return;
+      if (x.verified) { toast('لا يمكن حذف فاتورة مدققة: اضغط «غير مدقق» أولًا ثم احذفها'); return; }
       delAsk = x.id; draw(); const t = $('dr-' + x.id); if (t) { t.focus({ preventScroll: true }); t.scrollIntoView({ block: 'center', behavior: RM ? 'auto' : 'smooth' }); }
     }
     if (b.dataset.delno !== undefined) { const id = delAsk; delAsk = null; draw(); const d = document.querySelector(`[data-del="${CSS.escape(id || '')}"]`); if (d) d.focus({ preventScroll: true }); }
@@ -2392,6 +2393,7 @@
   function copyBadge(x) {
     const d = x.drv; if (!d) return '';
     const where = d.local ? 'مجلد الوجهة على الكمبيوتر' : 'مجلد الوجهة';
+    if (x.deletedAt && (x.drvCopy || x.drvCopyDel)) return x.drvCopyDel ? `<small class="cpb rej">📁 حُذفت نسختها من ${where} (${esc(x.drvCopyDel)})، ورقمها التسلسلي محجوز</small>` : x.drvErr ? `<small class="cpb no">⚠ لم تُحذف نسختها من ${where} بعد: ${esc(x.drvErr)}</small>` : `<small class="cpb wait">📁 ستُحذف نسختها من ${where}</small>`;
     if (x.deletedAt) return x.drvRej ? '<small class="cpb rej">📁 نُقل الملف إلى «مرفوضة»</small>' : x.drvErr ? `<small class="cpb no">⚠ لم يُنقل الملف إلى «مرفوضة» بعد: ${esc(x.drvErr)}</small>` : '<small class="cpb wait">📁 سيُنقل الملف إلى «مرفوضة»</small>';
     const c = x.drvCopy;
     if (!c) return `<small class="cpb no">📁 لم يُنسخ إلى ${where} بعد (يُنسخ عند التدقيق)</small>`;
@@ -2529,7 +2531,7 @@
     $('ipdSt').innerHTML = x.verified ? '<span class="ipill ok">✓ مدققة</span>' : w.length ? `<span class="ipill bad">${w.length} ملاحظة</span>` : '<span class="ipill">جاهزة للتدقيق</span>';
     $('ipdSum').innerHTML = `<span>${esc(g.name)}</span><b>مجموع المورد: ${esc(money(g.t))}</b>`;
     $('ipdFn').innerHTML = `<bdi>${esc(x.file || '')}</bdi>` + (x.drv ? ` <small class="drvt">☁️ من «رفع جديد»${x.drv.parts > 1 ? ` · فاتورة ${x.drv.part} من ${x.drv.parts} في الملف` : ''}</small>` : '');
-    $('ipdRej').hidden = !x.drv; $('ipdRej').closest('.ipact').classList.toggle('has-rej', !!x.drv);
+    $('ipdRej').hidden = !x.drv || !!x.verified || !!x.drvCopy; $('ipdRej').closest('.ipact').classList.toggle('has-rej', !!x.drv);
     $('ipdW').innerHTML = (w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>') + (ns ? `<p class="nosupline">⚠ مورد غير مسجل في قائمة الموردين في الإقرار، سيُضاف عند النقل.</p>` : '') + (x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : '') + rrHtml(x);
     $('ipdD').innerHTML = drvHtml(x);
     const o = ipdOrder(); $('ipdPrev').disabled = o.indexOf(x) <= 0;
@@ -2739,6 +2741,15 @@
     return { ok, fresh, err, msg };
   }
   function drvSent(x) { if (!x._drvSent) return; x.sentAt = new Date().toISOString(); x.sentRow = x._drvSent; delete x._drvSent; delete x.sendErr; x.sentSig = sentSig(x); }
+  // حذف فاتورة نُسخت سابقًا (بعد إلغاء «مدققة»): تُحذف نسختها من مجلد الوجهة، ويبقى رقمها محجوزًا، وصفها في الإقرار «محذوفة»
+  async function drvDropCopy(x) {
+    const c = x.drvCopy, d = x.drv; if (!c || !d) return;
+    try {
+      const j = await fiCall({ action: 'fiUndo', keep: true, id: x.id, why: x.delReason || '' }); if (!j.ok) throw new Error(j.error || 'تعذّر الحذف');
+      if (d.local) { const h = await locDir('dst', false); await h.removeEntry(c.name).catch(e => { if (e.name !== 'NotFoundError') throw e; }); }
+      x.drvCopyDel = c.name; delete x.drvCopy; delete x.drvErr; saveTrash(); draw();
+    } catch (e) { x.drvErr = (e && e.message) || 'تعذّر الاتصال'; saveTrash(); draw(); toast('⚠ لم تُحذف نسخة الفاتورة من مجلد الوجهة: ' + x.drvErr); }
+  }
   function drvUndo(x) {
     if (!x.drvCopy || !x.drv) return; const d = x.drv;
     const nm = x.drvCopy.name;
@@ -2775,7 +2786,8 @@
     try { const j = await fiCall({ action: 'fiDone', srcId: src }); if (j.ok) { xs.forEach(y => { y.drvGone = true; }); save(); saveTrash(); } } catch (e) { console.warn(e); }
   }
   async function drvPending() {
-    for (const x of trash.filter(y => y.drv && !y.drvRej && !y.drvCopy)) await drvReject(x);
+    for (const x of trash.filter(y => y.drv && !y.drvRej && !y.drvCopy && !y.drvCopyDel)) await drvReject(x);
+    for (const x of trash.filter(y => y.drv && y.drvCopy)) await drvDropCopy(x);
     for (const s of [...new Set(drvAll().filter(y => y.drv && !y.drvGone).map(y => y.drv.src))]) await drvSettle(s);
   }
   function drvHtml(x) {
