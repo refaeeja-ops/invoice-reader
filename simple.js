@@ -3010,11 +3010,11 @@
     const cp = E.pj >= 0 ? String(r[E.pj] ?? '') : '', cd = E.pd >= 0 ? String(r[E.pd] ?? '') : '';
     const opt = (p, c) => `<option value="${esc(p.id)}"${String(p.id) === c ? ' selected' : ''}>${esc(p.name)}</option>`;
     const pjs = L.projects.filter(p => p.active || String(p.id) === cp);
-    const mineP = L.products.filter(p => mine.includes(String(p.id))), rest = L.products.filter(p => !mine.includes(String(p.id)));
+    const mineP = L.products.filter(p => mine.includes(String(p.id)));
     $('deT').textContent = 'مشروع ومنتج الفاتورة';
     $('deB').innerHTML = `<p class="vdv"><b>${esc(E.nm >= 0 ? r[E.nm] || 'مورد' : 'مورد')}</b> · فاتورة ${esc(E.no >= 0 ? r[E.no] : '')} · InvID ${esc(invId)}</p>
       ${E.pj >= 0 ? `<label class="f"><span>المشروع</span><select id="dePj"><option value="">بدون مشروع</option>${pjs.map(p => opt(p, cp)).join('')}</select></label>` : ''}
-      ${E.pd >= 0 ? `<label class="f"><span>المنتج</span><select id="dePd"><option value="">بدون منتج</option>${mineP.length ? `<optgroup label="منتجات هذا المورد">${mineP.map(p => opt(p, cd)).join('')}</optgroup>` : ''}<optgroup label="${mineP.length ? 'منتجات أخرى' : 'كل المنتجات'}">${rest.map(p => opt(p, cd)).join('')}</optgroup></select></label>` : ''}
+      ${E.pd >= 0 ? `<label class="f"><span>المنتج <small>(منتجات هذا المورد فقط)</small></span><select id="dePd"${mineP.length || cd ? '' : ' disabled'}><option value="">بدون منتج</option>${mineP.map(p => opt(p, cd)).join('')}${cd && !mineP.some(p => String(p.id) === cd) ? `<option value="${esc(cd)}" selected>${esc(deName(j, false, cd))} (ليس من منتجات المورد)</option>` : ''}</select></label>${mineP.length ? '' : '<p class="tnote bad">لا توجد منتجات لهذا المورد في SupplierProductT. أضف منتجاته هناك ثم اضغط «🔄 تحديث».</p>'}` : ''}
       <p class="denote">يظهر الاسم، ويُحفظ رقم المشروع ورقم المنتج في InvoiceT (وفي VatReport إن وُجدت الفاتورة فيه).</p><p class="tnote bad" id="deErr" hidden></p>`;
     const d = $('deDlg'); d.dataset.id = invId; $('deOk').disabled = false; $('deOk').textContent = 'حفظ في الإقرار'; d.showModal();
     const f = $(k === 'pd' ? 'dePd' : 'dePj'); if (f) f.focus();
