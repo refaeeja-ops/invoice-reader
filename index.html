@@ -325,6 +325,8 @@ button,.btn{touch-action:manipulation}
 .tabs{display:flex;gap:6px;background:var(--paper);border-radius:8px;padding:6px;box-shadow:0 1px 0 var(--cardline)}
 .tabs button{flex:1;border:0;font-weight:700;font-size:16px}
 .tabs button[aria-selected=true]{background:var(--blue);color:#fff}
+body.tab-u main,body.tab-d main,body.tab-s main{max-width:min(1600px,100%);padding:0 10px}
+body.tab-d #dT,body.tab-u #uT,body.tab-s #sT{max-height:78vh}
 body.tab-z main>section:not(#zSec),body.tab-z main>p{display:none!important}
 body:not(.tab-z) #zSec{display:none!important}
 body.tab-u main>section:not(#uSec),body.tab-d main>section:not(#dSec),body.tab-s main>section:not(#sSec),body.tab-u main>p,body.tab-d main>p,body.tab-s main>p{display:none!important}
@@ -623,7 +625,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612030920'; window.APP_VERSION = V;
+(function () { var V = '202612030952'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -631,12 +633,12 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612030920"></script>
-<script src="parse.js?v=202612030920"></script>
-<script src="export.js?v=202612030920"></script>
-<script src="digits.js?v=202612030920"></script>
-<script src="split.js?v=202612030920"></script>
-<script src="simple.js?v=202612030920"></script>
+<script src="config.js?v=202612030952"></script>
+<script src="parse.js?v=202612030952"></script>
+<script src="export.js?v=202612030952"></script>
+<script src="digits.js?v=202612030952"></script>
+<script src="split.js?v=202612030952"></script>
+<script src="simple.js?v=202612030952"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
