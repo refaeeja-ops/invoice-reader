@@ -2429,7 +2429,7 @@
   if (gs) setTimeout(supSync, 2500);
   if (gs) setTimeout(loadDeclProjects, 2000);
   // ما لم يكتمل نقله (أُغلقت الصفحة قبل النقل أو انقطع الاتصال) يُعاد تلقائيًا عند فتح التطبيق وعند عودة الإنترنت
-  const resync = () => { if (!gs || !GURL) return; if (toSend().length) scheduleSend(); if (undoQ().length) undoQRun(); };
+  const resync = () => { if (!gs || !GURL) return; if (toSend().some(x => !(x.sendErr && x.errSig && x.errSig === sentSig(x)))) scheduleSend(); if (undoQ().length) undoQRun(); };
   setTimeout(resync, 4000); addEventListener('online', () => setTimeout(resync, 1500));
   // تخزين دائم: يطلب من المتصفح ألا يمسح بيانات التطبيق تلقائيًا (Safari على الآيباد يمسحها بعد 7 أيام بلا استخدام)
   (async () => {
@@ -2478,7 +2478,7 @@
   // ومعتمدة سابقًا أُلغي اعتمادها (تصير «قيد المراجعة» في الإقرار)، ومحذوفة نُقلت سابقًا (تُحذف من الإقرار)
   const sendKind = x => x.deletedAt ? (x.sentAt && !x.drv && sendState(x) === 'dirty' ? 'del' : '')
     : x.verified ? (x.drv ? (x.sentAt && x.drvCopy && sendState(x) !== 'ok' ? 'up' : '') : (sendState(x) !== 'ok' || x.heldSent ? 'up' : ''))
-    : (x.sentAt && !x.heldSent ? 'hold' : '');
+    : (x.sentAt && !x.heldSent && /\|v$/.test(x.sentSig || '') ? 'hold' : '');
   const toSend = () => list.filter(x => sendKind(x)).concat(trash.filter(x => sendKind(x)));
   let sending = false, autoT = null;
   // معتمدة لم تُنقل إلى الإقرار (تعذّر النقل)، لا التي تنتظر النقل التلقائي
@@ -2486,10 +2486,10 @@
   function sendLabel() {
     const b = $('gsSend'); if (!b) return;
     // النقل تلقائي؛ يظهر الزر فقط حين توجد معتمدة لم تُنقل (تعذّر النقل أو اعتُمدت قبل النقل التلقائي)
-    const n = toSend().length;
+    const it = toSend(), n = it.length;
     b.hidden = !GURL || (!sending && (!n || !!autoT));
     b.disabled = sending;
-    const it = toSend(), c = k => it.filter(x => sendKind(x) === k).length, up = c('up'), dl = c('del'), hd = c('hold');
+    const c = k => it.filter(x => sendKind(x) === k).length, up = c('up'), dl = c('del'), hd = c('hold');
     b.textContent = sending ? 'جارٍ النقل إلى الإقرار…' : '☁️ ' + [up ? `نقل ${up} معتمدة` : '', dl ? `حذف ${dl} من الإقرار` : '', hd ? `تحديث ${hd} أُلغي اعتمادها` : ''].filter(Boolean).join('، ') + ' (لم يكتمل بعد)';
     const u = $('uSend'); if (u) { u.hidden = b.hidden; u.disabled = sending; u.textContent = b.textContent; }
   }
@@ -2498,7 +2498,8 @@
   $('gsSend').onclick = () => sendNow(false);
   async function sendNow(auto) {
     if (!gs) { if (auto) return; toast('اربط التطبيق بالإقرار أولًا: اكتب بريدك ورمز الدخول'); showTab('z'); const f = $('zsEmail'); if (f) { f.scrollIntoView({ block: 'center', behavior: RM ? 'auto' : 'smooth' }); setTimeout(() => f.focus({ preventScroll: true }), 300); } return; }
-    if (sending) { if (auto) scheduleSend(); return; } const items = toSend();
+    if (sending) { if (auto) scheduleSend(); return; }
+    const items = toSend().filter(x => !auto || !(x.sendErr && x.errSig && x.errSig === sentSig(x))); // رفضها الإقرار ولم تُعدَّل: لا تُعاد تلقائيًا
     if (auto && !items.length) return;
     sending = true; sendLabel();
     const sig = new Map(items.map(x => [x.id, sentSig(x)]));
@@ -2517,9 +2518,9 @@
         j.results.forEach(o => { const x = all.find(y => y.id === o.id); if (!x) return;
           if (!x.verified && !x.deletedAt) { if (o.held || o.wait) { x.heldSent = true; delete x.sendErr; } return; } // أُلغي اعتمادها: حالتها في الإقرار «قيد المراجعة»
           if (o.wait) return;
-          if (o.skipped) { x.sendErr = String(o.skipped); sk++; return; }
+          if (o.skipped) { x.sendErr = String(o.skipped); x.errSig = sig.get(x.id); sk++; return; }
           if (o.kept) { kept++; x.delNote = o.note || ''; }
-          x.sentAt = now; x.sentRow = o.row; if (o.invId) x.sentInvId = o.invId; x.sentSig = sig.get(x.id); x.sentVals = sentValsOf(x); delete x.heldSent; delete x.sendErr; ok++; });
+          x.sentAt = now; x.sentRow = o.row; if (o.invId) x.sentInvId = o.invId; x.sentSig = sig.get(x.id); x.sentVals = sentValsOf(x); delete x.heldSent; delete x.sendErr; delete x.errSig; ok++; });
         save(); saveTrash(); if (j.copy && j.copy.msg) msgs.push(j.copy.msg);
       }
       if (auto && !sk && !kept) toast(`✓ نُقلت ${ok} ${ok === 1 ? 'فاتورة' : 'فواتير'} إلى الإقرار (InvoiceT)`);
@@ -2800,7 +2801,7 @@
     let b64 = '', ext = extOf(d.name) || '.pdf';
     if (d.local) { // مجلدات الكمبيوتر: الإقرار يعطي الرقم ويسجل الفاتورة، والتطبيق يكتب النسخة
       const blob = await locBlob(x), dst = await locDir('dst'); if (d.parts > 1) ext = '.pdf';
-      const j = await fiCall({ action: 'fiApprove', local: true, id: x.id, srcId: d.src, part: d.part, parts: d.parts, ext, inv: invOf(x), serial: had ? x.drvCopy.serial || x.serial || '' : '' });
+      const j = await fiCall({ action: 'fiApprove', local: true, id: x.id, srcId: d.src, part: d.part, parts: d.parts, ext, inv: invOf(x), sent: x.sentVals || null, serial: had ? x.drvCopy.serial || x.serial || '' : '' });
       if (!j.ok) throw new Error(j.error || 'تعذّر جلب الرقم التسلسلي من الإقرار');
       if (had && x.drvCopy.name !== j.name) await dst.removeEntry(x.drvCopy.name).catch(() => { });
       try { await locWrite(dst, j.name, blob); } catch (e) { throw new Error('تعذّر حفظ النسخة في «' + dst.name + '»: ' + (e.message || e)); }
@@ -2808,7 +2809,7 @@
     }
     if (d.parts > 1) { const r = await IMG.get(x.id); if (r && r.blob) b64 = await blob64(r.blob); else if (!had) throw new Error('ملف هذه الفاتورة غير محفوظ في المتصفح'); ext = '.pdf'; }
     // عند إعادة الاعتماد نرسل الرقم التسلسلي ورابط النسخة السابقة، فتُحدَّث نفس النسخة ونفس صف الإقرار
-    const j = await fiCall({ action: 'fiApprove', id: x.id, srcId: d.src, part: d.part, parts: d.parts, ext, b64, mime: 'application/pdf', inv: invOf(x), serial: had ? x.drvCopy.serial || x.serial || '' : '', url: had ? x.drvCopy.url || '' : '' });
+    const j = await fiCall({ action: 'fiApprove', id: x.id, srcId: d.src, part: d.part, parts: d.parts, ext, b64, mime: 'application/pdf', inv: invOf(x), sent: x.sentVals || null, serial: had ? x.drvCopy.serial || x.serial || '' : '', url: had ? x.drvCopy.url || '' : '' });
     if (!j.ok) throw new Error(j.error || 'تعذّر النسخ إلى مجلد الوجهة');
     return drvDone(x, j, had, j.url || '');
   }

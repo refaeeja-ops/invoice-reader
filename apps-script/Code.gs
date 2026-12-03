@@ -249,7 +249,7 @@ function commit_(ss, list, who, opt) {
     }
     const detPut = (st, row) => { // صف «تفاصيل الفواتير»
       const keep = (k, v) => v !== undefined && v !== null ? v : dr ? dr.r[k] : '';
-      const drow = row || [invId, id, safe_(d.File), keep(DC.ser, d.Serial), keep(DC.url, d.Url), keep(DC.dup, d.Dup), st, who, now];
+      const drow = row || [invId, id, keep(DC.file, d.File === undefined ? undefined : safe_(d.File)), keep(DC.ser, d.Serial), keep(DC.url, d.Url), keep(DC.dup, d.Dup), st, who, now];
       if (dr) { det.getRange(dr.row, 1, 1, DET_HEAD.length).setValues([drow]); dv[dr.row - 1] = drow; return dr.row; }
       const n = Math.max(det.getLastRow(), 1) + 1; det.getRange(n, 1, 1, DET_HEAD.length).setValues([drow]); dv.push(drow); return n;
     };
@@ -263,7 +263,7 @@ function commit_(ss, list, who, opt) {
       }
       if (ir) delRow(ir);
       const row = detPut('محذوفة' + why, dr ? null : [invId, id, safe_(d.File), d.Serial || '', '', '', 'محذوفة' + why, who, now]);
-      out.push({ id, invId, deleted: !!ir, row }); lines.push(['فاتورة محذوفة', 'InvID ' + invId + (ir ? ' حُذفت من InvoiceT' : ' لم تكن في InvoiceT') + (d.DeleteReason ? ' (' + d.DeleteReason + ')' : '')]); return;
+      out.push({ id, invId, deleted: !!ir, removed: true, row }); lines.push(['فاتورة محذوفة', 'InvID ' + invId + (ir ? ' حُذفت من InvoiceT' : ' لم تكن في InvoiceT') + (d.DeleteReason ? ' (' + d.DeleteReason + ')' : '')]); return;
     }
     if (!d.Verified) { // أُلغي اعتمادها في التطبيق: تبقى في InvoiceT بحالة «قيد المراجعة» حتى تُعتمد من جديد
       if (ir) { invSh.getRange(ir, I(INV_VER_COL) + 1).setValue(HELD_TXT_); iv[ir - 1][I(INV_VER_COL)] = HELD_TXT_; out.push({ id, invId, held: true }); }
@@ -297,8 +297,10 @@ function commit_(ss, list, who, opt) {
       ['Invamount', 'InvVat'].forEach(n => { if (I(n) >= 0) invSh.getRange(rowNo, I(n) + 1).setNumberFormat('#,##0.00'); }); }; // فاصلة الآلاف ورقمان عشريان
     let nid, rowNo;
     if (ir) { // تحديث: تُكتب الخانات التي تغيّرت فقط (لا تُمس المعادلات ولا الأعمدة الأخرى)
-      nid = invId; rowNo = ir; const old = iv[ir - 1], row = old.slice(); while (row.length < ih.length) row.push(''); put(row, true); fmt(rowNo);
-      row.forEach((v, c) => { const o = old[c] === undefined ? '' : old[c]; const ch = v instanceof Date && o instanceof Date ? v.getTime() !== o.getTime() : v !== o; if (ch) invSh.getRange(rowNo, c + 1).setValue(v); });
+      nid = invId; rowNo = ir; const old = iv[ir - 1], row = old.slice(); while (row.length < ih.length) row.push(''); put(row, true);
+      const nf = {}; nf[I('InvoiceNo')] = '@'; nf[I('VATID')] = '@'; ['Invamount', 'InvVat'].forEach(n => { if (I(n) >= 0) nf[I(n)] = '#,##0.00'; });
+      row.forEach((v, c) => { const o = old[c] === undefined ? '' : old[c]; const ch = v instanceof Date && o instanceof Date ? v.getTime() !== o.getTime() : v !== o;
+        if (ch) { const rg = invSh.getRange(rowNo, c + 1); if (nf[c]) rg.setNumberFormat(nf[c]); rg.setValue(v); } });
       iv[ir - 1] = row; Object.keys(existing).forEach(k => { if (existing[k] === nid) delete existing[k]; }); existing[key] = nid;
     } else {
       const ser = Number(d.Serial) || 0; nid = ser > 0 && !used[ser] ? ser : nextId(); if (nid > maxInv) maxInv = nid; used[nid] = 1;
@@ -309,13 +311,13 @@ function commit_(ss, list, who, opt) {
     out.push({ id, invId: nid, row: detNo, updated: !!ir });
     lines.push([ir ? 'فاتورة حُدّثت' : 'فاتورة جديدة', 'InvID ' + nid + ': فاتورة ' + no + ' | ' + (d.Vendor || '') + ' | SupID ' + sup]);
   });
-  const nNew = out.filter(o => o.invId && !o.updated && !o.deleted && !o.kept && !o.held && !o.dup).length;
+  const nNew = out.filter(o => o.invId && !o.updated && !o.removed && !o.kept && !o.held && !o.dup).length;
   if (lines.length || supLines.length) log_(ss, supLines.concat(lines), nNew, supLines.length);
   return out;
 }
 // ملخص للتطبيق
 function commitMsg_(out) {
-  const n = f => out.filter(f).length, a = n(o => o.invId && !o.updated && !o.deleted && !o.kept && !o.held && !o.dup && !o.gone), u = n(o => o.updated), del = n(o => o.deleted), w = n(o => o.wait), h = n(o => o.held);
+  const n = f => out.filter(f).length, a = n(o => o.invId && !o.updated && !o.removed && !o.kept && !o.held && !o.dup && !o.gone), u = n(o => o.updated), del = n(o => o.deleted), w = n(o => o.wait), h = n(o => o.held);
   const sk = out.filter(o => o.skipped && !o.wait), kept = out.filter(o => o.kept);
   return ['نُقلت إلى InvoiceT: ' + a + ' جديدة' + (u ? '، وحُدّثت ' + u : '') + (del ? '، وحُذفت ' + del : '') + '.',
     h ? 'أُلغي اعتمادها فصارت «' + HELD_TXT_ + '» في InvoiceT: ' + h : '',
@@ -849,7 +851,7 @@ function fiApprove_(ss, b, who) {
     else { const src = srcFile_(b.srcId, S.sf); if (!src || src.isTrashed()) return { ok: false, fi: 1, error: 'ملف الفاتورة لم يعد في مجلد المصدر' }; file = src.makeCopy(name, S.df); }
   }
   const note = dups.length ? 'مشابهة للفاتورة رقم ' + dups.join('، ') : '';
-  const d = Object.assign({}, inv, { id, File: name, Verified: true, Deleted: false, Serial: serial, Url: file.getUrl(), Dup: dups.join('، ') });
+  const d = Object.assign({}, inv, { id, File: name, Verified: true, Deleted: false, Serial: serial, Url: file.getUrl(), Dup: dups.join('، '), Sent: b.sent || null });
   if (note && String(d.Note || '').indexOf(note) < 0) d.Note = [d.Note, note].filter(Boolean).join(' | ');
   const res = commit_(ss, [d], who, { allow: true })[0] || {};
   if (!res.invId) return { ok: false, fi: 1, error: res.skipped || 'تعذّر تسجيل الفاتورة في الإقرار' };
