@@ -335,6 +335,12 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 .tt th,.tt td{padding:7px 9px;border-bottom:1px solid var(--cardline);white-space:nowrap;text-align:start}.tt td.n{direction:ltr;text-align:end;font-variant-numeric:tabular-nums}
 .tt tbody tr:nth-child(even){background:#f7f8fc}.tt tr[data-uid]{cursor:pointer}.tt tr[data-uid]:hover{background:var(--soft)}.tt td.bad{color:var(--stamp);font-weight:700}.tt td.ok{color:var(--ok);font-weight:700}
 .tt .tempty{text-align:center;color:var(--mute);padding:24px;white-space:normal}
+/* بطاقة الفاتورة: رقم الفاتورة أعرض، التاريخ والمبالغ أصغر، اسم المورد أعرض */
+@media (min-width:700px){.inv .grid{grid-template-columns:repeat(60,minmax(0,1fr))}
+.inv .grid>.f{grid-column:span 15}.inv .grid>.f-invoice_number{grid-column:span 24}
+.inv .grid>.f-invoice_date,.inv .grid>.f-total,.inv .grid>.f-tax_amount{grid-column:span 12}
+.inv .grid>.f-vendor_name{grid-column:span 20}.inv .grid>.f-vendor_tax_number,.inv .grid>.f-payment_method{grid-column:span 13}
+.inv .grid>.f-project{grid-column:span 14}.inv .grid>.f.wide{grid-column:1/-1}}
 @media (max-width:560px){.grid{grid-template-columns:1fr 1fr}.f-vendor_name,.f-vendor_tax_number{grid-column:1/-1}.inv footer button{flex:1}}
 .gsrep{border:2px solid var(--ok);border-radius:10px;padding:10px 12px;margin:8px 0;background:var(--paper);color:var(--ink)}
 .gsrep.bad{border-color:var(--stamp)}

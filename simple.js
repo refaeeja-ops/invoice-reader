@@ -493,7 +493,7 @@
   const F = [
     ['invoice_number', 'رقم الفاتورة', 'text'], ['invoice_date', 'تاريخ الفاتورة', 'date'],
     ['total', 'المبلغ الإجمالي', 'num'], ['tax_amount', 'مبلغ الضريبة', 'num'],
-    ['vendor_name', 'اسم المورد أو التاجر', 'text'], ['vendor_tax_number', 'الرقم الضريبي للمورد', 'vat'],
+    ['vendor_name', 'اسم المورد', 'text'], ['vendor_tax_number', 'الرقم الضريبي للمورد', 'vat'],
     ['payment_method', 'طريقة الدفع', 'pay']];
   const blank = v => v === '' || v == null;
   const n2 = v => { if (blank(v)) return ''; const s = P.normDigits(String(v)).replace(/[٬,\s]/g, '').replace('٫', '.'); return s !== '' && isFinite(+s) ? +s : String(v); };
@@ -665,7 +665,7 @@
   // لكل تجميع: مفتاح المجموعة، اسمها، والخانات التي تظهر في رأس المجموعة فلا تتكرر في كل فاتورة
   const GR = {
     vendor: { k: x => vKey(x) || '?', name: k => vendorName(k), meta: k => k.startsWith('v:') ? 'الرقم الضريبي ' + ((list.find(z => vKey(z) === k) || {}).vendor_tax_number || '') : '', hide: ['vendor_name', 'vendor_tax_number'], order: (a, b) => a === '?' ? 1 : b === '?' ? -1 : cmpAr(vendorName(a), vendorName(b)) },
-    project: { k: x => x.project || '?', name: k => k === '?' ? 'بدون مشروع' : 'المشروع ' + k, hide: ['project'], order: (a, b) => a === '?' ? 1 : b === '?' ? -1 : cmpAr(a, b) },
+    project: { k: x => x.project || '?', name: k => k === '?' ? 'بدون مشروع' : 'المشروع ' + k, hide: [], order: (a, b) => a === '?' ? 1 : b === '?' ? -1 : cmpAr(a, b) },
     pay: { k: x => x.payment_method || '?', name: k => k === '?' ? 'بدون طريقة دفع' : k, hide: ['payment_method'], order: (a, b) => a === '?' ? 1 : b === '?' ? -1 : (PAYS.indexOf(a) + 1 || 99) - (PAYS.indexOf(b) + 1 || 99) || cmpAr(a, b) },
     month: { k: x => dOf(x).slice(0, 7) || '?', name: k => k === '?' ? 'بدون تاريخ' : MONTHS[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4), hide: [], order: (a, b) => a === '?' ? 1 : b === '?' ? -1 : cmpAr(b, a) },
     ver: { k: x => x.verified ? '1' : '0', name: k => k === '1' ? '✓ المدققة' : '✗ غير المدققة', hide: [], order: (a, b) => cmpAr(a, b) },
@@ -1204,6 +1204,7 @@
     if (el.value === '__add' || el.value === '__manage') { const m = el.value; el.value = x.project || ''; openProj(m === '__add' ? 'add' : 'manage', x.id); return; }
     x.project = el.value; save(); { const f = el.closest('.f'); if (f) f.classList.toggle('nopj', !x.project); }
     toast(x.project ? `رُبطت الفاتورة بالمشروع ${x.project}` : 'أُزيل المشروع من الفاتورة');
+    if (vw.group === 'project') draw();
   });
   // نافذة إضافة المشاريع وإخفائها، وكل تغيير يمر بخطوة تأكيد
   const pj = { forId: null, ask: null };
@@ -2607,7 +2608,7 @@
       const x = list.find(y => y.id === ipd.cur); if (!x) return; const k = b.dataset.ipcp, g = ipdGroups().find(z => z.k === (vKey(x) || '?'));
       const ys = g.xs.filter(y => y !== x && String(y[k] ?? '') !== String(x[k] ?? '')); if (!ys.length) { toast('كل فواتير المورد فيها القيمة نفسها'); return; }
       const old = ys.map(y => [y, y[k], !!(y.edited && y.edited[k]), !!y.verified, y.vNote || '']);
-      ys.forEach(y => { y[k] = x[k]; if (k !== 'project') { (y.edited = y.edited || {})[k] = 1; if (y.zsrc) delete y.zsrc[k]; } if (y.verified) { y.verified = false; y.vNote = 'عُدّلت بعد التدقيق، فرجعت «غير مدققة». دقّقها من جديد.'; } });
+      ys.forEach(y => { y[k] = x[k]; if (k !== 'project') { (y.edited = y.edited || {})[k] = 1; if (y.zsrc) delete y.zsrc[k]; } if (y.verified && k !== 'project') { y.verified = false; y.vNote = 'عُدّلت بعد التدقيق، فرجعت «غير مدققة». دقّقها من جديد.'; } });
       save(); ipdDraw();
       undoBar(`نُسخ «${k === 'project' ? 'المشروع' : label(k)}» إلى ${ys.length} فاتورة أخرى للمورد`, () => { old.forEach(([y, v, ed, ve, vn]) => { y[k] = v; if (!ed && y.edited) delete y.edited[k]; y.verified = ve; y.vNote = vn; }); save(); draw(); });
       return;
