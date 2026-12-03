@@ -224,7 +224,7 @@ function commit_(ss, list, who, opt) {
   const out = [], lines = [], supLines = [];
   (list || []).forEach(d => {
     const id = str_(d.id); if (!id) return;
-    const dr = detRow_(det, id, dv), invId = dr ? Number(str_(dr.r[DC.inv])) : 0, ir = invId ? rowById[invId] : 0;
+    const dr = detRow_(det, id, dv); let invId = dr ? Number(str_(dr.r[DC.inv])) : 0, ir = invId ? rowById[invId] : 0;
     if (d.Deleted) { // حذف فاتورة نُقلت سابقًا: يُحذف صفها من InvoiceT، ويبقى رقمها محجوزًا في التفاصيل
       if (!dr) { out.push({ id, gone: true }); return; }
       if (ir && /^application/.test(str_(iv[ir - 1][I('EnteredBy')]))) {
@@ -246,6 +246,11 @@ function commit_(ss, list, who, opt) {
       supByVat[sk] = sup; supLines.push(['مورد جديد', 'SupID ' + sup + ': ' + row[S('SupfName')] + ' | ' + sk]);
     }
     const key = str_(sup) + '|' + invKey_(no);
+    // فاتورة اعتُمدت قبل الحفظ المباشر (لا صف لها في «تفاصيل الفواتير»): نحدّث صفها في InvoiceT برقمها التسلسلي بدل إضافة صف جديد
+    if (!ir && Number(d.Serial) > 0 && rowById[Number(d.Serial)]) {
+      const sr = Number(d.Serial), o = iv[rowById[sr] - 1];
+      if (/^application/.test(str_(o[I('EnteredBy')])) || existing[key] === sr) { invId = sr; ir = rowById[sr]; }
+    }
     if (!ir && existing[key] && !opt.allow) { out.push({ id, dup: true, invId: existing[key], skipped: 'موجودة مسبقًا في الإقرار (InvID ' + existing[key] + ')' }); return; }
     const date = d.Date && /^\d{4}-\d{2}-\d{2}$/.test(d.Date) ? new Date(d.Date + 'T00:00:00') : safe_(d.Date), pj = str_(d.Project);
     const put = row => {
@@ -833,13 +838,14 @@ function fiApprove_(ss, b, who) {
   const invV = values_(invSh);
   let serial = old && str_(old.r[DC.ser]) ? Number(str_(old.r[DC.ser])) : 0, isNew = false;
   const P = PropertiesService.getScriptProperties();
+  if (!serial && Number(b.serial) > 0) serial = Number(b.serial); // اعتُمدت سابقًا قبل ورقة «تفاصيل الفواتير»: نُبقي رقمها
   if (!serial) { serial = Math.max(serialMax_(S.bk, invV), Number(P.getProperty(FI_LAST) || 0)) + 1; isNew = true; }
   let dups = fiDups_(S.bk, vat, inv.InvoiceNo, invV, oldInv);
   if (S.bk.getId() !== ss.getId()) dups = dups.concat(fiDups_(ss, vat, inv.InvoiceNo, null, oldInv)).filter((v, i, a) => a.indexOf(v) === i);
   const ext = (String(b.ext || '').match(/^\.[a-z0-9]{2,5}$/i) || ['.pdf'])[0].toLowerCase();
   const name = (vat.length === 15 && vatShort_(vat) !== null ? vat : 'بدون') + '-' + serial + ext;
   // الملف في مجلد الوجهة: نُعيد تسمية النسخة السابقة إن وُجدت، وإلا ننشئ نسخة جديدة
-  let file = null; const oldId = old && !local ? driveId_(old.r[DC.url]) : '';
+  let file = null; const oldId = local ? '' : old ? driveId_(old.r[DC.url]) : driveId_(b.url || '');
   if (local) file = { getUrl: () => 'على الكمبيوتر: ' + name };
   else if (oldId) { try { file = DriveApp.getFileById(oldId); if (file.isTrashed()) file.setTrashed(false); if (file.getName() !== name) file.setName(name); } catch (e) { file = null; } }
   if (!file) {

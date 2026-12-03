@@ -630,7 +630,7 @@
     if (x.drv && v && !x.verified) { // فاتورة «رفع جديد»: تُنسخ أولًا إلى مجلد الوجهة
       const b = document.querySelector(`[data-ver="${CSS.escape(x.id)}"]`); if (b) { b.disabled = true; b.textContent = '⏳ جارٍ النسخ…'; }
       const r = await drvApproveAll([x]);
-      if (r.ok.length) ipdVerify(r.ok, r.msg || 'اعتُمدت الفاتورة', r.fresh); draw(); return; }
+      if (r.ok.length) ipdVerify(r.ok, r.msg || 'اعتُمدت الفاتورة', r.fresh); else if (r.err) toast('⚠ لم تُعتمد الفاتورة: ' + r.err); draw(); return; }
     setVerified(x, v);
   }
   // أي تعديل على فاتورة مدققة يرجعها «غير مدققة» مع إمكانية التراجع
@@ -2760,14 +2760,15 @@
     let b64 = '', ext = extOf(d.name) || '.pdf';
     if (d.local) { // مجلدات الكمبيوتر: الإقرار يعطي الرقم ويسجل الفاتورة، والتطبيق يكتب النسخة
       const blob = await locBlob(x), dst = await locDir('dst'); if (d.parts > 1) ext = '.pdf';
-      const j = await fiCall({ action: 'fiApprove', local: true, id: x.id, srcId: d.src, part: d.part, parts: d.parts, ext, inv: invOf(x) });
+      const j = await fiCall({ action: 'fiApprove', local: true, id: x.id, srcId: d.src, part: d.part, parts: d.parts, ext, inv: invOf(x), serial: had ? x.drvCopy.serial || x.serial || '' : '' });
       if (!j.ok) throw new Error(j.error || 'تعذّر جلب الرقم التسلسلي من الإقرار');
       if (had && x.drvCopy.name !== j.name) await dst.removeEntry(x.drvCopy.name).catch(() => { });
       try { await locWrite(dst, j.name, blob); } catch (e) { throw new Error('تعذّر حفظ النسخة في «' + dst.name + '»: ' + (e.message || e)); }
       return drvDone(x, j, had, '');
     }
-    if (d.parts > 1) { const r = await IMG.get(x.id); if (!r || !r.blob) throw new Error('ملف هذه الفاتورة غير محفوظ في المتصفح'); b64 = await blob64(r.blob); ext = '.pdf'; }
-    const j = await fiCall({ action: 'fiApprove', id: x.id, srcId: d.src, part: d.part, parts: d.parts, ext, b64, mime: 'application/pdf', inv: invOf(x) });
+    if (d.parts > 1) { const r = await IMG.get(x.id); if (r && r.blob) b64 = await blob64(r.blob); else if (!had) throw new Error('ملف هذه الفاتورة غير محفوظ في المتصفح'); ext = '.pdf'; }
+    // عند إعادة الاعتماد نرسل الرقم التسلسلي ورابط النسخة السابقة، فتُحدَّث نفس النسخة ونفس صف الإقرار
+    const j = await fiCall({ action: 'fiApprove', id: x.id, srcId: d.src, part: d.part, parts: d.parts, ext, b64, mime: 'application/pdf', inv: invOf(x), serial: had ? x.drvCopy.serial || x.serial || '' : '', url: had ? x.drvCopy.url || '' : '' });
     if (!j.ok) throw new Error(j.error || 'تعذّر النسخ إلى مجلد الوجهة');
     return drvDone(x, j, had, j.url || '');
   }
