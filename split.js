@@ -223,7 +223,7 @@
             const w = [];
             if (g.pages.length > PER) w.push(`فيها ${g.pages.length} صفحات: ستُقرأ أول ${PER} فقط`);
             if (anyQr && !g.pages.some(i => S.pages[i].qr)) w.push('لا يوجد فيها رمز QR: تأكد أنها فاتورة كاملة');
-            const q = g.qr ? `من رمز QR: ${esc(g.qr.seller)}${g.qr.total ? ` · الإجمالي ${(+g.qr.total).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : ''}` : '';
+            const q = g.qr ? `من رمز QR: ${esc(g.qr.seller)}${g.qr.total ? ` · الإجمالي ${(+g.qr.total).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''}` : '';
             return `<li style="--gc:${GC[g.color % 6]}"><b>فاتورة ${k + 1}: ${g.pages.length === 1 ? 'الصفحة' : 'الصفحات'} ${rng(g.pages)}</b>${q ? `<small>${q}</small>` : ''}${w.map(t => `<small class="w">⚠ ${t}</small>`).join('')}${gs.length > 1 ? `<button type="button" class="dl" data-spdl="${k}">تنزيل هذه الفاتورة PDF</button>` : ''}</li>`;
           }).join('') || '<li><b>كل الصفحات متجاهلة</b></li>'}</ul>
           ${gs.length > 1 ? `<div class="spsave"><button type="button" data-spact="zip">تنزيل الفواتير كملفات منفصلة (ZIP)</button><span data-r="saveNote" role="status">${skipped ? `${skipped} ${skipped === 1 ? 'صفحة متجاهلة لن تُحفظ' : 'صفحات متجاهلة لن تُحفظ'}` : ''}</span></div>` : ''}`;

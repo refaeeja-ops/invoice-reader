@@ -1662,7 +1662,7 @@
     try {
       const raw = await readRegion(await pageSrc(pk.pg), r); if (tok !== pk.tok) return;
       const v = extract(k, raw);
-      $('pkVal').value = blank(v) ? '' : (typeof v === 'number' ? v.toFixed(2) : v);
+      $('pkVal').value = blank(v) ? '' : (typeof v === 'number' ? money(v) : v);
       $('pkRoS').textContent = blank(v) ? 'لم أجد قيمة واضحة داخل المستطيل. ارسمه مرة أخرى، أو اكتب القيمة هنا:' : 'القيمة المقروءة (يمكنك تصحيحها):';
       $('pkRaw').textContent = raw.trim() ? 'النص في المنطقة: ' + raw.replace(/\s+/g, ' ').trim().slice(0, 140) : '';
     } catch (e) { console.error(e); if (tok !== pk.tok) return; $('pkRoS').textContent = 'تعذّرت قراءة المنطقة. اكتب القيمة هنا:'; }
@@ -1798,9 +1798,9 @@
     if (m === 'inv') { const t = n2(pk.d.total.v), v = n2(pk.d.tax_amount.v);
       if (typeof t === 'number' && typeof v === 'number' && t > 0 && v > 0) {
         const exp = t * 15 / 115, ok = Math.abs(exp - v) < 0.05, pre = Math.abs(t * 0.15 - v) < 0.05, sug = (t + v).toFixed(2);
-        ck = ok ? `✓ الضريبة = 15% من المبلغ قبل الضريبة (${(t - v).toFixed(2)})`
-          : pre ? `⚠ الإجمالي (${t.toFixed(2)}) هو المبلغ قبل الضريبة، والإقرار يحتاج الإجمالي شامل الضريبة = ${sug} <button type="button" class="lkb" data-mfix="${sug}">استخدم ${sug}</button>`
-          : `⚠ الضريبة لا تساوي 15% من المبلغ قبل الضريبة (المتوقع ${exp.toFixed(2)}). راجع الإجمالي والضريبة.`;
+        ck = ok ? `✓ الضريبة = 15% من المبلغ قبل الضريبة (${money(t - v)})`
+          : pre ? `⚠ الإجمالي (${money(t)}) هو المبلغ قبل الضريبة، والإقرار يحتاج الإجمالي شامل الضريبة = ${money(sug)} <button type="button" class="lkb" data-mfix="${sug}">استخدم ${money(sug)}</button>`
+          : `⚠ الضريبة لا تساوي 15% من المبلغ قبل الضريبة (المتوقع ${money(exp)}). راجع الإجمالي والضريبة.`;
         bad = !ok; } }
     else ck = 'الرقم الضريبي للمورد هو المكتوب بجانب «البائع» أو «المورد»، وليس رقمنا كمشترٍ.';
     const x = pk.x, canSave = !!(vendorKey(x) || zoneFor(x) || (m === 'ven' && (nameKey(pk.d.vendor_name.v).length >= 3 || /^3\d{13}3$/.test(P.normDigits(String(pk.d.vendor_tax_number.v)).replace(/\D/g, '')))));
@@ -3142,7 +3142,8 @@
       const cv = (r, i) => { const v = r[i];
         if (i === E.sup) return E.nm >= 0 ? r[E.nm] || v : v;
         if (i === E.pj || i === E.pd) return deName(j, i === E.pj, v);
-        if (i === E.id || i === E.am || i === E.vt) return num(v);
+        if (i === E.id) { const n = num(v); return typeof n === 'number' ? { n, s: 0 } : n; }
+        if (i === E.am || i === E.vt) return num(v);
         return v ?? ''; };
       head = C.map(c => c[1]); body = rows.map(r => C.map(c => cv(r, c[0]))); widths = C.map(c => c[2]);
     } else { head = j.head; body = rows.map(r => r.map(v => v ?? '')); widths = head.map(() => 16); }

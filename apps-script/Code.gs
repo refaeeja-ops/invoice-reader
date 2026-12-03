@@ -262,6 +262,7 @@ function commit_(ss, list, who, opt) {
       rowNo = invSh.getLastRow() + 1; iv.push(row); rowById[nid] = rowNo; existing[key] = nid;
     }
     invSh.getRange(rowNo, I('InvoiceNo') + 1).setNumberFormat('@'); invSh.getRange(rowNo, I('VATID') + 1).setNumberFormat('@');
+    ['Invamount', 'InvVat'].forEach(n => { if (I(n) >= 0) invSh.getRange(rowNo, I(n) + 1).setNumberFormat('#,##0.00'); }); // فاصلة الآلاف ورقمان عشريان
     invSh.getRange(rowNo, 1, 1, ih.length).setValues([iv[rowNo - 1]]);
     // التفاصيل (ما ليس في InvoiceT)
     const keep = (k, v) => v !== undefined && v !== null ? v : dr ? dr.r[k] : '';
