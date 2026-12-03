@@ -548,7 +548,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
   <div class="pkin">
     <div class="pkv">
       <div class="pkbar" role="toolbar" aria-label="أدوات العرض">
-        <span class="seg" role="group" aria-label="وضع السحب"><button id="pkDraw" aria-pressed="true" title="رسم مستطيل">▭ رسم</button><button id="pkMove" aria-pressed="false" title="تحريك الصفحة (أو اضغط مسافة مع السحب)">✥ تحريك</button></span>
+        <span class="seg" role="group" aria-label="وضع السحب"><button id="pkDraw" aria-pressed="false" title="رسم مستطيل">▭ رسم</button><button id="pkMove" aria-pressed="true" title="تحريك الصفحة (أو اضغط مسافة مع السحب)">✥ تحريك</button></span>
         <span class="sp"></span>
         <button id="pkOut" aria-label="تصغير">−</button><span id="pkZ" aria-live="polite">100%</span><button id="pkIn" aria-label="تكبير">+</button><button id="pkFit">ملاءمة</button>
         <span class="sp"></span>
@@ -569,7 +569,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
       <label class="pkchk" id="pkSaveL"><input type="checkbox" id="pkSave" checked><span id="pkSaveT"></span></label>
       <p id="pkNo"></p>
       <div class="pkbtns"><button class="primary" id="pkOk" disabled>اعتمد القيمة</button><button id="pkCancel">إلغاء والعودة</button></div>
-      <p class="pkkeys">على الجوال: إصبع واحد للرسم، وإصبعان للتحريك والتكبير. على الحاسب: Ctrl مع العجلة للتكبير، والمسافة مع السحب للتحريك، و PageUp و PageDown للصفحات.</p>
+      <p class="pkkeys">تُفتح النافذة على «تحريك»: اضغط «▭ رسم» (أو اختر الخانة) لتحديد المكان. على الجوال في وضع الرسم: إصبع واحد للرسم، وإصبعان للتحريك والتكبير. على الحاسب: Ctrl مع العجلة للتكبير، والمسافة مع السحب للتحريك، و PageUp و PageDown للصفحات.</p>
     </div>
   </div>
 </div>
@@ -628,7 +628,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612031455'; window.APP_VERSION = V;
+(function () { var V = '202612031456'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -636,12 +636,12 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612031455"></script>
-<script src="parse.js?v=202612031455"></script>
-<script src="export.js?v=202612031455"></script>
-<script src="digits.js?v=202612031455"></script>
-<script src="split.js?v=202612031455"></script>
-<script src="simple.js?v=202612031455"></script>
+<script src="config.js?v=202612031456"></script>
+<script src="parse.js?v=202612031456"></script>
+<script src="export.js?v=202612031456"></script>
+<script src="digits.js?v=202612031456"></script>
+<script src="split.js?v=202612031456"></script>
+<script src="simple.js?v=202612031456"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

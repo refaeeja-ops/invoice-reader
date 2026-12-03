@@ -1550,7 +1550,7 @@
     if (!rec || !rec.pages || !rec.pages.length) { // نفتح «مراجعة الفاتورة» وفيها زر لإرفاق الملف
       toast('لا توجد صورة محفوظة لهذه الفاتورة على هذا الجهاز. أرفق ملفها من «مراجعة الفاتورة»');
       rv.open[id] = true; draw(); const h = $('rvh-' + id); if (h) h.scrollIntoView({ block: 'center', behavior: RM ? 'auto' : 'smooth' }); return; }
-    Object.assign(pk, { x, k, rec, pages: rec.pages, src: [], pdf: null, rect: null, mode: 'draw', last: document.activeElement, multi: '', link: '', cands: null });
+    Object.assign(pk, { x, k, rec, pages: rec.pages, src: [], pdf: null, rect: null, mode: 'move', last: document.activeElement, multi: '', link: '', cands: null });
     const key = zoneFor(x), z = key && zones[key].fields[k];
     $('pkT').textContent = 'حدد مكان: ' + label(k);
     $('pkP').textContent = 'كبّر الصفحة وحرّكها حتى ترى ' + label(k) + ' بوضوح، ثم اسحب مستطيلًا حول القيمة. لا يضر أن يدخل معها اسم الخانة.';
@@ -1560,7 +1560,7 @@
     $('pkSaveT').textContent = 'احفظ هذا المكان لكل فواتير «' + (x.vendor_name || 'هذا المورد') + '»';
     $('pkNo').textContent = canSave ? '' : 'لن يُحفظ المكان قالبًا لأن اسم المورد ورقمه الضريبي غير معروفين. أكملهما أولًا ليُحفظ.';
     $('pk').hidden = false; document.body.style.overflow = 'hidden';
-    setMode('draw');
+    setMode('move');
     await showPg(z ? Math.max(0, pgIndex(z.pg, pk.pages.length)) : 0);
     pkVp.focus({ preventScroll: true });
   }
@@ -1749,14 +1749,14 @@
       toast('لا توجد صورة محفوظة لهذه الفاتورة على هذا الجهاز. أرفق ملفها من «مراجعة الفاتورة»');
       rv.open[id] = true; draw(); const h = $('rvh-' + id); if (h) h.scrollIntoView({ block: 'center', behavior: RM ? 'auto' : 'smooth' }); return; }
     const n = rec.pages.length;
-    Object.assign(pk, { x, k: '', rec, pages: rec.pages, src: [], pdf: null, rect: null, mode: 'draw', last: document.activeElement, multi: m, link: '', cands: null, d: {} });
+    Object.assign(pk, { x, k: '', rec, pages: rec.pages, src: [], pdf: null, rect: null, mode: 'move', last: document.activeElement, multi: m, link: '', cands: null, d: {} });
     MR[m].ks.forEach(k => { const zr = x.zrect && x.zrect[k], bx = zr ? null : boxFor(x, k, n); // بدون مكان محدد: مكانها من القالب أو حيث قرأها التطبيق
       pk.d[k] = { v: fmtV(k, x[k]), src: '', r: zr ? { ...zr } : bx ? { x: bx.x, y: bx.y, w: bx.w, h: bx.h, pg: bx.pg } : null, pi: zr ? pgIndex(zr.pg, n) : bx ? bx.pg : -1 }; });
     pk.k = MR[m].ks.includes(k0) ? k0 : MR[m].ks.find(k => mrStat(k)[0] === 'bad') || '';
     $('pkT').textContent = MR[m].t;
     $('pk').classList.add('multi'); pkTile.hidden = false; pkTile.classList.remove('min');
     $('pk').hidden = false; document.body.style.overflow = 'hidden';
-    setMode('draw'); drawTile(); tilePlace();
+    setMode('move'); drawTile(); tilePlace();
     const d = pk.k && pk.d[pk.k], first = MR[m].ks.map(k => pk.d[k].pi).find(i => i >= 0);
     await showPg(d && d.pi >= 0 ? d.pi : first >= 0 ? first : 0);
     if (d && d.r) mrShow(pk.k);
