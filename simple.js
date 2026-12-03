@@ -2797,6 +2797,7 @@
   // آخر قيم نُقلت للإقرار في الحقول التي يمكن تعديلها هناك أيضًا: ما لم يتغير منها هنا لا يستبدل تعديل الإقرار
   const sentValsOf = x => { const o = invOf(x); return { Payment: o.Payment, Project: o.Project, Product: o.Product, Note: o.Note }; };
   async function drvApprove(x) {
+    if (undoQ().some(u => u.id === x.id)) { await undoQRun(); if (undoQ().some(u => u.id === x.id)) throw new Error('التراجع السابق عن اعتماد هذه الفاتورة لم يصل إلى الإقرار بعد. تحقق من الاتصال ثم أعد المحاولة'); }
     const d = x.drv, had = !!x.drvCopy;
     let b64 = '', ext = extOf(d.name) || '.pdf';
     if (d.local) { // مجلدات الكمبيوتر: الإقرار يعطي الرقم ويسجل الفاتورة، والتطبيق يكتب النسخة
@@ -2855,6 +2856,7 @@
     if (d.local) locDir('dst', false).then(h => h.removeEntry(nm)).catch(e => console.warn(e));
     if (x.orig_file != null) { x.file = x.orig_file; x.file_name = x.orig_file_name; }
     ['drvCopy', 'serial', 'orig_file', 'orig_file_name'].forEach(k => delete x[k]);
+    ['sentAt', 'sentSig', 'sentInvId', 'sentRow', 'sentVals', 'heldSent', 'sendErr', 'errSig'].forEach(k => delete x[k]); // لم تعد في الإقرار
     x.note = String(x.note || '').split(' | ').filter(t => !/^مشابهة للفاتورة رقم/.test(t)).join(' | ');
     drvAll().forEach(y => { if (y.drv && y.drv.src === d.src) delete y.drvGone; });
   }
