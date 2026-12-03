@@ -3030,16 +3030,17 @@
     // ترتيب الأعمدة: الرقم، رقم الفاتورة، المورد (الاسم)، المشروع، المنتج، ثم الباقي — حتى تظهر على الجوال
     let cols = j.head.map((_, i) => i);
     // الأعمدة المطلوبة فقط وبهذا الترتيب: رقم، الفاتورة، التاريخ، مبلغ الفاتورة، الضريبة، المورد، المنتج، المشروع، ملاحظات
-    const DL = { [E && E.id]: 'رقم', [E && E.no]: 'الفاتورة', [E && E.dt]: 'التاريخ', [E && E.am]: 'مبلغ الفاتورة', [E && E.vt]: 'الضريبة', [E && E.sup]: 'المورد', [E && E.pd]: 'المنتج', [E && E.pj]: 'المشروع', [E && E.nt]: 'ملاحظات' };
-    if (E) cols = [E.id, E.no, E.dt, E.am, E.vt, E.sup, E.pd, E.pj, E.nt].filter(i => i >= 0);
-    const val = (r, i) => { const p = E && deP[r[E.id]]; return p && i === E.pj && 'pj' in p ? p.pj : p && i === E.pd && 'pd' in p ? p.pd : r[i]; };
-    const CK = E ? { [E.id]: 'c-id', [E.no]: 'c-no', [E.dt]: 'c-dt', [E.am]: 'c-am', [E.vt]: 'c-vt', [E.sup]: 'c-sup', [E.pd]: 'c-pd', [E.pj]: 'c-pj', [E.nt]: 'c-nt' } : {};
+    const DL = { [E && E.id]: 'رقم', [E && E.no]: 'الفاتورة', [E && E.dt]: 'التاريخ', [E && E.am]: 'مبلغ الفاتورة', [E && E.vt]: 'الضريبة', [E && E.sup]: 'المورد', [E && E.pd]: 'المنتج', [E && E.pj]: 'المشروع', [E && E.pm]: 'طريقة الدفع', [E && E.nt]: 'ملاحظات' };
+    if (E) cols = [E.id, E.no, E.dt, E.am, E.vt, E.sup, E.pd, E.pj, E.pm, E.nt].filter(i => i >= 0);
+    const val = (r, i) => { const p = E && deP[r[E.id]]; return p && i === E.pj && 'pj' in p ? p.pj : p && i === E.pd && 'pd' in p ? p.pd : p && i === E.pm && 'pm' in p ? p.pm : r[i]; };
+    const CK = E ? { [E.id]: 'c-id', [E.no]: 'c-no', [E.dt]: 'c-dt', [E.am]: 'c-am', [E.vt]: 'c-vt', [E.sup]: 'c-sup', [E.pd]: 'c-pd', [E.pj]: 'c-pj', [E.pm]: 'c-pm', [E.nt]: 'c-nt' } : {};
     const cell = (r, i) => { const v = val(r, i);
       if (E && i === E.sup) { const n = E.nm >= 0 ? r[E.nm] || v : v; return `<td class="sup c-sup" data-l="المورد" title="${esc(n)} · SupID ${esc(v)}"><span>${esc(n)}</span></td>`; }
       if (E && (i === E.am || i === E.vt)) return `<td class="n ${CK[i]}" data-l="${DL[i]}">${esc(blank(v) ? '' : money(v))}</td>`;
       if (E && i === E.nt) return `<td class="nt c-nt" data-l="ملاحظات">${blank(v) ? '' : `<button type="button" class="ntb" data-nt title="${esc(v)}">${esc(v)}</button>`}</td>`;
-      if (E && (i === E.pj || i === E.pd)) { const isPj = i === E.pj, nm = deName(j, isPj, v), ch = deP[r[E.id]] && (isPj ? 'pj' : 'pd') in deP[r[E.id]];
-        return `<td class="de ${CK[i]}" data-l="${isPj ? 'المشروع' : 'المنتج'}"><button type="button" class="deb${blank(v) ? ' empty' : ''}${ch ? ' chg' : ''}" data-de="${esc(r[E.id])}" data-dk="${isPj ? 'pj' : 'pd'}" title="${isPj ? 'تعديل المشروع' : 'تعديل المنتج'}">${blank(v) ? (isPj ? '＋ مشروع' : '＋ منتج') : esc(nm)} <span aria-hidden="true">✎</span></button></td>`; }
+      if (E && (i === E.pj || i === E.pd || i === E.pm)) { const k = i === E.pj ? 'pj' : i === E.pd ? 'pd' : 'pm', nm = k === 'pm' ? String(v) : deName(j, k === 'pj', v), ch = deP[r[E.id]] && k in deP[r[E.id]];
+        const L = { pj: ['المشروع', '＋ مشروع'], pd: ['المنتج', '＋ منتج'], pm: ['طريقة الدفع', '＋ طريقة الدفع'] }[k];
+        return `<td class="de ${CK[i]}" data-l="${L[0]}"><button type="button" class="deb${blank(v) ? ' empty' : ''}${ch ? ' chg' : ''}" data-de="${esc(r[E.id])}" data-dk="${k}" title="تعديل ${L[0]}">${blank(v) ? L[1] : esc(nm)} <span aria-hidden="true">✎</span></button></td>`; }
       const cl = E ? CK[i] || '' : numCell(v) ? 'n' : '';
       return `<td${cl ? ` class="${cl}"` : ''}${E ? ` data-l="${esc(DL[i] || j.head[i])}"` : ''}>${esc(v == null ? '' : v)}</td>`; };
     const hd = i => E && DL[i] ? DL[i] : j.head[i];
@@ -3048,30 +3049,31 @@
   }
   // ---------- تعديل مشروع/منتج فاتورة في الإقرار (يُحفظ الرقم في InvoiceT) ----------
   const hI = (j, n) => j.head.findIndex(h => String(h).toLowerCase() === n.toLowerCase());
-  function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); const dt = hI(j, 'InvDate') >= 0 ? hI(j, 'InvDate') : hI(j, 'Date'); return id < 0 ? null : { id, pj, pd, dt, am: hI(j, 'Invamount'), vt: hI(j, 'invVat'), nt: hI(j, 'InvNote'), sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد') }; }
+  function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); const dt = hI(j, 'InvDate') >= 0 ? hI(j, 'InvDate') : hI(j, 'Date'); return id < 0 ? null : { id, pj, pd, dt, am: hI(j, 'Invamount'), vt: hI(j, 'invVat'), nt: hI(j, 'InvNote'), sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد'), pm: hI(j, 'Paymethod') }; }
   function deName(j, isPj, v) { if (blank(v)) return ''; const a = isPj ? j.lists.projects : j.lists.products, x = a.find(p => String(p.id) === String(v)); return x ? x.name : String(v); }
   function deOpen(invId, k) {
     const j = tabD.data, E = j && deCols(j); if (!E) return; const r = j.rows.find(x => String(x[E.id]) === String(invId)); if (!r) return;
     const L = j.lists, sid = E.sup >= 0 ? String(r[E.sup]) : '', mine = (L.sup[sid] || []).map(String);
-    const pe = deP[invId] || {}, cp = E.pj >= 0 ? String(('pj' in pe ? pe.pj : r[E.pj]) ?? '') : '', cd = E.pd >= 0 ? String(('pd' in pe ? pe.pd : r[E.pd]) ?? '') : '';
+    const pe = deP[invId] || {}, cm = E.pm >= 0 ? String(('pm' in pe ? pe.pm : r[E.pm]) ?? '') : '', cp = E.pj >= 0 ? String(('pj' in pe ? pe.pj : r[E.pj]) ?? '') : '', cd = E.pd >= 0 ? String(('pd' in pe ? pe.pd : r[E.pd]) ?? '') : '';
     const opt = (p, c) => `<option value="${esc(p.id)}"${String(p.id) === c ? ' selected' : ''}>${esc(p.name)}</option>`;
     const pjs = L.projects.filter(p => (p.active && p.id >= 0 && p.id <= 99) || String(p.id) === cp).sort((a, b) => a.id - b.id); // المشاريع الفعّالة (ProjectStatus = true) ورقمها من 0 إلى 99 فقط
     const mineP = L.products.filter(p => mine.includes(String(p.id)));
-    $('deT').textContent = 'مشروع ومنتج الفاتورة';
+    $('deT').textContent = 'تعديل بيانات الفاتورة';
     $('deB').innerHTML = `<p class="vdv"><b>${esc(E.nm >= 0 ? r[E.nm] || 'مورد' : 'مورد')}</b> · فاتورة ${esc(E.no >= 0 ? r[E.no] : '')} · InvID ${esc(invId)}</p>
       ${E.pj >= 0 ? `<label class="f"><span>المشروع</span><select id="dePj"><option value="">بدون مشروع</option>${pjs.map(p => opt(p, cp)).join('')}</select></label>` : ''}
       ${E.pd >= 0 ? `<label class="f"><span>المنتج <small>(منتجات هذا المورد فقط)</small></span><select id="dePd"${mineP.length || cd ? '' : ' disabled'}><option value="">بدون منتج</option>${mineP.map(p => opt(p, cd)).join('')}${cd && !mineP.some(p => String(p.id) === cd) ? `<option value="${esc(cd)}" selected>${esc(deName(j, false, cd))} (ليس من منتجات المورد)</option>` : ''}</select></label>${mineP.length ? '' : '<p class="tnote bad">لا توجد منتجات لهذا المورد في SupplierProductT. أضف منتجاته هناك ثم اضغط «🔄 تحديث».</p>'}` : ''}
-      <p class="denote">لن يُحفظ في الإقرار الآن: أكمل تعديلاتك ثم اضغط «💾 حفظ التعديلات» أعلى الجدول. يُحفظ رقم المشروع ورقم المنتج في InvoiceT (وفي VatReport إن وُجدت الفاتورة فيه).</p><p class="tnote bad" id="deErr" hidden></p>`;
+      ${E.pm >= 0 ? `<label class="f"><span>طريقة الدفع</span><select id="dePm"><option value="">بدون طريقة دفع</option>${(cm && !PAYS.includes(cm) ? [cm, ...PAYS] : PAYS).map(o => `<option value="${esc(o)}"${o === cm ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>` : ''}
+      <p class="denote">لن يُحفظ في الإقرار الآن: أكمل تعديلاتك ثم اضغط «💾 حفظ التعديلات» أعلى الجدول. يُحفظ رقم المشروع ورقم المنتج وطريقة الدفع في InvoiceT (وفي VatReport إن وُجدت الفاتورة فيه).</p><p class="tnote bad" id="deErr" hidden></p>`;
     const d = $('deDlg'); d.dataset.id = invId; $('deOk').disabled = false; $('deOk').textContent = 'تم'; d.showModal();
-    const f = $(k === 'pd' ? 'dePd' : 'dePj'); if (f) f.focus();
+    const f = $(k === 'pd' ? 'dePd' : k === 'pm' ? 'dePm' : 'dePj'); if (f) f.focus();
   }
   const deP = {}; // تعديلات لم تُحفظ بعد: invId → { pj?, pd? }
   const deCount = () => Object.keys(deP).length;
   function deSave() { // من صندوق الحوار: يُسجَّل التعديل محليًا فقط
     const d = $('deDlg'), id = d.dataset.id, j = tabD.data, E = deCols(j), r = j.rows.find(x => String(x[E.id]) === String(id)); if (!r) return;
-    const p = Object.assign({}, deP[id]), pj = $('dePj'), pd = $('dePd');
-    const set = (k, el, c) => { if (!el) return; if (el.value === String(r[c] ?? '')) delete p[k]; else p[k] = el.value === '' ? '' : +el.value; };
-    set('pj', pj, E.pj); set('pd', pd, E.pd);
+    const p = Object.assign({}, deP[id]), pj = $('dePj'), pd = $('dePd'), pm = $('dePm');
+    const set = (k, el, c) => { if (!el) return; if (el.value === String(r[c] ?? '')) delete p[k]; else p[k] = el.value === '' ? '' : k === 'pm' ? el.value : +el.value; };
+    set('pj', pj, E.pj); set('pd', pd, E.pd); set('pm', pm, E.pm);
     if (Object.keys(p).length) deP[r[E.id]] = p; else delete deP[r[E.id]];
     d.close(); drawTab('d');
   }
@@ -3084,14 +3086,16 @@
     const b = $('deSaveAll'); b.disabled = true; let done = 0, err = '', appSync = 0;
     for (const id of ids) {
       b.textContent = `⏳ جارٍ الحفظ ${done + 1} من ${ids.length}…`;
-      const p = deP[id], body = { action: 'invSet', invId: id }; if ('pj' in p) body.projectId = p.pj; if ('pd' in p) body.productId = p.pd;
+      const p = deP[id], body = { action: 'invSet', invId: id }; if ('pj' in p) body.projectId = p.pj; if ('pd' in p) body.productId = p.pd; if ('pm' in p) body.paymethod = p.pm;
       try {
         const k = await gsPost(body);
         if (!k || !k.ok || !k.invId) { err = k && k.error ? k.error : 'كود الإقرار قديم: الصق Code.gs الجديد وانشر نسخة جديدة (New version)'; break; }
-        const r = j.rows.find(x => String(x[E.id]) === String(id)); if (r) { if ('pj' in p) r[E.pj] = p.pj; if ('pd' in p) r[E.pd] = p.pd; }
+        const r = j.rows.find(x => String(x[E.id]) === String(id)); if (r) { if ('pj' in p) r[E.pj] = p.pj; if ('pd' in p) r[E.pd] = p.pd; if ('pm' in p && k.pay) r[E.pm] = p.pm; }
+        if ('pm' in p && !k.pay) { // كود الإقرار القديم لا يحفظ طريقة الدفع: تبقى معلّقة
+          delete p.pj; delete p.pd; err = 'لم تُحفظ طريقة الدفع: الصق Code.gs الجديد في الإقرار وانشر نسخة جديدة (New version)'; break; }
         // نفس الفاتورة في بيانات التطبيق: المشروع (رقمه) والمنتج حتى لا يرجع الإرسال القادم القيمة القديمة
         const lx = k.appId ? list.concat(trash).find(y => y.id === k.appId) : null;
-        if (lx) { const ok = sendState(lx) === 'ok'; if ('pj' in p) lx.project = p.pj === '' ? '' : String(p.pj); if ('pd' in p) lx.productId = p.pd; if (ok) lx.sentSig = sentSig(lx); appSync++; }
+        if (lx) { const ok = sendState(lx) === 'ok'; if ('pj' in p) lx.project = p.pj === '' ? '' : String(p.pj); if ('pd' in p) lx.productId = p.pd; if ('pm' in p) lx.payment_method = p.pm; if (ok) lx.sentSig = sentSig(lx); appSync++; }
         delete deP[id]; done++;
       } catch (e) { err = (e && e.message) || 'تعذّر الاتصال بالإقرار'; break; }
     }
@@ -3107,6 +3111,24 @@
     $('deLvStay').onclick = () => d.close();
   }
   $('deSaveAll').onclick = () => deCommit();
+  // تصدير جدول الإقرار كما يظهر (بعد البحث) إلى ملف Excel: نفس الأعمدة، والأسماء بدل الأرقام
+  $('dXl').onclick = () => {
+    const j = tabD.data, E = j && j.lists ? deCols(j) : null; if (!j || !j.rows.length) { toast('لا توجد بيانات للتصدير'); return; }
+    const q = tq($('dQ').value).trim(), rows = q ? j.rows.filter(r => r.some(v => tq(v).includes(q))) : j.rows;
+    const num = v => { const n = typeof v === 'number' ? v : /^-?[\d.,]+$/.test(String(v ?? '').trim()) ? +String(v).replace(/,/g, '') : NaN; return isNaN(n) ? (v ?? '') : n; };
+    let head, body, widths;
+    if (E) {
+      const C = [[E.id, 'رقم', 8], [E.no, 'الفاتورة', 18], [E.dt, 'التاريخ', 12], [E.am, 'مبلغ الفاتورة', 14], [E.vt, 'الضريبة', 12], [E.sup, 'المورد', 32], [E.pd, 'المنتج', 22], [E.pj, 'المشروع', 18], [E.pm, 'طريقة الدفع', 14], [E.nt, 'ملاحظات', 40]].filter(c => c[0] >= 0);
+      const cv = (r, i) => { const v = r[i];
+        if (i === E.sup) return E.nm >= 0 ? r[E.nm] || v : v;
+        if (i === E.pj || i === E.pd) return deName(j, i === E.pj, v);
+        if (i === E.id || i === E.am || i === E.vt) return num(v);
+        return v ?? ''; };
+      head = C.map(c => c[1]); body = rows.map(r => C.map(c => cv(r, c[0]))); widths = C.map(c => c[2]);
+    } else { head = j.head; body = rows.map(r => r.map(v => v ?? '')); widths = head.map(() => 16); }
+    download(X.xlsx([{ name: 'الإقرار', rows: [head, ...body], widths }]), `الإقرار-${new Date().toISOString().slice(0, 10)}.xlsx`);
+    toast(`جارٍ تنزيل ملف Excel (${body.length} ${body.length === 1 ? 'صف' : 'صفوف'})${deCount() ? '. التعديلات غير المحفوظة ليست فيه' : ''}`);
+  };
   $('deUndoAll').onclick = () => { Object.keys(deP).forEach(k => delete deP[k]); drawTab('d'); toast('أُلغيت التعديلات غير المحفوظة'); };
   addEventListener('beforeunload', e => { if (deCount()) { e.preventDefault(); e.returnValue = ''; } });
   $('dT').addEventListener('click', e => { const n = e.target.closest('[data-nt]'); if (n) { n.classList.toggle('open'); return; } const b = e.target.closest('[data-de]'); if (b) deOpen(b.dataset.de, b.dataset.dk); });

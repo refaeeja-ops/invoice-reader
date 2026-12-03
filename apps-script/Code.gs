@@ -490,6 +490,7 @@ function invSet_(ss, body, who) {
   const L = declLists_(ss), set = {};
   if ('projectId' in body) { const v = body.projectId === '' || body.projectId == null ? '' : Number(body.projectId); if (v !== '' && !L.projects.some(p => p.id === v)) return { ok: false, error: 'المشروع غير موجود في ProjectsT' }; set.project = v; }
   if ('productId' in body) { const v = body.productId === '' || body.productId == null ? '' : Number(body.productId); if (v !== '' && !L.products.some(p => p.id === v)) return { ok: false, error: 'المنتج غير موجود في ProductsT' }; set.product = v; }
+  if ('paymethod' in body) { const v = String(body.paymethod == null ? '' : body.paymethod).trim(); if (v.length > 40) return { ok: false, error: 'طريقة الدفع غير صحيحة' }; set.pay = v; }
   const pjName = 'project' in set ? ((L.projects.find(p => p.id === set.project) || {}).name || '') : null;
   const pdName = 'product' in set ? ((L.products.find(p => p.id === set.product) || {}).name || '') : null;
   const upd = (sh, vat) => {
@@ -498,6 +499,7 @@ function invSet_(ss, body, who) {
     const put = (c, v) => { if (c >= 0) sh.getRange(ri + 1, c + 1).setValue(v); };
     const pji = hIdx_(h, 'ProjectID');
     if ('project' in set) { put(pji, set.project); if (vat) { if (/^productname$/i.test(h[pji + 1] || '')) put(pji + 1, pjName); else put(hIdx_(h, 'ProjectName'), pjName); } }
+    if ('pay' in set) put(hIdx_(h, 'Paymethod'), safe_(set.pay));
     if ('product' in set) {
       put(hIdx_(h, 'Product'), set.product); put(hIdx_(h, 'ProductID'), set.product);
       if (vat) h.forEach((k, i) => { if (/^productname$/i.test(k) && i !== pji + 1) put(i, pdName); });
@@ -507,7 +509,7 @@ function invSet_(ss, body, who) {
   const inv = sheet_(ss, 'InvoiceT'); if (!inv || !upd(inv, false)) return { ok: false, error: 'لم أجد الفاتورة ' + id + ' في InvoiceT' };
   const vr = sheet_(ss, 'VatReport'); const v = vr ? upd(vr, true) : 0;
   const dr = detByInv_(ss, id), appId = dr ? str_(dr.r[DC.id]) : ''; // لتحديث الفاتورة نفسها داخل التطبيق
-  return { ok: true, invId: id, vat: !!v, app: !!appId, appId };
+  return { ok: true, invId: id, vat: !!v, app: !!appId, appId, pay: 'pay' in set };
 }
 
 // أرقام الموردين المختصرة في SuppliersT فقط (لتنبيه «مورد غير مسجل») بدل كل الجداول المرجعية

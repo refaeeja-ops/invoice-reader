@@ -361,7 +361,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 .tt.dt td::before{content:attr(data-l);font-size:11px;color:var(--mute);font-weight:500}
 .tt.dt .c-id{order:1}.tt.dt .c-no{order:2;direction:rtl}.tt.dt .c-am{order:3;font-size:16px}.tt.dt .c-vt{order:4}
 .tt.dt .c-sup{order:5}.tt.dt .c-sup span{max-width:none;white-space:normal}.tt.dt .c-dt{order:6}
-.tt.dt .c-pd{order:7}.tt.dt .c-pj{order:8}.tt.dt .c-nt{order:9;grid-column:1/-1;max-width:none}
+.tt.dt .c-pd{order:7}.tt.dt .c-pj{order:8}.tt.dt .c-pm{order:9}.tt.dt .c-nt{order:10;grid-column:1/-1;max-width:none}
 .tt.dt .c-dt::after{content:''}.tt.dt td.n{text-align:start}.tt.dt .deb{width:100%;max-width:none;text-align:start}}
 .tt .tempty{text-align:center;color:var(--mute);padding:24px;white-space:normal}
 /* بطاقة الفاتورة: رقم الفاتورة أعرض، التاريخ والمبالغ أصغر، اسم المورد أعرض */
@@ -520,7 +520,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
     <p class="tnote">الفاتورة تُنقل إلى الإقرار (InvoiceT) تلقائيًا عند اعتمادها، وتفاصيلها الأخرى إلى ورقة «تفاصيل الفواتير». اضغط أي صف لفتحها في لوحة المراجعة.</p><div class="twrap" id="uT"></div>
   </section>
   <section class="slip tsec" id="dSec" aria-label="الإقرار">
-    <div class="thd"><h2>الإقرار <small>(InvoiceT، الأحدث أولًا)</small> <span id="dN"></span></h2><span class="tact"><input type="search" id="dQ" placeholder="بحث في الإقرار" aria-label="بحث"><button type="button" id="dRe">🔄 تحديث</button></span></div>
+    <div class="thd"><h2>الإقرار <small>(InvoiceT، الأحدث أولًا)</small> <span id="dN"></span></h2><span class="tact"><input type="search" id="dQ" placeholder="بحث في الإقرار" aria-label="بحث"><button type="button" id="dRe">🔄 تحديث</button><button type="button" id="dXl" class="primary">⬇ تنزيل Excel</button></span></div>
     <p class="tnote" id="dNote"></p><div class="debar" id="deBar" hidden><b id="deBarT"></b><span><button type="button" id="deSaveAll" class="vgo">💾 حفظ التعديلات</button><button type="button" id="deUndoAll">تراجع عن التعديلات</button></span></div><div class="twrap" id="dT"></div>
   </section>
   <section class="slip tsec" id="sSec" aria-label="قائمة الموردين">
@@ -625,7 +625,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612031202'; window.APP_VERSION = V;
+(function () { var V = '202612031300'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -633,12 +633,12 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612031202"></script>
-<script src="parse.js?v=202612031202"></script>
-<script src="export.js?v=202612031202"></script>
-<script src="digits.js?v=202612031202"></script>
-<script src="split.js?v=202612031202"></script>
-<script src="simple.js?v=202612031202"></script>
+<script src="config.js?v=202612031300"></script>
+<script src="parse.js?v=202612031300"></script>
+<script src="export.js?v=202612031300"></script>
+<script src="digits.js?v=202612031300"></script>
+<script src="split.js?v=202612031300"></script>
+<script src="simple.js?v=202612031300"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
