@@ -1759,11 +1759,7 @@
       <div class="pkbtns"><button type="button" class="primary" id="mrSave">حفظ التعديلات</button><button type="button" id="mrCancel">إلغاء</button></div>`;
     mrMarks(); mrHint(); tileClamp();
   }
-  function mrHint() {
-    const h = $('mrHint'), f = pk.link || (pk.mode === 'draw' && pk.k);
-    h.hidden = !pk.multi || !f; if (h.hidden) return;
-    h.textContent = pk.link ? (pk.cands ? `المس العنوان الصحيح لـ «${MRL[pk.link]}»` : 'جارٍ قراءة نصوص الصفحة…') : `ارسم مستطيلًا حول: ${MRL[pk.k]}`;
-  }
+  function mrHint() { const h = $('mrHint'); if (h) h.hidden = true; } // أُلغيت فقاعة الإرشاد السوداء بطلب المستخدم
   const pct = r => `left:${r.x * 100}%;top:${r.y * 100}%;width:${r.w * 100}%;height:${r.h * 100}%`;
   function mrMarks() {
     if (!pk.multi) { pkMk.innerHTML = ''; return; }
