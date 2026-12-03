@@ -1678,7 +1678,7 @@
 
   // ---------- مراجعة بيانات الفاتورة / المورد: الملف كاملًا مع بلاطة عائمة تُسحب بحرية ----------
   const MR = {
-    inv: { t: 'مراجعة بيانات الفاتورة', h: 'بيانات الإقرار', ks: ['invoice_number', 'invoice_date', 'total', 'tax_amount'] },
+    inv: { t: 'مراجعة بيانات الفاتورة', h: 'بيانات الفاتورة', ks: ['invoice_number', 'invoice_date', 'total', 'tax_amount'] },
     ven: { t: 'مراجعة بيانات المورد', h: 'بيانات المورد', ks: ['vendor_name', 'vendor_tax_number'] },
   };
   const MRC = { invoice_number: '#1838b8', invoice_date: '#7a2fb8', total: '#0b6a35', tax_amount: '#b35a00', vendor_name: '#1838b8', vendor_tax_number: '#b3121f' };
@@ -1697,7 +1697,8 @@
       rv.open[id] = true; draw(); const h = $('rvh-' + id); if (h) h.scrollIntoView({ block: 'center', behavior: RM ? 'auto' : 'smooth' }); return; }
     const n = rec.pages.length;
     Object.assign(pk, { x, k: '', rec, pages: rec.pages, src: [], pdf: null, rect: null, mode: 'draw', last: document.activeElement, multi: m, link: '', cands: null, d: {} });
-    MR[m].ks.forEach(k => { const zr = x.zrect && x.zrect[k]; pk.d[k] = { v: fmtV(k, x[k]), src: '', r: zr ? { ...zr } : null, pi: zr ? pgIndex(zr.pg, n) : -1 }; });
+    MR[m].ks.forEach(k => { const zr = x.zrect && x.zrect[k], bx = zr ? null : boxFor(x, k, n); // بدون مكان محدد: مكانها من القالب أو حيث قرأها التطبيق
+      pk.d[k] = { v: fmtV(k, x[k]), src: '', r: zr ? { ...zr } : bx ? { x: bx.x, y: bx.y, w: bx.w, h: bx.h, pg: bx.pg } : null, pi: zr ? pgIndex(zr.pg, n) : bx ? bx.pg : -1 }; });
     pk.k = MR[m].ks.includes(k0) ? k0 : MR[m].ks.find(k => mrStat(k)[0] === 'bad') || '';
     $('pkT').textContent = MR[m].t;
     $('pk').classList.add('multi'); pkTile.hidden = false; pkTile.classList.remove('min');
@@ -1862,7 +1863,7 @@
   pkTile.addEventListener('input', e => { const i = e.target.closest('[data-min]'); if (!i) return; const k = i.dataset.min, d = pk.d[k]; d.v = i.value; d.src = 'hand';
     const st = i.parentElement.querySelector('.st'), [c, t] = mrStat(k); st.className = 'st ' + c; st.textContent = t; });
   pkTile.addEventListener('change', e => { if (e.target.closest('[data-min]')) drawTile(); });
-  pkTile.addEventListener('focusin', e => { const i = e.target.closest('[data-min]'); if (i && pk.k !== i.dataset.min) { pk.k = i.dataset.min; pkTile.querySelectorAll('[data-mk]').forEach(r => r.classList.toggle('on', r.dataset.mk === pk.k)); mrMarks(); mrHint(); } });
+  pkTile.addEventListener('focusin', e => { const i = e.target.closest('[data-min]'); if (i && pk.k !== i.dataset.min) { pk.k = i.dataset.min; pkTile.querySelectorAll('[data-mk]').forEach(r => r.classList.toggle('on', r.dataset.mk === pk.k)); mrMarks(); mrHint(); mrGo(pk.k); } }); // اختيار خانة يظلل مكانها في الملف
   async function mrSave() {
     const x = pk.x, m = pk.multi, ks = MR[m].ks; if (!x) return;
     const bad = ks.filter(k => pk.d[k].src && mrStat(k)[0] === 'bad');
