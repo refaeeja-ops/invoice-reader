@@ -343,12 +343,24 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 .debar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:#fff4c2;border:2px solid #111;border-radius:8px;padding:8px 10px;margin-bottom:8px;position:sticky;top:0;z-index:3}
 .debar span{display:flex;gap:6px;flex-wrap:wrap}.debar button{min-height:42px}
 .tt tr.chg td{background:#fff8d6}.deb.chg{border-color:#111;border-style:solid;background:#ffe600}
+/* جدول الإقرار */
+.tt.dt{font-size:14px}.tt.dt th{background:#1b2a6b;color:#fff;font-weight:700;padding:10px 9px;border-bottom:0}
+.tt.dt td{vertical-align:middle;padding:6px 9px}
+.tt.dt .c-id{color:var(--mute);font-size:13px;width:1%}.tt.dt .c-no{font-weight:700;direction:ltr;text-align:end;width:1%}
+.tt.dt .c-dt{direction:ltr;text-align:end;color:#333;width:1%}
+.tt.dt .c-am,.tt.dt .c-vt{direction:ltr;text-align:right;font-variant-numeric:tabular-nums;width:1%}.tt.dt .c-am{font-weight:700}
+.tt.dt .c-sup span{display:block;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tt.dt .deb{min-height:32px;padding:2px 9px;font-size:13px;max-width:180px;overflow:hidden;text-overflow:ellipsis;border-radius:16px}
+.tt.dt .c-nt{max-width:240px}.ntb{all:unset;cursor:pointer;display:block;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#444;font-size:13px}
+.ntb.open{white-space:normal;max-width:none}
 @media (max-width:600px){.tt.dt thead{display:none}.tt.dt,.tt.dt tbody{display:block}
-.tt.dt tr{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;padding:8px;border-bottom:2px solid var(--cardline)}
-.tt.dt td{display:flex;flex-direction:column;align-items:flex-start;border:0;padding:3px 2px;white-space:normal;text-align:start;direction:rtl}
-.tt.dt td::before{content:attr(data-l);font-size:12px;color:var(--mute);font-weight:500}
-.tt.dt td.de{grid-column:span 1}.tt.dt td.de .deb{width:100%;text-align:start;white-space:normal}}
-.tt.dt td.nt{white-space:normal;min-width:140px;max-width:260px}@media (max-width:600px){.tt.dt td.nt,.tt.dt td.sup{grid-column:1/-1;max-width:none}}
+.tt.dt tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 12px;padding:10px;border-bottom:2px solid var(--cardline)}
+.tt.dt td{display:flex;flex-direction:column;align-items:flex-start;border:0;padding:2px;white-space:normal;text-align:start;width:auto!important;min-width:0;direction:rtl!important;overflow-wrap:anywhere}
+.tt.dt td::before{content:attr(data-l);font-size:11px;color:var(--mute);font-weight:500}
+.tt.dt .c-id{order:1}.tt.dt .c-no{order:2;direction:rtl}.tt.dt .c-am{order:3;font-size:16px}.tt.dt .c-vt{order:4}
+.tt.dt .c-sup{order:5}.tt.dt .c-sup span{max-width:none;white-space:normal}.tt.dt .c-dt{order:6}
+.tt.dt .c-pd{order:7}.tt.dt .c-pj{order:8}.tt.dt .c-nt{order:9;grid-column:1/-1;max-width:none}
+.tt.dt .c-dt::after{content:''}.tt.dt td.n{text-align:start}.tt.dt .deb{width:100%;max-width:none;text-align:start}}
 .tt .tempty{text-align:center;color:var(--mute);padding:24px;white-space:normal}
 /* بطاقة الفاتورة: رقم الفاتورة أعرض، التاريخ والمبالغ أصغر، اسم المورد أعرض */
 @media (min-width:700px){.inv .grid{grid-template-columns:repeat(60,minmax(0,1fr))}
@@ -611,7 +623,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612030902'; window.APP_VERSION = V;
+(function () { var V = '202612030905'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -619,12 +631,12 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612030902"></script>
-<script src="parse.js?v=202612030902"></script>
-<script src="export.js?v=202612030902"></script>
-<script src="digits.js?v=202612030902"></script>
-<script src="split.js?v=202612030902"></script>
-<script src="simple.js?v=202612030902"></script>
+<script src="config.js?v=202612030905"></script>
+<script src="parse.js?v=202612030905"></script>
+<script src="export.js?v=202612030905"></script>
+<script src="digits.js?v=202612030905"></script>
+<script src="split.js?v=202612030905"></script>
+<script src="simple.js?v=202612030905"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

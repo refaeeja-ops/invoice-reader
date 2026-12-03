@@ -3000,11 +3000,14 @@
     const DL = { [E && E.id]: 'رقم', [E && E.no]: 'الفاتورة', [E && E.dt]: 'التاريخ', [E && E.am]: 'مبلغ الفاتورة', [E && E.vt]: 'الضريبة', [E && E.sup]: 'المورد', [E && E.pd]: 'المنتج', [E && E.pj]: 'المشروع', [E && E.nt]: 'ملاحظات' };
     if (E) cols = [E.id, E.no, E.dt, E.am, E.vt, E.sup, E.pd, E.pj, E.nt].filter(i => i >= 0);
     const val = (r, i) => { const p = E && deP[r[E.id]]; return p && i === E.pj && 'pj' in p ? p.pj : p && i === E.pd && 'pd' in p ? p.pd : r[i]; };
+    const CK = E ? { [E.id]: 'c-id', [E.no]: 'c-no', [E.dt]: 'c-dt', [E.am]: 'c-am', [E.vt]: 'c-vt', [E.sup]: 'c-sup', [E.pd]: 'c-pd', [E.pj]: 'c-pj', [E.nt]: 'c-nt' } : {};
     const cell = (r, i) => { const v = val(r, i);
-      if (E && i === E.sup && E.nm >= 0) return `<td class="sup" data-l="المورد" title="SupID ${esc(v)}">${esc(r[E.nm] || v)}</td>`;
+      if (E && i === E.sup) { const n = E.nm >= 0 ? r[E.nm] || v : v; return `<td class="sup c-sup" data-l="المورد" title="${esc(n)} · SupID ${esc(v)}"><span>${esc(n)}</span></td>`; }
+      if (E && (i === E.am || i === E.vt)) return `<td class="n ${CK[i]}" data-l="${DL[i]}">${esc(blank(v) ? '' : money(v))}</td>`;
+      if (E && i === E.nt) return `<td class="nt c-nt" data-l="ملاحظات">${blank(v) ? '' : `<button type="button" class="ntb" data-nt title="${esc(v)}">${esc(v)}</button>`}</td>`;
       if (E && (i === E.pj || i === E.pd)) { const isPj = i === E.pj, nm = deName(j, isPj, v), ch = deP[r[E.id]] && (isPj ? 'pj' : 'pd') in deP[r[E.id]];
-        return `<td class="de" data-l="${isPj ? 'المشروع' : 'المنتج'}"><button type="button" class="deb${blank(v) ? ' empty' : ''}${ch ? ' chg' : ''}" data-de="${esc(r[E.id])}" data-dk="${isPj ? 'pj' : 'pd'}" title="${isPj ? 'تعديل المشروع' : 'تعديل المنتج'}">${blank(v) ? (isPj ? '＋ مشروع' : '＋ منتج') : esc(nm)} <span aria-hidden="true">✎</span></button></td>`; }
-      const cl = E && i === E.nt ? 'nt' : numCell(v) ? 'n' : '';
+        return `<td class="de ${CK[i]}" data-l="${isPj ? 'المشروع' : 'المنتج'}"><button type="button" class="deb${blank(v) ? ' empty' : ''}${ch ? ' chg' : ''}" data-de="${esc(r[E.id])}" data-dk="${isPj ? 'pj' : 'pd'}" title="${isPj ? 'تعديل المشروع' : 'تعديل المنتج'}">${blank(v) ? (isPj ? '＋ مشروع' : '＋ منتج') : esc(nm)} <span aria-hidden="true">✎</span></button></td>`; }
+      const cl = E ? CK[i] || '' : numCell(v) ? 'n' : '';
       return `<td${cl ? ` class="${cl}"` : ''}${E ? ` data-l="${esc(DL[i] || j.head[i])}"` : ''}>${esc(v == null ? '' : v)}</td>`; };
     const hd = i => E && DL[i] ? DL[i] : j.head[i];
     $(o.T).innerHTML = `<table class="tt${E ? ' dt' : ''}"><thead><tr>${cols.map(i => `<th>${esc(hd(i))}</th>`).join('')}</tr></thead><tbody>${rows.slice(0, 500).map(r => `<tr${E && deP[r[E.id]] ? ' class="chg"' : ''}>${cols.map(i => cell(r, i)).join('')}</tr>`).join('') || `<tr><td class="tempty" colspan="${cols.length || 1}">${q ? 'لا نتائج لهذا البحث' : 'لا توجد بيانات'}</td></tr>`}</tbody></table>`;
@@ -3070,7 +3073,7 @@
   $('deSaveAll').onclick = () => deCommit();
   $('deUndoAll').onclick = () => { Object.keys(deP).forEach(k => delete deP[k]); drawTab('d'); toast('أُلغيت التعديلات غير المحفوظة'); };
   addEventListener('beforeunload', e => { if (deCount()) { e.preventDefault(); e.returnValue = ''; } });
-  $('dT').addEventListener('click', e => { const b = e.target.closest('[data-de]'); if (b) deOpen(b.dataset.de, b.dataset.dk); });
+  $('dT').addEventListener('click', e => { const n = e.target.closest('[data-nt]'); if (n) { n.classList.toggle('open'); return; } const b = e.target.closest('[data-de]'); if (b) deOpen(b.dataset.de, b.dataset.dk); });
   $('deOk').onclick = deSave; $('deNo').onclick = () => $('deDlg').close();
   $('dQ').addEventListener('input', () => drawTab('d')); $('sQ').addEventListener('input', () => drawTab('s'));
   $('dRe').onclick = () => deCount() ? deLeave(() => loadTab('d')) : loadTab('d'); $('sRe').onclick = () => loadTab('s');
