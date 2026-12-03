@@ -548,7 +548,7 @@
     let input;
     if (type === 'date') input = `<input type="date" ${attrs} value="${esc(/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '')}">`;
     else if (type === 'pay') input = `<select ${attrs}><option value="">اختر طريقة الدفع</option>${(blank(v) || PAYS.includes(v) ? PAYS : [v, ...PAYS]).map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
-    else input = `<input ${attrs} value="${esc(type === 'num' && !blank(v) && isFinite(+v) ? (+v).toFixed(2) : v)}"${type !== 'text' ? ' inputmode="decimal" class="num"' : ''} placeholder="${miss ? 'لم يُقرأ — أدخله' : ''}">`;
+    else input = `<input ${attrs} value="${esc(type === 'num' && !blank(v) && isFinite(+v) ? money(v) : v)}"${type !== 'text' ? ' inputmode="decimal" class="num"' : ''} placeholder="${miss ? 'لم يُقرأ — أدخله' : ''}">`;
     return `<div class="f f-${k}${miss ? ' miss' : ''}${(k === 'vendor_tax_number' || k === 'vendor_name') && noSup(x) ? ' nosup' : ''}${k === 'payment_method' && blank(v) ? ' nopay' : ''}${rv.cur[x.id] === k && isOpen(x.id) ? ' cur' : ''}"><span class="fh"><label for="f-${esc(x.id)}-${k}">${label}</label></span>${input}</div>`;
   };
   // الموردون المسجلون في SuppliersT (أرقامهم المختصرة) من Google Sheet، لتنبيه المورد غير المسجل
@@ -808,6 +808,9 @@
     const nIss = list.filter(y => issues(y).length).length;
     $('sum').textContent = nIss ? `${nIss} فاتورة فيها ملاحظات أو بيانات ناقصة` : 'كل الفواتير مكتملة';
   }
+  // المبالغ تُعرض بفاصلة الآلاف ورقمين عشريين، وتُحفظ رقمًا: نعيد التنسيق عند الخروج من الخانة
+  document.addEventListener('focusout', e => { const el = e.target, k = el.dataset && (el.dataset.k || el.dataset.ik || el.dataset.min);
+    if (!['total', 'tax_amount'].includes(k) || el.tagName !== 'INPUT') return; const n = n2(el.value); if (typeof n === 'number') el.value = money(n); });
   document.addEventListener('input', e => {
     if (e.target.dataset.delwhy) { const ok = document.querySelector(`[data-delok="${CSS.escape(e.target.dataset.delwhy)}"]`); if (ok) ok.disabled = !e.target.value.trim(); return; }
     const el = e.target, id = el.dataset.id, k = el.dataset.k; if (!id || !k) return;
@@ -1736,7 +1739,7 @@
   const MRN = { invoice_number: 'رقم فاتورة', invoice_date: 'تاريخًا', total: 'مبلغًا', tax_amount: 'مبلغًا', vendor_name: 'نصًا', vendor_tax_number: 'رقمًا ضريبيًا من 15 رقمًا' };
   const nice = s => unspace(String(s).normalize('NFKC').replace(/\s+/g, ' ').trim());
   const isAr = s => /[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(s);
-  const fmtV = (k, v) => blank(v) ? '' : (k === 'total' || k === 'tax_amount') && typeof n2(v) === 'number' ? n2(v).toFixed(2) : k === 'invoice_date' ? (P.findDate(String(v)) || String(v)) : String(v);
+  const fmtV = (k, v) => blank(v) ? '' : (k === 'total' || k === 'tax_amount') && typeof n2(v) === 'number' ? money(n2(v)) : k === 'invoice_date' ? (P.findDate(String(v)) || String(v)) : String(v);
   const pkTile = $('pkTile'), pkMk = $('pkMk');
   function mrFind(id) { return list.find(y => y.id === id); }
   async function openReview(id, m, k0) {
@@ -2552,7 +2555,7 @@
     if (type === 'date') inp = `<input type="date" ${a} value="${esc(/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '')}">`;
     else if (type === 'pay') inp = `<select ${a}><option value="">اختر طريقة الدفع</option>${(blank(v) || PAYS.includes(v) ? PAYS : [v, ...PAYS]).map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
     else if (type === 'proj') inp = ipdProj(x);
-    else inp = `<input ${a} value="${esc(type === 'num' && !blank(v) && isFinite(+v) ? (+v).toFixed(2) : v)}"${type !== 'text' ? ' inputmode="decimal" dir="ltr"' : ''} autocomplete="off" placeholder="${blank(v) && k !== 'payment_method' ? 'لم يُقرأ — أدخله' : ''}">`;
+    else inp = `<input ${a} value="${esc(type === 'num' && !blank(v) && isFinite(+v) ? money(v) : v)}"${type !== 'text' ? ' inputmode="decimal" dir="ltr"' : ''} autocomplete="off" placeholder="${blank(v) && k !== 'payment_method' ? 'لم يُقرأ — أدخله' : ''}">`;
     const cp = many && SHARED.includes(k) ? `<button type="button" class="cpall" data-ipcp="${k}" title="نسخ هذه القيمة إلى كل فواتير المورد">نسخ للكل</button>` : '';
     const zs = x.zsrc && x.zsrc[k], zb = zs ? `<em class="zb${zs === 'pick' ? ' m' : zs === 'new' ? ' g' : ''}">${zs === 'pick' ? 'محددة يدويًا' : zs === 'new' ? 'حُدّث بالقالب' : 'من القالب'}</em>` : '';
     const pk = k === 'project' ? '' : `<button type="button" class="pkb${blank(v) && k !== 'payment_method' ? ' need' : ''}" data-pick="${esc(x.id)}" data-pk="${k}" aria-label="حدد مكان ${esc(lb)} على الفاتورة وحدّث قالب المورد" title="حدد مكان ${esc(lb)} على الفاتورة وحدّث قالب المورد">${PICK_ICON}</button>`;
