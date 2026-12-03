@@ -2996,20 +2996,23 @@
     const E = t === 'd' && j.lists ? deCols(j) : null; // المشروع والمنتج قابلان للتعديل: يظهر الاسم ويُحفظ الرقم
     // ترتيب الأعمدة: الرقم، رقم الفاتورة، المورد (الاسم)، المشروع، المنتج، ثم الباقي — حتى تظهر على الجوال
     let cols = j.head.map((_, i) => i);
-    if (E) { const first = [E.id, E.no, E.sup, E.pj, E.pd].filter(i => i >= 0); cols = first.concat(cols.filter(i => !first.includes(i) && i !== E.nm)); }
+    // الأعمدة المطلوبة فقط وبهذا الترتيب: رقم، الفاتورة، التاريخ، مبلغ الفاتورة، الضريبة، المورد، المنتج، المشروع، ملاحظات
+    const DL = { [E && E.id]: 'رقم', [E && E.no]: 'الفاتورة', [E && E.dt]: 'التاريخ', [E && E.am]: 'مبلغ الفاتورة', [E && E.vt]: 'الضريبة', [E && E.sup]: 'المورد', [E && E.pd]: 'المنتج', [E && E.pj]: 'المشروع', [E && E.nt]: 'ملاحظات' };
+    if (E) cols = [E.id, E.no, E.dt, E.am, E.vt, E.sup, E.pd, E.pj, E.nt].filter(i => i >= 0);
     const val = (r, i) => { const p = E && deP[r[E.id]]; return p && i === E.pj && 'pj' in p ? p.pj : p && i === E.pd && 'pd' in p ? p.pd : r[i]; };
     const cell = (r, i) => { const v = val(r, i);
-      if (E && i === E.sup && E.nm >= 0) return `<td data-l="المورد" title="SupID ${esc(v)}">${esc(r[E.nm] || v)}</td>`;
+      if (E && i === E.sup && E.nm >= 0) return `<td class="sup" data-l="المورد" title="SupID ${esc(v)}">${esc(r[E.nm] || v)}</td>`;
       if (E && (i === E.pj || i === E.pd)) { const isPj = i === E.pj, nm = deName(j, isPj, v), ch = deP[r[E.id]] && (isPj ? 'pj' : 'pd') in deP[r[E.id]];
         return `<td class="de" data-l="${isPj ? 'المشروع' : 'المنتج'}"><button type="button" class="deb${blank(v) ? ' empty' : ''}${ch ? ' chg' : ''}" data-de="${esc(r[E.id])}" data-dk="${isPj ? 'pj' : 'pd'}" title="${isPj ? 'تعديل المشروع' : 'تعديل المنتج'}">${blank(v) ? (isPj ? '＋ مشروع' : '＋ منتج') : esc(nm)} <span aria-hidden="true">✎</span></button></td>`; }
-      return `<td${numCell(v) ? ' class="n"' : ''}${E ? ` data-l="${esc(j.head[i])}"` : ''}>${esc(v == null ? '' : v)}</td>`; };
-    const hd = i => { const h = j.head[i]; return E && i === E.sup && E.nm >= 0 ? 'المورد' : E && i === E.pj ? 'المشروع' : E && i === E.pd ? 'المنتج' : h; };
+      const cl = E && i === E.nt ? 'nt' : numCell(v) ? 'n' : '';
+      return `<td${cl ? ` class="${cl}"` : ''}${E ? ` data-l="${esc(DL[i] || j.head[i])}"` : ''}>${esc(v == null ? '' : v)}</td>`; };
+    const hd = i => E && DL[i] ? DL[i] : j.head[i];
     $(o.T).innerHTML = `<table class="tt${E ? ' dt' : ''}"><thead><tr>${cols.map(i => `<th>${esc(hd(i))}</th>`).join('')}</tr></thead><tbody>${rows.slice(0, 500).map(r => `<tr${E && deP[r[E.id]] ? ' class="chg"' : ''}>${cols.map(i => cell(r, i)).join('')}</tr>`).join('') || `<tr><td class="tempty" colspan="${cols.length || 1}">${q ? 'لا نتائج لهذا البحث' : 'لا توجد بيانات'}</td></tr>`}</tbody></table>`;
     if (t === 'd') deBar();
   }
   // ---------- تعديل مشروع/منتج فاتورة في الإقرار (يُحفظ الرقم في InvoiceT) ----------
   const hI = (j, n) => j.head.findIndex(h => String(h).toLowerCase() === n.toLowerCase());
-  function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); return id < 0 ? null : { id, pj, pd, sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد') }; }
+  function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); const dt = hI(j, 'InvDate') >= 0 ? hI(j, 'InvDate') : hI(j, 'Date'); return id < 0 ? null : { id, pj, pd, dt, am: hI(j, 'Invamount'), vt: hI(j, 'invVat'), nt: hI(j, 'InvNote'), sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد') }; }
   function deName(j, isPj, v) { if (blank(v)) return ''; const a = isPj ? j.lists.projects : j.lists.products, x = a.find(p => String(p.id) === String(v)); return x ? x.name : String(v); }
   function deOpen(invId, k) {
     const j = tabD.data, E = j && deCols(j); if (!E) return; const r = j.rows.find(x => String(x[E.id]) === String(invId)); if (!r) return;
