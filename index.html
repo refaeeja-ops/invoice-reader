@@ -355,6 +355,8 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 .tt.dt .deb{min-height:32px;padding:2px 9px;font-size:13px;max-width:180px;overflow:hidden;text-overflow:ellipsis;border-radius:16px}
 .tt.dt .c-nt{max-width:240px}.ntb{all:unset;cursor:pointer;display:block;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#444;font-size:13px}
 .ntb.open{white-space:normal;max-width:none}
+.dord{list-style:none;padding:0;margin:8px 0;max-height:60vh;overflow:auto}.dord li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--cardline)}
+.dord li span{display:flex;gap:6px}.dord button{min-width:44px;min-height:40px;font-size:16px}.dord button:disabled{opacity:.3}
 @media (max-width:600px){.tt.dt thead{display:none}.tt.dt,.tt.dt tbody{display:block}
 .tt.dt tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 12px;padding:10px;border-bottom:2px solid var(--cardline)}
 .tt.dt td{display:flex;flex-direction:column;align-items:flex-start;border:0;padding:2px;white-space:normal;text-align:start;width:auto!important;min-width:0;direction:rtl!important;overflow-wrap:anywhere}
@@ -520,7 +522,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
     <p class="tnote">الفاتورة تُنقل إلى الإقرار (InvoiceT) تلقائيًا عند اعتمادها، وتفاصيلها الأخرى إلى ورقة «تفاصيل الفواتير». اضغط أي صف لفتحها في لوحة المراجعة.</p><div class="twrap" id="uT"></div>
   </section>
   <section class="slip tsec" id="dSec" aria-label="الإقرار">
-    <div class="thd"><h2>الإقرار <small>(InvoiceT، الأحدث أولًا)</small> <span id="dN"></span></h2><span class="tact"><input type="search" id="dQ" placeholder="بحث في الإقرار" aria-label="بحث"><button type="button" id="dRe">🔄 تحديث</button><button type="button" id="dXl" class="primary">⬇ تنزيل Excel</button></span></div>
+    <div class="thd"><h2>الإقرار <small>(InvoiceT، الأحدث أولًا)</small> <span id="dN"></span></h2><span class="tact"><input type="search" id="dQ" placeholder="بحث في الإقرار" aria-label="بحث"><button type="button" id="dRe">🔄 تحديث</button><button type="button" id="dOrdB">⇅ ترتيب الأعمدة</button><button type="button" id="dXl" class="primary">⬇ تنزيل Excel</button></span></div>
     <p class="tnote" id="dNote"></p><div class="debar" id="deBar" hidden><b id="deBarT"></b><span><button type="button" id="deSaveAll" class="vgo">💾 حفظ التعديلات</button><button type="button" id="deUndoAll">تراجع عن التعديلات</button></span></div><div class="twrap" id="dT"></div>
   </section>
   <section class="slip tsec" id="sSec" aria-label="قائمة الموردين">
@@ -620,12 +622,13 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 </section>
 <dialog id="vDlg" class="vdlg" aria-labelledby="vDlgT"><h2 id="vDlgT"></h2><div id="vDlgB"></div><div class="vdb"><button type="button" id="vDlgOk"></button><button type="button" id="vDlgNo">إلغاء</button></div></dialog>
 <dialog id="deDlg" class="vdlg" aria-labelledby="deT"><h2 id="deT"></h2><div id="deB"></div><div class="vdb"><button type="button" id="deOk" class="vgo"></button><button type="button" id="deNo">إلغاء</button></div></dialog>
+<dialog id="dOrd" class="vdlg" aria-labelledby="dOrdH"><h2 id="dOrdH">ترتيب أعمدة الإقرار</h2><p class="denote">حرّك العمود بالسهمين. نفس الترتيب يُستعمل في الجدول وفي ملف Excel، ويُحفظ على هذا الجهاز.</p><ol class="dord" id="dOrdL"></ol><div class="vdb"><button type="button" id="dOrdOk" class="vgo">حفظ الترتيب</button><button type="button" id="dOrdReset">الترتيب الافتراضي</button><button type="button" id="dOrdNo">إلغاء</button></div></dialog>
 <dialog id="deLv" class="vdlg" aria-labelledby="deLvH"><h2 id="deLvH">حفظ التعديلات قبل الخروج؟</h2><p id="deLvT"></p><div class="vdb"><button type="button" id="deLvSave" class="vgo">💾 احفظ ثم اخرج</button><button type="button" id="deLvDrop" class="del">اخرج دون حفظ</button><button type="button" id="deLvStay">ابقَ هنا</button></div></dialog>
 <div class="undo" id="undo" hidden><span></span><button>تراجع</button></div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612031300'; window.APP_VERSION = V;
+(function () { var V = '202612031324'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -633,12 +636,12 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612031300"></script>
-<script src="parse.js?v=202612031300"></script>
-<script src="export.js?v=202612031300"></script>
-<script src="digits.js?v=202612031300"></script>
-<script src="split.js?v=202612031300"></script>
-<script src="simple.js?v=202612031300"></script>
+<script src="config.js?v=202612031324"></script>
+<script src="parse.js?v=202612031324"></script>
+<script src="export.js?v=202612031324"></script>
+<script src="digits.js?v=202612031324"></script>
+<script src="split.js?v=202612031324"></script>
+<script src="simple.js?v=202612031324"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

@@ -3031,7 +3031,7 @@
     let cols = j.head.map((_, i) => i);
     // الأعمدة المطلوبة فقط وبهذا الترتيب: رقم، الفاتورة، التاريخ، مبلغ الفاتورة، الضريبة، المورد، المنتج، المشروع، ملاحظات
     const DL = { [E && E.id]: 'رقم', [E && E.no]: 'الفاتورة', [E && E.dt]: 'التاريخ', [E && E.am]: 'مبلغ الفاتورة', [E && E.vt]: 'الضريبة', [E && E.sup]: 'المورد', [E && E.pd]: 'المنتج', [E && E.pj]: 'المشروع', [E && E.pm]: 'طريقة الدفع', [E && E.nt]: 'ملاحظات' };
-    if (E) cols = [E.id, E.no, E.dt, E.am, E.vt, E.sup, E.pd, E.pj, E.pm, E.nt].filter(i => i >= 0);
+    if (E) cols = dOrd().map(k => E[k]).filter(i => i >= 0); // بالترتيب الذي اختاره المستخدم (يُحفظ على هذا الجهاز)
     const val = (r, i) => { const p = E && deP[r[E.id]]; return p && i === E.pj && 'pj' in p ? p.pj : p && i === E.pd && 'pd' in p ? p.pd : p && i === E.pm && 'pm' in p ? p.pm : r[i]; };
     const CK = E ? { [E.id]: 'c-id', [E.no]: 'c-no', [E.dt]: 'c-dt', [E.am]: 'c-am', [E.vt]: 'c-vt', [E.sup]: 'c-sup', [E.pd]: 'c-pd', [E.pj]: 'c-pj', [E.pm]: 'c-pm', [E.nt]: 'c-nt' } : {};
     const cell = (r, i) => { const v = val(r, i);
@@ -3048,6 +3048,23 @@
     if (t === 'd') deBar();
   }
   // ---------- تعديل مشروع/منتج فاتورة في الإقرار (يُحفظ الرقم في InvoiceT) ----------
+  // ترتيب أعمدة تبويب «الإقرار» (والتصدير إلى Excel بنفس الترتيب)، محفوظ على هذا الجهاز
+  const DCOL = { id: ['رقم', 8], no: ['الفاتورة', 18], dt: ['التاريخ', 12], am: ['مبلغ الفاتورة', 14], vt: ['الضريبة', 12], sup: ['المورد', 32], pd: ['المنتج', 22], pj: ['المشروع', 18], pm: ['طريقة الدفع', 14], nt: ['ملاحظات', 40] };
+  const DORD0 = Object.keys(DCOL), DOK = 'invoice-decl-cols-v1';
+  function dOrd() { let a; try { a = JSON.parse(localStorage.getItem(DOK)); } catch { } if (!Array.isArray(a)) return DORD0.slice();
+    a = a.filter(k => DCOL[k]); DORD0.forEach(k => { if (!a.includes(k)) a.push(k); }); return [...new Set(a)]; }
+  let dOrdTmp = null;
+  function dOrdDraw(focusK, dir) {
+    const a = dOrdTmp, n = a.length;
+    $('dOrdL').innerHTML = a.map((k, i) => `<li><b>${i + 1}. ${esc(DCOL[k][0])}</b><span><button type="button" data-ou="${k}"${i ? '' : ' disabled'} aria-label="تقديم ${esc(DCOL[k][0])}">▲</button><button type="button" data-od="${k}"${i < n - 1 ? '' : ' disabled'} aria-label="تأخير ${esc(DCOL[k][0])}">▼</button></span></li>`).join('');
+    if (focusK) { const b = document.querySelector(`#dOrdL [data-o${dir}="${focusK}"]:not([disabled])`) || document.querySelector(`#dOrdL [data-o${dir === 'u' ? 'd' : 'u'}="${focusK}"]`); if (b) b.focus(); }
+  }
+  $('dOrdB').onclick = () => { dOrdTmp = dOrd(); dOrdDraw(); $('dOrd').showModal(); };
+  $('dOrdL').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.ou || b.dataset.od, a = dOrdTmp, i = a.indexOf(k), j = b.dataset.ou ? i - 1 : i + 1;
+    if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; dOrdDraw(k, b.dataset.ou ? 'u' : 'd'); });
+  $('dOrdReset').onclick = () => { dOrdTmp = DORD0.slice(); dOrdDraw(); };
+  $('dOrdOk').onclick = () => { try { localStorage.setItem(DOK, JSON.stringify(dOrdTmp)); } catch { } $('dOrd').close(); drawTab('d'); toast('حُفظ ترتيب الأعمدة على هذا الجهاز'); };
+  $('dOrdNo').onclick = () => $('dOrd').close();
   const hI = (j, n) => j.head.findIndex(h => String(h).toLowerCase() === n.toLowerCase());
   function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); const dt = hI(j, 'InvDate') >= 0 ? hI(j, 'InvDate') : hI(j, 'Date'); return id < 0 ? null : { id, pj, pd, dt, am: hI(j, 'Invamount'), vt: hI(j, 'invVat'), nt: hI(j, 'InvNote'), sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد'), pm: hI(j, 'Paymethod') }; }
   function deName(j, isPj, v) { if (blank(v)) return ''; const a = isPj ? j.lists.projects : j.lists.products, x = a.find(p => String(p.id) === String(v)); return x ? x.name : String(v); }
@@ -3118,7 +3135,7 @@
     const num = v => { const n = typeof v === 'number' ? v : /^-?[\d.,]+$/.test(String(v ?? '').trim()) ? +String(v).replace(/,/g, '') : NaN; return isNaN(n) ? (v ?? '') : n; };
     let head, body, widths;
     if (E) {
-      const C = [[E.id, 'رقم', 8], [E.no, 'الفاتورة', 18], [E.dt, 'التاريخ', 12], [E.am, 'مبلغ الفاتورة', 14], [E.vt, 'الضريبة', 12], [E.sup, 'المورد', 32], [E.pd, 'المنتج', 22], [E.pj, 'المشروع', 18], [E.pm, 'طريقة الدفع', 14], [E.nt, 'ملاحظات', 40]].filter(c => c[0] >= 0);
+      const C = dOrd().map(k => [E[k], DCOL[k][0], DCOL[k][1]]).filter(c => c[0] >= 0);
       const cv = (r, i) => { const v = r[i];
         if (i === E.sup) return E.nm >= 0 ? r[E.nm] || v : v;
         if (i === E.pj || i === E.pd) return deName(j, i === E.pj, v);
