@@ -542,6 +542,7 @@ function doPost(e) {
   // قراءة فقط (بدون قفل): القوالب وأرقام الموردين. تُرسل بطلب POST حتى لا يظهر الرمز في الرابط
   if (body.action === 'zonesGet') { const ss1 = SpreadsheetApp.getActiveSpreadsheet(), z = zonesRead_(ss1); return json_({ ok: true, title: ss1.getName(), zones: z.zones, deleted: z.deleted, ai: !!aiKey_() }); }
   if (body.action === 'sup') return json_(supVats_(SpreadsheetApp.getActiveSpreadsheet()));
+  if (body.action === 'projects') { try { return json_({ ok: true, projects: declLists_(SpreadsheetApp.getActiveSpreadsheet()).projects }); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // قائمة المشاريع (ProjectsT) لبطاقات الفواتير
   if (body.action === 'tabData') { try { return json_(tabData_(SpreadsheetApp.getActiveSpreadsheet(), body.kind)); } catch (er) { return json_({ ok: false, tab: 1, error: String(er && er.message || er) }); } }
   if (/^fi(State|List|File)$/.test(body.action || '')) { // «رفع جديد»: قراءة فقط، بلا قفل
     const ss0 = SpreadsheetApp.getActiveSpreadsheet();

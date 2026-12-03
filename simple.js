@@ -667,7 +667,7 @@
   // لكل تجميع: مفتاح المجموعة، اسمها، والخانات التي تظهر في رأس المجموعة فلا تتكرر في كل فاتورة
   const GR = {
     vendor: { k: x => vKey(x) || '?', name: k => vendorName(k), meta: k => k.startsWith('v:') ? 'الرقم الضريبي ' + ((list.find(z => vKey(z) === k) || {}).vendor_tax_number || '') : '', hide: ['vendor_name', 'vendor_tax_number'], order: (a, b) => a === '?' ? 1 : b === '?' ? -1 : cmpAr(vendorName(a), vendorName(b)) },
-    project: { k: x => x.project || '?', name: k => k === '?' ? 'بدون مشروع' : 'المشروع ' + k, hide: [], order: (a, b) => a === '?' ? 1 : b === '?' ? -1 : cmpAr(a, b) },
+    project: { k: x => x.project || '?', name: k => k === '?' ? 'بدون مشروع' : (projLabel(k) === k ? 'المشروع ' + k : projLabel(k)), hide: [], order: (a, b) => a === '?' ? 1 : b === '?' ? -1 : cmpAr(a, b) },
     pay: { k: x => x.payment_method || '?', name: k => k === '?' ? 'بدون طريقة دفع' : k, hide: ['payment_method'], order: (a, b) => a === '?' ? 1 : b === '?' ? -1 : (PAYS.indexOf(a) + 1 || 99) - (PAYS.indexOf(b) + 1 || 99) || cmpAr(a, b) },
     month: { k: x => dOf(x).slice(0, 7) || '?', name: k => k === '?' ? 'بدون تاريخ' : MONTHS[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4), hide: [], order: (a, b) => a === '?' ? 1 : b === '?' ? -1 : cmpAr(b, a) },
     ver: { k: x => x.verified ? '1' : '0', name: k => k === '1' ? '✓ المعتمدة' : '✗ غير المعتمدة', hide: [], order: (a, b) => cmpAr(a, b) },
@@ -1195,18 +1195,40 @@
   if (!Array.isArray(projects)) projects = ['3', '5', '6', '7'].map(name => ({ name, hidden: false }));
   const saveProjects = () => { try { localStorage.setItem(PK, JSON.stringify(projects)); } catch { } };
   const projKey = s => P.normDigits(String(s || '')).trim().toLowerCase();
+  // المشاريع من الإقرار (ProjectsT): الفعّالة ورقمها من 0 إلى 99 فقط، كما في تبويب «الإقرار».
+  // تُحفظ في الفاتورة برقم المشروع (ProjectID) ويُعرض اسمه. المشروع المحفوظ سابقًا يبقى ظاهرًا ولو لم يعد في القائمة.
+  const DPK = 'invoice-simple-decl-projects-v1';
+  let dProj = null; try { dProj = JSON.parse(localStorage.getItem(DPK)); } catch { }
+  if (!Array.isArray(dProj)) dProj = null;
+  const pjOk = p => p.active && p.id >= 0 && p.id <= 99;
+  const pjVis = () => dProj ? dProj.filter(pjOk).sort((a, b) => a.id - b.id).map(p => ({ name: String(p.id), label: p.name || String(p.id) })) : projects.filter(p => !p.hidden).map(p => ({ name: p.name, label: p.name }));
+  const projLabel = v => { if (blank(v)) return ''; const p = dProj && dProj.find(q => String(q.id) === String(v)); return p && p.name ? p.name : String(v); };
+  function setDeclProjects(a) {
+    if (!Array.isArray(a)) return; const n = JSON.stringify(a); if (n === JSON.stringify(dProj)) return;
+    dProj = a; try { localStorage.setItem(DPK, n); } catch { } draw();
+  }
+  async function loadDeclProjects() {
+    if (!gs || !GURL) return;
+    try {
+      let j = await gsPost({ action: 'projects' }, { noRetry: true });
+      if (!j || !Array.isArray(j.projects)) { j = await gsPost({ action: 'tabData', kind: 'decl' }, { noRetry: true }); j = { projects: j && j.lists && j.lists.projects }; }
+      setDeclProjects(j.projects);
+    } catch (e) { }
+  }
+  const projOpts = cur => { const vis = pjVis();
+    return vis.map(p => `<option value="${esc(p.name)}"${p.name === cur ? ' selected' : ''}>${esc(p.label)}</option>`).join('')
+      + (cur && !vis.some(p => p.name === cur) ? `<option value="${esc(cur)}" selected>${esc(projLabel(cur))} (غير فعّال)</option>` : ''); };
   function projHtml(x) {
-    const cur = x.project || '', vis = projects.filter(p => !p.hidden);
-    const extra = cur && !vis.some(p => p.name === cur) ? `<option value="${esc(cur)}" selected>${esc(cur)} (مخفي)</option>` : '';
+    const cur = x.project || '';
     return `<div class="f f-project${cur ? '' : ' nopj'}"><span class="fh"><label for="pj-${esc(x.id)}">المشروع</label></span>
-      <select id="pj-${esc(x.id)}" data-proj="${esc(x.id)}"><option value=""${cur ? '' : ' selected'}>اختر</option>${vis.map(p => `<option value="${esc(p.name)}"${p.name === cur ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}${extra}</select></div>`;
+      <select id="pj-${esc(x.id)}" data-proj="${esc(x.id)}"><option value=""${cur ? '' : ' selected'}>اختر</option>${projOpts(cur)}</select></div>`;
   }
   document.addEventListener('change', e => {
     const el = e.target; if (!el.dataset || !el.dataset.proj) return;
     const x = list.find(y => y.id === el.dataset.proj); if (!x) return;
     if (el.value === '__add' || el.value === '__manage') { const m = el.value; el.value = x.project || ''; openProj(m === '__add' ? 'add' : 'manage', x.id); return; }
     x.project = el.value; save(); { const f = el.closest('.f'); if (f) f.classList.toggle('nopj', !x.project); }
-    toast(x.project ? `رُبطت الفاتورة بالمشروع ${x.project}` : 'أُزيل المشروع من الفاتورة');
+    toast(x.project ? `رُبطت الفاتورة بالمشروع ${projLabel(x.project)}` : 'أُزيل المشروع من الفاتورة');
     if (vw.group === 'project') draw();
   });
   // نافذة إضافة المشاريع وإخفائها، وكل تغيير يمر بخطوة تأكيد
@@ -1259,7 +1281,7 @@
   $('pjClose').onclick = closeProj;
   $('pj').addEventListener('click', e => { if (e.target === $('pj')) closeProj(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('pj').hidden) { if (pj.ask) { pj.ask = null; drawProj(); } else closeProj(); } });
-  $('pjOpen').onclick = () => openProj('manage');
+  if ($('pjOpen')) $('pjOpen').onclick = () => openProj('manage');
 
   // ---------- قوالب الموردين: مكان كل خانة على فاتورة المورد ----------
   // يُحفظ المكان كنسبة من عرض الصفحة وطولها (لا بالبكسل)، مع رقم الصفحة أو «الأخيرة».
@@ -2398,6 +2420,7 @@
   });
   if (gs) setTimeout(zSync, 1500);
   if (gs) setTimeout(supSync, 2500);
+  if (gs) setTimeout(loadDeclProjects, 2000);
 
   // ---------- نقل الفواتير المعتمدة إلى الإقرار: مباشرة في InvoiceT، وتفاصيلها في «تفاصيل الفواتير» ----------
   const sentSig = x => JSON.stringify([x.invoice_number, x.invoice_date, x.total, x.tax_amount, x.vendor_name, x.vendor_tax_number, x.payment_method, x.project || '', noteOf(x), x.file || '', !!x.deletedAt, x.delReason || '']) + (x.verified ? '|v' : '');
@@ -2509,7 +2532,7 @@
     if (f === 'ver' && !x.verified) return false;
     if (!ipd.q) return true;
     const q = P.normDigits(ipd.q).toLowerCase();
-    return [x.invoice_number, x.vendor_name, x.vendor_tax_number, money(x.total), x.total, x.file, x.invoice_date, x.project].some(v => P.normDigits(String(v ?? '')).toLowerCase().includes(q));
+    return [x.invoice_number, x.vendor_name, x.vendor_tax_number, money(x.total), x.total, x.file, x.invoice_date, x.project, projLabel(x.project)].some(v => P.normDigits(String(v ?? '')).toLowerCase().includes(q));
   };
   function ipdGroups() {
     const m = new Map(); list.forEach(x => { const k = vKey(x) || '?'; (m.get(k) || m.set(k, []).get(k)).push(x); });
@@ -2520,8 +2543,8 @@
     });
   }
   const ipdOrder = () => ipdGroups().flatMap(g => g.shown);
-  const ipdProj = (x, cls) => { const cur = x.project || '', vis = projects.filter(p => !p.hidden);
-    return `<select data-proj="${esc(x.id)}" id="ipf-project" class="${cls || ''}"><option value=""${cur ? '' : ' selected'}>اختر المشروع</option>${vis.map(p => `<option value="${esc(p.name)}"${p.name === cur ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}${cur && !vis.some(p => p.name === cur) ? `<option value="${esc(cur)}" selected>${esc(cur)} (مخفي)</option>` : ''}<option disabled>──────</option><option value="__add">＋ مشروع جديد…</option><option value="__manage">إدارة المشاريع…</option></select>`; };
+  const ipdProj = (x, cls) => { const cur = x.project || '';
+    return `<select data-proj="${esc(x.id)}" id="ipf-project" class="${cls || ''}"><option value=""${cur ? '' : ' selected'}>اختر المشروع</option>${projOpts(cur)}</select>`; };
   const SHARED = ['vendor_name', 'vendor_tax_number', 'payment_method', 'project'];
   function ipdField(x, [k, lb, type], bad, many) {
     const v = x[k] ?? '', a = `data-iid="${esc(x.id)}" data-ik="${k}" id="ipf-${k}" class="${bad.has(k) ? 'bad' : ''}"`;
@@ -2994,7 +3017,7 @@
         j = { ok: true, head: (sh[0] || []).map(String), rows: sh.slice(1).reverse(), old: true }; j.total = j.rows.length;
       }
       if (!j.ok) throw new Error(j.error || 'تعذّر القراءة');
-      o.data = j; drawTab(t);
+      o.data = j; if (t === 'd' && j.lists) setDeclProjects(j.lists.projects); drawTab(t);
     } catch (e) { $(o.note).className = 'tnote bad'; $(o.note).textContent = '⚠ ' + ((e && e.message) || 'تعذّر الاتصال بالإقرار'); }
   }
   function drawTab(t) {
