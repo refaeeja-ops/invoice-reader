@@ -340,6 +340,14 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 .tt td.de{padding:3px 6px}.deb{min-height:34px;padding:3px 10px;font-weight:700;background:#fff;border:1.5px solid var(--line);border-radius:6px;white-space:nowrap}
 .deb.empty{color:var(--blue);border-style:dashed}.deb span{color:var(--mute);font-size:12px}
 #deB .f{margin-bottom:10px}#deB select{font:inherit;font-size:16px;min-height:44px;width:100%}.denote{font-size:13px;color:var(--mute)}
+.debar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:#fff4c2;border:2px solid #111;border-radius:8px;padding:8px 10px;margin-bottom:8px;position:sticky;top:0;z-index:3}
+.debar span{display:flex;gap:6px;flex-wrap:wrap}.debar button{min-height:42px}
+.tt tr.chg td{background:#fff8d6}.deb.chg{border-color:#111;border-style:solid;background:#ffe600}
+@media (max-width:600px){.tt.dt thead{display:none}.tt.dt,.tt.dt tbody{display:block}
+.tt.dt tr{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;padding:8px;border-bottom:2px solid var(--cardline)}
+.tt.dt td{display:flex;flex-direction:column;align-items:flex-start;border:0;padding:3px 2px;white-space:normal;text-align:start;direction:rtl}
+.tt.dt td::before{content:attr(data-l);font-size:12px;color:var(--mute);font-weight:500}
+.tt.dt td.de{grid-column:span 1}.tt.dt td.de .deb{width:100%;text-align:start;white-space:normal}}
 .tt .tempty{text-align:center;color:var(--mute);padding:24px;white-space:normal}
 /* بطاقة الفاتورة: رقم الفاتورة أعرض، التاريخ والمبالغ أصغر، اسم المورد أعرض */
 @media (min-width:700px){.inv .grid{grid-template-columns:repeat(60,minmax(0,1fr))}
@@ -498,7 +506,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
   </section>
   <section class="slip tsec" id="dSec" aria-label="الإقرار">
     <div class="thd"><h2>الإقرار <small>(InvoiceT، الأحدث أولًا)</small> <span id="dN"></span></h2><span class="tact"><input type="search" id="dQ" placeholder="بحث في الإقرار" aria-label="بحث"><button type="button" id="dRe">🔄 تحديث</button></span></div>
-    <p class="tnote" id="dNote"></p><div class="twrap" id="dT"></div>
+    <p class="tnote" id="dNote"></p><div class="debar" id="deBar" hidden><b id="deBarT"></b><span><button type="button" id="deSaveAll" class="vgo">💾 حفظ التعديلات</button><button type="button" id="deUndoAll">تراجع عن التعديلات</button></span></div><div class="twrap" id="dT"></div>
   </section>
   <section class="slip tsec" id="sSec" aria-label="قائمة الموردين">
     <div class="thd"><h2>قائمة الموردين <small>(SuppliersT)</small> <span id="sN"></span></h2><span class="tact"><input type="search" id="sQ" placeholder="بحث: اسم أو رقم ضريبي" aria-label="بحث"><button type="button" id="sRe">🔄 تحديث</button></span></div>
@@ -597,11 +605,12 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 </section>
 <dialog id="vDlg" class="vdlg" aria-labelledby="vDlgT"><h2 id="vDlgT"></h2><div id="vDlgB"></div><div class="vdb"><button type="button" id="vDlgOk"></button><button type="button" id="vDlgNo">إلغاء</button></div></dialog>
 <dialog id="deDlg" class="vdlg" aria-labelledby="deT"><h2 id="deT"></h2><div id="deB"></div><div class="vdb"><button type="button" id="deOk" class="vgo"></button><button type="button" id="deNo">إلغاء</button></div></dialog>
+<dialog id="deLv" class="vdlg" aria-labelledby="deLvH"><h2 id="deLvH">حفظ التعديلات قبل الخروج؟</h2><p id="deLvT"></p><div class="vdb"><button type="button" id="deLvSave" class="vgo">💾 احفظ ثم اخرج</button><button type="button" id="deLvDrop" class="del">اخرج دون حفظ</button><button type="button" id="deLvStay">ابقَ هنا</button></div></dialog>
 <div class="undo" id="undo" hidden><span></span><button>تراجع</button></div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612030828'; window.APP_VERSION = V;
+(function () { var V = '202612030846'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -609,12 +618,12 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612030828"></script>
-<script src="parse.js?v=202612030828"></script>
-<script src="export.js?v=202612030828"></script>
-<script src="digits.js?v=202612030828"></script>
-<script src="split.js?v=202612030828"></script>
-<script src="simple.js?v=202612030828"></script>
+<script src="config.js?v=202612030846"></script>
+<script src="parse.js?v=202612030846"></script>
+<script src="export.js?v=202612030846"></script>
+<script src="digits.js?v=202612030846"></script>
+<script src="split.js?v=202612030846"></script>
+<script src="simple.js?v=202612030846"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

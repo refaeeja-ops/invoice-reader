@@ -2945,7 +2945,8 @@
   // ---------- التبويبات: الفواتير / لم تُنقل / الإقرار / الموردون / قوالب الموردين ----------
   const TABS = { i: ['tabInv', ''], u: ['tabU', '#unsent'], d: ['tabD', '#decl'], s: ['tabS', '#suppliers'], z: ['tabZ', '#templates'] };
   let curTab = 'i';
-  function showTab(t) {
+  function showTab(t, force) {
+    if (!force && curTab === 'd' && t !== 'd' && deCount()) { deLeave(() => { showTab(t, true); window.scrollTo(0, 0); }); return; }
     curTab = t;
     Object.keys(TABS).forEach(k => { if (k !== 'i') document.body.classList.toggle('tab-' + k, t === k); $(TABS[k][0]).setAttribute('aria-selected', t === k); });
     const hs = TABS[t][1]; if (location.hash !== hs) history.replaceState(null, '', hs || location.pathname + location.search);
@@ -2993,12 +2994,18 @@
     $(o.note).className = 'tnote';
     $(o.note).textContent = (j.old ? 'تعرض أعمدة مختصرة: لعرض كل الأعمدة الصق Code.gs الجديد في الإقرار وانشر نسخة جديدة (New version). ' : '') + (t === 'd' && j.total > j.rows.length ? `يُعرض أحدث ${j.rows.length} من ${j.total} صف. ` : '') + (q ? `نتائج البحث: ${rows.length}` : '');
     const E = t === 'd' && j.lists ? deCols(j) : null; // المشروع والمنتج قابلان للتعديل: يظهر الاسم ويُحفظ الرقم
-    const cell = (r, i) => { const v = r[i];
-      if (E && (i === E.pj || i === E.pd)) { const isPj = i === E.pj, nm = deName(j, isPj, v);
-        return `<td class="de"><button type="button" class="deb${blank(v) ? ' empty' : ''}" data-de="${esc(r[E.id])}" data-dk="${isPj ? 'pj' : 'pd'}" title="${isPj ? 'تعديل المشروع' : 'تعديل المنتج'}">${blank(v) ? (isPj ? '＋ مشروع' : '＋ منتج') : esc(nm)} <span aria-hidden="true">✎</span></button></td>`; }
-      return `<td${numCell(v) ? ' class="n"' : ''}>${esc(v == null ? '' : v)}</td>`; };
-    const hd = (h, i) => E && i === E.pj ? 'المشروع (ProjectID)' : E && i === E.pd ? 'المنتج (' + h + ')' : h;
-    $(o.T).innerHTML = `<table class="tt"><thead><tr>${j.head.map((h, i) => `<th>${esc(hd(h, i))}</th>`).join('')}</tr></thead><tbody>${rows.slice(0, 500).map(r => `<tr>${j.head.map((_, i) => cell(r, i)).join('')}</tr>`).join('') || `<tr><td class="tempty" colspan="${j.head.length || 1}">${q ? 'لا نتائج لهذا البحث' : 'لا توجد بيانات'}</td></tr>`}</tbody></table>`;
+    // ترتيب الأعمدة: الرقم، رقم الفاتورة، المورد (الاسم)، المشروع، المنتج، ثم الباقي — حتى تظهر على الجوال
+    let cols = j.head.map((_, i) => i);
+    if (E) { const first = [E.id, E.no, E.sup, E.pj, E.pd].filter(i => i >= 0); cols = first.concat(cols.filter(i => !first.includes(i) && i !== E.nm)); }
+    const val = (r, i) => { const p = E && deP[r[E.id]]; return p && i === E.pj && 'pj' in p ? p.pj : p && i === E.pd && 'pd' in p ? p.pd : r[i]; };
+    const cell = (r, i) => { const v = val(r, i);
+      if (E && i === E.sup && E.nm >= 0) return `<td data-l="المورد" title="SupID ${esc(v)}">${esc(r[E.nm] || v)}</td>`;
+      if (E && (i === E.pj || i === E.pd)) { const isPj = i === E.pj, nm = deName(j, isPj, v), ch = deP[r[E.id]] && (isPj ? 'pj' : 'pd') in deP[r[E.id]];
+        return `<td class="de" data-l="${isPj ? 'المشروع' : 'المنتج'}"><button type="button" class="deb${blank(v) ? ' empty' : ''}${ch ? ' chg' : ''}" data-de="${esc(r[E.id])}" data-dk="${isPj ? 'pj' : 'pd'}" title="${isPj ? 'تعديل المشروع' : 'تعديل المنتج'}">${blank(v) ? (isPj ? '＋ مشروع' : '＋ منتج') : esc(nm)} <span aria-hidden="true">✎</span></button></td>`; }
+      return `<td${numCell(v) ? ' class="n"' : ''}${E ? ` data-l="${esc(j.head[i])}"` : ''}>${esc(v == null ? '' : v)}</td>`; };
+    const hd = i => { const h = j.head[i]; return E && i === E.sup && E.nm >= 0 ? 'المورد' : E && i === E.pj ? 'المشروع' : E && i === E.pd ? 'المنتج' : h; };
+    $(o.T).innerHTML = `<table class="tt${E ? ' dt' : ''}"><thead><tr>${cols.map(i => `<th>${esc(hd(i))}</th>`).join('')}</tr></thead><tbody>${rows.slice(0, 500).map(r => `<tr${E && deP[r[E.id]] ? ' class="chg"' : ''}>${cols.map(i => cell(r, i)).join('')}</tr>`).join('') || `<tr><td class="tempty" colspan="${cols.length || 1}">${q ? 'لا نتائج لهذا البحث' : 'لا توجد بيانات'}</td></tr>`}</tbody></table>`;
+    if (t === 'd') deBar();
   }
   // ---------- تعديل مشروع/منتج فاتورة في الإقرار (يُحفظ الرقم في InvoiceT) ----------
   const hI = (j, n) => j.head.findIndex(h => String(h).toLowerCase() === n.toLowerCase());
@@ -3007,7 +3014,7 @@
   function deOpen(invId, k) {
     const j = tabD.data, E = j && deCols(j); if (!E) return; const r = j.rows.find(x => String(x[E.id]) === String(invId)); if (!r) return;
     const L = j.lists, sid = E.sup >= 0 ? String(r[E.sup]) : '', mine = (L.sup[sid] || []).map(String);
-    const cp = E.pj >= 0 ? String(r[E.pj] ?? '') : '', cd = E.pd >= 0 ? String(r[E.pd] ?? '') : '';
+    const pe = deP[invId] || {}, cp = E.pj >= 0 ? String(('pj' in pe ? pe.pj : r[E.pj]) ?? '') : '', cd = E.pd >= 0 ? String(('pd' in pe ? pe.pd : r[E.pd]) ?? '') : '';
     const opt = (p, c) => `<option value="${esc(p.id)}"${String(p.id) === c ? ' selected' : ''}>${esc(p.name)}</option>`;
     const pjs = L.projects.filter(p => p.active || String(p.id) === cp);
     const mineP = L.products.filter(p => mine.includes(String(p.id)));
@@ -3015,29 +3022,55 @@
     $('deB').innerHTML = `<p class="vdv"><b>${esc(E.nm >= 0 ? r[E.nm] || 'مورد' : 'مورد')}</b> · فاتورة ${esc(E.no >= 0 ? r[E.no] : '')} · InvID ${esc(invId)}</p>
       ${E.pj >= 0 ? `<label class="f"><span>المشروع</span><select id="dePj"><option value="">بدون مشروع</option>${pjs.map(p => opt(p, cp)).join('')}</select></label>` : ''}
       ${E.pd >= 0 ? `<label class="f"><span>المنتج <small>(منتجات هذا المورد فقط)</small></span><select id="dePd"${mineP.length || cd ? '' : ' disabled'}><option value="">بدون منتج</option>${mineP.map(p => opt(p, cd)).join('')}${cd && !mineP.some(p => String(p.id) === cd) ? `<option value="${esc(cd)}" selected>${esc(deName(j, false, cd))} (ليس من منتجات المورد)</option>` : ''}</select></label>${mineP.length ? '' : '<p class="tnote bad">لا توجد منتجات لهذا المورد في SupplierProductT. أضف منتجاته هناك ثم اضغط «🔄 تحديث».</p>'}` : ''}
-      <p class="denote">يظهر الاسم، ويُحفظ رقم المشروع ورقم المنتج في InvoiceT (وفي VatReport إن وُجدت الفاتورة فيه).</p><p class="tnote bad" id="deErr" hidden></p>`;
-    const d = $('deDlg'); d.dataset.id = invId; $('deOk').disabled = false; $('deOk').textContent = 'حفظ في الإقرار'; d.showModal();
+      <p class="denote">لن يُحفظ في الإقرار الآن: أكمل تعديلاتك ثم اضغط «💾 حفظ التعديلات» أعلى الجدول. يُحفظ رقم المشروع ورقم المنتج في InvoiceT (وفي VatReport إن وُجدت الفاتورة فيه).</p><p class="tnote bad" id="deErr" hidden></p>`;
+    const d = $('deDlg'); d.dataset.id = invId; $('deOk').disabled = false; $('deOk').textContent = 'تم'; d.showModal();
     const f = $(k === 'pd' ? 'dePd' : 'dePj'); if (f) f.focus();
   }
-  async function deSave() {
+  const deP = {}; // تعديلات لم تُحفظ بعد: invId → { pj?, pd? }
+  const deCount = () => Object.keys(deP).length;
+  function deSave() { // من صندوق الحوار: يُسجَّل التعديل محليًا فقط
     const d = $('deDlg'), id = d.dataset.id, j = tabD.data, E = deCols(j), r = j.rows.find(x => String(x[E.id]) === String(id)); if (!r) return;
-    const b = { action: 'invSet', invId: id }, pj = $('dePj'), pd = $('dePd');
-    if (pj && pj.value !== String(r[E.pj] ?? '')) b.projectId = pj.value;
-    if (pd && pd.value !== String(r[E.pd] ?? '')) b.productId = pd.value;
-    if (!('projectId' in b) && !('productId' in b)) { d.close(); return; }
-    const ok = $('deOk'); ok.disabled = true; ok.textContent = '⏳ جارٍ الحفظ…'; $('deErr').hidden = true;
-    try {
-      const k = await gsPost(b);
-      if (!k || !k.ok || !k.invId) throw new Error(k && k.error ? k.error : 'كود الإقرار قديم: الصق Code.gs الجديد وانشر نسخة جديدة (New version)');
-      if ('projectId' in b) r[E.pj] = b.projectId === '' ? '' : +b.projectId;
-      if ('productId' in b) r[E.pd] = b.productId === '' ? '' : +b.productId;
-      d.close(); drawTab('d'); toast('حُفظ في الإقرار' + (k.vat ? ' (InvoiceT و VatReport)' : ' (InvoiceT)'));
-    } catch (e) { ok.disabled = false; ok.textContent = 'حفظ في الإقرار'; $('deErr').hidden = false; $('deErr').textContent = '⚠ ' + ((e && e.message) || 'تعذّر الحفظ'); }
+    const p = Object.assign({}, deP[id]), pj = $('dePj'), pd = $('dePd');
+    const set = (k, el, c) => { if (!el) return; if (el.value === String(r[c] ?? '')) delete p[k]; else p[k] = el.value === '' ? '' : +el.value; };
+    set('pj', pj, E.pj); set('pd', pd, E.pd);
+    if (Object.keys(p).length) deP[r[E.id]] = p; else delete deP[r[E.id]];
+    d.close(); drawTab('d');
   }
+  function deBar() {
+    const n = deCount(), b = $('deBar'); b.hidden = !n; if (!n) return;
+    $('deBarT').textContent = `✎ ${n} ${n === 1 ? 'فاتورة معدّلة' : n === 2 ? 'فاتورتان معدّلتان' : 'فواتير معدّلة'} لم تُحفظ في الإقرار بعد`;
+  }
+  async function deCommit() { // حفظ كل التعديلات دفعة واحدة
+    const j = tabD.data, E = deCols(j), ids = Object.keys(deP); if (!ids.length) return true;
+    const b = $('deSaveAll'); b.disabled = true; let done = 0, err = '';
+    for (const id of ids) {
+      b.textContent = `⏳ جارٍ الحفظ ${done + 1} من ${ids.length}…`;
+      const p = deP[id], body = { action: 'invSet', invId: id }; if ('pj' in p) body.projectId = p.pj; if ('pd' in p) body.productId = p.pd;
+      try {
+        const k = await gsPost(body);
+        if (!k || !k.ok || !k.invId) { err = k && k.error ? k.error : 'كود الإقرار قديم: الصق Code.gs الجديد وانشر نسخة جديدة (New version)'; break; }
+        const r = j.rows.find(x => String(x[E.id]) === String(id)); if (r) { if ('pj' in p) r[E.pj] = p.pj; if ('pd' in p) r[E.pd] = p.pd; }
+        delete deP[id]; done++;
+      } catch (e) { err = (e && e.message) || 'تعذّر الاتصال بالإقرار'; break; }
+    }
+    b.disabled = false; b.textContent = '💾 حفظ التعديلات'; drawTab('d');
+    if (err) { toast(`⚠ حُفظت ${done} من ${ids.length}. ${err}`); return false; }
+    toast(`✓ حُفظت ${done} ${done === 1 ? 'فاتورة' : 'فواتير'} في الإقرار`); return true;
+  }
+  function deLeave(go) { // قبل الخروج من الجدول وفيه تعديلات غير محفوظة
+    const d = $('deLv'); $('deLvT').textContent = `لديك تعديلات على ${deCount()} ${deCount() === 1 ? 'فاتورة' : 'فواتير'} لم تُحفظ في الإقرار`;
+    d.showModal(); $('deLvSave').focus();
+    $('deLvSave').onclick = async () => { d.close(); if (await deCommit()) go(); };
+    $('deLvDrop').onclick = () => { d.close(); Object.keys(deP).forEach(k => delete deP[k]); drawTab('d'); go(); };
+    $('deLvStay').onclick = () => d.close();
+  }
+  $('deSaveAll').onclick = () => deCommit();
+  $('deUndoAll').onclick = () => { Object.keys(deP).forEach(k => delete deP[k]); drawTab('d'); toast('أُلغيت التعديلات غير المحفوظة'); };
+  addEventListener('beforeunload', e => { if (deCount()) { e.preventDefault(); e.returnValue = ''; } });
   $('dT').addEventListener('click', e => { const b = e.target.closest('[data-de]'); if (b) deOpen(b.dataset.de, b.dataset.dk); });
   $('deOk').onclick = deSave; $('deNo').onclick = () => $('deDlg').close();
   $('dQ').addEventListener('input', () => drawTab('d')); $('sQ').addEventListener('input', () => drawTab('s'));
-  $('dRe').onclick = () => loadTab('d'); $('sRe').onclick = () => loadTab('s');
+  $('dRe').onclick = () => deCount() ? deLeave(() => loadTab('d')) : loadTab('d'); $('sRe').onclick = () => loadTab('s');
   const hashTab = Object.keys(TABS).find(k => TABS[k][1] && TABS[k][1] === location.hash); if (hashTab) showTab(hashTab);
 
   // إزالة أي Service Worker قديم حتى تظهر آخر نسخة دائمًا
