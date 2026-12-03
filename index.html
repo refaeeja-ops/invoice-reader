@@ -342,8 +342,8 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 @media (min-width:700px){.inv .grid{grid-template-columns:repeat(60,minmax(0,1fr))}
 .inv .grid>.f{grid-column:span 15}.inv .grid>.f-invoice_number{grid-column:span 24}
 .inv .grid>.f-invoice_date,.inv .grid>.f-total,.inv .grid>.f-tax_amount{grid-column:span 12}
-.inv .grid>.f-vendor_name{grid-column:span 20}.inv .grid>.f-vendor_tax_number,.inv .grid>.f-payment_method{grid-column:span 13}
-.inv .grid>.f-project{grid-column:span 14}.inv .grid>.f.wide{grid-column:1/-1}}
+.inv .grid>.f-vendor_name{grid-column:span 27}.inv .grid>.f-vendor_tax_number,.inv .grid>.f-payment_method{grid-column:span 13}
+.inv .grid>.f-project{grid-column:span 7}.inv .grid>.f.wide{grid-column:1/-1}}
 @media (max-width:560px){.grid{grid-template-columns:1fr 1fr}.f-vendor_name,.f-vendor_tax_number{grid-column:1/-1}.inv footer button{flex:1}}
 .gsrep{border:2px solid var(--ok);border-radius:10px;padding:10px 12px;margin:8px 0;background:var(--paper);color:var(--ink)}
 .gsrep.bad{border-color:var(--stamp)}
@@ -596,7 +596,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612030758'; window.APP_VERSION = V;
+(function () { var V = '202612030801'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -604,12 +604,12 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612030758"></script>
-<script src="parse.js?v=202612030758"></script>
-<script src="export.js?v=202612030758"></script>
-<script src="digits.js?v=202612030758"></script>
-<script src="split.js?v=202612030758"></script>
-<script src="simple.js?v=202612030758"></script>
+<script src="config.js?v=202612030801"></script>
+<script src="parse.js?v=202612030801"></script>
+<script src="export.js?v=202612030801"></script>
+<script src="digits.js?v=202612030801"></script>
+<script src="split.js?v=202612030801"></script>
+<script src="simple.js?v=202612030801"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 <dialog id="vDlg" class="vdlg" aria-labelledby="vDlgT"><h2 id="vDlgT"></h2><div id="vDlgB"></div><div class="vdb"><button type="button" id="vDlgOk"></button><button type="button" id="vDlgNo">إلغاء</button></div></dialog>
 </body>

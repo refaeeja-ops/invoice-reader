@@ -1195,8 +1195,7 @@
     const cur = x.project || '', vis = projects.filter(p => !p.hidden);
     const extra = cur && !vis.some(p => p.name === cur) ? `<option value="${esc(cur)}" selected>${esc(cur)} (مخفي)</option>` : '';
     return `<div class="f f-project${cur ? '' : ' nopj'}"><span class="fh"><label for="pj-${esc(x.id)}">المشروع</label></span>
-      <select id="pj-${esc(x.id)}" data-proj="${esc(x.id)}"><option value=""${cur ? '' : ' selected'}>اختر المشروع</option>${vis.map(p => `<option value="${esc(p.name)}"${p.name === cur ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}${extra}
-      <option disabled>──────</option><option value="__add">＋ إضافة مشروع جديد…</option><option value="__manage">إدارة قائمة المشاريع…</option></select></div>`;
+      <select id="pj-${esc(x.id)}" data-proj="${esc(x.id)}"><option value=""${cur ? '' : ' selected'}>اختر</option>${vis.map(p => `<option value="${esc(p.name)}"${p.name === cur ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}${extra}</select></div>`;
   }
   document.addEventListener('change', e => {
     const el = e.target; if (!el.dataset || !el.dataset.proj) return;
