@@ -1053,7 +1053,16 @@
     e.preventDefault(); addFiles(fs, false, 'paste'); return true;
   }
   const pz = $('pz');
-  pz.addEventListener('paste', e => { if (!pasteFiles(e)) { e.preventDefault(); toast('لا يوجد في الحافظة صورة أو ملف PDF. انسخ الفاتورة أولًا ثم الصقها هنا'); } pz.textContent = ''; });
+  const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (IOS) document.documentElement.classList.add('ios');
+  function pzHelp(types) { // متصفحات الآيباد لا تعطي المواقع ملفات PDF المنسوخة، فنشرح البديل
+    const h = $('pzHelp'); const pdf = (types || []).some(t => /pdf/i.test(t));
+    h.innerHTML = IOS || pdf
+      ? '<b>متصفح الآيباد لا يسمح للمواقع بقراءة ملف PDF منسوخ</b> (يسمح بلصق الصور فقط). بدلًا من النسخ:<ol><li>من قائمة المشاركة اختر <b>«حفظ في الملفات»</b>، ثم اضغط <b>«📄 اختيار ملفات»</b> هنا واختره.</li><li>أو اختر <b>«Drive»</b> واحفظه في مجلد المصدر، ثم اضغط <b>«☁️ رفع جديد»</b>.</li></ol>'
+      : 'لا يوجد في الحافظة صورة أو ملف PDF. انسخ الفاتورة أولًا ثم الصقها هنا.';
+    h.hidden = false;
+  }
+  pz.addEventListener('paste', e => { const types = [...((e.clipboardData && e.clipboardData.types) || [])]; if (!pasteFiles(e)) { e.preventDefault(); console.warn('paste types', types); pzHelp(types); } else $('pzHelp').hidden = true; pz.textContent = ''; });
   pz.addEventListener('beforeinput', e => { if (e.inputType !== 'insertFromPaste') e.preventDefault(); });
   pz.addEventListener('input', () => { pz.textContent = ''; });
   pz.addEventListener('drop', () => setTimeout(() => { pz.textContent = ''; }, 0));
