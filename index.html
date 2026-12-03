@@ -470,7 +470,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <body>
 <header class="top">
   <h1>قراءة الفواتير</h1>
-  <p>صوّر الفاتورة أو ارفعها، راجع البيانات وأكمل الناقص، ثم نزّل ملف Excel.</p>
+  <p>صوّر الفاتورة أو ارفعها، راجع البيانات وأكمل الناقص، ثم اعتمدها لتُنقل إلى الإقرار تلقائيًا.</p>
 </header>
 <main>
   <nav class="tabs" role="tablist" aria-label="أقسام التطبيق"><button role="tab" id="tabInv" aria-selected="true" aria-controls="lT">🧾 الفواتير</button><button role="tab" id="tabU" aria-selected="false" aria-controls="uSec">⏳ لم تُنقل للإقرار <span id="uCount"></span></button><button role="tab" id="tabD" aria-selected="false" aria-controls="dSec">📊 الإقرار</button><button role="tab" id="tabS" aria-selected="false" aria-controls="sSec">🏢 الموردون</button><button role="tab" id="tabZ" aria-selected="false" aria-controls="zSec">📐 قوالب الموردين <span id="zCount"></span></button></nav>
@@ -492,7 +492,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
     <div class="upsum" id="upSum" hidden aria-live="polite"></div>
   </section>
   <section class="slip" aria-labelledby="lT">
-    <div class="lhead"><h2 id="lT">الفواتير <span id="count"></span></h2><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="ipdopen" id="ipdOpen">📋 مراجعة الفواتير حسب المورد</button><button class="gssend" id="gsSend" hidden>☁️ إرسال إلى الإقرار</button><button class="rvall" id="rvAll" aria-pressed="false">👁 إظهار صور كل الفواتير</button><button class="pjopen" id="pjOpen">قائمة المشاريع</button><button class="primary" id="xl" disabled>تنزيل ملف Excel</button></span><span class="note" id="sum"></span></div>
+    <div class="lhead"><h2 id="lT">الفواتير <span id="count"></span></h2><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="ipdopen" id="ipdOpen">📋 مراجعة الفواتير حسب المورد</button><button class="gssend" id="gsSend" hidden>☁️ نقل المعتمدة التي لم تُنقل</button><button class="pjopen" id="pjOpen">قائمة المشاريع</button><button class="primary" id="xl" disabled>تنزيل ملف Excel</button></span><span class="note" id="sum"></span></div>
     <div id="gsRep" class="gsrep" hidden role="status"></div>
     <div id="dupBox" class="dupbox" hidden role="alert"></div>
     <div id="lbar" class="lbar" hidden aria-label="تجميع وترتيب الفواتير"></div>
@@ -516,7 +516,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
   </section>
   <p style="text-align:center;margin:0"><a href="full.html" style="color:var(--mute);font-size:13px">النسخة الكاملة السابقة</a> <small style="color:var(--mute)">·</small> <a href="backup/before-review/" style="color:var(--mute);font-size:13px">النسخة قبل تنفيذ المراجعة</a> <small style="color:var(--mute)">·</small> <a href="backup/before-local-folders/" style="color:var(--mute);font-size:13px">النسخة قبل المجلدات المحلية</a> <small style="color:var(--mute)">· النسخ الاحتياطية للعرض فقط · الإصدار <span id="ver"></span></small></p>
   <section class="slip tsec" id="uSec" aria-label="فواتير مقروءة لم تُنقل إلى الإقرار">
-    <div class="thd"><h2>فواتير مقروءة لم تُنقل إلى الإقرار <span id="uN"></span></h2><span class="tact"><input type="search" id="uQ" placeholder="بحث: رقم، مورد، مبلغ" aria-label="بحث"><button type="button" class="ipdopen" id="uRev">📋 مراجعتها</button><button type="button" id="uSend">☁️ نقل المعتمدة إلى الإقرار</button></span></div>
+    <div class="thd"><h2>فواتير مقروءة لم تُنقل إلى الإقرار <span id="uN"></span></h2><span class="tact"><input type="search" id="uQ" placeholder="بحث: رقم، مورد، مبلغ" aria-label="بحث"><button type="button" class="ipdopen" id="uRev">📋 مراجعتها</button><button type="button" id="uSend" hidden>☁️ نقل المعتمدة التي لم تُنقل</button></span></div>
     <p class="tnote">الفاتورة تُنقل إلى الإقرار (InvoiceT) تلقائيًا عند اعتمادها، وتفاصيلها الأخرى إلى ورقة «تفاصيل الفواتير». اضغط أي صف لفتحها في لوحة المراجعة.</p><div class="twrap" id="uT"></div>
   </section>
   <section class="slip tsec" id="dSec" aria-label="الإقرار">
@@ -625,7 +625,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612031020'; window.APP_VERSION = V;
+(function () { var V = '202612031158'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -633,12 +633,12 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612031020"></script>
-<script src="parse.js?v=202612031020"></script>
-<script src="export.js?v=202612031020"></script>
-<script src="digits.js?v=202612031020"></script>
-<script src="split.js?v=202612031020"></script>
-<script src="simple.js?v=202612031020"></script>
+<script src="config.js?v=202612031158"></script>
+<script src="parse.js?v=202612031158"></script>
+<script src="export.js?v=202612031158"></script>
+<script src="digits.js?v=202612031158"></script>
+<script src="split.js?v=202612031158"></script>
+<script src="simple.js?v=202612031158"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

@@ -602,7 +602,7 @@
   }
   // ---------- التدقيق: مدقق / غير مدقق (اللون على الزر فقط) ----------
   const verSeg = x => x.verified
-    ? `<span class="vst"><span class="vok">✓ معتمدة</span><button type="button" class="vun" data-ver="${esc(x.id)}" data-v="0">↩ تراجع عن الاعتماد</button></span>`
+    ? `<span class="vst"><span class="vok">✓ معتمدة${sendState(x) === 'ok' && x.sentInvId ? ' · في الإقرار رقم ' + esc(x.sentInvId) : ''}</span><button type="button" class="vun" data-ver="${esc(x.id)}" data-v="0">↩ تراجع عن الاعتماد</button></span>`
     : `<span class="vst"><button type="button" class="vgo" data-ver="${esc(x.id)}" data-v="1">✓ اعتمد البيانات؟</button></span>`;
   // صندوق حوار مستقل يشرح ما سيحدث قبل الاعتماد أو التراجع عنه
   function verAsk(x, v) {
@@ -671,14 +671,15 @@
     pay: { k: x => x.payment_method || '?', name: k => k === '?' ? 'بدون طريقة دفع' : k, hide: ['payment_method'], order: (a, b) => a === '?' ? 1 : b === '?' ? -1 : (PAYS.indexOf(a) + 1 || 99) - (PAYS.indexOf(b) + 1 || 99) || cmpAr(a, b) },
     month: { k: x => dOf(x).slice(0, 7) || '?', name: k => k === '?' ? 'بدون تاريخ' : MONTHS[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4), hide: [], order: (a, b) => a === '?' ? 1 : b === '?' ? -1 : cmpAr(b, a) },
     ver: { k: x => x.verified ? '1' : '0', name: k => k === '1' ? '✓ المعتمدة' : '✗ غير المعتمدة', hide: [], order: (a, b) => cmpAr(a, b) },
-    sent: { k: x => sendState(x) === 'ok' ? '1' : '0', name: k => k === '1' ? '✓ في الإقرار' : 'لم تُنقل إلى الإقرار بعد', hide: ['sent'], order: (a, b) => cmpAr(a, b) },
   };
+  // الاعتماد = النقل إلى الإقرار الآن، فدُمج «في الإقرار» مع «المعتمدة»
+  if (vw.group === 'sent') vw.group = 'ver';
+  if (vw.show === 'sent') vw.show = 'ver'; else if (vw.show === 'unsent') vw.show = 'unver';
   if (vw.group && !GR[vw.group]) vw.group = '';
   const gClosed = new Set();
   function viewList() {
     let a = list.slice();
-    if (vw.show === 'sent') a = a.filter(x => sendState(x) === 'ok');
-    else if (vw.show === 'unsent') a = a.filter(x => sendState(x) !== 'ok');
+    if (vw.show === 'stuck') a = a.filter(stuck);
     else if (vw.show === 'dup') a = a.filter(x => twinsOf(x).length);
     else if (vw.show === 'iss') a = a.filter(x => issues(x).length);
     else if (vw.show === 'ver') a = a.filter(x => x.verified);
@@ -697,15 +698,16 @@
   const statsHtml = s => `<span>${s.n} فاتورة</span><span>الإجمالي <b>${esc(money(s.t))}</b></span><span>الضريبة <b>${esc(money(s.v))}</b></span>`;
   function drawBar() {
     const bar = $('lbar'), tot = $('ltot'); if (!bar) return; bar.hidden = list.length < 2 && !vw.show && !vw.group;
-    const nd = list.filter(x => twinsOf(x).length).length, ns = list.filter(x => sendState(x) === 'ok').length, nv = list.filter(x => x.verified).length;
+    const nd = list.filter(x => twinsOf(x).length).length, nv = list.filter(x => x.verified).length, ni = list.filter(x => issues(x).length).length, nk = list.filter(stuck).length;
+    if (vw.show === 'stuck' && !nk) vw.show = '';
     const o = (v, t, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`;
     const act = document.activeElement && ['vwGroup', 'vwSort', 'vwShow'].includes(document.activeElement.id) ? document.activeElement.id : '';
-    bar.innerHTML = `<label><span>تجميع حسب</span><select id="vwGroup">${o('vendor', 'المورد', vw.group)}${o('project', 'المشروع', vw.group)}${o('pay', 'طريقة الدفع', vw.group)}${o('month', 'شهر الفاتورة', vw.group)}${o('sent', 'التصدير إلى الإقرار', vw.group)}${o('ver', 'الاعتماد', vw.group)}${o('', 'الكل', vw.group)}</select></label>
+    bar.innerHTML = `<label><span>تجميع حسب</span><select id="vwGroup">${o('vendor', 'المورد', vw.group)}${o('project', 'المشروع', vw.group)}${o('pay', 'طريقة الدفع', vw.group)}${o('month', 'شهر الفاتورة', vw.group)}${o('ver', 'الاعتماد', vw.group)}${o('', 'الكل', vw.group)}</select></label>
       <label><span>${vw.group ? 'الترتيب داخل المجموعة' : 'الترتيب'}</span><select id="vwSort">${o('new', 'الأحدث إضافة', vw.sort)}${o('old', 'الأقدم إضافة', vw.sort)}${o('date', 'تاريخ الفاتورة (الأحدث)', vw.sort)}${o('amount', 'المبلغ (الأكبر)', vw.sort)}${o('no', 'رقم الفاتورة', vw.sort)}</select></label>
-      <label><span>عرض</span><select id="vwShow">${o('', 'كل الفواتير', vw.show)}${o('dup', 'المكررة فقط (' + nd + ')', vw.show)}${GURL || ns ? o('sent', 'في الإقرار (' + ns + ')', vw.show) + o('unsent', 'غير في الإقرار (' + (list.length - ns) + ')', vw.show) : ''}${o('iss', 'التي فيها ملاحظات', vw.show)}${o('ver', 'المعتمدة فقط (' + nv + ')', vw.show)}${o('unver', 'غير المعتمدة فقط (' + (list.length - nv) + ')', vw.show)}</select></label>`;
+      <label><span>عرض</span><select id="vwShow">${o('', 'كل الفواتير (' + list.length + ')', vw.show)}${o('unver', 'غير المعتمدة (' + (list.length - nv) + ')', vw.show)}${o('ver', 'المعتمدة (' + nv + ')', vw.show)}${nk ? o('stuck', '⚠ معتمدة لم تُنقل (' + nk + ')', vw.show) : ''}${o('iss', 'فيها ملاحظات (' + ni + ')', vw.show)}${nd || vw.show === 'dup' ? o('dup', 'المكررة (' + nd + ')', vw.show) : ''}</select></label>`;
     if (act) $(act).focus({ preventScroll: true });
     if (tot) { const a = viewList(), ds = a.map(dOf).filter(Boolean).sort(); tot.hidden = !list.length;
-      tot.innerHTML = `<span>المعروض:</span>${statsHtml(sumOf(a))}${ds.length ? `<span>تاريخ أول فاتورة <b>${ds[0]}</b></span><span>تاريخ آخر فاتورة <b>${ds[ds.length - 1]}</b></span>` : ''}<span class="vg">✓ معتمدة ${nv}</span><span class="vr">✗ غير معتمدة ${list.length - nv}</span>`; }
+      tot.innerHTML = `<span>المعروض:</span>${statsHtml(sumOf(a))}${ds.length ? `<span>تاريخ أول فاتورة <b>${ds[0]}</b></span><span>تاريخ آخر فاتورة <b>${ds[ds.length - 1]}</b></span>` : ''}<span class="vg">✓ معتمدة ${nv}</span><span class="vr">✗ غير معتمدة ${list.length - nv}</span>${nk ? `<span class="vr">⚠ لم تُنقل ${nk}</span>` : ''}`; }
   }
   // نسخ مطابقة تمامًا: نفس اسم الملف ونفس البيانات. نُبقي واحدة (المرسلة أو المعدّلة أولًا) وننقل الباقي إلى المحذوفات
   const copyKey = x => JSON.stringify([String(x.file || '').toLowerCase(), invKey(x.invoice_number), x.invoice_date || '', String(x.total ?? ''), vKey(x)]);
@@ -2135,8 +2137,7 @@
     el.closest('.f').classList.add('cur'); rv.cur[id] = k;
     if (rvLive[id]) rvLive[id].focus(k);
   });
-  $('rvAll').textContent = '👁 إظهار صور كل الفواتير';
-  const rvAllLabel = () => { const b = $('rvAll'); b.textContent = rv.hideAll ? '👁 إظهار صور كل الفواتير' : 'إخفاء صور كل الفواتير'; b.setAttribute('aria-pressed', !rv.hideAll); b.hidden = true; };
+  const rvAllLabel = () => { const b = $('rvAll'); if (!b) return; b.textContent = rv.hideAll ? '👁 إظهار صور كل الفواتير' : 'إخفاء صور كل الفواتير'; b.setAttribute('aria-pressed', !rv.hideAll); b.hidden = true; };
 
   // ---------- إعادة قراءة فواتير المورد نفسه بعد تعديل القالب ----------
   const rrS = {};
@@ -2417,7 +2418,7 @@
     if (!GURL && !x.sentAt) return '';
     const st = sendState(x);
     const when = x.sentAt ? ' · ' + sentWhen(x.sentAt) : '', row = x.sentInvId ? ' · InvID ' + x.sentInvId : '';
-    if (st === 'ok') return `<small class="sb ok">✓ في الإقرار${esc(row + when)}</small>`;
+    if (st === 'ok') return x.verified && x.sentInvId ? '' : `<small class="sb ok">✓ في الإقرار${esc(row + when)}</small>`;
     if (st === 'dirty') return `<small class="sb dirty">⟳ في الإقرار${esc(row)} ثم عُدّلت: تُحدَّث هناك عند اعتمادها</small>`;
     if (st === 'err') return `<small class="sb err">لم تُنقل إلى الإقرار: ${esc(String(x.sendErr))}</small>`;
     return '';
@@ -2425,17 +2426,20 @@
   function sentWhen(t) { try { return new Date(t).toLocaleString('ar-SA-u-nu-latn-ca-gregory', { dateStyle: 'medium', timeStyle: 'short' }); } catch { return ''; } }
   // تُنقل المعتمدة فقط (وغير المعتمدة تبقى في التطبيق)، والمحذوفة التي نُقلت سابقًا تُحذف من الإقرار
   const toSend = () => list.filter(x => x.verified && !x.drv && sendState(x) !== 'ok').concat(trash.filter(x => x.sentAt && !x.drv && sendState(x) === 'dirty'));
-  let sending = false;
+  let sending = false, autoT = null;
+  // معتمدة لم تُنقل إلى الإقرار (تعذّر النقل)، لا التي تنتظر النقل التلقائي
+  function stuck(x) { return !!GURL && !autoT && !sending && x.verified && !x.drv && sendState(x) !== 'ok'; }
   function sendLabel() {
     const b = $('gsSend'); if (!b) return;
-    b.hidden = !GURL || (!list.length && !trash.some(x => x.sentAt));
+    // النقل تلقائي؛ يظهر الزر فقط حين توجد معتمدة لم تُنقل (تعذّر النقل أو اعتُمدت قبل النقل التلقائي)
     const n = toSend().length;
+    b.hidden = !GURL || (!sending && (!n || !!autoT));
     b.disabled = sending;
-    b.textContent = sending ? 'جارٍ النقل إلى الإقرار…' : n ? `☁️ نقل المعتمدة إلى الإقرار (${n})` : '☁️ نقل المعتمدة إلى الإقرار';
+    b.textContent = sending ? 'جارٍ النقل إلى الإقرار…' : `☁️ نقل ${n} معتمدة لم تُنقل إلى الإقرار`;
+    const u = $('uSend'); if (u) { u.hidden = b.hidden; u.disabled = sending; u.textContent = b.textContent; }
   }
   // نقل تلقائي بعد الاعتماد أو الحذف (بعد انتهاء مهلة «تراجع»)
-  let autoT = null;
-  function scheduleSend() { if (!gs || !GURL) return; clearTimeout(autoT); autoT = setTimeout(() => { if (toSend().length) sendNow(true); }, 8500); }
+  function scheduleSend() { if (!gs || !GURL) return; clearTimeout(autoT); autoT = setTimeout(() => { autoT = null; if (toSend().length) sendNow(true); else sendLabel(); }, 8500); sendLabel(); }
   $('gsSend').onclick = () => sendNow(false);
   async function sendNow(auto) {
     if (!gs) { if (auto) return; toast('اربط التطبيق بالإقرار أولًا: اكتب بريدك ورمز الدخول'); showTab('z'); const f = $('zsEmail'); if (f) { f.scrollIntoView({ block: 'center', behavior: RM ? 'auto' : 'smooth' }); setTimeout(() => f.focus({ preventScroll: true }), 300); } return; }
@@ -2965,7 +2969,7 @@
   function drawU() {
     const xs = list.filter(x => sendState(x) !== 'ok'); $('uCount').textContent = xs.length ? `(${xs.length})` : ''; if (curTab !== 'u') return;
     const q = tq($('uQ').value).trim(), ys = q ? xs.filter(x => [x.file, x.vendor_name, x.vendor_tax_number, x.invoice_number, x.total, x.invoice_date].some(v => tq(v).includes(q))) : xs;
-    $('uN').textContent = `(${xs.length})`; $('uSend').hidden = !GURL; $('uRev').hidden = !xs.length;
+    $('uN').textContent = `(${xs.length})`; sendLabel(); $('uRev').hidden = !xs.length;
     const st = x => { const s0 = sendState(x); return s0 === 'err' ? ['لم تُنقل: ' + x.sendErr, 'bad'] : s0 === 'dirty' ? (x.verified ? ['عُدّلت: بانتظار النقل', 'bad'] : ['عُدّلت بعد النقل: اعتمدها لتحديث الإقرار', 'bad']) : x.verified ? ['✓ معتمدة: بانتظار النقل', 'ok'] : ['غير معتمدة: تُنقل عند اعتمادها', '']; };
     $('uT').innerHTML = `<table class="tt"><thead><tr><th>الحالة</th><th>المورد</th><th>الرقم الضريبي</th><th>رقم الفاتورة</th><th>التاريخ</th><th>الإجمالي</th><th>الضريبة</th><th>الملف</th></tr></thead><tbody>${ys.map(x => { const [t, c] = st(x), ns = noSup(x) && !P.blockedVat(x.vendor_tax_number);
       return `<tr data-uid="${esc(x.id)}"><td class="${c}">${t}</td><td${ns ? ' class="bad"' : ''}>${esc(x.vendor_name || '')}${ns ? ' ⚠' : ''}</td><td class="n${ns ? ' bad' : ''}">${esc(x.vendor_tax_number || '')}</td><td>${esc(x.invoice_number || '')}</td><td class="n">${esc(x.invoice_date || '')}</td><td class="n">${esc(blank(x.total) ? '' : money(x.total))}</td><td class="n">${esc(blank(x.tax_amount) ? '' : money(x.tax_amount))}</td><td>${esc(x.file || '')}</td></tr>`; }).join('') || `<tr><td class="tempty" colspan="8">${xs.length ? 'لا نتائج لهذا البحث' : 'كل الفواتير المقروءة نُقلت إلى الإقرار ✓'}</td></tr>`}</tbody></table>`
