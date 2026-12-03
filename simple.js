@@ -3022,7 +3022,7 @@
     const L = j.lists, sid = E.sup >= 0 ? String(r[E.sup]) : '', mine = (L.sup[sid] || []).map(String);
     const pe = deP[invId] || {}, cp = E.pj >= 0 ? String(('pj' in pe ? pe.pj : r[E.pj]) ?? '') : '', cd = E.pd >= 0 ? String(('pd' in pe ? pe.pd : r[E.pd]) ?? '') : '';
     const opt = (p, c) => `<option value="${esc(p.id)}"${String(p.id) === c ? ' selected' : ''}>${esc(p.name)}</option>`;
-    const pjs = L.projects.filter(p => (p.id >= 0 && p.id <= 99) || String(p.id) === cp).sort((a, b) => a.id - b.id); // المشاريع من 0 إلى 99 فقط
+    const pjs = L.projects.filter(p => (p.active && p.id >= 0 && p.id <= 99) || String(p.id) === cp).sort((a, b) => a.id - b.id); // المشاريع الفعّالة (ProjectStatus = true) ورقمها من 0 إلى 99 فقط
     const mineP = L.products.filter(p => mine.includes(String(p.id)));
     $('deT').textContent = 'مشروع ومنتج الفاتورة';
     $('deB').innerHTML = `<p class="vdv"><b>${esc(E.nm >= 0 ? r[E.nm] || 'مورد' : 'مورد')}</b> · فاتورة ${esc(E.no >= 0 ? r[E.no] : '')} · InvID ${esc(invId)}</p>
