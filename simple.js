@@ -596,7 +596,7 @@
       <footer><button class="primary" data-rvw="${esc(x.id)}" data-rm="inv">🧾 بيانات الفاتورة</button><button class="primary" data-rvw="${esc(x.id)}" data-rm="ven">🏢 بيانات المورد</button><button data-reread="${esc(x.id)}"${live[x.id] ? ' disabled' : ''}>${live[x.id] ? (live[x.id].status === 'working' ? 'جارٍ إعادة القراءة…' : 'بانتظار إعادة القراءة…') : '🔄 إعادة القراءة'}</button>${x.verified ? '' : `<button class="del" data-del="${esc(x.id)}"${delAsk === x.id ? ' hidden' : ''}>🗑 حذف</button>`}</footer>
       ${delAsk === x.id ? `<div class="delask" role="alert"><label for="dr-${esc(x.id)}"><b>سبب حذف هذه الفاتورة (إلزامي)</b></label>
         <textarea id="dr-${esc(x.id)}" data-delwhy="${esc(x.id)}" rows="2" placeholder="مثال: فاتورة مكررة، أو ليست لنا"></textarea>
-        <small>تنتقل الفاتورة إلى «الفواتير المحذوفة» أسفل الصفحة مع السبب، ويمكن استرجاعها.</small>
+        <small>تنتقل الفاتورة إلى «الفواتير المحذوفة» أسفل الصفحة مع السبب، ويمكن استرجاعها.${x.sentInvId ? ` وتُحذف من الإقرار (InvoiceT، رقم ${esc(x.sentInvId)}) ويبقى رقمها محجوزًا.` : ''}</small>
         <div class="zbtns"><button type="button" class="del" data-delok="${esc(x.id)}" disabled>احذف الفاتورة</button><button type="button" data-delno="">تراجع</button></div></div>` : ''}
     </article>`;
   }
@@ -609,11 +609,13 @@
     const d = $('vDlg'), w = v ? issues(x) : [], dup = v && twinsOf(x).length;
     const pts = v ? [
       'ستُعلَّم الفاتورة «معتمدة» وتُعدّ بياناتها نهائية.',
+      GURL ? (x.sentInvId ? `تُحدَّث بياناتها في الإقرار (InvoiceT، رقم ${x.sentInvId}).` : 'تُكتب مباشرة في الإقرار (InvoiceT) برقم جديد، وتفاصيلها الأخرى (الملف…) في ورقة «تفاصيل الفواتير».') : '',
       x.drv ? (x.drvCopy ? 'تُحدَّث نسختها الموجودة في مجلد الوجهة بالبيانات الحالية.' : 'تُنسخ إلى مجلد الوجهة باسم «الرقم الضريبي-رقم تسلسلي جديد»، ويُحذف ملف المصدر بعد نسخ كل فواتيره.') : '',
       'لا يمكن حذف الفاتورة وهي معتمدة، وأي تعديل على خاناتها يلغي الاعتماد تلقائيًا.'
     ] : [
       'ستعود الفاتورة «غير معتمدة» لتتمكن من تعديلها أو حذفها.',
       x.drvCopy ? 'نسختها في مجلد الوجهة تبقى كما هي، وتُحدَّث عند اعتمادها من جديد.' : '',
+      x.sentInvId ? `تبقى في الإقرار (InvoiceT، رقم ${x.sentInvId}) كما هي، وتُحدَّث هناك عند اعتمادها من جديد. حذفها لاحقًا يحذفها من الإقرار.` : '',
       'يمكنك اعتمادها مرة أخرى في أي وقت.'
     ];
     $('vDlgT').textContent = v ? 'اعتماد بيانات الفاتورة' : 'التراجع عن الاعتماد';
@@ -638,16 +640,16 @@
     x.delReason = why; list.splice(i, 1); x.deletedAt = new Date().toISOString(); trash.unshift(x); delete rrS[x.id]; save(); saveTrash(); draw(); if (ipd.open) ipdDraw();
     undoBar(x.drv ? 'رُفضت الفاتورة ونُقلت إلى «الفواتير المحذوفة»، وسيُنقل ملفها إلى مجلد «مرفوضة»' : `نُقلت الفاتورة إلى «الفواتير المحذوفة» أسفل الصفحة`,
       () => { trash.splice(trash.indexOf(x), 1); delete x.deletedAt; delete x.delReason; list.splice(Math.min(i, list.length), 0, x); save(); saveTrash(); draw(); if (ipd.open) ipdDraw(); },
-      () => { if (x.drv && x.deletedAt) { if (x.drvCopy) drvDropCopy(x); else drvReject(x); } });
+      () => { if (x.drv && x.deletedAt) { if (x.drvCopy) drvDropCopy(x); else drvReject(x); } else if (x.sentAt) scheduleSend(); });
   }
   function unverify(x, undoFn) {
     if (!x || !x.verified) return;
-    x.verified = false; x.vNote = 'عُدّلت بعد التدقيق، فرجعت «غير مدققة». دقّقها من جديد.'; save();
-    undoBar('عدّلت فاتورة مدققة فرجعت غير مدققة', () => { if (undoFn) undoFn(); x.verified = true; x.vNote = ''; save(); draw(); });
+    x.verified = false; x.vNote = 'عُدّلت بعد الاعتماد، فرجعت «غير معتمدة». اعتمدها من جديد.'; save();
+    undoBar('عدّلت فاتورة معتمدة فرجعت غير معتمدة', () => { if (undoFn) undoFn(); x.verified = true; x.vNote = ''; save(); draw(); });
   }
   function setVerified(x, v) {
     const prev = { verified: !!x.verified, vNote: x.vNote || '' }; if (prev.verified === v) return;
-    x.verified = v; x.vNote = ''; save(); draw();
+    x.verified = v; x.vNote = ''; save(); draw(); if (v && !x.drv) scheduleSend();
     const w = v ? issues(x) : [];
     undoBar(v ? (w.length ? '⚠ اعتُمدت وفيها ملاحظات: ' + w[0] : 'اعتُمدت الفاتورة') : 'أُلغي اعتماد الفاتورة' + (x.drvCopy ? '. نسختها في مجلد الوجهة باقية' : ''), () => { Object.assign(x, prev); save(); draw(); });
     const n = document.querySelector(`[data-ver="${CSS.escape(x.id)}"]`); if (n) n.focus({ preventScroll: true });
@@ -668,8 +670,8 @@
     project: { k: x => x.project || '?', name: k => k === '?' ? 'بدون مشروع' : 'المشروع ' + k, hide: [], order: (a, b) => a === '?' ? 1 : b === '?' ? -1 : cmpAr(a, b) },
     pay: { k: x => x.payment_method || '?', name: k => k === '?' ? 'بدون طريقة دفع' : k, hide: ['payment_method'], order: (a, b) => a === '?' ? 1 : b === '?' ? -1 : (PAYS.indexOf(a) + 1 || 99) - (PAYS.indexOf(b) + 1 || 99) || cmpAr(a, b) },
     month: { k: x => dOf(x).slice(0, 7) || '?', name: k => k === '?' ? 'بدون تاريخ' : MONTHS[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4), hide: [], order: (a, b) => a === '?' ? 1 : b === '?' ? -1 : cmpAr(b, a) },
-    ver: { k: x => x.verified ? '1' : '0', name: k => k === '1' ? '✓ المدققة' : '✗ غير المدققة', hide: [], order: (a, b) => cmpAr(a, b) },
-    sent: { k: x => sendState(x) === 'ok' ? '1' : '0', name: k => k === '1' ? '✓ المصدرة إلى الإقرار' : 'لم تُصدّر إلى الإقرار بعد', hide: ['sent'], order: (a, b) => cmpAr(a, b) },
+    ver: { k: x => x.verified ? '1' : '0', name: k => k === '1' ? '✓ المعتمدة' : '✗ غير المعتمدة', hide: [], order: (a, b) => cmpAr(a, b) },
+    sent: { k: x => sendState(x) === 'ok' ? '1' : '0', name: k => k === '1' ? '✓ في الإقرار' : 'لم تُنقل إلى الإقرار بعد', hide: ['sent'], order: (a, b) => cmpAr(a, b) },
   };
   if (vw.group && !GR[vw.group]) vw.group = '';
   const gClosed = new Set();
@@ -698,12 +700,12 @@
     const nd = list.filter(x => twinsOf(x).length).length, ns = list.filter(x => sendState(x) === 'ok').length, nv = list.filter(x => x.verified).length;
     const o = (v, t, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`;
     const act = document.activeElement && ['vwGroup', 'vwSort', 'vwShow'].includes(document.activeElement.id) ? document.activeElement.id : '';
-    bar.innerHTML = `<label><span>تجميع حسب</span><select id="vwGroup">${o('vendor', 'المورد', vw.group)}${o('project', 'المشروع', vw.group)}${o('pay', 'طريقة الدفع', vw.group)}${o('month', 'شهر الفاتورة', vw.group)}${o('sent', 'التصدير إلى الإقرار', vw.group)}${o('ver', 'التدقيق', vw.group)}${o('', 'الكل', vw.group)}</select></label>
+    bar.innerHTML = `<label><span>تجميع حسب</span><select id="vwGroup">${o('vendor', 'المورد', vw.group)}${o('project', 'المشروع', vw.group)}${o('pay', 'طريقة الدفع', vw.group)}${o('month', 'شهر الفاتورة', vw.group)}${o('sent', 'التصدير إلى الإقرار', vw.group)}${o('ver', 'الاعتماد', vw.group)}${o('', 'الكل', vw.group)}</select></label>
       <label><span>${vw.group ? 'الترتيب داخل المجموعة' : 'الترتيب'}</span><select id="vwSort">${o('new', 'الأحدث إضافة', vw.sort)}${o('old', 'الأقدم إضافة', vw.sort)}${o('date', 'تاريخ الفاتورة (الأحدث)', vw.sort)}${o('amount', 'المبلغ (الأكبر)', vw.sort)}${o('no', 'رقم الفاتورة', vw.sort)}</select></label>
-      <label><span>عرض</span><select id="vwShow">${o('', 'كل الفواتير', vw.show)}${o('dup', 'المكررة فقط (' + nd + ')', vw.show)}${GURL || ns ? o('sent', 'المصدرة إلى الإقرار (' + ns + ')', vw.show) + o('unsent', 'غير المصدرة إلى الإقرار (' + (list.length - ns) + ')', vw.show) : ''}${o('iss', 'التي فيها ملاحظات', vw.show)}${o('ver', 'المدققة فقط (' + nv + ')', vw.show)}${o('unver', 'غير المدققة فقط (' + (list.length - nv) + ')', vw.show)}</select></label>`;
+      <label><span>عرض</span><select id="vwShow">${o('', 'كل الفواتير', vw.show)}${o('dup', 'المكررة فقط (' + nd + ')', vw.show)}${GURL || ns ? o('sent', 'في الإقرار (' + ns + ')', vw.show) + o('unsent', 'غير في الإقرار (' + (list.length - ns) + ')', vw.show) : ''}${o('iss', 'التي فيها ملاحظات', vw.show)}${o('ver', 'المعتمدة فقط (' + nv + ')', vw.show)}${o('unver', 'غير المعتمدة فقط (' + (list.length - nv) + ')', vw.show)}</select></label>`;
     if (act) $(act).focus({ preventScroll: true });
     if (tot) { const a = viewList(), ds = a.map(dOf).filter(Boolean).sort(); tot.hidden = !list.length;
-      tot.innerHTML = `<span>المعروض:</span>${statsHtml(sumOf(a))}${ds.length ? `<span>تاريخ أول فاتورة <b>${ds[0]}</b></span><span>تاريخ آخر فاتورة <b>${ds[ds.length - 1]}</b></span>` : ''}<span class="vg">✓ مدققة ${nv}</span><span class="vr">✗ غير مدققة ${list.length - nv}</span>`; }
+      tot.innerHTML = `<span>المعروض:</span>${statsHtml(sumOf(a))}${ds.length ? `<span>تاريخ أول فاتورة <b>${ds[0]}</b></span><span>تاريخ آخر فاتورة <b>${ds[ds.length - 1]}</b></span>` : ''}<span class="vg">✓ معتمدة ${nv}</span><span class="vr">✗ غير معتمدة ${list.length - nv}</span>`; }
   }
   // نسخ مطابقة تمامًا: نفس اسم الملف ونفس البيانات. نُبقي واحدة (المرسلة أو المعدّلة أولًا) وننقل الباقي إلى المحذوفات
   const copyKey = x => JSON.stringify([String(x.file || '').toLowerCase(), invKey(x.invoice_number), x.invoice_date || '', String(x.total ?? ''), vKey(x)]);
@@ -942,7 +944,7 @@
   document.addEventListener('click', e => { if (e.target.closest('#upSumX')) { upSum = null; drawSum(); } });
   async function reread(id) {
     const x = list.find(y => y.id === id); if (!x || live[id]) return;
-    if (x.verified) { toast('هذه الفاتورة مدققة فلا تتغير. علّمها «غير مدقق» أولًا ثم أعد قراءتها.'); return; }
+    if (x.verified) { toast('هذه الفاتورة معتمدة فلا تتغير. تراجع عن اعتمادها أولًا ثم أعد قراءتها.'); return; }
     const rec = await IMG.get(id);
     let file = rec && rec.blob;
     if (!file) { // فواتير منقولة من النسخة السابقة: نعيد القراءة من الصورة المحفوظة
@@ -1114,10 +1116,10 @@
 
   // ---------- Excel ----------
   const XL = [['invoice_number', 'رقم الفاتورة', 18], ['invoice_date', 'تاريخ الفاتورة', 14], ['total', 'المبلغ الإجمالي', 16], ['tax_amount', 'مبلغ الضريبة', 14],
-    ['vendor_name', 'اسم المورد', 32], ['vendor_tax_number', 'الرقم الضريبي', 20], ['payment_method', 'طريقة الدفع', 14], ['project', 'المشروع', 12], ['verified', 'التدقيق', 12], ['note', 'ملاحظات', 50], ['file', 'الملف', 30]];
+    ['vendor_name', 'اسم المورد', 32], ['vendor_tax_number', 'الرقم الضريبي', 20], ['payment_method', 'طريقة الدفع', 14], ['project', 'المشروع', 12], ['verified', 'الاعتماد', 12], ['note', 'ملاحظات', 50], ['file', 'الملف', 30]];
   const xlCell = (x, k) => {
     if (k === 'note') return noteOf(x);
-    if (k === 'verified') return x.verified ? 'مدقق' : 'غير مدقق';
+    if (k === 'verified') return x.verified ? 'معتمدة' : 'غير معتمدة';
     if (k === 'total' || k === 'tax_amount') { const v = n2(x[k]); return typeof v === 'number' ? v : (v || ''); }
     return x[k] || '';
   };
@@ -2181,12 +2183,12 @@
     const others = list.filter(y => y !== x && zoneFor(y) === key);
     const r = rrS[id] = { state: 'run', key, n: others.length, done: 0, changes: [], skipped: [], same: [], before: [] }; draw();
     for (const y of others) {
-      if (y.verified) { // المدققة لا تتغير أبدًا: نقرأ اقتراح القالب ونعرضه فقط
+      if (y.verified) { // المعتمدة لا تتغير أبدًا: نقرأ اقتراح القالب ونعرضه فقط
         try { const rec = await getRec(y.id, y);
           if (rec && rec.pages && rec.pages.length) { const c = { rec, pages: rec.pages, src: [], pdf: null };
             for (const [k, z] of Object.entries(T.fields || {})) { const i = pgIndex(z.pg, c.pages.length); if (i < 0) continue;
               const v = (await readZone(await loadSrc(c, i), k, z)).v;
-              if (!blank(v) && String(v) !== String(y[k] ?? '')) r.skipped.push({ id: y.id, k, why: '🔒 لم يتغير لأن الفاتورة مدققة. اقترح القالب: ' + esc(shown(k, v)) }); }
+              if (!blank(v) && String(v) !== String(y[k] ?? '')) r.skipped.push({ id: y.id, k, why: '🔒 لم يتغير لأن الفاتورة معتمدة. اقترح القالب: ' + esc(shown(k, v)) }); }
             if (c.pdf) try { c.pdf.destroy(); } catch { } } } catch (e) { console.warn(e); }
         r.done++; if (rrS[id] === r) draw(); continue; }
       r.before.push({ id: y.id, vals: Object.fromEntries(F.map(([k]) => [k, y[k]])), zsrc: { ...(y.zsrc || {}) }, zrect: JSON.parse(JSON.stringify(y.zrect || {})) });
@@ -2396,7 +2398,7 @@
   if (gs) setTimeout(zSync, 1500);
   if (gs) setTimeout(supSync, 2500);
 
-  // ---------- إرسال الفواتير إلى Google Sheet (ورقة «فواتير التطبيق») ----------
+  // ---------- نقل الفواتير المعتمدة إلى الإقرار: مباشرة في InvoiceT، وتفاصيلها في «تفاصيل الفواتير» ----------
   const sentSig = x => JSON.stringify([x.invoice_number, x.invoice_date, x.total, x.tax_amount, x.vendor_name, x.vendor_tax_number, x.payment_method, x.project || '', noteOf(x), x.file || '', !!x.deletedAt, x.delReason || '']) + (x.verified ? '|v' : '');
   const sendState = x => !x.sentAt ? (x.sendErr ? 'err' : 'new') : x.sentSig === sentSig(x) ? 'ok' : 'dirty';
   // حالة نسخ ملف فاتورة «رفع جديد» إلى مجلد الوجهة (تظهر في القائمة وفي الفواتير المحذوفة)
@@ -2406,59 +2408,63 @@
     if (x.deletedAt && (x.drvCopy || x.drvCopyDel)) return x.drvCopyDel ? `<small class="cpb rej">📁 حُذفت نسختها من ${where} (${esc(x.drvCopyDel)})، ورقمها التسلسلي محجوز</small>` : x.drvErr ? `<small class="cpb no">⚠ لم تُحذف نسختها من ${where} بعد: ${esc(x.drvErr)}</small>` : `<small class="cpb wait">📁 ستُحذف نسختها من ${where}</small>`;
     if (x.deletedAt) return x.drvRej ? '<small class="cpb rej">📁 نُقل الملف إلى «مرفوضة»</small>' : x.drvErr ? `<small class="cpb no">⚠ لم يُنقل الملف إلى «مرفوضة» بعد: ${esc(x.drvErr)}</small>` : '<small class="cpb wait">📁 سيُنقل الملف إلى «مرفوضة»</small>';
     const c = x.drvCopy;
-    if (!c) return `<small class="cpb no">📁 لم يُنسخ إلى ${where} بعد (يُنسخ عند التدقيق)</small>`;
+    if (!c) return `<small class="cpb no">📁 لم يُنسخ إلى ${where} بعد (يُنسخ عند الاعتماد)</small>`;
     const nm = `<bdi dir="ltr">${esc(c.name)}</bdi>`, ln = c.url && /^https:/.test(c.url) ? ` <a href="${esc(c.url)}" target="_blank" rel="noopener">فتح</a>` : '';
-    if (!x.verified) return `<small class="cpb wait">📁 نُسخ إلى ${where} باسم ${nm}، ثم عُدّلت: دقّقها لتحديث النسخة${ln}</small>`;
+    if (!x.verified) return `<small class="cpb wait">📁 نُسخ إلى ${where} باسم ${nm}، ثم عُدّلت: اعتمدها لتحديث النسخة${ln}</small>`;
     return `<small class="cpb ok">📁 نُسخ إلى ${where} باسم ${nm}${ln}</small>`;
   }
   function sentBadge(x) {
     if (!GURL && !x.sentAt) return '';
     const st = sendState(x);
-    const when = x.sentAt ? ' · ' + sentWhen(x.sentAt) : '', row = x.sentRow ? ' · صف ' + x.sentRow : '';
-    if (st === 'ok') return `<small class="sb ok">✓ صُدّرت إلى الإقرار${esc(when + row)}</small>`;
-    if (st === 'dirty') return `<small class="sb dirty">⟳ صُدّرت إلى الإقرار${esc(when)} ثم عُدّلت: ستُحدَّث عند الإرسال</small>`;
-    if (st === 'err') return `<small class="sb err">لم تُرسل: ${esc(String(x.sendErr).replace(/الإقرار|الإقرار/g, 'الإقرار'))}</small>`;
+    const when = x.sentAt ? ' · ' + sentWhen(x.sentAt) : '', row = x.sentInvId ? ' · InvID ' + x.sentInvId : '';
+    if (st === 'ok') return `<small class="sb ok">✓ في الإقرار${esc(row + when)}</small>`;
+    if (st === 'dirty') return `<small class="sb dirty">⟳ في الإقرار${esc(row)} ثم عُدّلت: تُحدَّث هناك عند اعتمادها</small>`;
+    if (st === 'err') return `<small class="sb err">لم تُنقل إلى الإقرار: ${esc(String(x.sendErr))}</small>`;
     return '';
   }
   function sentWhen(t) { try { return new Date(t).toLocaleString('ar-SA-u-nu-latn-ca-gregory', { dateStyle: 'medium', timeStyle: 'short' }); } catch { return ''; } }
-  const toSend = () => list.filter(x => sendState(x) !== 'ok').concat(trash.filter(x => x.sentAt && sendState(x) === 'dirty'));
+  // تُنقل المعتمدة فقط (وغير المعتمدة تبقى في التطبيق)، والمحذوفة التي نُقلت سابقًا تُحذف من الإقرار
+  const toSend = () => list.filter(x => x.verified && !x.drv && sendState(x) !== 'ok').concat(trash.filter(x => x.sentAt && !x.drv && sendState(x) === 'dirty'));
   let sending = false;
   function sendLabel() {
     const b = $('gsSend'); if (!b) return;
     b.hidden = !GURL || (!list.length && !trash.some(x => x.sentAt));
     const n = toSend().length;
     b.disabled = sending;
-    b.textContent = sending ? 'جارٍ النقل إلى الإقرار…' : n ? `☁️ نقل إلى الإقرار (${n})` : '☁️ نقل إلى الإقرار';
+    b.textContent = sending ? 'جارٍ النقل إلى الإقرار…' : n ? `☁️ نقل المعتمدة إلى الإقرار (${n})` : '☁️ نقل المعتمدة إلى الإقرار';
   }
-  $('gsSend').onclick = async () => {
-    if (!gs) { toast('اربط التطبيق بالإقرار أولًا: اكتب بريدك ورمز الدخول'); showTab('z'); const f = $('zsEmail'); if (f) { f.scrollIntoView({ block: 'center', behavior: RM ? 'auto' : 'smooth' }); setTimeout(() => f.focus({ preventScroll: true }), 300); } return; }
-    if (sending) return; const items = toSend();
+  // نقل تلقائي بعد الاعتماد أو الحذف (بعد انتهاء مهلة «تراجع»)
+  let autoT = null;
+  function scheduleSend() { if (!gs || !GURL) return; clearTimeout(autoT); autoT = setTimeout(() => { if (toSend().length) sendNow(true); }, 8500); }
+  $('gsSend').onclick = () => sendNow(false);
+  async function sendNow(auto) {
+    if (!gs) { if (auto) return; toast('اربط التطبيق بالإقرار أولًا: اكتب بريدك ورمز الدخول'); showTab('z'); const f = $('zsEmail'); if (f) { f.scrollIntoView({ block: 'center', behavior: RM ? 'auto' : 'smooth' }); setTimeout(() => f.focus({ preventScroll: true }), 300); } return; }
+    if (sending) { if (auto) scheduleSend(); return; } const items = toSend();
+    if (auto && !items.length) return;
     sending = true; sendLabel();
     const sig = new Map(items.map(x => [x.id, sentSig(x)]));
     try {
+      if (!items.length) { showRep('لا توجد فواتير معتمدة بانتظار النقل. الفواتير غير المعتمدة تبقى في التطبيق حتى تعتمدها.', false); sending = false; draw(); return; }
       const invoices = items.map(x => ({ id: x.id, ...invOf(x), Deleted: !!x.deletedAt, DeleteReason: x.delReason || '', Verified: !!x.verified }));
-      const j = await gsPost(items.length ? { action: 'appInvoices', invoices, copy: true } : { action: 'copyToInvoiceT' }, { ms: 360000 });
-      if (!j.ok) throw new Error(j.error || 'تعذّر الإرسال');
-      if (!j.results) throw new Error('الإقرار لا يستقبل الفواتير بعد: حدّث كود Apps Script وانشر نسخة جديدة');
+      const j = await gsPost({ action: 'appInvoices', invoices }, { ms: 360000 });
+      if (!j.ok) throw new Error(j.error || 'تعذّر النقل');
+      if (!j.direct) throw new Error('كود الإقرار قديم: الصق Code.gs الجديد في الإقرار وانشر نسخة جديدة (New version)');
       let ok = 0, sk = 0; const now = new Date().toISOString(), all = list.concat(trash);
-      j.results.forEach(o => { const x = all.find(y => y.id === o.id); if (!x) return;
-        if (o.skipped) { x.sendErr = String(o.skipped).replace(/الإقرار/g, 'الإقرار'); sk++; return; }
-        x.sentAt = now; x.sentRow = o.row; x.sentSig = sig.get(x.id); delete x.sendErr; ok++; });
+      j.results.forEach(o => { const x = all.find(y => y.id === o.id); if (!x || o.wait) return;
+        if (o.skipped) { x.sendErr = String(o.skipped); sk++; return; }
+        x.sentAt = now; x.sentRow = o.row; if (o.invId) x.sentInvId = o.invId; x.sentSig = sig.get(x.id); delete x.sendErr; ok++; });
       save(); saveTrash();
-      const head = items.length ? (sk ? `أُرسلت ${ok} فاتورة إلى «فواتير التطبيق»، ولم تُرسل ${sk} لأنها مكررة في الإقرار.` : `أُرسلت ${ok} فاتورة إلى «فواتير التطبيق».`) : '';
-      if (j.copy && !j.copy.error && !j.ver && items.some(x => x.verified)) j.copy.msg += '\n\n⚠ حالة التدقيق لم تُنقل: حدّث كود Apps Script في الإقرار وانشر نسخة جديدة (New version).';
-      if (!j.copy) showRep(head + '\n\nلم يتم النقل إلى الإقرار: حدّث كود Apps Script في الإقرار وانشر نسخة جديدة (New version).', true);
-      else if (j.copy.error) showRep(head + '\n\nتعذّر النقل إلى الإقرار: ' + j.copy.error, true);
-      else showRep((head ? head + '\n\n' : '') + j.copy.msg, false);
-    } catch (e) { console.warn(e); showRep('تعذّر الإرسال: ' + ((e && e.message) || 'تحقق من الاتصال'), true); }
+      if (auto && !sk) toast(`✓ نُقلت ${ok} ${ok === 1 ? 'فاتورة' : 'فواتير'} إلى الإقرار (InvoiceT)`);
+      else showRep(j.copy.msg, sk > 0);
+    } catch (e) { console.warn(e); if (auto) { items.forEach(x => { if (!x.deletedAt) x.sendErr = (e && e.message) || 'تعذّر الاتصال'; }); save(); } showRep('تعذّر النقل إلى الإقرار: ' + ((e && e.message) || 'تحقق من الاتصال'), true); }
     sending = false; draw();
-  };
+  }
 
   // تقرير الإرسال والنقل (يبقى ظاهرًا حتى يُغلق)
   function showRep(t, bad) {
     const b = $('gsRep'); if (!b) { toast(t); return; }
     b.hidden = false; b.classList.toggle('bad', !!bad);
-    b.innerHTML = `<div class="gsrep-h"><b>${bad ? 'نتيجة الإرسال' : 'تم النقل إلى الإقرار'}</b><button type="button" class="ghost" id="gsRepX" aria-label="إغلاق">✕ إغلاق</button></div><div class="gsrep-b">${esc(t)}</div>`;
+    b.innerHTML = `<div class="gsrep-h"><b>${bad ? 'نتيجة النقل إلى الإقرار' : 'تم النقل إلى الإقرار'}</b><button type="button" class="ghost" id="gsRepX" aria-label="إغلاق">✕ إغلاق</button></div><div class="gsrep-b">${esc(t)}</div>`;
     $('gsRepX').onclick = () => { b.hidden = true; };
     b.scrollIntoView({ block: 'nearest', behavior: RM ? 'auto' : 'smooth' });
   }
@@ -2535,12 +2541,12 @@
     const iv = g.shown.some(y => y.id === ipd.cur) ? g.shown : (x ? [x] : []).concat(g.shown);
     return `<label class="ivf"><span>المورد (${gs.length})</span><select id="ipdVs">${gs.map(vo).join('')}</select></label>
       <label class="ivf"><span>الفاتورة (${iv.length})</span><select id="ipdIs">${iv.map(io).join('')}</select></label>
-      <span class="ivp"><span class="pr"><i style="width:${g.xs.length ? g.done / g.xs.length * 100 : 0}%"></i></span><small>✓ ${g.done} من ${g.xs.length} مدققة${g.bad ? ` · <b class="bad">${g.bad} فيها ملاحظات</b>` : ''}</small></span>`;
+      <span class="ivp"><span class="pr"><i style="width:${g.xs.length ? g.done / g.xs.length * 100 : 0}%"></i></span><small>✓ ${g.done} من ${g.xs.length} معتمدة${g.bad ? ` · <b class="bad">${g.bad} فيها ملاحظات</b>` : ''}</small></span>`;
   }
   function ipdInfo(x, g) {
     const w = issues(x), ns = noSup(x) && !P.blockedVat(x.vendor_tax_number), i = g.xs.indexOf(x);
     $('ipdT').textContent = `فاتورة ${i + 1} من ${g.xs.length}`;
-    $('ipdSt').innerHTML = x.verified ? '<span class="ipill ok">✓ مدققة</span>' : w.length ? `<span class="ipill bad">${w.length} ملاحظة</span>` : '<span class="ipill">جاهزة للتدقيق</span>';
+    $('ipdSt').innerHTML = x.verified ? '<span class="ipill ok">✓ معتمدة</span>' : w.length ? `<span class="ipill bad">${w.length} ملاحظة</span>` : '<span class="ipill">جاهزة للاعتماد</span>';
     $('ipdSum').innerHTML = `<span>${esc(g.name)}</span><b>مجموع المورد: ${esc(money(g.t))}</b>`;
     $('ipdFn').innerHTML = `<bdi>${esc(x.file || '')}</bdi>` + (x.drv ? ` <small class="drvt">☁️ من «رفع جديد»${x.drv.parts > 1 ? ` · فاتورة ${x.drv.part} من ${x.drv.parts} في الملف` : ''}</small>` : '');
     $('ipdRej').hidden = !!x.verified; $('ipdUnv').hidden = !x.verified;
@@ -2565,7 +2571,7 @@
     const G = ipdGroups(), x = ipd.cur && list.find(y => y.id === ipd.cur);
     const sc = $('ipdVl').scrollTop; $('ipdVl').innerHTML = ipdVendors(G, x); $('ipdVl').scrollTop = sc;
     const n = list.length, ok = list.filter(y => y.verified).length;
-    $('ipdCnt').textContent = n ? `✓ ${ok} من ${n} مدققة` : '';
+    $('ipdCnt').textContent = n ? `✓ ${ok} من ${n} معتمدة` : '';
     $('ipdMain').hidden = !x; $('ipdNone').hidden = !!x;
     if (!x) { $('ipdNone').textContent = list.length ? 'لا توجد فواتير بهذا الاختيار.' : 'لا توجد فواتير بعد. ارفع فواتير ثم افتح اللوحة.'; if (ipd.v) { ipd.v.ro.disconnect(); ipd.v = null; } ipd.vid = null; return; }
     const g = G.find(z => z.k === (vKey(x) || '?')), bad = ipdBad(x), act = document.activeElement && document.activeElement.id && document.activeElement.id.startsWith('ipf-') ? document.activeElement.id : '';
@@ -2582,7 +2588,7 @@
     return id; }
   function ipdSel(id) { ipd.cur = id; ipd.k = ''; ipdDraw(); $('ipdBody').scrollTop = 0; }
   function ipdGo(d) { const o = ipdOrder(), i = o.findIndex(x => x.id === ipd.cur); const n = o[i + d]; if (n) ipdSel(n.id); }
-  function ipdNext(x) { const o = ipdOrder(), i = o.indexOf(x); const todo = y => !y.verified && !ipd.pend.has(y.id); const n = o.slice(i + 1).find(todo) || o.find(y => todo(y) && y !== x); if (n) ipdSel(n.id); else if (ipd.pend.size) ipdDraw(); else if (!ipdMaybeDone()) { ipdDraw(); toast(ipdReading() ? 'بقية الملفات قيد القراءة، ستظهر هنا عند جاهزيتها' : 'تم تدقيق كل الفواتير المعروضة ✓'); } }
+  function ipdNext(x) { const o = ipdOrder(), i = o.indexOf(x); const todo = y => !y.verified && !ipd.pend.has(y.id); const n = o.slice(i + 1).find(todo) || o.find(y => todo(y) && y !== x); if (n) ipdSel(n.id); else if (ipd.pend.size) ipdDraw(); else if (!ipdMaybeDone()) { ipdDraw(); toast(ipdReading() ? 'بقية الملفات قيد القراءة، ستظهر هنا عند جاهزيتها' : 'تم اعتماد كل الفواتير المعروضة ✓'); } }
   // هل بقي شيء للمراجعة؟ (فاتورة غير مدققة، أو ملفات قيد القراءة)
   const ipdReading = () => !!(queue.length || busy);
   const ipdLeft = x => list.some(y => y !== x && !y.verified && !ipd.pend.has(y.id)) || ipdReading();
@@ -2594,7 +2600,7 @@
   }
   function ipdVerify(xs, msg, fresh) {
     const prev = xs.map(x => [x, !!x.verified, x.vNote || '']);
-    xs.forEach(x => { x.verified = true; x.vNote = ''; drvSent(x); }); save();
+    xs.forEach(x => { x.verified = true; x.vNote = ''; drvSent(x); }); save(); if (xs.some(x => !x.drv)) scheduleSend();
     undoBar(msg, () => { prev.forEach(([x, v, n]) => { x.verified = v; x.vNote = n; }); (fresh || []).forEach(drvUndo); save(); draw(); if (ipd.open) ipdDraw(); });
   }
   $('ipdOpen').onclick = ipdOpen;
@@ -2607,7 +2613,7 @@
       const x = list.find(y => y.id === ipd.cur); if (!x) return; const k = b.dataset.ipcp, g = ipdGroups().find(z => z.k === (vKey(x) || '?'));
       const ys = g.xs.filter(y => y !== x && String(y[k] ?? '') !== String(x[k] ?? '')); if (!ys.length) { toast('كل فواتير المورد فيها القيمة نفسها'); return; }
       const old = ys.map(y => [y, y[k], !!(y.edited && y.edited[k]), !!y.verified, y.vNote || '']);
-      ys.forEach(y => { y[k] = x[k]; if (k !== 'project') { (y.edited = y.edited || {})[k] = 1; if (y.zsrc) delete y.zsrc[k]; } if (y.verified && k !== 'project') { y.verified = false; y.vNote = 'عُدّلت بعد التدقيق، فرجعت «غير مدققة». دقّقها من جديد.'; } });
+      ys.forEach(y => { y[k] = x[k]; if (k !== 'project') { (y.edited = y.edited || {})[k] = 1; if (y.zsrc) delete y.zsrc[k]; } if (y.verified && k !== 'project') { y.verified = false; y.vNote = 'عُدّلت بعد الاعتماد، فرجعت «غير معتمدة». اعتمدها من جديد.'; } });
       save(); ipdDraw();
       undoBar(`نُسخ «${k === 'project' ? 'المشروع' : label(k)}» إلى ${ys.length} فاتورة أخرى للمورد`, () => { old.forEach(([y, v, ed, ve, vn]) => { y[k] = v; if (!ed && y.edited) delete y.edited[k]; y.verified = ve; y.vNote = vn; }); save(); draw(); });
       return;
@@ -2627,7 +2633,7 @@
       if (!x.verified) {
         const w = issues(x);
         if (w.length && !ipd.armed) { ipd.armed = true; b.classList.add('arm'); b.textContent = '⚠ اضغط مرة أخرى لاعتمادها رغم النقص'; return; }
-        let msg = w.length ? '⚠ عُلّمت مدققة وفيها ملاحظات: ' + w[0] : `عُلّمت فاتورة ${x.invoice_number || ''} مدققة`, fresh = [];
+        let msg = w.length ? '⚠ اعتُمدت وفيها ملاحظات: ' + w[0] : `اعتُمدت فاتورة ${x.invoice_number || ''}`, fresh = [];
         if (x.drv) { // «رفع جديد»: النسخ إلى مجلد الوجهة يجري في الخلفية (بالترتيب) ونعرض الفاتورة التالية فورًا
           if (ipd.pend.size) return; ipd.pend.add(x.id); const no = x.invoice_number || x.file || ''; // لا تُعالج في الخلفية أكثر من فاتورة واحدة const no = x.invoice_number || x.file || '';
           ipd.chain = ipd.chain.then(async () => {
@@ -2666,9 +2672,9 @@
     if (String(x[k] ?? '') === String(v ?? '')) return;
     const old = x[k], oe = !!(x.edited && x.edited[k]), ov = !!x.verified, on = x.vNote || '', oz = x.zsrc && x.zsrc[k];
     x[k] = v; (x.edited = x.edited || {})[k] = 1; if (x.zsrc) delete x.zsrc[k];
-    if (ov) { x.verified = false; x.vNote = 'عُدّلت بعد التدقيق، فرجعت «غير مدققة». دقّقها من جديد.'; }
+    if (ov) { x.verified = false; x.vNote = 'عُدّلت بعد الاعتماد، فرجعت «غير معتمدة». اعتمدها من جديد.'; }
     save();
-    if (ov) undoBar('عدّلت فاتورة مدققة فرجعت غير مدققة', () => { x[k] = old; if (!oe && x.edited) delete x.edited[k]; if (oz) (x.zsrc = x.zsrc || {})[k] = oz; x.verified = ov; x.vNote = on; save(); draw(); });
+    if (ov) undoBar('عدّلت فاتورة معتمدة فرجعت غير معتمدة', () => { x[k] = old; if (!oe && x.edited) delete x.edited[k]; if (oz) (x.zsrc = x.zsrc || {})[k] = oz; x.verified = ov; x.vNote = on; save(); draw(); });
     ipdDraw();
   });
   $('ipd').addEventListener('input', e => { if (e.target.id === 'ipdRejW') { const k = $('ipdRejOk'); if (k) k.disabled = !e.target.value.trim(); } });
@@ -2718,7 +2724,7 @@
   }
   const invOf = x => { const n2s = v => { const t = n2(v); return typeof t === 'number' ? t : (t || ''); };
     return { InvoiceNo: String(x.invoice_number || ''), Date: x.invoice_date || '', Total: n2s(x.total), Vat: n2s(x.tax_amount), Vendor: x.vendor_name || '',
-      VATID: x.vendor_tax_number || '', Payment: x.payment_method || '', Project: x.project || '', Note: noteOf(x), File: x.file || '' }; };
+      VATID: x.vendor_tax_number || '', Payment: x.payment_method || '', Project: x.project || '', Product: x.productId ?? '', Note: noteOf(x), File: x.file || '' }; };
   async function drvApprove(x) {
     const d = x.drv, had = !!x.drvCopy;
     let b64 = '', ext = extOf(d.name) || '.pdf';
@@ -2738,7 +2744,7 @@
   function drvDone(x, j, had, url) {
     if (!had) { x.orig_file = x.file; x.orig_file_name = x.file_name; }
     x.drvCopy = { serial: j.serial, name: j.name, url, dupOf: j.dupOf || [], fresh: true };
-    x.file = x.file_name = j.name; x.serial = j.serial; x._drvSent = j.row || 1;
+    x.file = x.file_name = j.name; x.serial = j.serial; x._drvSent = j.row || 1; if (j.invId) x._drvInv = j.invId;
     if (j.note && !String(x.note || '').includes(j.note)) x.note = [x.note, j.note].filter(Boolean).join(' | ');
     save(); return !had;
   }
@@ -2758,7 +2764,7 @@
     setTimeout(() => srcs.forEach(drvSettle), 7500); // بعد مهلة التراجع
     return { ok, fresh, err, msg };
   }
-  function drvSent(x) { if (!x._drvSent) return; x.sentAt = new Date().toISOString(); x.sentRow = x._drvSent; delete x._drvSent; delete x.sendErr; x.sentSig = sentSig(x); }
+  function drvSent(x) { if (!x._drvSent) return; x.sentAt = new Date().toISOString(); x.sentRow = x._drvSent; if (x._drvInv) x.sentInvId = x._drvInv; delete x._drvSent; delete x._drvInv; delete x.sendErr; x.sentSig = sentSig(x); }
   // حذف فاتورة نُسخت سابقًا (بعد إلغاء «مدققة»): تُحذف نسختها من مجلد الوجهة، ويبقى رقمها محجوزًا، وصفها في الإقرار «محذوفة»
   async function drvDropCopy(x) {
     const c = x.drvCopy, d = x.drv; if (!c || !d) return;
@@ -2810,7 +2816,7 @@
   }
   function delHtml(x) { // حذف الفاتورة من لوحة المراجعة: السبب إلزامي
     if (ipd.rej !== x.id) return '';
-    return `<div class="iprej"><label for="ipdRejW"><b>سبب الحذف (إلزامي)</b> <small>${x.drv ? 'يُنقل ملفها إلى مجلد «مرفوضة» داخل مجلد المصدر' + (x.drvCopy ? '، وتُحذف نسختها من مجلد الوجهة' : '') : 'تنتقل إلى «الفواتير المحذوفة» مع السبب، ويمكن استرجاعها'}</small></label><input id="ipdRejW" autocomplete="off" placeholder="مثال: فاتورة مكررة، أو ليست لنا"><div class="zbtns"><button type="button" class="del" id="ipdRejOk" disabled>حذف الفاتورة</button><button type="button" id="ipdRejNo">إلغاء</button></div></div>`;
+    return `<div class="iprej"><label for="ipdRejW"><b>سبب الحذف (إلزامي)</b> <small>${x.drv ? 'يُنقل ملفها إلى مجلد «مرفوضة» داخل مجلد المصدر' + (x.drvCopy ? '، وتُحذف نسختها من مجلد الوجهة' : '') : 'تنتقل إلى «الفواتير المحذوفة» مع السبب، ويمكن استرجاعها'}${x.sentInvId ? ` · وتُحذف من الإقرار (InvoiceT، رقم ${esc(x.sentInvId)})` : ''}</small></label><input id="ipdRejW" autocomplete="off" placeholder="مثال: فاتورة مكررة، أو ليست لنا"><div class="zbtns"><button type="button" class="del" id="ipdRejOk" disabled>حذف الفاتورة</button><button type="button" id="ipdRejNo">إلغاء</button></div></div>`;
   }
   function drvHtml(x) {
     if (!x.drv) return ''; const c = x.drvCopy;
@@ -2960,7 +2966,7 @@
     const xs = list.filter(x => sendState(x) !== 'ok'); $('uCount').textContent = xs.length ? `(${xs.length})` : ''; if (curTab !== 'u') return;
     const q = tq($('uQ').value).trim(), ys = q ? xs.filter(x => [x.file, x.vendor_name, x.vendor_tax_number, x.invoice_number, x.total, x.invoice_date].some(v => tq(v).includes(q))) : xs;
     $('uN').textContent = `(${xs.length})`; $('uSend').hidden = !GURL; $('uRev').hidden = !xs.length;
-    const st = x => { const s0 = sendState(x); return s0 === 'dirty' ? ['عُدّلت بعد النقل', 'bad'] : s0 === 'err' ? ['فشل النقل', 'bad'] : x.verified ? ['✓ معتمدة', 'ok'] : ['غير معتمدة', '']; };
+    const st = x => { const s0 = sendState(x); return s0 === 'err' ? ['لم تُنقل: ' + x.sendErr, 'bad'] : s0 === 'dirty' ? (x.verified ? ['عُدّلت: بانتظار النقل', 'bad'] : ['عُدّلت بعد النقل: اعتمدها لتحديث الإقرار', 'bad']) : x.verified ? ['✓ معتمدة: بانتظار النقل', 'ok'] : ['غير معتمدة: تُنقل عند اعتمادها', '']; };
     $('uT').innerHTML = `<table class="tt"><thead><tr><th>الحالة</th><th>المورد</th><th>الرقم الضريبي</th><th>رقم الفاتورة</th><th>التاريخ</th><th>الإجمالي</th><th>الضريبة</th><th>الملف</th></tr></thead><tbody>${ys.map(x => { const [t, c] = st(x), ns = noSup(x) && !P.blockedVat(x.vendor_tax_number);
       return `<tr data-uid="${esc(x.id)}"><td class="${c}">${t}</td><td${ns ? ' class="bad"' : ''}>${esc(x.vendor_name || '')}${ns ? ' ⚠' : ''}</td><td class="n${ns ? ' bad' : ''}">${esc(x.vendor_tax_number || '')}</td><td>${esc(x.invoice_number || '')}</td><td class="n">${esc(x.invoice_date || '')}</td><td class="n">${esc(blank(x.total) ? '' : money(x.total))}</td><td class="n">${esc(blank(x.tax_amount) ? '' : money(x.tax_amount))}</td><td>${esc(x.file || '')}</td></tr>`; }).join('') || `<tr><td class="tempty" colspan="8">${xs.length ? 'لا نتائج لهذا البحث' : 'كل الفواتير المقروءة نُقلت إلى الإقرار ✓'}</td></tr>`}</tbody></table>`
       + (ys.some(x => noSup(x) && !P.blockedVat(x.vendor_tax_number)) ? '' : '');

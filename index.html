@@ -516,8 +516,8 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
   </section>
   <p style="text-align:center;margin:0"><a href="full.html" style="color:var(--mute);font-size:13px">النسخة الكاملة السابقة</a> <small style="color:var(--mute)">·</small> <a href="backup/before-review/" style="color:var(--mute);font-size:13px">النسخة قبل تنفيذ المراجعة</a> <small style="color:var(--mute)">·</small> <a href="backup/before-local-folders/" style="color:var(--mute);font-size:13px">النسخة قبل المجلدات المحلية</a> <small style="color:var(--mute)">· النسخ الاحتياطية للعرض فقط · الإصدار <span id="ver"></span></small></p>
   <section class="slip tsec" id="uSec" aria-label="فواتير مقروءة لم تُنقل إلى الإقرار">
-    <div class="thd"><h2>فواتير مقروءة لم تُنقل إلى الإقرار <span id="uN"></span></h2><span class="tact"><input type="search" id="uQ" placeholder="بحث: رقم، مورد، مبلغ" aria-label="بحث"><button type="button" class="ipdopen" id="uRev">📋 مراجعتها</button><button type="button" id="uSend">☁️ نقل إلى الإقرار</button></span></div>
-    <p class="tnote">اضغط أي صف لفتح الفاتورة في لوحة المراجعة.</p><div class="twrap" id="uT"></div>
+    <div class="thd"><h2>فواتير مقروءة لم تُنقل إلى الإقرار <span id="uN"></span></h2><span class="tact"><input type="search" id="uQ" placeholder="بحث: رقم، مورد، مبلغ" aria-label="بحث"><button type="button" class="ipdopen" id="uRev">📋 مراجعتها</button><button type="button" id="uSend">☁️ نقل المعتمدة إلى الإقرار</button></span></div>
+    <p class="tnote">الفاتورة تُنقل إلى الإقرار (InvoiceT) تلقائيًا عند اعتمادها، وتفاصيلها الأخرى إلى ورقة «تفاصيل الفواتير». اضغط أي صف لفتحها في لوحة المراجعة.</p><div class="twrap" id="uT"></div>
   </section>
   <section class="slip tsec" id="dSec" aria-label="الإقرار">
     <div class="thd"><h2>الإقرار <small>(InvoiceT، الأحدث أولًا)</small> <span id="dN"></span></h2><span class="tact"><input type="search" id="dQ" placeholder="بحث في الإقرار" aria-label="بحث"><button type="button" id="dRe">🔄 تحديث</button></span></div>
@@ -594,7 +594,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
     <p class="fih">افتح المجلد في Google Drive وانسخ رابطه من شريط العنوان، ثم الصقه هنا. تُحفظ البيانات في الإقرار.</p>
     <label for="fiSrc"><b>مجلد الفواتير الجديدة (المصدر)</b><small>يقرأ التطبيق الفواتير منه، وتُحذف ملفاته بعد نسخها</small></label>
     <input id="fiSrc" dir="ltr" autocomplete="off" placeholder="https://drive.google.com/drive/folders/…"><small id="fiSrcS"></small>
-    <label for="fiDst"><b>مجلد الفواتير المقروءة (الوجهة)</b><small>تُنسخ إليه الفواتير المدققة باسم «الرقم الضريبي-التسلسلي»</small></label>
+    <label for="fiDst"><b>مجلد الفواتير المقروءة (الوجهة)</b><small>تُنسخ إليه الفواتير المعتمدة باسم «الرقم الضريبي-التسلسلي»</small></label>
     <input id="fiDst" dir="ltr" autocomplete="off" placeholder="https://drive.google.com/drive/folders/…"><small id="fiDstS"></small>
     </div>
     <label for="fiExp"><b>ملف أرقام الفواتير</b><small>الملف الذي فيه ورقة InvoiceT (التسلسلي = أكبر InvID + 1)</small></label>
@@ -604,7 +604,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 </div>
 <section class="ipd" id="ipd" hidden role="dialog" aria-modal="true" aria-labelledby="ipdH">
   <header class="ipbar"><h2 id="ipdH">مراجعة الفواتير حسب المورد</h2><span class="cnt" id="ipdCnt"></span>
-    <div class="seg" role="group" aria-label="عرض"><button type="button" data-ipf="all" aria-pressed="true">الكل</button><button type="button" data-ipf="iss" aria-pressed="false">فيها ملاحظات</button><button type="button" data-ipf="unver" aria-pressed="false">غير مدققة</button><button type="button" data-ipf="ver" aria-pressed="false">مدققة</button></div>
+    <div class="seg" role="group" aria-label="عرض"><button type="button" data-ipf="all" aria-pressed="true">الكل</button><button type="button" data-ipf="iss" aria-pressed="false">فيها ملاحظات</button><button type="button" data-ipf="unver" aria-pressed="false">غير معتمدة</button><button type="button" data-ipf="ver" aria-pressed="false">معتمدة</button></div>
     <input type="search" id="ipdQ" placeholder="بحث: رقم، مبلغ، مورد" aria-label="بحث في الفواتير"><button type="button" class="ipx" id="ipdX">✕ إغلاق</button></header>
   <div class="ipapp">
     <nav class="ipven" aria-label="اختيار المورد والفاتورة" id="ipdVl"></nav>
@@ -625,7 +625,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612031003'; window.APP_VERSION = V;
+(function () { var V = '202612031020'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -633,12 +633,12 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612031003"></script>
-<script src="parse.js?v=202612031003"></script>
-<script src="export.js?v=202612031003"></script>
-<script src="digits.js?v=202612031003"></script>
-<script src="split.js?v=202612031003"></script>
-<script src="simple.js?v=202612031003"></script>
+<script src="config.js?v=202612031020"></script>
+<script src="parse.js?v=202612031020"></script>
+<script src="export.js?v=202612031020"></script>
+<script src="digits.js?v=202612031020"></script>
+<script src="split.js?v=202612031020"></script>
+<script src="simple.js?v=202612031020"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
