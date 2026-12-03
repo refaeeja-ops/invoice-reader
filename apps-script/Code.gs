@@ -394,6 +394,21 @@ function doGet(e) {
   return json_(out);
 }
 
+// تبويبات التطبيق (قراءة فقط): kind = 'decl' (InvoiceT، الأحدث أولًا، حتى 500 صف) أو 'sup' (SuppliersT)
+function tabData_(ss, kind) {
+  const tz = Session.getScriptTimeZone(), fmt = v => v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : v;
+  const nonEmpty = r => r.some(v => v !== '' && v != null);
+  const s = values_(sheet_(ss, 'SuppliersT'));
+  if (kind === 'sup') return { ok: true, tab: 1, title: ss.getName(), head: s.length ? s[0].map(str_) : [], rows: s.slice(1).filter(nonEmpty).map(r => r.map(fmt)) };
+  const t = values_(sheet_(ss, 'InvoiceT')); if (!t.length) return { ok: true, tab: 1, title: ss.getName(), head: [], rows: [], total: 0 };
+  const h = t[0].map(str_), si = h.indexOf('SupID'), ii = h.indexOf('InvID'), names = {};
+  if (s.length) { const sh = s[0].map(str_), a = sh.indexOf('SupID'), n = sh.indexOf('SupfName'); if (a >= 0 && n >= 0) s.slice(1).forEach(r => { names[str_(r[a])] = r[n]; }); }
+  let rows = t.slice(1).filter(nonEmpty); const total = rows.length;
+  if (ii >= 0) rows.sort((x, y) => (Number(y[ii]) || 0) - (Number(x[ii]) || 0));
+  rows = rows.slice(0, 500).map(r => { const o = r.map(fmt); if (si >= 0) o.push(names[str_(r[si])] || ''); return o; });
+  return { ok: true, tab: 1, title: ss.getName(), head: si >= 0 ? h.concat(['اسم المورد']) : h, rows, total };
+}
+
 // أرقام الموردين المختصرة في SuppliersT فقط (لتنبيه «مورد غير مسجل») بدل كل الجداول المرجعية
 function supVats_(ss) {
   const t = values_(sheet_(ss, 'SuppliersT')); if (!t.length) return { ok: true, vats: [] };
@@ -426,6 +441,7 @@ function doPost(e) {
   // قراءة فقط (بدون قفل): القوالب وأرقام الموردين. تُرسل بطلب POST حتى لا يظهر الرمز في الرابط
   if (body.action === 'zonesGet') { const ss1 = SpreadsheetApp.getActiveSpreadsheet(), z = zonesRead_(ss1); return json_({ ok: true, title: ss1.getName(), zones: z.zones, deleted: z.deleted, ai: !!aiKey_() }); }
   if (body.action === 'sup') return json_(supVats_(SpreadsheetApp.getActiveSpreadsheet()));
+  if (body.action === 'tabData') { try { return json_(tabData_(SpreadsheetApp.getActiveSpreadsheet(), body.kind)); } catch (er) { return json_({ ok: false, tab: 1, error: String(er && er.message || er) }); } }
   if (/^fi(State|List|File)$/.test(body.action || '')) { // «رفع جديد»: قراءة فقط، بلا قفل
     const ss0 = SpreadsheetApp.getActiveSpreadsheet();
     try { return json_(body.action === 'fiState' ? { ok: true, fi: 1, state: fiState_(ss0).st } : body.action === 'fiList' ? fiList_(ss0) : fiFile_(ss0, body)); }

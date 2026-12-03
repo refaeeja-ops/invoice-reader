@@ -313,6 +313,17 @@ button,.btn{touch-action:manipulation}
 .tabs button[aria-selected=true]{background:var(--blue);color:#fff}
 body.tab-z main>section:not(#zSec),body.tab-z main>p{display:none!important}
 body:not(.tab-z) #zSec{display:none!important}
+body.tab-u main>section:not(#uSec),body.tab-d main>section:not(#dSec),body.tab-s main>section:not(#sSec),body.tab-u main>p,body.tab-d main>p,body.tab-s main>p{display:none!important}
+body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:none!important}
+.tabs{flex-wrap:wrap}.tabs button{flex:1 1 auto;font-size:15px;padding:8px 10px}
+.thd{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}.thd h2{margin:0;font-size:19px}.thd small{font-weight:400;color:var(--mute);font-size:13px}
+.tact{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.tact input{font:inherit;border:1px solid var(--line);border-radius:6px;padding:7px 10px;min-height:42px;min-width:200px}.tact button{min-height:42px;width:auto}
+.tnote{color:var(--mute);font-size:13px;margin:8px 0}.tnote.bad{color:var(--stamp);font-weight:700}
+.twrap{overflow:auto;max-height:70vh;border:1px solid var(--cardline);border-radius:6px;-webkit-overflow-scrolling:touch}
+.tt{border-collapse:collapse;width:100%;font-size:14px;background:#fff}.tt th{position:sticky;top:0;background:var(--soft);font-weight:700;text-align:start;z-index:1}
+.tt th,.tt td{padding:7px 9px;border-bottom:1px solid var(--cardline);white-space:nowrap;text-align:start}.tt td.n{direction:ltr;text-align:end;font-variant-numeric:tabular-nums}
+.tt tbody tr:nth-child(even){background:#f7f8fc}.tt tr[data-uid]{cursor:pointer}.tt tr[data-uid]:hover{background:var(--soft)}.tt td.bad{color:var(--stamp);font-weight:700}.tt td.ok{color:var(--ok);font-weight:700}
+.tt .tempty{text-align:center;color:var(--mute);padding:24px;white-space:normal}
 @media (max-width:560px){.grid{grid-template-columns:1fr 1fr}.f-vendor_name,.f-vendor_tax_number{grid-column:1/-1}.inv footer button{flex:1}}
 .gsrep{border:2px solid var(--ok);border-radius:10px;padding:10px 12px;margin:8px 0;background:var(--paper);color:var(--ink)}
 .gsrep.bad{border-color:var(--stamp)}
@@ -399,7 +410,7 @@ body:not(.tab-z) #zSec{display:none!important}
 .ipf .fsp{flex:1}.ipf .fl .pkb{min-height:34px;min-width:38px;padding:0 6px}.ipf .fl .zb{font-size:11px}
 .ipf .cpall{min-height:30px;padding:0 4px;border:0;background:transparent;color:var(--blue);text-decoration:underline;font-size:12px}
 .ipf input,.ipf select{font:inherit;font-size:16px;min-height:46px;width:100%;padding:4px 10px;border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
-.ipf .bad{border-color:var(--stamp);background:var(--warnbg)}
+.ipf .bad{border-color:var(--stamp);background:var(--warnbg)}.ipfnote{display:block;color:var(--stamp);font-weight:700;font-size:13px;margin-top:3px}
 .ipbody .warn{margin:0}
 .ipbody .ghost{background:transparent;border:0;color:var(--blue);text-decoration:underline;min-height:40px;justify-self:start;padding:0;font-size:14px}
 .ipact{display:grid;grid-template-columns:auto auto auto 1fr;gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--cardline);background:var(--soft)}
@@ -416,7 +427,7 @@ body:not(.tab-z) #zSec{display:none!important}
   <p>صوّر الفاتورة أو ارفعها، راجع البيانات وأكمل الناقص، ثم نزّل ملف Excel.</p>
 </header>
 <main>
-  <nav class="tabs" role="tablist" aria-label="أقسام التطبيق"><button role="tab" id="tabInv" aria-selected="true" aria-controls="lT">🧾 الفواتير</button><button role="tab" id="tabZ" aria-selected="false" aria-controls="zSec">📐 قوالب الموردين <span id="zCount"></span></button></nav>
+  <nav class="tabs" role="tablist" aria-label="أقسام التطبيق"><button role="tab" id="tabInv" aria-selected="true" aria-controls="lT">🧾 الفواتير</button><button role="tab" id="tabU" aria-selected="false" aria-controls="uSec">⏳ لم تُنقل للإقرار <span id="uCount"></span></button><button role="tab" id="tabD" aria-selected="false" aria-controls="dSec">📊 الإقرار</button><button role="tab" id="tabS" aria-selected="false" aria-controls="sSec">🏢 الموردون</button><button role="tab" id="tabZ" aria-selected="false" aria-controls="zSec">📐 قوالب الموردين <span id="zCount"></span></button></nav>
   <section class="slip">
     <div class="drop" id="drop">
       <p>اسحب الفواتير إلى هنا (صور أو PDF)، أو اختر:</p>
@@ -458,6 +469,18 @@ body:not(.tab-z) #zSec{display:none!important}
     <div class="wpbox" id="wpBox" hidden role="alert"></div>
   </section>
   <p style="text-align:center;margin:0"><a href="full.html" style="color:var(--mute);font-size:13px">النسخة الكاملة السابقة</a> <small style="color:var(--mute)">·</small> <a href="backup/before-review/" style="color:var(--mute);font-size:13px">النسخة قبل تنفيذ المراجعة</a> <small style="color:var(--mute)">·</small> <a href="backup/before-local-folders/" style="color:var(--mute);font-size:13px">النسخة قبل المجلدات المحلية</a> <small style="color:var(--mute)">· النسخ الاحتياطية للعرض فقط · الإصدار <span id="ver"></span></small></p>
+  <section class="slip tsec" id="uSec" aria-label="فواتير مقروءة لم تُنقل إلى الإقرار">
+    <div class="thd"><h2>فواتير مقروءة لم تُنقل إلى الإقرار <span id="uN"></span></h2><span class="tact"><input type="search" id="uQ" placeholder="بحث: رقم، مورد، مبلغ" aria-label="بحث"><button type="button" class="ipdopen" id="uRev">📋 مراجعتها</button><button type="button" id="uSend">☁️ نقل إلى الإقرار</button></span></div>
+    <p class="tnote">اضغط أي صف لفتح الفاتورة في لوحة المراجعة.</p><div class="twrap" id="uT"></div>
+  </section>
+  <section class="slip tsec" id="dSec" aria-label="الإقرار">
+    <div class="thd"><h2>الإقرار <small>(InvoiceT، الأحدث أولًا)</small> <span id="dN"></span></h2><span class="tact"><input type="search" id="dQ" placeholder="بحث في الإقرار" aria-label="بحث"><button type="button" id="dRe">🔄 تحديث</button></span></div>
+    <p class="tnote" id="dNote"></p><div class="twrap" id="dT"></div>
+  </section>
+  <section class="slip tsec" id="sSec" aria-label="قائمة الموردين">
+    <div class="thd"><h2>قائمة الموردين <small>(SuppliersT)</small> <span id="sN"></span></h2><span class="tact"><input type="search" id="sQ" placeholder="بحث: اسم أو رقم ضريبي" aria-label="بحث"><button type="button" id="sRe">🔄 تحديث</button></span></div>
+    <p class="tnote" id="sNote"></p><div class="twrap" id="sT"></div>
+  </section>
 </main>
 <div class="rwd" id="rw" hidden role="dialog" aria-modal="true" aria-labelledby="rwT">
   <div class="rwbox">
@@ -545,7 +568,7 @@ body:not(.tab-z) #zSec{display:none!important}
       <div class="iph"><h3 id="ipdT"></h3><span id="ipdSt"></span></div>
       <div class="ipsum" id="ipdSum"></div>
       <div class="ipbody" id="ipdBody"><div id="ipdD"></div><div class="iptpl"><span>القالب:</span><button type="button" id="ipdAiTpl" class="aitpl" title="تحديث قالب المورد بالذكاء السحابي">✨ ذكي</button><button type="button" id="ipdTpl" title="تحديث قالب المورد يدويًا">📐 يدوي</button><small>أو ⌖ بجانب الخانة</small></div><div class="ipf" id="ipdF"></div><div id="ipdW"></div><button type="button" class="ghost" id="ipdList">فتح الفاتورة في القائمة (حذف، إعادة قراءة، ملاحظات)</button></div>
-      <div class="ipact"><button type="button" id="ipdPrev" aria-label="الفاتورة السابقة">→ السابقة</button><button type="button" id="ipdRej" class="rej" hidden>🗑 حذف</button><button type="button" id="ipdUnv" hidden>↩ إلغاء التدقيق</button><button type="button" class="okb" id="ipdOk">✓ اعتمد البيانات؟</button></div>
+      <div class="ipact"><button type="button" id="ipdPrev" aria-label="الفاتورة السابقة">→ السابقة</button><button type="button" id="ipdRej" class="rej" hidden>🗑 حذف</button><button type="button" id="ipdUnv" hidden>↩ إلغاء الاعتماد</button><button type="button" class="okb" id="ipdOk">✓ اعتمد البيانات؟</button></div>
     </section>
   </div>
 </section>
@@ -553,7 +576,7 @@ body:not(.tab-z) #zSec{display:none!important}
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612030506'; window.APP_VERSION = V;
+(function () { var V = '202612030621'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -561,12 +584,12 @@ body:not(.tab-z) #zSec{display:none!important}
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612030506"></script>
-<script src="parse.js?v=202612030506"></script>
-<script src="export.js?v=202612030506"></script>
-<script src="digits.js?v=202612030506"></script>
-<script src="split.js?v=202612030506"></script>
-<script src="simple.js?v=202612030506"></script>
+<script src="config.js?v=202612030621"></script>
+<script src="parse.js?v=202612030621"></script>
+<script src="export.js?v=202612030621"></script>
+<script src="digits.js?v=202612030621"></script>
+<script src="split.js?v=202612030621"></script>
+<script src="simple.js?v=202612030621"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

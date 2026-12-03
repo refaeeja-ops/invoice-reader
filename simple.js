@@ -743,7 +743,7 @@
     const pb = v => v.status === 'split' || v.cancel || v.status === 'working' ? '' : `<span class="pbtn">${v.status === 'working' ? '' : `<button type="button" data-skip="${esc(v.id)}" data-how="del">✕ حذف</button>`}</span>`;
     $('list').innerHTML = pend.map(v => `<article class="inv pend"><b>📄 ${esc(v.file)}</b> <span>${v.status === 'working' ? (v.cancel ? 'سيُنقل أو يُحذف بعد انتهاء قراءته' : 'جارٍ القراءة…') : v.status === 'split' ? 'بانتظار اختيار طريقة قراءة الملف' : v.later ? 'مؤجل إلى الآخر' : 'بالانتظار'}</span>${pb(v)}</article>`).join('')
       + (listHtml() || (pend.length ? '' : '<p class="empty">لا توجد فواتير بعد. ارفع فاتورة أو صوّرها للبدء.</p>'));
-    drawBar(); drawDups(); drawZones(); drawTrash(); drawWipe(); rvAllLabel(); sendLabel(); mountViewers();
+    drawBar(); drawDups(); drawZones(); drawTrash(); drawWipe(); rvAllLabel(); sendLabel(); mountViewers(); if (typeof drawU === 'function') try { drawU(); } catch (e) { }
     if (ipd.open) ipdDraw();
     if (keepWhy) { const t = $('dr-' + delAsk), ok = document.querySelector(`[data-delok="${CSS.escape(delAsk)}"]`); if (t) t.value = keepWhy; if (ok) ok.disabled = !keepWhy.trim(); }
   }
@@ -2468,6 +2468,7 @@
     if (!blank(x.total) && !blank(x.tax_amount) && isFinite(T) && isFinite(V) && (V >= T || (T - V > 0 && Math.abs(V - (T - V) * 0.15) > Math.max(0.05, T * 0.002)))) { b.add('total'); b.add('tax_amount'); }
     if (x.invoice_date && !/^\d{4}-\d{2}-\d{2}$/.test(x.invoice_date)) b.add('invoice_date');
     if (twinsOf(x).length) b.add('invoice_number');
+    if (noSup(x) && !P.blockedVat(x.vendor_tax_number)) { b.add('vendor_tax_number'); b.add('vendor_name'); } // مورد غير موجود في جدول الموردين
     return b;
   }
   const ipdShown = x => {
@@ -2523,7 +2524,7 @@
     $('ipdFn').innerHTML = `<bdi>${esc(x.file || '')}</bdi>` + (x.drv ? ` <small class="drvt">☁️ من «رفع جديد»${x.drv.parts > 1 ? ` · فاتورة ${x.drv.part} من ${x.drv.parts} في الملف` : ''}</small>` : '');
     $('ipdRej').hidden = !!x.verified; $('ipdUnv').hidden = !x.verified;
     $('ipdRej').closest('.ipact').classList.toggle('has-rej', !$('ipdRej').hidden || !$('ipdUnv').hidden);
-    $('ipdW').innerHTML = (w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>') + (ns ? `<p class="nosupline">⚠ مورد غير مسجل في قائمة الموردين في الإقرار، سيُضاف عند النقل.</p>` : '') + (x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : '') + rrHtml(x);
+    $('ipdW').innerHTML = (w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>') + (ns ? `<p class="nosupline">⚠ مورد غير موجود في جدول الموردين</p>` : '') + (x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : '') + rrHtml(x);
     $('ipdD').innerHTML = delHtml(x) + drvHtml(x);
     const o = ipdOrder(); $('ipdPrev').disabled = o.indexOf(x) <= 0;
     const b = $('ipdOk'); ipd.armed = false; b.classList.remove('arm');
@@ -2534,6 +2535,8 @@
     else if (x.drv && !x.verified && ipd.pend.size) { b.disabled = true; b.classList.remove('warn'); b.textContent = '⏳ انتظر انتهاء النسخ…'; } // فاتورة واحدة فقط في الخلفية
     else b.textContent = !x.verified ? (incomplete ? '⚠ بياناتها ناقصة: اعتمد البيانات؟' : '✓ اعتمد البيانات؟') : more ? '✓ معتمدة' : r0dup(x) ? '✓ إنهاء والعودة للقائمة' : '✓ لا توجد فواتير أخرى';
     const bad = ipdBad(x); F.forEach(([k]) => { const el = $('ipf-' + k); if (el) el.classList.toggle('bad', bad.has(k)); });
+    { const el = $('ipf-vendor_tax_number'); if (el) { let n = el.parentNode.querySelector('.ipfnote'); const on = noSup(x) && !P.blockedVat(x.vendor_tax_number); // ملاحظة قصيرة تحت خانة الرقم الضريبي
+      if (on && !n) { n = document.createElement('small'); n.className = 'ipfnote'; n.textContent = '⚠ غير موجود في جدول الموردين'; el.insertAdjacentElement('afterend', n); } else if (!on && n) n.remove(); } }
   }
   function ipdDraw() {
     if (ipd.cur && !list.some(x => x.id === ipd.cur)) ipd.cur = null;
@@ -2592,7 +2595,7 @@
     if (b.id === 'ipdUnv') { // إلغاء التدقيق
       const x = ipd.cur && list.find(y => y.id === ipd.cur); if (!x || !x.verified) return;
       const pv = x.vNote || ''; x.verified = false; x.vNote = ''; save(); draw(); ipdDraw();
-      undoBar('أُلغي تدقيق الفاتورة' + (x.drvCopy ? '. نسختها في مجلد الوجهة باقية، وتُحدَّث عند تدقيقها من جديد' : ''), () => { x.verified = true; x.vNote = pv; save(); draw(); if (ipd.open) ipdDraw(); });
+      undoBar('أُلغي اعتماد الفاتورة' + (x.drvCopy ? '. نسختها في مجلد الوجهة باقية، وتُحدَّث عند اعتمادها من جديد' : ''), () => { x.verified = true; x.vNote = pv; save(); draw(); if (ipd.open) ipdDraw(); });
       return;
     }
     if (b.id === 'ipdTpl') { if (ipd.cur) openReview(ipd.cur, 'inv'); return; }
@@ -2791,7 +2794,7 @@
   function drvHtml(x) {
     if (!x.drv) return ''; const c = x.drvCopy;
     return (c ? `<p class="okline">📁 نُسخت إلى مجلد الوجهة${x.drv.local ? ' على الكمبيوتر' : ''} باسم <bdi dir="ltr">${esc(c.name)}</bdi>${c.url ? ` · <a href="${esc(c.url)}" target="_blank" rel="noopener">فتح النسخة</a>` : ''}</p>` : '')
-      + (c && c.dupOf.length ? `<p class="drvdup" role="alert">⚠ مشابهة للفاتورة رقم ${esc(c.dupOf.join('، '))} (نفس المورد ونفس رقم الفاتورة). اعتُمدت ونُسخت مع ملاحظة، وصفّها في الإقرار باللون الأحمر.</p>` : '')
+      + (c && c.dupOf.length ? `<p class="drvdup" role="alert">⚠ مكررة: مشابهة للفاتورة ${esc(c.dupOf.join('، '))}</p>` : '')
       ;
   }
   // نافذة المجلدات
@@ -2918,15 +2921,61 @@
   $('fiBtn').onclick = fiRun;
   $('fiCfg').onclick = () => fiOpen(null, false);
 
-  // ---------- التبويبات: الفواتير / قوالب الموردين ----------
+  // ---------- التبويبات: الفواتير / لم تُنقل / الإقرار / الموردون / قوالب الموردين ----------
+  const TABS = { i: ['tabInv', ''], u: ['tabU', '#unsent'], d: ['tabD', '#decl'], s: ['tabS', '#suppliers'], z: ['tabZ', '#templates'] };
+  let curTab = 'i';
   function showTab(t) {
-    document.body.classList.toggle('tab-z', t === 'z');
-    $('tabInv').setAttribute('aria-selected', t !== 'z'); $('tabZ').setAttribute('aria-selected', t === 'z');
-    if (location.hash !== (t === 'z' ? '#templates' : '')) history.replaceState(null, '', t === 'z' ? '#templates' : location.pathname + location.search);
+    curTab = t;
+    Object.keys(TABS).forEach(k => { if (k !== 'i') document.body.classList.toggle('tab-' + k, t === k); $(TABS[k][0]).setAttribute('aria-selected', t === k); });
+    const hs = TABS[t][1]; if (location.hash !== hs) history.replaceState(null, '', hs || location.pathname + location.search);
+    if (t === 'u') drawU(); if (t === 'd' && !tabD.data) loadTab('d'); if (t === 's' && !tabS.data) loadTab('s');
   }
-  $('tabInv').onclick = () => { showTab('i'); window.scrollTo(0, 0); };
-  $('tabZ').onclick = () => { showTab('z'); window.scrollTo(0, 0); };
-  if (location.hash === '#templates') showTab('z');
+  Object.keys(TABS).forEach(k => { $(TABS[k][0]).onclick = () => { showTab(k); window.scrollTo(0, 0); }; });
+  const tq = v => String(v == null ? '' : v).toLowerCase();
+  const numCell = v => typeof v === 'number' || /^-?[\d.,]+$/.test(String(v || '').trim());
+  // تبويب «لم تُنقل للإقرار»: من القائمة المحلية
+  function drawU() {
+    const xs = list.filter(x => sendState(x) !== 'ok'); $('uCount').textContent = xs.length ? `(${xs.length})` : ''; if (curTab !== 'u') return;
+    const q = tq($('uQ').value).trim(), ys = q ? xs.filter(x => [x.file, x.vendor_name, x.vendor_tax_number, x.invoice_number, x.total, x.invoice_date].some(v => tq(v).includes(q))) : xs;
+    $('uN').textContent = `(${xs.length})`; $('uSend').hidden = !GURL; $('uRev').hidden = !xs.length;
+    const st = x => { const s0 = sendState(x); return s0 === 'dirty' ? ['عُدّلت بعد النقل', 'bad'] : s0 === 'err' ? ['فشل النقل', 'bad'] : x.verified ? ['✓ معتمدة', 'ok'] : ['غير معتمدة', '']; };
+    $('uT').innerHTML = `<table class="tt"><thead><tr><th>الحالة</th><th>المورد</th><th>الرقم الضريبي</th><th>رقم الفاتورة</th><th>التاريخ</th><th>الإجمالي</th><th>الضريبة</th><th>الملف</th></tr></thead><tbody>${ys.map(x => { const [t, c] = st(x), ns = noSup(x) && !P.blockedVat(x.vendor_tax_number);
+      return `<tr data-uid="${esc(x.id)}"><td class="${c}">${t}</td><td${ns ? ' class="bad"' : ''}>${esc(x.vendor_name || '')}${ns ? ' ⚠' : ''}</td><td class="n${ns ? ' bad' : ''}">${esc(x.vendor_tax_number || '')}</td><td>${esc(x.invoice_number || '')}</td><td class="n">${esc(x.invoice_date || '')}</td><td class="n">${esc(blank(x.total) ? '' : money(x.total))}</td><td class="n">${esc(blank(x.tax_amount) ? '' : money(x.tax_amount))}</td><td>${esc(x.file || '')}</td></tr>`; }).join('') || `<tr><td class="tempty" colspan="8">${xs.length ? 'لا نتائج لهذا البحث' : 'كل الفواتير المقروءة نُقلت إلى الإقرار ✓'}</td></tr>`}</tbody></table>`
+      + (ys.some(x => noSup(x) && !P.blockedVat(x.vendor_tax_number)) ? '' : '');
+  }
+  $('uQ').addEventListener('input', drawU);
+  $('uT').addEventListener('click', e => { const r = e.target.closest('tr[data-uid]'); if (!r) return; showTab('i'); ipdOpen(); ipdSel(r.dataset.uid); });
+  $('uRev').onclick = () => { showTab('i'); ipdOpen(); };
+  $('uSend').onclick = () => { $('gsSend').click(); };
+  // تبويبا «الإقرار» و«الموردون»: من الإقرار مباشرة (قراءة فقط)
+  const tabD = { kind: 'decl', T: 'dT', N: 'dN', Q: 'dQ', note: 'dNote' }, tabS = { kind: 'sup', T: 'sT', N: 'sN', Q: 'sQ', note: 'sNote' };
+  async function loadTab(t) {
+    const o = t === 'd' ? tabD : tabS;
+    if (!GURL || !gs) { $(o.note).textContent = 'اربط التطبيق بالإقرار أولًا (البريد والرمز) لعرض هذا التبويب.'; $(o.note).className = 'tnote bad'; return; }
+    $(o.note).className = 'tnote'; $(o.note).textContent = 'جارٍ التحميل من الإقرار…'; $(o.T).innerHTML = '';
+    try {
+      let j = await gsPost({ action: 'tabData', kind: o.kind }, { noRetry: false });
+      if (!j || !j.tab) { // كود الإقرار القديم: نقرأ الجداول المرجعية بالطريقة السابقة
+        const r = await fetch(GURL + (GURL.includes('?') ? '&' : '?') + 'email=' + encodeURIComponent(gs.email) + '&token=' + encodeURIComponent(gs.token), { redirect: 'follow' });
+        const k = await r.json(); if (!k.ok) throw new Error(k.error || 'تعذّر القراءة');
+        const sh = (k.sheets || {})[t === 'd' ? 'InvoiceT' : 'SuppliersT'] || [];
+        j = { ok: true, head: (sh[0] || []).map(String), rows: sh.slice(1).reverse(), old: true }; j.total = j.rows.length;
+      }
+      if (!j.ok) throw new Error(j.error || 'تعذّر القراءة');
+      o.data = j; drawTab(t);
+    } catch (e) { $(o.note).className = 'tnote bad'; $(o.note).textContent = '⚠ ' + ((e && e.message) || 'تعذّر الاتصال بالإقرار'); }
+  }
+  function drawTab(t) {
+    const o = t === 'd' ? tabD : tabS, j = o.data; if (!j) return;
+    const q = tq($(o.Q).value).trim(), rows = q ? j.rows.filter(r => r.some(v => tq(v).includes(q))) : j.rows;
+    $(o.N).textContent = `(${j.total != null ? j.total : j.rows.length})`;
+    $(o.note).className = 'tnote';
+    $(o.note).textContent = (j.old ? 'تعرض أعمدة مختصرة: لعرض كل الأعمدة الصق Code.gs الجديد في الإقرار وانشر نسخة جديدة (New version). ' : '') + (t === 'd' && j.total > j.rows.length ? `يُعرض أحدث ${j.rows.length} من ${j.total} صف. ` : '') + (q ? `نتائج البحث: ${rows.length}` : '');
+    $(o.T).innerHTML = `<table class="tt"><thead><tr>${j.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.slice(0, 500).map(r => `<tr>${j.head.map((_, i) => { const v = r[i]; return `<td${numCell(v) ? ' class="n"' : ''}>${esc(v == null ? '' : v)}</td>`; }).join('')}</tr>`).join('') || `<tr><td class="tempty" colspan="${j.head.length || 1}">${q ? 'لا نتائج لهذا البحث' : 'لا توجد بيانات'}</td></tr>`}</tbody></table>`;
+  }
+  $('dQ').addEventListener('input', () => drawTab('d')); $('sQ').addEventListener('input', () => drawTab('s'));
+  $('dRe').onclick = () => loadTab('d'); $('sRe').onclick = () => loadTab('s');
+  const hashTab = Object.keys(TABS).find(k => TABS[k][1] && TABS[k][1] === location.hash); if (hashTab) showTab(hashTab);
 
   // إزالة أي Service Worker قديم حتى تظهر آخر نسخة دائمًا
   if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => { });
