@@ -496,7 +496,7 @@
     ['vendor_name', 'اسم المورد', 'text'], ['vendor_tax_number', 'الرقم الضريبي للمورد', 'vat'],
     ['payment_method', 'طريقة الدفع', 'pay']];
   const blank = v => v === '' || v == null;
-  const n2 = v => { if (blank(v)) return ''; const s = P.normDigits(String(v)).replace(/[٬,\s]/g, '').replace('٫', '.'); return s !== '' && isFinite(+s) ? +s : String(v); };
+  const n2 = v => { if (blank(v)) return ''; let s0 = P.normDigits(String(v)).trim(); if (/^\d+,\d{1,2}$/.test(s0)) s0 = s0.replace(',', '.'); /* «12,5» = 12.5 (الفاصلة هنا عشرية لا فاصلة آلاف) */ const s = s0.replace(/[٬,\s]/g, '').replace('٫', '.'); return s !== '' && isFinite(+s) ? +s : String(v); };
   const money = v => blank(v) ? '' : (isFinite(+v) ? (+v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : String(v));
 
   // ملاحظات البرنامج عن الفاتورة (تتحدث مع كل تعديل)
@@ -644,12 +644,12 @@
   }
   function unverify(x, undoFn) {
     if (!x || !x.verified) return;
-    x.verified = false; x.vNote = 'عُدّلت بعد الاعتماد، فرجعت «غير معتمدة». اعتمدها من جديد.'; save();
+    x.verified = false; x.vNote = 'عُدّلت بعد الاعتماد، فرجعت «غير معتمدة». اعتمدها من جديد.'; save(); if (x.sentAt) scheduleSend();
     undoBar('عدّلت فاتورة معتمدة فرجعت غير معتمدة', () => { if (undoFn) undoFn(); x.verified = true; x.vNote = ''; save(); draw(); });
   }
   function setVerified(x, v) {
     const prev = { verified: !!x.verified, vNote: x.vNote || '' }; if (prev.verified === v) return;
-    x.verified = v; x.vNote = ''; save(); draw(); if (v && !x.drv) scheduleSend();
+    x.verified = v; x.vNote = ''; save(); draw(); if ((v && !x.drv) || (!v && x.sentAt)) scheduleSend();
     const w = v ? issues(x) : [];
     undoBar(v ? (w.length ? '⚠ اعتُمدت وفيها ملاحظات: ' + w[0] : 'اعتُمدت الفاتورة') : 'أُلغي اعتماد الفاتورة' + (x.drvCopy ? '. نسختها في مجلد الوجهة باقية' : ''), () => { Object.assign(x, prev); save(); draw(); });
     const n = document.querySelector(`[data-ver="${CSS.escape(x.id)}"]`); if (n) n.focus({ preventScroll: true });
@@ -863,6 +863,7 @@
     if (b.dataset.trno !== undefined) { const id = trAsk; trAsk = null; draw(); const d = document.querySelector(`[data-trdel="${CSS.escape(id || '')}"]`); if (d) d.focus(); }
     if (b.dataset.trok) {
       const x = trash.find(y => y.id === b.dataset.trok); if (!x) return;
+      if (syncPending(x)) { trAsk = null; draw(); toast('لم يصل حذف هذه الفاتورة إلى الإقرار بعد. أعدت المحاولة الآن، احذفها نهائيًا بعد اكتماله'); if (x.drv) drvPending(); else sendNow(false); return; }
       const i = trash.indexOf(x); trash.splice(i, 1); trAsk = null; delete trOpen[x.id]; saveTrash(); draw();
       undoBar('حُذفت الفاتورة نهائيًا', () => { trash.splice(i, 0, x); saveTrash(); draw(); }, () => IMG.del(x.id));
     }
@@ -1172,6 +1173,8 @@
     if (b.id === 'wpGo') {
       if (!(await wipeCodeOk($('wpCode').value))) { toast('الرمز غير صحيح'); return; }
       if (busy || queue.length) { toast('انتظر حتى تنتهي قراءة الفواتير الجارية'); return; }
+      { const n = list.concat(trash).filter(syncPending).length; // لا نمسح ما لم يصل إلى الإقرار بعد
+        if (n) { toast(`⚠ ${n} ${n === 1 ? 'فاتورة لم يكتمل نقلها أو حذفها' : 'فواتير لم يكتمل نقلها أو حذفها'} في الإقرار. انتظر اكتمال النقل ثم أعد المحاولة`); sendNow(false); drvPending(); return; } }
       let blob; try { blob = wipeBook(); } catch (er) { console.error(er); toast('تعذّر إنشاء ملف Excel، لم يُحذف شيء'); return; }
       download(blob, `all-invoices-${new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-')}.xlsx`);
       const oldL = list.slice(), oldT = trash.slice();
@@ -1231,6 +1234,7 @@
     const x = list.find(y => y.id === el.dataset.proj); if (!x) return;
     if (el.value === '__add' || el.value === '__manage') { const m = el.value; el.value = x.project || ''; openProj(m === '__add' ? 'add' : 'manage', x.id); return; }
     x.project = el.value; save(); { const f = el.closest('.f'); if (f) f.classList.toggle('nopj', !x.project); }
+    if (x.verified && x.sentAt) scheduleSend(); // فاتورة معتمدة في الإقرار: يُحدَّث مشروعها هناك تلقائيًا
     toast(x.project ? `رُبطت الفاتورة بالمشروع ${projLabel(x.project)}` : 'أُزيل المشروع من الفاتورة');
     if (vw.group === 'project') draw();
   });
@@ -2424,6 +2428,25 @@
   if (gs) setTimeout(zSync, 1500);
   if (gs) setTimeout(supSync, 2500);
   if (gs) setTimeout(loadDeclProjects, 2000);
+  // ما لم يكتمل نقله (أُغلقت الصفحة قبل النقل أو انقطع الاتصال) يُعاد تلقائيًا عند فتح التطبيق وعند عودة الإنترنت
+  const resync = () => { if (!gs || !GURL) return; if (toSend().length) scheduleSend(); if (undoQ().length) undoQRun(); };
+  setTimeout(resync, 4000); addEventListener('online', () => setTimeout(resync, 1500));
+  // تخزين دائم: يطلب من المتصفح ألا يمسح بيانات التطبيق تلقائيًا (Safari على الآيباد يمسحها بعد 7 أيام بلا استخدام)
+  (async () => {
+    try {
+      const S = navigator.storage; let kept = S && S.persisted ? await S.persisted() : false;
+      if (S && S.persist && !kept) kept = await S.persist();
+      const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const home = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+      if (ios && !home && !kept && localStorage.getItem('invoice-simple-home-tip') !== '1' && list.length) {
+        const t = document.createElement('div'); t.className = 'hometip'; t.setAttribute('role', 'note');
+        t.innerHTML = '<span>📌 على الآيباد: أضف التطبيق إلى الشاشة الرئيسية (زر المشاركة ← «إضافة إلى الشاشة الرئيسية») حتى لا يمسح Safari الفواتير غير المعتمدة بعد 7 أيام بلا استخدام.</span><button type="button" class="ghost">فهمت</button>';
+        t.querySelector('button').onclick = () => { t.remove(); try { localStorage.setItem('invoice-simple-home-tip', '1'); } catch { } };
+        document.body.prepend(t);
+      }
+      if (S && S.estimate) { const e = await S.estimate(); if (e.quota && e.usage / e.quota > 0.8) toast('⚠ مساحة المتصفح شبه ممتلئة: نزّل ملف Excel ثم احذف الفواتير القديمة المعتمدة'); }
+    } catch (e) { console.warn(e); }
+  })();
 
   // ---------- نقل الفواتير المعتمدة إلى الإقرار: مباشرة في InvoiceT، وتفاصيلها في «تفاصيل الفواتير» ----------
   const sentSig = x => JSON.stringify([x.invoice_number, x.invoice_date, x.total, x.tax_amount, x.vendor_name, x.vendor_tax_number, x.payment_method, x.project || '', noteOf(x), x.file || '', !!x.deletedAt, x.delReason || '']) + (x.verified ? '|v' : '');
@@ -2451,17 +2474,23 @@
   }
   function sentWhen(t) { try { return new Date(t).toLocaleString('ar-SA-u-nu-latn-ca-gregory', { dateStyle: 'medium', timeStyle: 'short' }); } catch { return ''; } }
   // تُنقل المعتمدة فقط (وغير المعتمدة تبقى في التطبيق)، والمحذوفة التي نُقلت سابقًا تُحذف من الإقرار
-  const toSend = () => list.filter(x => x.verified && !x.drv && sendState(x) !== 'ok').concat(trash.filter(x => x.sentAt && !x.drv && sendState(x) === 'dirty'));
+  // ما ينتظر النقل: معتمدة جديدة أو عُدّلت (ومنها فواتير «رفع جديد» بعد نسخها، مثل تغيير المشروع)،
+  // ومعتمدة سابقًا أُلغي اعتمادها (تصير «قيد المراجعة» في الإقرار)، ومحذوفة نُقلت سابقًا (تُحذف من الإقرار)
+  const sendKind = x => x.deletedAt ? (x.sentAt && !x.drv && sendState(x) === 'dirty' ? 'del' : '')
+    : x.verified ? (x.drv ? (x.sentAt && x.drvCopy && sendState(x) !== 'ok' ? 'up' : '') : (sendState(x) !== 'ok' || x.heldSent ? 'up' : ''))
+    : (x.sentAt && !x.heldSent ? 'hold' : '');
+  const toSend = () => list.filter(x => sendKind(x)).concat(trash.filter(x => sendKind(x)));
   let sending = false, autoT = null;
   // معتمدة لم تُنقل إلى الإقرار (تعذّر النقل)، لا التي تنتظر النقل التلقائي
-  function stuck(x) { return !!GURL && !autoT && !sending && x.verified && !x.drv && sendState(x) !== 'ok'; }
+  function stuck(x) { return !!GURL && !autoT && !sending && x.verified && sendKind(x) === 'up'; }
   function sendLabel() {
     const b = $('gsSend'); if (!b) return;
     // النقل تلقائي؛ يظهر الزر فقط حين توجد معتمدة لم تُنقل (تعذّر النقل أو اعتُمدت قبل النقل التلقائي)
     const n = toSend().length;
     b.hidden = !GURL || (!sending && (!n || !!autoT));
     b.disabled = sending;
-    b.textContent = sending ? 'جارٍ النقل إلى الإقرار…' : `☁️ نقل ${n} معتمدة لم تُنقل إلى الإقرار`;
+    const it = toSend(), c = k => it.filter(x => sendKind(x) === k).length, up = c('up'), dl = c('del'), hd = c('hold');
+    b.textContent = sending ? 'جارٍ النقل إلى الإقرار…' : '☁️ ' + [up ? `نقل ${up} معتمدة` : '', dl ? `حذف ${dl} من الإقرار` : '', hd ? `تحديث ${hd} أُلغي اعتمادها` : ''].filter(Boolean).join('، ') + ' (لم يكتمل بعد)';
     const u = $('uSend'); if (u) { u.hidden = b.hidden; u.disabled = sending; u.textContent = b.textContent; }
   }
   // نقل تلقائي بعد الاعتماد أو الحذف (بعد انتهاء مهلة «تراجع»)
@@ -2475,17 +2504,26 @@
     const sig = new Map(items.map(x => [x.id, sentSig(x)]));
     try {
       if (!items.length) { showRep('لا توجد فواتير معتمدة بانتظار النقل. الفواتير غير المعتمدة تبقى في التطبيق حتى تعتمدها.', false); sending = false; draw(); return; }
-      const invoices = items.map(x => ({ id: x.id, ...invOf(x), Deleted: !!x.deletedAt, DeleteReason: x.delReason || '', Verified: !!x.verified }));
-      const j = await gsPost({ action: 'appInvoices', invoices }, { ms: 360000 });
-      if (!j.ok) throw new Error(j.error || 'تعذّر النقل');
-      if (!j.direct) throw new Error('كود الإقرار قديم: الصق Code.gs الجديد في الإقرار وانشر نسخة جديدة (New version)');
-      let ok = 0, sk = 0; const now = new Date().toISOString(), all = list.concat(trash);
-      j.results.forEach(o => { const x = all.find(y => y.id === o.id); if (!x || o.wait) return;
-        if (o.skipped) { x.sendErr = String(o.skipped); sk++; return; }
-        x.sentAt = now; x.sentRow = o.row; if (o.invId) x.sentInvId = o.invId; x.sentSig = sig.get(x.id); delete x.sendErr; ok++; });
-      save(); saveTrash();
-      if (auto && !sk) toast(`✓ نُقلت ${ok} ${ok === 1 ? 'فاتورة' : 'فواتير'} إلى الإقرار (InvoiceT)`);
-      else showRep(j.copy.msg, sk > 0);
+      // دفعات من 50 حتى لا يتجاوز الطلب الواحد حد الوقت في Google (6 دقائق)
+      let ok = 0, sk = 0, kept = 0; const msgs = [], all = list.concat(trash);
+      for (let k = 0; k < items.length; k += 50) {
+        const part = items.slice(k, k + 50);
+        if (items.length > 50) { const b = $('gsSend'); if (b) b.textContent = `جارٍ النقل إلى الإقرار… ${Math.min(k + 50, items.length)} من ${items.length}`; }
+        const invoices = part.map(x => ({ id: x.id, ...invOf(x), Deleted: !!x.deletedAt, DeleteReason: x.delReason || '', Verified: !!x.verified, Serial: x.serial || (x.drvCopy && x.drvCopy.serial) || '', Sent: x.sentVals || null }));
+        const j = await gsPost({ action: 'appInvoices', invoices }, { ms: 360000 });
+        if (!j.ok) throw new Error(j.error || 'تعذّر النقل');
+        if (!j.direct) throw new Error('كود الإقرار قديم: الصق Code.gs الجديد في الإقرار وانشر نسخة جديدة (New version)');
+        const now = new Date().toISOString();
+        j.results.forEach(o => { const x = all.find(y => y.id === o.id); if (!x) return;
+          if (!x.verified && !x.deletedAt) { if (o.held || o.wait) { x.heldSent = true; delete x.sendErr; } return; } // أُلغي اعتمادها: حالتها في الإقرار «قيد المراجعة»
+          if (o.wait) return;
+          if (o.skipped) { x.sendErr = String(o.skipped); sk++; return; }
+          if (o.kept) { kept++; x.delNote = o.note || ''; }
+          x.sentAt = now; x.sentRow = o.row; if (o.invId) x.sentInvId = o.invId; x.sentSig = sig.get(x.id); x.sentVals = sentValsOf(x); delete x.heldSent; delete x.sendErr; ok++; });
+        save(); saveTrash(); if (j.copy && j.copy.msg) msgs.push(j.copy.msg);
+      }
+      if (auto && !sk && !kept) toast(`✓ نُقلت ${ok} ${ok === 1 ? 'فاتورة' : 'فواتير'} إلى الإقرار (InvoiceT)`);
+      else showRep(msgs.join('\n\n'), sk > 0 || kept > 0);
     } catch (e) { console.warn(e); if (auto) { items.forEach(x => { if (!x.deletedAt) x.sendErr = (e && e.message) || 'تعذّر الاتصال'; }); save(); } showRep('تعذّر النقل إلى الإقرار: ' + ((e && e.message) || 'تحقق من الاتصال'), true); }
     sending = false; draw();
   }
@@ -2755,6 +2793,8 @@
   const invOf = x => { const n2s = v => { const t = n2(v); return typeof t === 'number' ? t : (t || ''); };
     return { InvoiceNo: String(x.invoice_number || ''), Date: x.invoice_date || '', Total: n2s(x.total), Vat: n2s(x.tax_amount), Vendor: x.vendor_name || '',
       VATID: x.vendor_tax_number || '', Payment: x.payment_method || '', Project: x.project || '', Product: x.productId ?? '', Note: noteOf(x), File: x.file || '' }; };
+  // آخر قيم نُقلت للإقرار في الحقول التي يمكن تعديلها هناك أيضًا: ما لم يتغير منها هنا لا يستبدل تعديل الإقرار
+  const sentValsOf = x => { const o = invOf(x); return { Payment: o.Payment, Project: o.Project, Product: o.Product, Note: o.Note }; };
   async function drvApprove(x) {
     const d = x.drv, had = !!x.drvCopy;
     let b64 = '', ext = extOf(d.name) || '.pdf';
@@ -2795,12 +2835,13 @@
     setTimeout(() => srcs.forEach(drvSettle), 7500); // بعد مهلة التراجع
     return { ok, fresh, err, msg };
   }
-  function drvSent(x) { if (!x._drvSent) return; x.sentAt = new Date().toISOString(); x.sentRow = x._drvSent; if (x._drvInv) x.sentInvId = x._drvInv; delete x._drvSent; delete x._drvInv; delete x.sendErr; x.sentSig = sentSig(x); }
+  function drvSent(x) { if (!x._drvSent) return; x.sentAt = new Date().toISOString(); x.sentRow = x._drvSent; if (x._drvInv) x.sentInvId = x._drvInv; delete x._drvSent; delete x._drvInv; delete x.sendErr; delete x.heldSent; x.sentSig = sentSig(x); x.sentVals = sentValsOf(x); }
   // حذف فاتورة نُسخت سابقًا (بعد إلغاء «مدققة»): تُحذف نسختها من مجلد الوجهة، ويبقى رقمها محجوزًا، وصفها في الإقرار «محذوفة»
   async function drvDropCopy(x) {
     const c = x.drvCopy, d = x.drv; if (!c || !d) return;
     try {
-      const j = await fiCall({ action: 'fiUndo', keep: true, id: x.id, why: x.delReason || '' }); if (!j.ok) throw new Error(j.error || 'تعذّر الحذف');
+      const j = await fiCall({ action: 'fiUndo', keep: true, id: x.id, why: x.delReason || '', inv: invOf(x), serial: c.serial || x.serial || '', url: c.url || '' }); if (!j.ok) throw new Error(j.error || 'تعذّر الحذف');
+      if (j.kept && j.note) { x.delNote = j.note; showRep(j.note, true); }
       if (d.local) { const h = await locDir('dst', false); await h.removeEntry(c.name).catch(e => { if (e.name !== 'NotFoundError') throw e; }); }
       x.drvCopyDel = c.name; delete x.drvCopy; delete x.drvErr; saveTrash(); draw();
     } catch (e) { x.drvErr = (e && e.message) || 'تعذّر الاتصال'; saveTrash(); draw(); toast('⚠ لم تُحذف نسخة الفاتورة من مجلد الوجهة: ' + x.drvErr); }
@@ -2808,7 +2849,8 @@
   function drvUndo(x) {
     if (!x.drvCopy || !x.drv) return; const d = x.drv;
     const nm = x.drvCopy.name;
-    fiCall({ action: 'fiUndo', id: x.id, srcId: d.local ? '' : d.src }).catch(e => toast('⚠ تعذّر إلغاء النسخة من مجلد الوجهة: ' + e.message));
+    undoQSave(undoQ().filter(u => u.id !== x.id).concat([{ id: x.id, srcId: d.local ? '' : d.src }]));
+    undoQRun().then(() => { if (undoQ().some(u => u.id === x.id)) toast('⚠ لم يصل التراجع إلى الإقرار بعد: سيُعاد تلقائيًا عند الاتصال'); });
     if (d.local) locDir('dst', false).then(h => h.removeEntry(nm)).catch(e => console.warn(e));
     if (x.orig_file != null) { x.file = x.orig_file; x.file_name = x.orig_file_name; }
     ['drvCopy', 'serial', 'orig_file', 'orig_file_name'].forEach(k => delete x[k]);
@@ -2840,7 +2882,24 @@
     if (xs[0].drv.local) { try { const h = await locDir('src', false); await h.removeEntry(xs[0].drv.name).catch(e => { if (e.name !== 'NotFoundError') throw e; }); xs.forEach(y => { y.drvGone = true; }); save(); saveTrash(); } catch (e) { console.warn(e); } return; }
     try { const j = await fiCall({ action: 'fiDone', srcId: src }); if (j.ok) { xs.forEach(y => { y.drvGone = true; }); save(); saveTrash(); } } catch (e) { console.warn(e); }
   }
+  // فاتورة لم يصل تغييرها إلى الإقرار بعد (اعتماد أو حذف أو إلغاء اعتماد، أو ملف «رفع جديد» لم يُنقل/يُحذف بعد)
+  function syncPending(x) {
+    if (sendKind(x)) return true;
+    if (x.drv && x.deletedAt) return !!(x.drvCopy && !x.drvCopyDel) || (!x.drvCopy && !x.drvCopyDel && !x.drvRej);
+    return false;
+  }
+  // التراجع عن اعتماد فاتورة «رفع جديد» يُحفظ هنا حتى يصل إلى الإقرار (يُعاد تلقائيًا إن انقطع الاتصال)
+  const UQK = 'invoice-simple-undo-v1';
+  const undoQ = () => { try { return JSON.parse(localStorage.getItem(UQK) || '[]'); } catch { return []; } };
+  const undoQSave = a => { try { localStorage.setItem(UQK, JSON.stringify(a)); } catch { } };
+  async function undoQRun() {
+    for (const u of undoQ()) {
+      try { const j = await fiCall({ action: 'fiUndo', id: u.id, srcId: u.srcId || '' }); if (j && j.ok) undoQSave(undoQ().filter(v => v.id !== u.id)); }
+      catch (e) { console.warn(e); return; }
+    }
+  }
   async function drvPending() {
+    await undoQRun();
     for (const x of trash.filter(y => y.drv && !y.drvRej && !y.drvCopy && !y.drvCopyDel)) await drvReject(x);
     for (const x of trash.filter(y => y.drv && y.drvCopy)) await drvDropCopy(x);
     for (const s of [...new Set(drvAll().filter(y => y.drv && !y.drvGone).map(y => y.drv.src))]) await drvSettle(s);
@@ -3029,7 +3088,7 @@
     const q = tq($(o.Q).value).trim(), rows = q ? j.rows.filter(r => r.some(v => tq(v).includes(q))) : j.rows;
     $(o.N).textContent = `(${j.total != null ? j.total : j.rows.length})`;
     $(o.note).className = 'tnote';
-    $(o.note).textContent = (j.old ? 'تعرض أعمدة مختصرة: لعرض كل الأعمدة الصق Code.gs الجديد في الإقرار وانشر نسخة جديدة (New version). ' : '') + (t === 'd' && j.total > j.rows.length ? `يُعرض أحدث ${j.rows.length} من ${j.total} صف. ` : '') + (q ? `نتائج البحث: ${rows.length}` : '');
+    $(o.note).textContent = (j.old ? 'تعرض أعمدة مختصرة: لعرض كل الأعمدة الصق Code.gs الجديد في الإقرار وانشر نسخة جديدة (New version). ' : '') + (t === 'd' && j.total > j.rows.length ? `يُعرض أحدث ${j.rows.length} من ${j.total} صف، والبحث فيها فقط. ` : '') + (q ? `نتائج البحث: ${rows.length}` : '');
     const E = t === 'd' && j.lists ? deCols(j) : null; // المشروع والمنتج قابلان للتعديل: يظهر الاسم ويُحفظ الرقم
     // ترتيب الأعمدة: الرقم، رقم الفاتورة، المورد (الاسم)، المشروع، المنتج، ثم الباقي — حتى تظهر على الجوال
     let cols = j.head.map((_, i) => i);
@@ -3116,7 +3175,7 @@
           delete p.pj; delete p.pd; err = 'لم تُحفظ طريقة الدفع: الصق Code.gs الجديد في الإقرار وانشر نسخة جديدة (New version)'; break; }
         // نفس الفاتورة في بيانات التطبيق: المشروع (رقمه) والمنتج حتى لا يرجع الإرسال القادم القيمة القديمة
         const lx = k.appId ? list.concat(trash).find(y => y.id === k.appId) : null;
-        if (lx) { const ok = sendState(lx) === 'ok'; if ('pj' in p) lx.project = p.pj === '' ? '' : String(p.pj); if ('pd' in p) lx.productId = p.pd; if ('pm' in p) lx.payment_method = p.pm; if (ok) lx.sentSig = sentSig(lx); appSync++; }
+        if (lx) { const ok = sendState(lx) === 'ok'; if ('pj' in p) lx.project = p.pj === '' ? '' : String(p.pj); if ('pd' in p) lx.productId = p.pd; if ('pm' in p) lx.payment_method = p.pm; if (ok) { lx.sentSig = sentSig(lx); lx.sentVals = sentValsOf(lx); } appSync++; }
         delete deP[id]; done++;
       } catch (e) { err = (e && e.message) || 'تعذّر الاتصال بالإقرار'; break; }
     }
