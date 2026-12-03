@@ -406,7 +406,42 @@ function tabData_(ss, kind) {
   let rows = t.slice(1).filter(nonEmpty); const total = rows.length;
   if (ii >= 0) rows.sort((x, y) => (Number(y[ii]) || 0) - (Number(x[ii]) || 0));
   rows = rows.slice(0, 500).map(r => { const o = r.map(fmt); if (si >= 0) o.push(names[str_(r[si])] || ''); return o; });
-  return { ok: true, tab: 1, title: ss.getName(), head: si >= 0 ? h.concat(['اسم المورد']) : h, rows, total };
+  return { ok: true, tab: 1, title: ss.getName(), head: si >= 0 ? h.concat(['اسم المورد']) : h, rows, total, lists: declLists_(ss) };
+}
+// قوائم المشاريع والمنتجات ومنتجات كل مورد (لتعديل المشروع والمنتج من تبويب «الإقرار»)
+function declLists_(ss) {
+  const rd = n => { const t = values_(sheet_(ss, n)); if (!t.length) return []; const h = t[0].map(str_); return t.slice(1).map(r => { const o = {}; h.forEach((k, i) => { if (k) o[k.toLowerCase()] = r[i]; }); return o; }); };
+  const yes = v => v === true || /^(true|1|نعم)$/i.test(str_(v)), no = v => v === false || /^(false|0|لا)$/i.test(str_(v)), int = v => /^\d+$/.test(str_(v)) ? Number(str_(v)) : null;
+  const projects = rd('ProjectsT').map(r => ({ id: int(r.projectid), name: str_(r.projectname), active: yes(r.projectstatus) })).filter(p => p.id != null);
+  const all = rd('ProductsT').map(r => ({ id: int(r.productid), name: str_(r.productname), merge: int(r.mergtargetproductid) })).filter(p => p.id != null);
+  const byId = {}; all.forEach(p => { byId[p.id] = p; });
+  const tgt = id => { const p = byId[id]; return p && p.merge && p.merge !== id ? p.merge : id; };
+  const sup = {}; rd('SupplierProductT').forEach(r => { if (no(r.active)) return; const s = int(r.supid), p = int(r.productid); if (s == null || p == null) return; const t = tgt(p); (sup[s] = sup[s] || []); if (sup[s].indexOf(t) < 0) sup[s].push(t); });
+  return { projects, products: all.filter(p => !p.merge || p.merge === p.id).map(p => ({ id: p.id, name: p.name })), sup };
+}
+// تعديل مشروع أو منتج فاتورة في InvoiceT (ونفس الفاتورة في VatReport إن وُجدت) — داخل القفل
+function invSet_(ss, body, who) {
+  const id = Number(body.invId); if (!id) return { ok: false, error: 'رقم الفاتورة غير صحيح' };
+  const L = declLists_(ss), set = {};
+  if ('projectId' in body) { const v = body.projectId === '' || body.projectId == null ? '' : Number(body.projectId); if (v !== '' && !L.projects.some(p => p.id === v)) return { ok: false, error: 'المشروع غير موجود في ProjectsT' }; set.project = v; }
+  if ('productId' in body) { const v = body.productId === '' || body.productId == null ? '' : Number(body.productId); if (v !== '' && !L.products.some(p => p.id === v)) return { ok: false, error: 'المنتج غير موجود في ProductsT' }; set.product = v; }
+  const pjName = 'project' in set ? ((L.projects.find(p => p.id === set.project) || {}).name || '') : null;
+  const pdName = 'product' in set ? ((L.products.find(p => p.id === set.product) || {}).name || '') : null;
+  const upd = (sh, vat) => {
+    const t = values_(sh); if (!t.length) return 0; const h = t[0].map(str_), ci = hIdx_(h, 'InvID'); if (ci < 0) return 0;
+    const ri = t.findIndex((r, i) => i > 0 && Number(r[ci]) === id); if (ri < 0) return 0;
+    const put = (c, v) => { if (c >= 0) sh.getRange(ri + 1, c + 1).setValue(v); };
+    const pji = hIdx_(h, 'ProjectID');
+    if ('project' in set) { put(pji, set.project); if (vat) { if (/^productname$/i.test(h[pji + 1] || '')) put(pji + 1, pjName); else put(hIdx_(h, 'ProjectName'), pjName); } }
+    if ('product' in set) {
+      put(hIdx_(h, 'Product'), set.product); put(hIdx_(h, 'ProductID'), set.product);
+      if (vat) h.forEach((k, i) => { if (/^productname$/i.test(k) && i !== pji + 1) put(i, pdName); });
+    }
+    return 1;
+  };
+  const inv = sheet_(ss, 'InvoiceT'); if (!inv || !upd(inv, false)) return { ok: false, error: 'لم أجد الفاتورة ' + id + ' في InvoiceT' };
+  const vr = sheet_(ss, 'VatReport'); const v = vr ? upd(vr, true) : 0;
+  return { ok: true, invId: id, vat: !!v };
 }
 
 // أرقام الموردين المختصرة في SuppliersT فقط (لتنبيه «مورد غير مسجل») بدل كل الجداول المرجعية
@@ -456,6 +491,7 @@ function doPost(e) {
       try { const f = { fiSet: fiSet_, fiApprove: fiApprove_, fiReject: fiReject_, fiDone: fiDone_, fiUndo: fiUndo_ }[body.action]; return json_(f(ss, body, who)); }
       catch (er) { return json_({ ok: false, fi: 1, error: String(er && er.message || er) }); }
     }
+    if (body.action === 'invSet') return json_(invSet_(ss, body, who));
     if (body.action === 'appInvoices') {
       const results = appInvoices_(ss, body.invoices, who);
       if (!body.copy) return json_({ ok: true, results });

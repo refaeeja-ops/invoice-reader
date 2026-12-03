@@ -2992,8 +2992,50 @@
     $(o.N).textContent = `(${j.total != null ? j.total : j.rows.length})`;
     $(o.note).className = 'tnote';
     $(o.note).textContent = (j.old ? 'تعرض أعمدة مختصرة: لعرض كل الأعمدة الصق Code.gs الجديد في الإقرار وانشر نسخة جديدة (New version). ' : '') + (t === 'd' && j.total > j.rows.length ? `يُعرض أحدث ${j.rows.length} من ${j.total} صف. ` : '') + (q ? `نتائج البحث: ${rows.length}` : '');
-    $(o.T).innerHTML = `<table class="tt"><thead><tr>${j.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.slice(0, 500).map(r => `<tr>${j.head.map((_, i) => { const v = r[i]; return `<td${numCell(v) ? ' class="n"' : ''}>${esc(v == null ? '' : v)}</td>`; }).join('')}</tr>`).join('') || `<tr><td class="tempty" colspan="${j.head.length || 1}">${q ? 'لا نتائج لهذا البحث' : 'لا توجد بيانات'}</td></tr>`}</tbody></table>`;
+    const E = t === 'd' && j.lists ? deCols(j) : null; // المشروع والمنتج قابلان للتعديل: يظهر الاسم ويُحفظ الرقم
+    const cell = (r, i) => { const v = r[i];
+      if (E && (i === E.pj || i === E.pd)) { const isPj = i === E.pj, nm = deName(j, isPj, v);
+        return `<td class="de"><button type="button" class="deb${blank(v) ? ' empty' : ''}" data-de="${esc(r[E.id])}" data-dk="${isPj ? 'pj' : 'pd'}" title="${isPj ? 'تعديل المشروع' : 'تعديل المنتج'}">${blank(v) ? (isPj ? '＋ مشروع' : '＋ منتج') : esc(nm)} <span aria-hidden="true">✎</span></button></td>`; }
+      return `<td${numCell(v) ? ' class="n"' : ''}>${esc(v == null ? '' : v)}</td>`; };
+    const hd = (h, i) => E && i === E.pj ? 'المشروع (ProjectID)' : E && i === E.pd ? 'المنتج (' + h + ')' : h;
+    $(o.T).innerHTML = `<table class="tt"><thead><tr>${j.head.map((h, i) => `<th>${esc(hd(h, i))}</th>`).join('')}</tr></thead><tbody>${rows.slice(0, 500).map(r => `<tr>${j.head.map((_, i) => cell(r, i)).join('')}</tr>`).join('') || `<tr><td class="tempty" colspan="${j.head.length || 1}">${q ? 'لا نتائج لهذا البحث' : 'لا توجد بيانات'}</td></tr>`}</tbody></table>`;
   }
+  // ---------- تعديل مشروع/منتج فاتورة في الإقرار (يُحفظ الرقم في InvoiceT) ----------
+  const hI = (j, n) => j.head.findIndex(h => String(h).toLowerCase() === n.toLowerCase());
+  function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); return id < 0 ? null : { id, pj, pd, sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد') }; }
+  function deName(j, isPj, v) { if (blank(v)) return ''; const a = isPj ? j.lists.projects : j.lists.products, x = a.find(p => String(p.id) === String(v)); return x ? x.name : String(v); }
+  function deOpen(invId, k) {
+    const j = tabD.data, E = j && deCols(j); if (!E) return; const r = j.rows.find(x => String(x[E.id]) === String(invId)); if (!r) return;
+    const L = j.lists, sid = E.sup >= 0 ? String(r[E.sup]) : '', mine = (L.sup[sid] || []).map(String);
+    const cp = E.pj >= 0 ? String(r[E.pj] ?? '') : '', cd = E.pd >= 0 ? String(r[E.pd] ?? '') : '';
+    const opt = (p, c) => `<option value="${esc(p.id)}"${String(p.id) === c ? ' selected' : ''}>${esc(p.name)}</option>`;
+    const pjs = L.projects.filter(p => p.active || String(p.id) === cp);
+    const mineP = L.products.filter(p => mine.includes(String(p.id))), rest = L.products.filter(p => !mine.includes(String(p.id)));
+    $('deT').textContent = 'مشروع ومنتج الفاتورة';
+    $('deB').innerHTML = `<p class="vdv"><b>${esc(E.nm >= 0 ? r[E.nm] || 'مورد' : 'مورد')}</b> · فاتورة ${esc(E.no >= 0 ? r[E.no] : '')} · InvID ${esc(invId)}</p>
+      ${E.pj >= 0 ? `<label class="f"><span>المشروع</span><select id="dePj"><option value="">بدون مشروع</option>${pjs.map(p => opt(p, cp)).join('')}</select></label>` : ''}
+      ${E.pd >= 0 ? `<label class="f"><span>المنتج</span><select id="dePd"><option value="">بدون منتج</option>${mineP.length ? `<optgroup label="منتجات هذا المورد">${mineP.map(p => opt(p, cd)).join('')}</optgroup>` : ''}<optgroup label="${mineP.length ? 'منتجات أخرى' : 'كل المنتجات'}">${rest.map(p => opt(p, cd)).join('')}</optgroup></select></label>` : ''}
+      <p class="denote">يظهر الاسم، ويُحفظ رقم المشروع ورقم المنتج في InvoiceT (وفي VatReport إن وُجدت الفاتورة فيه).</p><p class="tnote bad" id="deErr" hidden></p>`;
+    const d = $('deDlg'); d.dataset.id = invId; $('deOk').disabled = false; $('deOk').textContent = 'حفظ في الإقرار'; d.showModal();
+    const f = $(k === 'pd' ? 'dePd' : 'dePj'); if (f) f.focus();
+  }
+  async function deSave() {
+    const d = $('deDlg'), id = d.dataset.id, j = tabD.data, E = deCols(j), r = j.rows.find(x => String(x[E.id]) === String(id)); if (!r) return;
+    const b = { action: 'invSet', invId: id }, pj = $('dePj'), pd = $('dePd');
+    if (pj && pj.value !== String(r[E.pj] ?? '')) b.projectId = pj.value;
+    if (pd && pd.value !== String(r[E.pd] ?? '')) b.productId = pd.value;
+    if (!('projectId' in b) && !('productId' in b)) { d.close(); return; }
+    const ok = $('deOk'); ok.disabled = true; ok.textContent = '⏳ جارٍ الحفظ…'; $('deErr').hidden = true;
+    try {
+      const k = await gsPost(b);
+      if (!k || !k.ok || !k.invId) throw new Error(k && k.error ? k.error : 'كود الإقرار قديم: الصق Code.gs الجديد وانشر نسخة جديدة (New version)');
+      if ('projectId' in b) r[E.pj] = b.projectId === '' ? '' : +b.projectId;
+      if ('productId' in b) r[E.pd] = b.productId === '' ? '' : +b.productId;
+      d.close(); drawTab('d'); toast('حُفظ في الإقرار' + (k.vat ? ' (InvoiceT و VatReport)' : ' (InvoiceT)'));
+    } catch (e) { ok.disabled = false; ok.textContent = 'حفظ في الإقرار'; $('deErr').hidden = false; $('deErr').textContent = '⚠ ' + ((e && e.message) || 'تعذّر الحفظ'); }
+  }
+  $('dT').addEventListener('click', e => { const b = e.target.closest('[data-de]'); if (b) deOpen(b.dataset.de, b.dataset.dk); });
+  $('deOk').onclick = deSave; $('deNo').onclick = () => $('deDlg').close();
   $('dQ').addEventListener('input', () => drawTab('d')); $('sQ').addEventListener('input', () => drawTab('s'));
   $('dRe').onclick = () => loadTab('d'); $('sRe').onclick = () => loadTab('s');
   const hashTab = Object.keys(TABS).find(k => TABS[k][1] && TABS[k][1] === location.hash); if (hashTab) showTab(hashTab);
