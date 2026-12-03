@@ -441,7 +441,20 @@ function invSet_(ss, body, who) {
   };
   const inv = sheet_(ss, 'InvoiceT'); if (!inv || !upd(inv, false)) return { ok: false, error: 'لم أجد الفاتورة ' + id + ' في InvoiceT' };
   const vr = sheet_(ss, 'VatReport'); const v = vr ? upd(vr, true) : 0;
-  return { ok: true, invId: id, vat: !!v };
+  // ورقة «فواتير التطبيق»: نفس الفاتورة (عمود InvID في InvoiceT) — المشروع رقمه، والمنتج رقمه في عمود «المنتج»
+  let appId = '';
+  const app = sheet_(ss, APP_SHEET);
+  if (app) {
+    const av = values_(app), ah = av[0].map(str_), cc = ah.indexOf(APP_COPY_COL);
+    const ri = cc < 0 ? -1 : av.findIndex((r, i) => i > 0 && Number(str_(r[cc])) === id);
+    if (ri > 0) {
+      appId = str_(av[ri][0]);
+      if ('project' in set) { const pc = ah.indexOf('المشروع'); if (pc >= 0) app.getRange(ri + 1, pc + 1).setValue(set.project); }
+      if ('product' in set) { let dc = ah.indexOf('المنتج'); if (dc < 0) { dc = ah.length; app.getRange(1, dc + 1).setValue('المنتج').setFontWeight('bold'); } app.getRange(ri + 1, dc + 1).setValue(set.product); }
+      const tc = ah.indexOf('آخر تحديث'); if (tc >= 0) app.getRange(ri + 1, tc + 1).setValue(new Date());
+    }
+  }
+  return { ok: true, invId: id, vat: !!v, app: !!appId, appId };
 }
 
 // أرقام الموردين المختصرة في SuppliersT فقط (لتنبيه «مورد غير مسجل») بدل كل الجداول المرجعية

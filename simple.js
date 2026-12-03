@@ -3048,7 +3048,7 @@
   }
   async function deCommit() { // حفظ كل التعديلات دفعة واحدة
     const j = tabD.data, E = deCols(j), ids = Object.keys(deP); if (!ids.length) return true;
-    const b = $('deSaveAll'); b.disabled = true; let done = 0, err = '';
+    const b = $('deSaveAll'); b.disabled = true; let done = 0, err = '', appSync = 0;
     for (const id of ids) {
       b.textContent = `⏳ جارٍ الحفظ ${done + 1} من ${ids.length}…`;
       const p = deP[id], body = { action: 'invSet', invId: id }; if ('pj' in p) body.projectId = p.pj; if ('pd' in p) body.productId = p.pd;
@@ -3056,10 +3056,13 @@
         const k = await gsPost(body);
         if (!k || !k.ok || !k.invId) { err = k && k.error ? k.error : 'كود الإقرار قديم: الصق Code.gs الجديد وانشر نسخة جديدة (New version)'; break; }
         const r = j.rows.find(x => String(x[E.id]) === String(id)); if (r) { if ('pj' in p) r[E.pj] = p.pj; if ('pd' in p) r[E.pd] = p.pd; }
+        // نفس الفاتورة في بيانات التطبيق: المشروع (رقمه) والمنتج حتى لا يرجع الإرسال القادم القيمة القديمة
+        const lx = k.appId ? list.concat(trash).find(y => y.id === k.appId) : null;
+        if (lx) { const ok = sendState(lx) === 'ok'; if ('pj' in p) lx.project = p.pj === '' ? '' : String(p.pj); if ('pd' in p) lx.productId = p.pd; if (ok) lx.sentSig = sentSig(lx); appSync++; }
         delete deP[id]; done++;
       } catch (e) { err = (e && e.message) || 'تعذّر الاتصال بالإقرار'; break; }
     }
-    b.disabled = false; b.textContent = '💾 حفظ التعديلات'; drawTab('d');
+    b.disabled = false; b.textContent = '💾 حفظ التعديلات'; if (appSync) { save(); draw(); } drawTab('d');
     if (err) { toast(`⚠ حُفظت ${done} من ${ids.length}. ${err}`); return false; }
     toast(`✓ حُفظت ${done} ${done === 1 ? 'فاتورة' : 'فواتير'} في الإقرار`); return true;
   }
