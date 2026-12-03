@@ -287,6 +287,17 @@ button,.btn{touch-action:manipulation}
 .flat{display:grid;gap:14px}
 .inv.odd{background:#eaf0ff}
 .inv .hr{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.vst{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;flex:none}
+.vok{font-weight:800;color:#0b6a35;border:2px solid #0b6a35;border-radius:8px;padding:6px 10px;background:#e9f7ef}
+.vgo{background:#111;color:#fff;border:2px solid #111;font-weight:800;min-height:44px}
+.vun{background:#fff;color:#111;border:2px solid #111;font-weight:700;min-height:44px}
+.vdlg{max-width:440px;width:calc(100% - 32px);border:2px solid #111;border-radius:12px;padding:18px}
+.vdlg::backdrop{background:rgba(0,0,0,.45)}
+.vdlg h2{margin:0 0 8px;font-size:19px}
+.vdlg ul{margin:4px 0 10px;padding-inline-start:20px}.vdlg li{margin:3px 0}
+.vdv{background:#f3f3f3;padding:6px 10px;border-radius:6px}
+.vdw{background:#fff4c2;border:1px solid #111;border-radius:6px;padding:6px 10px;margin-bottom:10px;font-weight:600}
+.vdb{display:flex;gap:8px;flex-wrap:wrap}.vdb button{flex:1;min-height:46px}
 .vseg{display:inline-flex;border:2px solid var(--ink);border-radius:8px;overflow:hidden;background:#fff;flex:none}
 .vseg button{border:0;border-radius:0;min-height:44px;padding:4px 12px;font-weight:700;background:#fff;margin:0}
 .vseg button+button{border-inline-start:2px solid var(--ink)}
@@ -591,5 +602,6 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <script src="split.js?v=202612030653"></script>
 <script src="simple.js?v=202612030653"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
+<dialog id="vDlg" class="vdlg" aria-labelledby="vDlgT"><h2 id="vDlgT"></h2><div id="vDlgB"></div><div class="vdb"><button type="button" id="vDlgOk"></button><button type="button" id="vDlgNo">إلغاء</button></div></dialog>
 </body>
 </html>
