@@ -882,7 +882,7 @@
     const pb = v => v.status === 'split' || v.cancel || v.status === 'working' ? '' : `<span class="pbtn">${v.status === 'working' ? '' : `<button type="button" data-skip="${esc(v.id)}" data-how="del">✕ حذف</button>`}</span>`;
     $('list').innerHTML = pend.map(v => `<article class="inv pend"><b>📄 ${esc(v.file)}</b> <span>${v.status === 'working' ? (v.cancel ? 'سيُنقل أو يُحذف بعد انتهاء قراءته' : 'جارٍ القراءة…') : v.status === 'split' ? 'بانتظار اختيار طريقة قراءة الملف' : v.later ? 'مؤجل إلى الآخر' : 'بالانتظار'}</span>${pb(v)}</article>`).join('')
       + (listHtml() || (pend.length ? '' : '<p class="empty">لا توجد فواتير بعد. ارفع فاتورة أو صوّرها للبدء.</p>'));
-    { const cb = $('chkBar'); if (cb) cb.hidden = !isVerTab() || !srvOn() || !list.some(x => x.verified); }
+    { const cb = $('chkBar'); if (cb) cb.hidden = !isVerTab() || !srvOn() || !list.some(x => x.verified); const cx = $('clrBox'); if (cx && !isVerTab() && clr) { clr = null; cx.hidden = true; } }
     drawBar(); drawDups(); drawZones(); drawTrash(); drawWipe(); rvAllLabel(); sendLabel(); mountViewers(); if (typeof drawU === 'function') try { drawU(); } catch (e) { }
     if (ipd.open) ipdDraw();
     if (keepWhy) { const t = $('dr-' + delAsk), ok = document.querySelector(`[data-delok="${CSS.escape(delAsk)}"]`); if (t) t.value = keepWhy; if (ok) ok.disabled = !keepWhy.trim(); }
@@ -2998,6 +2998,50 @@
   }
   document.addEventListener('click', e => { const b = e.target.closest('#invChk,#invChkShow'); if (!b) return;
     if (b.id === 'invChk') invCheck(b); else { vw.show = 'srvmiss'; saveVw(); draw(); } });
+  // إزالة الفواتير المعتمدة من التطبيق بعد التأكد أنها في الإقرار (InvoiceT) ولها ملف في مجلد الوجهة. تُقرأ بعدها من الإقرار عبر رابط ملفها
+  const CLR_HASH = '85490c885a87f35fc0359f3a529acfb40c74a9013888915f5444acbbf3c211b6'; // الرمز لا يُحفظ نصًا: بصمته فقط
+  async function clrCodeOk(v) { const t = P.normDigits(String(v || '')).replace(/\s/g, ''); if (!t) return false;
+    try { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('invoice-clear:' + t)); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('') === CLR_HASH; } catch { return false; } }
+  let clr = null; // { ids: فواتير يمكن إزالتها, why: أسباب إبقاء الباقي }
+  function clrDraw() {
+    const el = $('clrBox'); if (!el) return; el.hidden = !clr; if (!clr) return;
+    if (clr.busy) { el.innerHTML = '<b>⏳ جارٍ التحقق من الإقرار مباشرة…</b>'; return; }
+    const w = Object.entries(clr.why).filter(([, n]) => n).map(([t, n]) => `<li>${n} ${esc(t)}</li>`).join('');
+    el.innerHTML = clr.ids.length ? `<b>إزالة ${clr.ids.length} فاتورة معتمدة من التطبيق؟</b>
+      <p>تحققت من الإقرار الآن: هذه الفواتير موجودة في InvoiceT ولها ملف في مجلد الوجهة. تُزال من التطبيق وصورها من هذا المتصفح، وتبقى في الإقرار، وتُفتح بعدها من رابط ملفها في الإقرار (InvFileUrl).</p>
+      ${w ? `<p class="dupn">تبقى في التطبيق:</p><ul class="warn">${w}</ul>` : ''}
+      <label for="clrCode">اكتب رمز التأكيد</label><input id="clrCode" inputmode="numeric" autocomplete="off" placeholder="الرمز">
+      <div class="zbtns"><button type="button" class="del" id="clrGo" disabled>أزل ${clr.ids.length} فاتورة</button><button type="button" id="clrNo">تراجع</button></div>`
+      : `<b>لا توجد فواتير يمكن إزالتها الآن.</b>${w ? `<ul class="warn">${w}</ul>` : ''}<div class="zbtns"><button type="button" id="clrNo">إغلاق</button></div>`;
+  }
+  async function clrStart() {
+    if (!fiNeed()) return; const xs = list.filter(x => x.verified); if (!xs.length) { toast('لا توجد فواتير معتمدة'); return; }
+    clr = { busy: true, ids: [], why: {} }; clrDraw();
+    try {
+      const j = await gsPost({ action: 'invCheck', items: xs.map(x => ({ id: x.id, no: String(x.invoice_number || ''), vat: String(x.vendor_tax_number || '') })) }, { ms: 120000 });
+      if (!j || !j.ok || !j.found) throw new Error(j && j.error ? j.error : 'الإقرار لا يدعم هذا بعد: حدّث كود Apps Script وانشر نسخة جديدة (New version)');
+      const why = { 'غير موجودة في الإقرار': 0, 'بلا ملف في مجلد الوجهة': 0, 'لم يكتمل نقلها أو تحديثها في الإقرار': 0, 'قيد التعديل': 0 }, ids = [], files = j.files || {};
+      xs.forEach(x => { if (!j.found[x.id]) { why['غير موجودة في الإقرار']++; x.srvMiss = true; return; } delete x.srvMiss;
+        if (edA[x.id]) { why['قيد التعديل']++; return; }
+        if (syncPending(x)) { why['لم يكتمل نقلها أو تحديثها في الإقرار']++; return; }
+        if (!files[x.id]) { why['بلا ملف في مجلد الوجهة']++; return; }
+        ids.push(x.id); });
+      save(); clr = { ids, why }; draw(); clrDraw(); const c = $('clrCode'); if (c) c.focus();
+    } catch (e) { clr = null; clrDraw(); toast('⚠ لم يُزل شيء: تعذّر التحقق من الإقرار (' + ((e && e.message) || 'تعذّر الاتصال') + ')'); }
+  }
+  document.addEventListener('input', async e => { if (e.target.id !== 'clrCode') return; const ok = await clrCodeOk(e.target.value); const g = $('clrGo'); if (g && $('clrCode') === e.target) g.disabled = !ok; });
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('#clrBtn,#clrNo,#clrGo'); if (!b) return;
+    if (b.id === 'clrBtn') { if (!clr) clrStart(); return; }
+    if (b.id === 'clrNo') { clr = null; clrDraw(); return; }
+    if (!clr || !(await clrCodeOk(($('clrCode') || {}).value))) { toast('الرمز غير صحيح'); return; }
+    const set = new Set(clr.ids), old = list.slice(), gone = list.filter(x => set.has(x.id) && x.verified && !edA[x.id] && !syncPending(x));
+    clr = null; clrDraw(); if (!gone.length) return;
+    for (let i = list.length - 1; i >= 0; i--) if (gone.includes(list[i])) list.splice(i, 1);
+    save(); draw();
+    undoBar(`أُزيلت ${gone.length} فاتورة معتمدة من التطبيق (باقية في الإقرار)`, () => { list.length = 0; list.push(...old); save(); draw(); },
+      () => { gone.forEach(x => { delete rvPages[x.id]; delete rrS[x.id]; IMG.del(x.id); }); });
+  });
   function drvDone(x, j, had, url) {
     if (!had) { x.orig_file = x.file; x.orig_file_name = x.file_name; }
     delete x.srvMiss; x.drvCopy = { serial: j.serial, name: j.name || '', url, dupOf: j.dupOf || [], fresh: true }; if (!j.name) x.drvCopy.nofile = true;

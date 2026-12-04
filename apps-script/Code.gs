@@ -911,12 +911,12 @@ function invCheck_(ss, b) {
   const sv = values_(sheet_(bk, 'SuppliersT')), iv = values_(sheet_(bk, 'InvoiceT'));
   if (!iv.length) return { ok: false, error: 'لم أجد ورقة InvoiceT' };
   const sup = {}; if (sv.length) { const sh = sv[0].map(str_), cs = hIdx_(sh, 'SupID'), cv = hIdx_(sh, 'VATID'); if (cs >= 0 && cv >= 0) sv.slice(1).forEach(r => { const v = vatShort_(r[cv]); if (v !== null) sup[str_(r[cs])] = v; }); }
-  const ih = iv[0].map(str_), ci = hIdx_(ih, 'InvID'), cn = hIdx_(ih, 'InvoiceNo'), cp = hIdx_(ih, 'SupID'), have = {};
-  iv.slice(1).forEach(r => { const v = sup[str_(r[cp])], k = invKey_(r[cn]); if (v != null && k) (have[v + '|' + k] = have[v + '|' + k] || []).push(str_(r[ci])); });
-  const found = {}, missing = [];
+  const ih = iv[0].map(str_), ci = hIdx_(ih, 'InvID'), cn = hIdx_(ih, 'InvoiceNo'), cp = hIdx_(ih, 'SupID'), cu = hIdx_(ih, INV_URL_COL), have = {}, url = {};
+  iv.slice(1).forEach(r => { const v = sup[str_(r[cp])], k = invKey_(r[cn]), n = str_(r[ci]); if (v != null && k) (have[v + '|' + k] = have[v + '|' + k] || []).push(n); if (cu >= 0 && /^https?:/.test(str_(r[cu]))) url[n] = str_(r[cu]); });
+  const found = {}, missing = [], files = {};
   items.forEach(it => { const v = vatShort_(vatDigits_(it.vat)), k = invKey_(it.no), hit = v !== null && k ? have[v + '|' + k] : null;
-    if (hit) found[str_(it.id)] = hit; else missing.push(str_(it.id)); });
-  return { ok: true, checked: items.length, missing, found, at: new Date().toISOString() };
+    if (hit) { found[str_(it.id)] = hit; const u = hit.map(n => url[n]).find(Boolean); if (u) files[str_(it.id)] = u; } else missing.push(str_(it.id)); });
+  return { ok: true, checked: items.length, missing, found, files, at: new Date().toISOString() }; // files: رابط ملف الفاتورة في مجلد الوجهة (InvFileUrl)
 }
 // صف InvoiceT برقم n هو صف هذه الفاتورة نفسها: ملاحظاته تحمل معرّف التطبيق، أو نفس المورد ونفس رقم الفاتورة
 function ownRow_(invV, n, id, vat, no, book, supV) {

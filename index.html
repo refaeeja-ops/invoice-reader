@@ -552,7 +552,8 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
   </section>
   <section class="slip" aria-labelledby="lT">
     <div class="lhead"><h2 id="lT"><span id="lTn">الفواتير تحت المراجعة</span> <span id="count"></span></h2><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="ipdopen" id="ipdOpen">📋 مراجعة حسب المورد</button></span><span class="note" id="sum"></span></div>
-    <div id="chkBar" class="chkbar" hidden><button type="button" id="invChk">🔎 التحقق من وجود الفواتير المعتمدة في الإقرار</button><small id="invChkS" role="status">يبحث في InvoiceT بالرقم الضريبي ورقم الفاتورة معًا.</small></div>
+    <div id="chkBar" class="chkbar" hidden><button type="button" id="invChk">🔎 التحقق من وجود الفواتير المعتمدة في الإقرار</button><small id="invChkS" role="status">يبحث في InvoiceT بالرقم الضريبي ورقم الفاتورة معًا.</small><button type="button" class="del" id="clrBtn">🧹 إزالة المعتمدة من التطبيق</button></div>
+    <div id="clrBox" class="delask" role="alert" hidden></div>
     <div id="stuckBar" class="stuckbar" hidden><span>⚠ فواتير لم يكتمل نقلها إلى الإقرار (يتم تلقائيًا عادةً)</span><button class="gssend" id="gsSend" hidden>☁️ نقل المعتمدة التي لم تُنقل</button></div>
     <div id="gsRep" class="gsrep" hidden role="status"></div>
     <div id="dupBox" class="dupbox" hidden role="alert"></div>
@@ -690,7 +691,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612041324'; window.APP_VERSION = V;
+(function () { var V = '202612041348'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -698,12 +699,12 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612041324"></script>
-<script src="parse.js?v=202612041324"></script>
-<script src="export.js?v=202612041324"></script>
-<script src="digits.js?v=202612041324"></script>
-<script src="split.js?v=202612041324"></script>
-<script src="simple.js?v=202612041324"></script>
+<script src="config.js?v=202612041348"></script>
+<script src="parse.js?v=202612041348"></script>
+<script src="export.js?v=202612041348"></script>
+<script src="digits.js?v=202612041348"></script>
+<script src="split.js?v=202612041348"></script>
+<script src="simple.js?v=202612041348"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
