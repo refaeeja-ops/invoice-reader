@@ -660,7 +660,7 @@
     if (srvOn()) {
       edBusy[x.id] = 1; delete edErr[x.id]; edBar(x);
       // تعديل: نفس InvID دائمًا، والإقرار يتحقق أنه صفها من رقم الفاتورة والرقم الضريبي قبل التعديل
-      const edit = { invId: x._drvInv || (x.drvCopy && x.drvCopy.serial) || x.sentInvId || x.serial || '', no: String(x.invoice_number || ''), vat: String(x.vendor_tax_number || '') };
+      const edit = { invId: (x.srvKey && x.srvKey.inv) || x._drvInv || (x.drvCopy && x.drvCopy.serial) || x.sentInvId || x.serial || '', no: String(x.invoice_number || ''), vat: String(x.vendor_tax_number || '') };
       Object.assign(x, d);
       try { await drvApprove(x, edit); }
       catch (e) { delete edBusy[x.id]; Object.assign(x, old); delete x.dupOrig; save(); fail((e && e.message) || 'تعذّر الاتصال بالإقرار'); return; }
@@ -968,7 +968,7 @@
     if (b.dataset.trview) { const id = b.dataset.trview; trOpen[id] = !trOpen[id]; if (trOpen[id]) rv.open[id] = true; draw(); }
     if (b.dataset.trback) {
       const x = trash.find(y => y.id === b.dataset.trback); if (!x) return;
-      trash.splice(trash.indexOf(x), 1); delete x.deletedAt; delete x.delReason; delete trOpen[x.id]; list.unshift(x); save(); saveTrash(); draw();
+      trash.splice(trash.indexOf(x), 1); if (x.drvCopyDel || x.sentInvId || x.srvKey) x.srvGone = true; delete x.srvKey; delete x.deletedAt; delete x.delReason; delete trOpen[x.id]; list.unshift(x); save(); saveTrash(); draw();
       toast('استُرجعت الفاتورة إلى القائمة'); const c = $('c-' + x.id); if (c) c.scrollIntoView({ block: 'start', behavior: RM ? 'auto' : 'smooth' });
     }
     if (b.dataset.trdel) { trAsk = b.dataset.trdel; draw(); const n = document.querySelector('[data-trno]'); if (n) n.focus(); }
@@ -1254,7 +1254,7 @@
     try {
       const j = await gsPost({ action: 'invCheck', items: xs.map(x => ({ id: x.id, no: String(x.invoice_number || ''), vat: String(x.vendor_tax_number || '') })) }, { ms: 120000 });
       if (!j || !j.ok || !j.found) throw new Error(j && j.error ? j.error : 'الإقرار لا يدعم هذا التحقق بعد: حدّث كود Apps Script وانشر نسخة جديدة (New version)');
-      let n = 0; xs.forEach(x => { const ids = j.found[x.id]; if (ids && ids.length) { x.dupOrig = { k: dupSig(x), orig: [], ids }; n++; } else if (x.dupOrig) delete x.dupOrig; });
+      let n = 0; xs.forEach(x => { const own = new Set([x.srvKey && x.srvKey.inv, x.sentInvId, x._drvInv, x.drvCopy && x.drvCopy.serial].filter(Boolean).map(String)), ids = (j.found[x.id] || []).filter(v => !own.has(String(v))); if (ids.length) { x.dupOrig = { k: dupSig(x), orig: [], ids }; n++; } else if (x.dupOrig) delete x.dupOrig; });
       save(); draw(); return true;
     } catch (e) { toast('⚠ لم يُصدَّر شيء: تعذّر تحديث بيانات الإقرار للتحقق من التكرار (' + ((e && e.message) || 'تعذّر الاتصال') + ')'); return false; }
   }
@@ -2959,6 +2959,8 @@
   // الاعتماد الموحّد لكل الفواتير (ملفات، كاميرا، لصق، مجلد Drive، مجلد الكمبيوتر): الإقرار يعطي الرقم، ويحفظ الملف في مجلد الوجهة في Drive
   // باسم «الرقم الضريبي-InvID»، ويكتب السجل، في خطوة واحدة. إن فشل أي جزء لا يُعتمد شيء
   const mimeExt = m => /png/.test(m) ? '.png' : /jpe?g/.test(m) ? '.jpg' : /webp/.test(m) ? '.webp' : /gif/.test(m) ? '.gif' : /bmp/.test(m) ? '.bmp' : /hei[cf]/.test(m) ? '.heic' : '.pdf';
+  // رقم الفاتورة والرقم الضريبي كما نُقلا آخر مرة (من بصمة آخر نقل، للفواتير المعتمدة قبل حفظ srvKey)
+  const lastSent = x => { try { const a = JSON.parse(String(x.sentSig || '').replace(/\|v$/, '')); return Array.isArray(a) ? { no: String(a[0] ?? ''), vat: String(a[5] ?? '') } : null; } catch { return null; } };
   async function drvApprove(x, edit) {
     if (undoQ().some(u => u.id === x.id)) { await undoQRun(); if (undoQ().some(u => u.id === x.id)) throw new Error('التراجع السابق عن اعتماد هذه الفاتورة لم يصل إلى الإقرار بعد. تحقق من الاتصال ثم أعد المحاولة'); }
     const d = x.drv, had = !!x.drvCopy;
@@ -2973,6 +2975,9 @@
       else if (!had) nofile = true; // فاتورة قديمة بلا ملف محفوظ: تُعتمد بلا نسخة
     }
     const prev = had ? x.drvCopy.serial || x.serial || '' : x.sentInvId || '';
+    // سبق نقلها إلى الإقرار: يُحدَّث صفها نفسه (InvID ثابت، ولا سجل جديد أبدًا)، والإقرار يتحقق منه بقيمها كما أُرسلت آخر مرة
+    if (!edit && !x.srvGone && !x.drvCopyDel) { const k = x.srvKey, id0 = (k && k.inv) || x._drvInv || prev;
+      if (id0) { const o = k || lastSent(x); edit = { invId: id0, no: o ? o.no : String(x.invoice_number || ''), vat: o ? o.vat : String(x.vendor_tax_number || '') }; } }
     const j = await fiCall({ action: 'fiApprove', id: x.id, srcId: d && !d.local ? d.src : '', part: d ? d.part : 1, parts: d ? d.parts : 1, ext, b64, mime, nofile, inv: invOf(x), sent: x.sentVals || null, serial: prev, url: had ? x.drvCopy.url || '' : '', edit: edit || null });
     if (!j.ok) {
       if (j.code === 'folders') fiOpen('⚠ ' + (j.error || 'حدّد مجلد الوجهة'));
@@ -3044,7 +3049,8 @@
   });
   function drvDone(x, j, had, url) {
     if (!had) { x.orig_file = x.file; x.orig_file_name = x.file_name; }
-    delete x.srvMiss; x.drvCopy = { serial: j.serial, name: j.name || '', url, dupOf: j.dupOf || [], fresh: true }; if (!j.name) x.drvCopy.nofile = true;
+    delete x.srvMiss; delete x.srvGone; x.srvKey = { inv: j.invId || j.serial, no: String(x.invoice_number || ''), vat: String(x.vendor_tax_number || '') }; // صفها في الإقرار وقيمها كما أُرسلت
+    x.drvCopy = { serial: j.serial, name: j.name || '', url, dupOf: j.dupOf || [], fresh: true }; if (!j.name) x.drvCopy.nofile = true;
     if (j.name) x.file = x.file_name = j.name; x.serial = j.serial; x._drvSent = j.row || 1; if (j.invId) x._drvInv = j.invId;
     if (j.note && !String(x.note || '').includes(j.note)) x.note = [x.note, j.note].filter(Boolean).join(' | ');
     save(); return !had;
@@ -3101,7 +3107,7 @@
     try {
       const j = await fiCall({ action: 'fiUndo', keep: true, id: x.id, why: x.delReason || '', inv: invOf(x), serial: c.serial || x.serial || '', url: c.url || '' }); if (!j.ok) throw new Error(j.error || 'تعذّر الحذف');
       if (j.kept && j.note) { x.delNote = j.note; showRep(j.note, true); }
-      x.drvCopyDel = c.name; delete x.drvCopy; delete x.drvErr; saveTrash(); draw();
+      x.drvCopyDel = c.name; delete x.srvKey; delete x.drvCopy; delete x.drvErr; saveTrash(); draw();
     } catch (e) { x.drvErr = (e && e.message) || 'تعذّر الاتصال'; saveTrash(); draw(); toast('⚠ لم تُحذف نسخة الفاتورة من مجلد الوجهة: ' + x.drvErr); }
   }
   function drvUndo(x) {
@@ -3109,7 +3115,7 @@
     undoQSave(undoQ().filter(u => u.id !== x.id).concat([{ id: x.id, srcId: d && !d.local ? d.src : '' }]));
     undoQRun().then(() => { if (undoQ().some(u => u.id === x.id)) toast('⚠ لم يصل التراجع إلى الإقرار بعد: سيُعاد تلقائيًا عند الاتصال'); });
     if (x.orig_file != null) { x.file = x.orig_file; x.file_name = x.orig_file_name; }
-    ['drvCopy', 'serial', 'orig_file', 'orig_file_name'].forEach(k => delete x[k]);
+    ['drvCopy', 'serial', 'orig_file', 'orig_file_name', 'srvKey'].forEach(k => delete x[k]);
     ['sentAt', 'sentSig', 'sentInvId', 'sentRow', 'sentVals', 'heldSent', 'sendErr', 'errSig'].forEach(k => delete x[k]); // لم تعد في الإقرار
     x.note = String(x.note || '').split(' | ').filter(t => !/^مشابهة للفاتورة رقم/.test(t)).join(' | ');
     if (d) drvAll().forEach(y => { if (y.drv && y.drv.src === d.src) delete y.drvGone; });
