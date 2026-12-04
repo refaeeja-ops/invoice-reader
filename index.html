@@ -300,6 +300,11 @@ button,.btn{touch-action:manipulation}
 .vdlg h2{margin:0 0 8px;font-size:19px}
 .vdlg ul{margin:4px 0 10px;padding-inline-start:20px}.vdlg li{margin:3px 0}
 .vdv{background:#f3f3f3;padding:6px 10px;border-radius:6px}
+#dupDlg{max-width:520px;max-height:90vh;overflow:auto}
+.dupo{border:2px solid #111;border-radius:8px;padding:8px 10px;margin:8px 0}.dupo h3{margin:0 0 6px;font-size:16px}
+.dupo table{width:100%;border-collapse:collapse}.dupo th{text-align:start;width:34%;padding:3px 6px;background:#f3f3f3;font-weight:600}.dupo td{padding:3px 6px;border-bottom:1px solid #ddd}
+.dupf{display:inline-block;margin-top:8px;font-weight:700;min-height:44px;line-height:44px}
+.dupn{background:#fde2e2;border:2px solid #b3121f;border-radius:6px;padding:6px 10px;font-weight:600}.dupn button{min-height:40px;margin-inline-start:6px}
 .vdw{background:#fff4c2;border:1px solid #111;border-radius:6px;padding:6px 10px;margin-bottom:10px;font-weight:600}
 .vdb{display:flex;gap:8px;flex-wrap:wrap}.vdb button{flex:1;min-height:46px}
 .vseg{display:inline-flex;border:2px solid var(--ink);border-radius:8px;overflow:hidden;background:#fff;flex:none}
@@ -620,6 +625,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
     </section>
   </div>
 </section>
+<dialog id="dupDlg" class="vdlg" aria-labelledby="dupDlgT"><h2 id="dupDlgT">فاتورة مكررة</h2><div id="dupDlgB"></div><div class="vdb"><button type="button" id="dupDlgEdit">✏️ تعديل الفاتورة الجديدة</button><button type="button" id="dupDlgDel" class="del">🗑 حذف الفاتورة الجديدة</button><button type="button" id="dupDlgNo">إغلاق</button></div></dialog>
 <dialog id="vDlg" class="vdlg" aria-labelledby="vDlgT"><h2 id="vDlgT"></h2><div id="vDlgB"></div><div class="vdb"><button type="button" id="vDlgOk"></button><button type="button" id="vDlgNo">إلغاء</button></div></dialog>
 <dialog id="deDlg" class="vdlg" aria-labelledby="deT"><h2 id="deT"></h2><div id="deB"></div><div class="vdb"><button type="button" id="deOk" class="vgo"></button><button type="button" id="deNo">إلغاء</button></div></dialog>
 <dialog id="dOrd" class="vdlg" aria-labelledby="dOrdH"><h2 id="dOrdH">ترتيب أعمدة الإقرار</h2><p class="denote">حرّك العمود بالسهمين. نفس الترتيب يُستعمل في الجدول وفي ملف Excel، ويُحفظ على هذا الجهاز.</p><ol class="dord" id="dOrdL"></ol><div class="vdb"><button type="button" id="dOrdOk" class="vgo">حفظ الترتيب</button><button type="button" id="dOrdReset">الترتيب الافتراضي</button><button type="button" id="dOrdNo">إلغاء</button></div></dialog>
@@ -628,7 +634,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612040647'; window.APP_VERSION = V;
+(function () { var V = '202612040700'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -636,12 +642,12 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612040647"></script>
-<script src="parse.js?v=202612040647"></script>
-<script src="export.js?v=202612040647"></script>
-<script src="digits.js?v=202612040647"></script>
-<script src="split.js?v=202612040647"></script>
-<script src="simple.js?v=202612040647"></script>
+<script src="config.js?v=202612040700"></script>
+<script src="parse.js?v=202612040700"></script>
+<script src="export.js?v=202612040700"></script>
+<script src="digits.js?v=202612040700"></script>
+<script src="split.js?v=202612040700"></script>
+<script src="simple.js?v=202612040700"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

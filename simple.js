@@ -589,6 +589,7 @@
     return `<article class="inv${dup ? ' isdup' : ''}${opt && opt.odd ? ' odd' : ''}" id="c-${esc(x.id)}">
       <header><div>${hide.includes('vendor_name') ? '' : `<b>${esc(x.vendor_name || 'مورد غير معروف')}</b>`}<small class="fp">📄 ${esc(x.file || '')}</small>${dupBadge(x)}${copyBadge(x)}${hide.includes('sent') ? '' : sentBadge(x)}</div><span class="hr"><span class="amt">${esc(money(x.total))}</span>${verSeg(x)}</span></header>
       ${x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : ''}
+      ${dupLive(x) ? `<p class="dupn">⛔ مكررة للفاتورة رقم ${esc(dupLive(x).ids.join('، '))} في الإقرار، فلا يمكن اعتمادها. <button type="button" data-dupshow="${esc(x.id)}">عرض الأصلية</button></p>` : ''}
       <div class="grid">${showF.map(f => fieldHtml(x, f)).join('')}${hide.includes('project') ? '' : projHtml(x)}
         <label class="f wide"><span>ملاحظات</span><textarea data-id="${esc(x.id)}" data-k="note" rows="2" placeholder="اكتب أي إشكالية في الفاتورة">${esc(x.note || '')}</textarea></label></div>
       <div class="nosupbox">${noSupHtml(x)}</div>${w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>'}
@@ -621,7 +622,7 @@
     $('vDlgT').textContent = v ? 'اعتماد بيانات الفاتورة' : 'التراجع عن الاعتماد';
     $('vDlgB').innerHTML = `<p class="vdv"><b>${esc(x.vendor_name || 'مورد غير معروف')}</b> · فاتورة ${esc(x.invoice_number || 'بدون رقم')} · ${esc(money(x.total))}</p>
       <p>ماذا سيحدث:</p><ul>${pts.filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('')}</ul>
-      ${w.length || dup ? `<div class="vdw">⚠ انتبه قبل الاعتماد:<ul>${dup ? '<li>مكررة: نفس المورد ونفس رقم الفاتورة</li>' : ''}${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}`;
+      ${w.length || dup ? `<div class="vdw">⚠ انتبه قبل الاعتماد:<ul>${dup ? '<li>مكررة: نفس المورد ونفس رقم الفاتورة. إن كانت الأخرى في الإقرار فلن تُعتمد هذه</li>' : ''}${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}`;
     const ok = $('vDlgOk'); ok.textContent = v ? (w.length ? 'نعم، اعتمدها رغم الملاحظات' : 'نعم، اعتمد البيانات') : 'نعم، تراجع عن الاعتماد';
     ok.className = v ? 'vgo' : 'vun'; d.dataset.id = x.id; d.dataset.v = v ? '1' : '0';
     d.showModal(); $('vDlgNo').focus();
@@ -630,7 +631,8 @@
     if (srvOn() && v && !x.verified) { // كل الفواتير: تُعتمد في الإقرار وتُنسخ إلى مجلد الوجهة أولًا
       const b = document.querySelector(`[data-ver="${CSS.escape(x.id)}"]`); if (b) { b.disabled = true; b.textContent = '⏳ جارٍ النسخ…'; }
       const r = await drvApproveAll([x]);
-      if (r.ok.length) ipdVerify(r.ok, r.msg || 'اعتُمدت الفاتورة', r.fresh); else if (r.err) toast('⚠ لم تُعتمد الفاتورة: ' + r.err); draw(); return; }
+      if (r.ok.length) ipdVerify(r.ok, r.msg || 'اعتُمدت الفاتورة', r.fresh); else if (r.err && !r.dup) toast('⚠ لم تُعتمد الفاتورة: ' + r.err); draw(); return; }
+    if (v && twinsOf(x).some(y => y.verified)) { toast('⛔ لا يمكن اعتمادها: فاتورة أخرى بنفس المورد ونفس الرقم معتمدة. عدّلها أو احذفها'); return; } // بدون ربط بالإقرار
     setVerified(x, v);
   }
   // أي تعديل على فاتورة مدققة يرجعها «غير مدققة» مع إمكانية التراجع
@@ -2621,7 +2623,7 @@
     $('ipdFn').innerHTML = `<bdi>${esc(x.file || '')}</bdi>` + (x.drv ? ` <small class="drvt">☁️ من «رفع جديد»${x.drv.parts > 1 ? ` · فاتورة ${x.drv.part} من ${x.drv.parts} في الملف` : ''}</small>` : '');
     $('ipdRej').hidden = !!x.verified; $('ipdUnv').hidden = !x.verified;
     $('ipdRej').closest('.ipact').classList.toggle('has-rej', !$('ipdRej').hidden || !$('ipdUnv').hidden);
-    $('ipdW').innerHTML = (w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>') + (ns ? `<p class="nosupline">⚠ مورد غير موجود في جدول الموردين</p>` : '') + (x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : '') + rrHtml(x);
+    $('ipdW').innerHTML = (w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>') + (ns ? `<p class="nosupline">⚠ مورد غير موجود في جدول الموردين</p>` : '') + (x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : '') + (dupLive(x) ? `<p class="dupn">⛔ مكررة للفاتورة رقم ${esc(dupLive(x).ids.join('، '))} في الإقرار، فلا يمكن اعتمادها. <button type="button" data-dupshow="${esc(x.id)}">عرض الأصلية</button></p>` : '') + rrHtml(x);
     $('ipdD').innerHTML = delHtml(x) + drvHtml(x);
     const o = ipdOrder(); $('ipdPrev').disabled = o.indexOf(x) <= 0;
     const b = $('ipdOk'); ipd.armed = false; b.classList.remove('arm');
@@ -2709,7 +2711,7 @@
           ipd.chain = ipd.chain.then(async () => {
             let r; try { r = await drvApproveAll([x]); } catch (e) { r = { ok: [], err: (e && e.message) || 'تعذّر الاتصال' }; }
             ipd.pend.delete(x.id);
-            if (!r.ok.length) toast(`⚠ لم تُعتمد الفاتورة ${no}: ${r.err}. ارجع إليها واضغط «اعتمد البيانات؟» من جديد`);
+            if (!r.ok.length) { if (!r.dup) toast(`⚠ لم تُعتمد الفاتورة ${no}: ${r.err}. ارجع إليها واضغط «اعتمد البيانات؟» من جديد`); }
             else { ipdVerify([x], msg + r.msg, r.fresh); if (r0dup(x)) toast(`⚠ الفاتورة ${no} مشابهة للفاتورة رقم ${x.drvCopy.dupOf.join('، ')}: اعتُمدت ونُسخت مع ملاحظة`); }
             draw(); if (ipd.open) { ipdDraw(); if (!ipd.pend.size) ipdMaybeDone(); }
           }).catch(e => { console.error(e); ipd.pend.delete(x.id); if (ipd.open) ipdDraw(); });
@@ -2816,7 +2818,11 @@
     }
     const prev = had ? x.drvCopy.serial || x.serial || '' : x.sentInvId || '';
     const j = await fiCall({ action: 'fiApprove', id: x.id, srcId: d && !d.local ? d.src : '', part: d ? d.part : 1, parts: d ? d.parts : 1, ext, b64, mime, nofile, inv: invOf(x), sent: x.sentVals || null, serial: prev, url: had ? x.drvCopy.url || '' : '' });
-    if (!j.ok) { if (j.code === 'folders') fiOpen('⚠ ' + (j.error || 'حدّد مجلد الوجهة')); throw new Error(j.error || 'تعذّر الاعتماد في الإقرار'); }
+    if (!j.ok) {
+      if (j.code === 'folders') fiOpen('⚠ ' + (j.error || 'حدّد مجلد الوجهة'));
+      if (j.code === 'dup') { x.dupOrig = { k: dupSig(x), orig: j.orig || [], ids: j.dupOf || [] }; save(); throw Object.assign(new Error(j.error || 'مكررة'), { dup: true }); }
+      throw new Error(j.error || 'تعذّر الاعتماد في الإقرار'); }
+    delete x.dupOrig;
     return drvDone(x, j, had, j.url || '');
   }
   function drvDone(x, j, had, url) {
@@ -2828,20 +2834,48 @@
   }
   // يعتمد الفواتير واحدة واحدة عبر الإقرار (بدون ربط بالإقرار: تُعتمد في التطبيق فقط)
   async function drvApproveAll(xs) {
-    const ok = [], fresh = [], dups = []; let err = '';
+    const ok = [], fresh = [], dups = []; let err = '', dupX = null;
     drvAll().forEach(y => { if (y.drvCopy) y.drvCopy.fresh = false; });
     for (const x of xs) {
       if (!srvOn()) { ok.push(x); continue; }
       try { if (await drvApprove(x)) fresh.push(x); ok.push(x); if (x.drvCopy.dupOf.length) dups.push(x); }
-      catch (e) { console.warn(e); err = err || ((e && e.message) || 'تعذّر الاتصال بالإقرار'); }
+      catch (e) { console.warn(e); err = err || ((e && e.message) || 'تعذّر الاتصال بالإقرار'); if (e && e.dup && !dupX) dupX = x; }
     }
+    if (dupX) dupShow(dupX);
     const srcs = [...new Set(ok.filter(x => x.drv).map(x => x.drv.src))];
     let msg = '';
     if (ok.length === 1 && ok[0].drvCopy) msg = ' · اسم الملف الآن \u2066' + ok[0].drvCopy.name + '\u2069'; else if (fresh.length) msg = ` · نُسخت ${fresh.length} فاتورة إلى مجلد الوجهة`;
     if (dups.length) msg += ` · ⚠ ${dups.length === 1 ? 'مشابهة للفاتورة رقم ' + dups[0].drvCopy.dupOf.join('، ') : dups.length + ' فواتير مشابهة لفواتير سابقة'}`;
     setTimeout(() => srcs.forEach(drvSettle), 7500); // بعد مهلة التراجع
-    return { ok, fresh, err, msg };
+    return { ok, fresh, err, msg, dup: !!dupX };
   }
+  // ---------- الفاتورة المكررة: لا تُعتمد في كل الأحوال. نعرض الأصلية وملفها، ونتيح تعديل الجديدة أو حذفها ----------
+  const dupSig = x => vatShort(x.vendor_tax_number) + '|' + String(x.invoice_number || '').trim().toLowerCase();
+  const dupLive = x => !x.verified && x.dupOrig && x.dupOrig.k === dupSig(x) ? x.dupOrig : null; // تُنسى بعد تعديل المورد أو رقم الفاتورة
+  function dupShow(x) {
+    const o = dupLive(x); if (!o) return; const d = $('dupDlg'); if (!d) return;
+    const row = (k, v) => v === '' || v == null ? '' : `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`;
+    $('dupDlgB').innerHTML = `<p class="vdv">الفاتورة الجديدة: <b>${esc(x.vendor_name || 'مورد غير معروف')}</b> · فاتورة ${esc(x.invoice_number || '')} · ${esc(money(x.total))}${x.invoice_date ? ' · ' + esc(x.invoice_date) : ''}</p>
+      <p class="vdw">⛔ لا يمكن اعتمادها: نفس المورد ونفس رقم الفاتورة موجودة في الإقرار. عدّل بياناتها إن كانت قُرئت خطأً، أو احذفها إن كانت مكررة فعلًا.</p>
+      ${(o.orig.length ? o.orig : o.ids.map(n => ({ invId: n }))).map(r => `<div class="dupo"><h3>الفاتورة الأصلية · InvID ${esc(r.invId)}</h3>
+        <table>${row('رقم الفاتورة', r.no)}${row('المورد', r.vendor)}${row('التاريخ', r.date)}${row('المبلغ', r.total === '' || r.total == null ? '' : money(r.total))}${row('الضريبة', r.vat === '' || r.vat == null ? '' : money(r.vat))}${row('المشروع', r.project ? projLabel(r.project) : '')}${row('طريقة الدفع', r.pay)}${row('الحالة', r.status)}${row('أُدخلت', r.by)}${row('ملاحظات', r.note)}</table>
+        ${r.url ? `<a class="dupf" href="${esc(r.url)}" target="_blank" rel="noopener">📄 عرض ملف الأصلية${r.file ? ' (<bdi dir="ltr">' + esc(r.file) + '</bdi>)' : ''}</a>` : '<p class="muted">لا يوجد ملف محفوظ لها في مجلد الوجهة.</p>'}</div>`).join('')}`;
+    d.dataset.id = x.id; if (!d.open) d.showModal(); $('dupDlgEdit').focus();
+  }
+  function dupEdit(x) {
+    if (ipd.open) { ipdSel(x.id); return; }
+    vw.show = ''; saveVw(); draw(); const c = $('c-' + x.id); if (!c) return;
+    c.scrollIntoView({ block: 'start', behavior: RM ? 'auto' : 'smooth' }); const f = c.querySelector('input,select,textarea'); if (f) setTimeout(() => f.focus({ preventScroll: true }), 300);
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('#dupDlgEdit,#dupDlgDel,#dupDlgNo,[data-dupshow]'); if (!b) return;
+    if (b.dataset.dupshow) { const x = list.find(y => y.id === b.dataset.dupshow); if (x) dupShow(x); return; }
+    const d = $('dupDlg'), x = list.find(y => y.id === d.dataset.id); d.close(); if (!x || b.id === 'dupDlgNo') return;
+    if (b.id === 'dupDlgEdit') { dupEdit(x); return; }
+    const o = dupLive(x), n = o ? o.ids.join('، ') : '';
+    if (ipd.open && ipd.cur === x.id) { const or = ipdOrder(), i = or.indexOf(x), nx = or.slice(i + 1).find(y => !y.verified) || or.find(y => !y.verified && y !== x); ipd.cur = nx ? nx.id : null; ipd.k = ''; }
+    trashInv(x, (x.drv ? 'مرفوضة: ' : '') + 'مكررة للفاتورة رقم ' + n + ' في الإقرار'); if (ipd.open) ipdMaybeDone();
+  });
   function drvSent(x) { if (!x._drvSent) return; x.sentAt = new Date().toISOString(); x.sentRow = x._drvSent; if (x._drvInv) x.sentInvId = x._drvInv; delete x._drvSent; delete x._drvInv; delete x.sendErr; delete x.heldSent; x.sentSig = sentSig(x); x.sentVals = sentValsOf(x); }
   // حذف فاتورة نُسخت سابقًا (بعد إلغاء «مدققة»): تُحذف نسختها من مجلد الوجهة، ويبقى رقمها محجوزًا، وصفها في الإقرار «محذوفة»
   async function drvDropCopy(x) {
