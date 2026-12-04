@@ -693,16 +693,19 @@
   };
   // الاعتماد = النقل إلى الإقرار الآن، فدُمج «في الإقرار» مع «المعتمدة»
   if (vw.group === 'sent') vw.group = 'ver';
-  if (vw.show === 'sent') vw.show = 'ver'; else if (vw.show === 'unsent') vw.show = 'unver';
+  if (['sent', 'unsent', 'ver', 'unver'].includes(vw.show)) vw.show = '';
   if (vw.group && !GR[vw.group]) vw.group = '';
   const gClosed = new Set();
+  // تبويبان للفواتير: «تحت المراجعة» (غير المعتمدة) و«المعتمدة»، ولكل منهما فلاتره
+  let curTab = 'i'; // التبويب الحالي (i: تحت المراجعة، v: المعتمدة، u، d، s، z)
+  const isVerTab = () => curTab === 'v';
+  const partList = () => list.filter(x => !!x.verified === isVerTab());
+  const SHOWS = { rev: ['', 'must', 'iss', 'dup', 'dupsrv'], ver: ['', 'stuck', 'nofile'] };
+  const SHOWF = { must: x => must(x).length, iss: x => issues(x).length, dup: x => twinsOf(x).length, dupsrv: x => dupLive(x), stuck: x => stuck(x), nofile: x => x.drvCopy && x.drvCopy.nofile };
   function viewList() {
-    let a = list.slice();
-    if (vw.show === 'stuck') a = a.filter(stuck);
-    else if (vw.show === 'dup') a = a.filter(x => twinsOf(x).length);
-    else if (vw.show === 'iss') a = a.filter(x => issues(x).length);
-    else if (vw.show === 'ver') a = a.filter(x => x.verified);
-    else if (vw.show === 'unver') a = a.filter(x => !x.verified);
+    let a = partList();
+    if (!SHOWS[isVerTab() ? 'ver' : 'rev'].includes(vw.show)) vw.show = '';
+    if (vw.show) a = a.filter(x => SHOWF[vw.show](x));
     if (vw.sort === 'date') a.sort((p, q) => (dOf(q) ? 1 : 0) - (dOf(p) ? 1 : 0) || cmpAr(dOf(q), dOf(p)));
     else if (vw.sort === 'amount') a.sort((p, q) => (+q.total || 0) - (+p.total || 0));
     else if (vw.sort === 'no') a.sort((p, q) => cmpAr(invKey(p.invoice_number), invKey(q.invoice_number)));
@@ -716,17 +719,20 @@
   const sumOf = a => ({ n: a.length, t: a.reduce((s, x) => s + (+x.total || 0), 0), v: a.reduce((s, x) => s + (+x.tax_amount || 0), 0) });
   const statsHtml = s => `<span>${s.n} فاتورة</span><span>الإجمالي <b>${esc(money(s.t))}</b></span><span>الضريبة <b>${esc(money(s.v))}</b></span>`;
   function drawBar() {
-    const bar = $('lbar'), tot = $('ltot'); if (!bar) return; bar.hidden = list.length < 2 && !vw.show && !vw.group;
-    const nd = list.filter(x => twinsOf(x).length).length, nv = list.filter(x => x.verified).length, ni = list.filter(x => issues(x).length).length, nk = list.filter(stuck).length;
-    if (vw.show === 'stuck' && !nk) vw.show = '';
+    const P0 = partList(), V = isVerTab(), bar = $('lbar'), tot = $('ltot'); if (!bar) return; bar.hidden = P0.length < 2 && !vw.show && !vw.group;
+    const cnt = k => P0.filter(x => SHOWF[k](x)).length, nv = list.filter(x => x.verified).length;
+    if (vw.show && !cnt(vw.show)) vw.show = '';
+    if (vw.group === 'ver') vw.group = '';
     const o = (v, t, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`;
     const act = document.activeElement && ['vwGroup', 'vwSort', 'vwShow'].includes(document.activeElement.id) ? document.activeElement.id : '';
-    bar.innerHTML = `<label><span>تجميع حسب</span><select id="vwGroup">${o('vendor', 'المورد', vw.group)}${o('project', 'المشروع', vw.group)}${o('pay', 'طريقة الدفع', vw.group)}${o('month', 'شهر الفاتورة', vw.group)}${o('ver', 'الاعتماد', vw.group)}${o('', 'الكل', vw.group)}</select></label>
+    bar.innerHTML = `<label><span>تجميع حسب</span><select id="vwGroup">${o('vendor', 'المورد', vw.group)}${o('project', 'المشروع', vw.group)}${o('pay', 'طريقة الدفع', vw.group)}${o('month', 'شهر الفاتورة', vw.group)}${o('', 'بدون تجميع', vw.group)}</select></label>
       <label><span>${vw.group ? 'الترتيب داخل المجموعة' : 'الترتيب'}</span><select id="vwSort">${o('new', 'الأحدث إضافة', vw.sort)}${o('old', 'الأقدم إضافة', vw.sort)}${o('date', 'تاريخ الفاتورة (الأحدث)', vw.sort)}${o('amount', 'المبلغ (الأكبر)', vw.sort)}${o('no', 'رقم الفاتورة', vw.sort)}</select></label>
-      <label><span>عرض</span><select id="vwShow">${o('', 'كل الفواتير (' + list.length + ')', vw.show)}${o('unver', 'غير المعتمدة (' + (list.length - nv) + ')', vw.show)}${o('ver', 'المعتمدة (' + nv + ')', vw.show)}${nk ? o('stuck', '⚠ معتمدة لم تُنقل (' + nk + ')', vw.show) : ''}${o('iss', 'فيها ملاحظات (' + ni + ')', vw.show)}${nd || vw.show === 'dup' ? o('dup', 'المكررة (' + nd + ')', vw.show) : ''}</select></label>`;
+      <label><span>عرض</span><select id="vwShow">${o('', (V ? 'كل المعتمدة (' : 'كل الفواتير تحت المراجعة (') + P0.length + ')', vw.show)}${(V
+        ? [['stuck', '⚠ لم تُنقل للإقرار'], ['nofile', 'بلا ملف في مجلد الوجهة']]
+        : [['must', '⛔ بياناتها الأساسية ناقصة'], ['iss', 'فيها ملاحظات'], ['dup', 'مكررة داخل التطبيق'], ['dupsrv', '⛔ مكررة لفاتورة في الإقرار']]).map(([k, t]) => { const n = cnt(k); return n ? o(k, t + ' (' + n + ')', vw.show) : ''; }).join('')}</select></label>`;
     if (act) $(act).focus({ preventScroll: true });
     if (tot) { const a = viewList(), ds = a.map(dOf).filter(Boolean).sort(); tot.hidden = !list.length;
-      tot.innerHTML = `<span>المعروض:</span>${statsHtml(sumOf(a))}${ds.length ? `<span>تاريخ أول فاتورة <b>${ds[0]}</b></span><span>تاريخ آخر فاتورة <b>${ds[ds.length - 1]}</b></span>` : ''}<span class="vg">✓ معتمدة ${nv}</span><span class="vr">✗ غير معتمدة ${list.length - nv}</span>${nk ? `<span class="vr">⚠ لم تُنقل ${nk}</span>` : ''}`; }
+      tot.innerHTML = `<span>المعروض:</span>${statsHtml(sumOf(a))}${ds.length ? `<span>تاريخ أول فاتورة <b>${ds[0]}</b></span><span>تاريخ آخر فاتورة <b>${ds[ds.length - 1]}</b></span>` : ''}${V ? (cnt('stuck') ? `<span class="vr">⚠ لم تُنقل ${cnt('stuck')}</span>` : '') : (cnt('must') ? `<span class="vr">⛔ ناقصة ${cnt('must')}</span>` : '')}`; }
   }
   // نسخ مطابقة تمامًا: نفس اسم الملف ونفس البيانات. نُبقي واحدة (المرسلة أو المعدّلة أولًا) وننقل الباقي إلى المحذوفات
   const copyKey = x => JSON.stringify([String(x.file || '').toLowerCase(), invKey(x.invoice_number), x.invoice_date || '', String(x.total ?? ''), vKey(x)]);
@@ -769,12 +775,12 @@
     if (b.id === 'dupOnly') { vw.show = 'dup'; vw.group = 'vendor'; saveVw(); draw(); }
     if (b.dataset.grp) { const id = b.dataset.grp; gClosed.has(id) ? gClosed.delete(id) : gClosed.add(id); draw(); const n = document.querySelector(`[data-grp="${CSS.escape(id)}"]`); if (n) n.focus({ preventScroll: true }); }
     if (b.dataset.go) { let c = $('c-' + b.dataset.go);
-      if (!c) { vw.show = ''; gClosed.clear(); saveVw(); draw(); c = $('c-' + b.dataset.go); }
+      if (!c) { const x = list.find(y => y.id === b.dataset.go); if (x && !!x.verified !== isVerTab()) showTab(x.verified ? 'v' : 'i'); vw.show = ''; gClosed.clear(); saveVw(); draw(); c = $('c-' + b.dataset.go); }
       if (c) { c.scrollIntoView({ block: 'start', behavior: RM ? 'auto' : 'smooth' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1600); } }
   });
   function listHtml() {
     const a = viewList();
-    if (!a.length) return list.length ? '<p class="empty">لا توجد فواتير تطابق الاختيار الحالي.</p>' : '';
+    if (!a.length) return list.length ? `<p class="empty">${vw.show ? 'لا توجد فواتير تطابق الاختيار الحالي.' : isVerTab() ? 'لا توجد فواتير معتمدة بعد.' : 'لا توجد فواتير تحت المراجعة. كلها معتمدة ✓'}</p>` : '';
     if (!vw.group) return `<div class="flat">${a.map((x, i) => card(x, false, { odd: i % 2 })).join('')}</div>`;
     const G = GR[vw.group], m = new Map(); a.forEach(x => { const k = G.k(x); (m.get(k) || m.set(k, []).get(k)).push(x); });
     return [...m.keys()].sort(G.order).map(k => { const xs = m.get(k), id = vw.group + ':' + k, c = gClosed.has(id), meta = G.meta ? G.meta(k) : '';
@@ -786,10 +792,11 @@
     const dw = delAsk && $('dr-' + delAsk), keepWhy = dw ? dw.value : '';
     const qi = Object.fromEntries(queue.map((j, i) => [j.id, i]));
     const pend = Object.entries(live).filter(([, v]) => !v.reread).map(([id, v]) => ({ ...v, id })).sort((a, b) => (qi[a.id] ?? -1) - (qi[b.id] ?? -1));
-    $('count').textContent = list.length ? `(${list.length})` : '';
+    { const nv = list.filter(x => x.verified).length, nr = list.length - nv, V = isVerTab(); $('count').textContent = (V ? nv : nr) ? `(${V ? nv : nr})` : '';
+      $('lTn').textContent = V ? 'الفواتير المعتمدة' : 'الفواتير تحت المراجعة'; $('tRevN').textContent = nr ? `(${nr})` : ''; $('tVerN').textContent = nv ? `(${nv})` : ''; }
     $('xl').disabled = !list.length; $('xl').textContent = `تنزيل ملف Excel${list.length ? ' (' + list.length + ')' : ''}`;
-    const nIss = list.filter(x => issues(x).length).length;
-    $('sum').textContent = list.length ? (nIss ? `${nIss} فاتورة فيها ملاحظات أو بيانات ناقصة` : 'كل الفواتير مكتملة') : '';
+    const nIss = isVerTab() ? 0 : partList().filter(x => issues(x).length).length;
+    $('sum').textContent = isVerTab() || !partList().length ? '' : nIss ? `${nIss} فاتورة فيها ملاحظات أو بيانات ناقصة` : 'كل الفواتير تحت المراجعة مكتملة البيانات';
     const pb = v => v.status === 'split' || v.cancel || v.status === 'working' ? '' : `<span class="pbtn">${v.status === 'working' ? '' : `<button type="button" data-skip="${esc(v.id)}" data-how="del">✕ حذف</button>`}</span>`;
     $('list').innerHTML = pend.map(v => `<article class="inv pend"><b>📄 ${esc(v.file)}</b> <span>${v.status === 'working' ? (v.cancel ? 'سيُنقل أو يُحذف بعد انتهاء قراءته' : 'جارٍ القراءة…') : v.status === 'split' ? 'بانتظار اختيار طريقة قراءة الملف' : v.later ? 'مؤجل إلى الآخر' : 'بالانتظار'}</span>${pb(v)}</article>`).join('')
       + (listHtml() || (pend.length ? '' : '<p class="empty">لا توجد فواتير بعد. ارفع فاتورة أو صوّرها للبدء.</p>'));
@@ -2883,7 +2890,7 @@
   }
   function dupEdit(x) {
     if (ipd.open) { ipdSel(x.id); return; }
-    vw.show = ''; saveVw(); draw(); const c = $('c-' + x.id); if (!c) return;
+    if (curTab !== 'i') showTab('i'); vw.show = ''; saveVw(); draw(); const c = $('c-' + x.id); if (!c) return;
     c.scrollIntoView({ block: 'start', behavior: RM ? 'auto' : 'smooth' }); const f = c.querySelector('input,select,textarea'); if (f) setTimeout(() => f.focus({ preventScroll: true }), 300);
   }
   document.addEventListener('click', e => {
@@ -3097,14 +3104,13 @@
   $('fiCfg').onclick = () => fiOpen(null, false);
 
   // ---------- التبويبات: الفواتير / لم تُنقل / الإقرار / الموردون / قوالب الموردين ----------
-  const TABS = { i: ['tabInv', ''], u: ['tabU', '#unsent'], d: ['tabD', '#decl'], s: ['tabS', '#suppliers'], z: ['tabZ', '#templates'] };
-  let curTab = 'i';
+  const TABS = { i: ['tabInv', ''], v: ['tabVer', '#approved'], u: ['tabU', '#unsent'], d: ['tabD', '#decl'], s: ['tabS', '#suppliers'], z: ['tabZ', '#templates'] };
   function showTab(t, force) {
     if (!force && curTab === 'd' && t !== 'd' && deCount()) { deLeave(() => { showTab(t, true); window.scrollTo(0, 0); }); return; }
     curTab = t;
     Object.keys(TABS).forEach(k => { if (k !== 'i') document.body.classList.toggle('tab-' + k, t === k); $(TABS[k][0]).setAttribute('aria-selected', t === k); });
     const hs = TABS[t][1]; if (location.hash !== hs) history.replaceState(null, '', hs || location.pathname + location.search);
-    if (t === 'u') drawU(); if (t === 'd' && !tabD.data) loadTab('d'); if (t === 's' && !tabS.data) loadTab('s');
+    if (t === 'i' || t === 'v') draw(); if (t === 'u') drawU(); if (t === 'd' && !tabD.data) loadTab('d'); if (t === 's' && !tabS.data) loadTab('s');
   }
   Object.keys(TABS).forEach(k => { $(TABS[k][0]).onclick = () => { showTab(k); window.scrollTo(0, 0); }; });
   const tq = v => String(v == null ? '' : v).toLowerCase();
