@@ -756,27 +756,22 @@ function fiState_(ss, lite) { // lite: مجلد المصدر فقط (أسرع، 
   };
   st.same = !!(s.id && s.id === d.id);
   if (lite) st.lite = true;
-  st.ready = st.src.ok && st.dst.ok && st.exp.ok && !st.same;
+  // جاهز للاعتماد: مجلد الوجهة وملف الأرقام (لكل الفواتير مهما كان مصدرها). مجلد المصدر يلزم فقط لجلب «رفع جديد» من Drive
+  st.ready = st.dst.ok && st.exp.ok && !st.same; st.srcReady = st.ready && st.src.ok;
   return { st, sf, df, bk };
 }
 function fiSet_(ss, b, who) {
-  if (b.expOnly) { // المجلدات على كمبيوتر المستخدم: نحفظ ملف الأرقام فقط
-    const e = driveId_(b.exp), k = bookOk_(e); let m = k ? '' : (e ? 'لم أستطع فتح هذا الملف (تأكد من الرابط وأن حساب الإقرار يستطيع فتحه)' : 'الصق رابط الملف');
-    if (k) { try { serialMax_(k); } catch (er) { m = String(er && er.message || er); } }
-    if (m) return { ok: false, fi: 1, err: { exp: m }, error: 'راجع الخانات المعلَّمة' };
-    if ((cfgRead_(ss)[CFG_EXP] || {}).id !== e) PropertiesService.getScriptProperties().deleteProperty(FI_LAST);
-    cfgWrite_(ss, CFG_EXP, e, k.getName(), k.getUrl(), who);
-    return { ok: true, fi: 1, state: fiState_(ss).st };
-  }
-  const err = {}, src = driveId_(b.src), dst = driveId_(b.dst), exp = driveId_(b.exp);
-  const sf = folderOk_(src), df = folderOk_(dst), bk = bookOk_(exp);
-  if (!sf) err.src = src ? 'لم أستطع فتح هذا المجلد (تأكد من الرابط وأن حساب الإقرار يستطيع الوصول إليه)' : 'الصق رابط المجلد';
-  if (!df) err.dst = dst ? 'لم أستطع فتح هذا المجلد (تأكد من الرابط وأن حساب الإقرار يستطيع الوصول إليه)' : 'الصق رابط المجلد';
+  // local/expOnly: مجلد المصدر على كمبيوتر المستخدم، فنحفظ مجلد الوجهة (Drive) وملف الأرقام فقط. بلا مصدر: الرفع العادي فقط
+  const local = !!(b.local || b.expOnly);
+  const err = {}, src = local ? '' : driveId_(b.src), dst = driveId_(b.dst), exp = driveId_(b.exp);
+  const sf = src ? folderOk_(src) : null, df = folderOk_(dst), bk = bookOk_(exp);
+  if (src && !sf) err.src = 'لم أستطع فتح هذا المجلد (تأكد من الرابط وأن حساب الإقرار يستطيع الوصول إليه)';
+  if (!df) err.dst = dst ? 'لم أستطع فتح هذا المجلد (تأكد من الرابط وأن حساب الإقرار يستطيع الوصول إليه)' : 'الصق رابط مجلد الوجهة';
   if (sf && df && src === dst) err.dst = 'مجلد الوجهة يجب أن يختلف عن مجلد المصدر';
   if (!bk) err.exp = exp ? 'لم أستطع فتح هذا الملف (تأكد من الرابط وأن حساب الإقرار يستطيع فتحه)' : 'الصق رابط الملف';
   else { try { serialMax_(bk); } catch (e) { err.exp = String(e && e.message || e); } }
   if (Object.keys(err).length) return { ok: false, fi: 1, err, error: 'راجع الخانات المعلَّمة' };
-  cfgWrite_(ss, CFG_SRC, src, sf.getName(), sf.getUrl(), who);
+  if (!local) cfgWrite_(ss, CFG_SRC, src, sf ? sf.getName() : '', sf ? sf.getUrl() : '', who);
   cfgWrite_(ss, CFG_DST, dst, df.getName(), df.getUrl(), who);
   const c = cfgRead_(ss); if ((c[CFG_EXP] || {}).id !== exp) PropertiesService.getScriptProperties().deleteProperty(FI_LAST);
   cfgWrite_(ss, CFG_EXP, exp, bk.getName(), bk.getUrl(), who);
@@ -784,7 +779,7 @@ function fiSet_(ss, b, who) {
 }
 const FI_TYPES_ = /^(application\/pdf|image\/(jpeg|png|webp|gif|bmp|heic|heif))$/i;
 function fiList_(ss) {
-  const S = fiState_(ss); if (!S.st.ready) return { ok: true, fi: 1, state: S.st, files: null };
+  const S = fiState_(ss); if (!S.st.srcReady) return { ok: true, fi: 1, state: S.st, files: null };
   const out = [], it = S.sf.getFiles();
   while (it.hasNext() && out.length < 300) {
     const f = it.next(); if (f.isTrashed() || !FI_TYPES_.test(f.getMimeType())) continue;
@@ -822,42 +817,60 @@ function fiDups_(book, vat, no, invV, skip) {
   if (ci >= 0 && cn >= 0 && cp >= 0) iv.slice(1).forEach(r => { if (ids[str_(r[cp])] && invKey_(r[cn]) === k && Number(str_(r[ci])) !== skip) out.push(str_(r[ci])); });
   return out.filter((v, i, a) => v && a.indexOf(v) === i);
 }
+// اعتماد أي فاتورة (مهما كان مصدرها: ملفات، كاميرا، لصق، مجلد Drive، مجلد الكمبيوتر) في خطوة واحدة داخل القفل:
+// الرقم ← ملف في مجلد الوجهة باسم «الرقم الضريبي-InvID» ← السجل في InvoiceT. إن فشل السجل تُحذف النسخة الجديدة ولا يُستهلك الرقم.
+// b.b64: الملف من التطبيق؛ وإلا b.srcId: ملف في مجلد المصدر في Drive. b.nofile: لا ملف محفوظ لهذه الفاتورة (تُعتمد بلا نسخة)
 function fiApprove_(ss, b, who) {
-  const S = fiState_(ss), local = !!b.local; // local: المجلدات على كمبيوتر المستخدم، والتطبيق ينسخ الملف بنفسه
-  if (local ? !S.st.exp.ok : !S.st.ready) return { ok: false, fi: 1, code: local ? 'exp' : 'folders', state: S.st, error: local ? 'لم أستطع فتح ملف أرقام الفواتير. حدّثه من ⚙️' : 'تحقق من مجلدات «رفع جديد»' };
+  const S = fiState_(ss);
+  if (!S.st.ready) return { ok: false, fi: 1, code: 'folders', state: S.st, error: 'حدّد مجلد الوجهة في Drive وملف أرقام الفواتير من ⚙ إعدادات «رفع جديد»' };
   const id = str_(b.id), inv = b.inv || {}; if (!id) return { ok: false, fi: 1, error: 'فاتورة بلا معرّف' };
   const vat = vatDigits_(inv.VATID);
-  if (vat && BLOCKED_VAT_.indexOf(Number(vat.slice(0, 10))) >= 0) return { ok: false, fi: 1, error: 'الرقم الضريبي ' + vat + ' ليس رقم المورد (رقمنا كمشترٍ). صحّحه ثم دقّق الفاتورة' };
+  if (vat && BLOCKED_VAT_.indexOf(Number(vat.slice(0, 10))) >= 0) return { ok: false, fi: 1, error: 'الرقم الضريبي ' + vat + ' ليس رقم المورد (رقمنا كمشترٍ). صحّحه ثم اعتمد الفاتورة' };
   // كل جدول يُقرأ مرة واحدة فقط في هذا الاعتماد
   const det = detSheet_(ss), old = detRow_(det, id), oldInv = old ? Number(str_(old.r[DC.inv])) : 0;
   const invSh = sheet_(S.bk, 'InvoiceT'); if (!invSh) return { ok: false, fi: 1, error: 'لم أجد ورقة InvoiceT في الملف «' + S.bk.getName() + '»' };
   const invV = values_(invSh);
-  let serial = old && str_(old.r[DC.ser]) ? Number(str_(old.r[DC.ser])) : 0, isNew = false;
+  // اعتُمدت سابقًا: نفس رقمها. وإلا الرقم التالي بعد أكبر رقم في InvoiceT وفي الأرقام المحجوزة في «تفاصيل الفواتير»
+  let serial = old && str_(old.r[DC.ser]) ? Number(str_(old.r[DC.ser])) : oldInv, isNew = false;
   const P = PropertiesService.getScriptProperties();
-  if (!serial && Number(b.serial) > 0) serial = Number(b.serial); // اعتُمدت سابقًا قبل ورقة «تفاصيل الفواتير»: نُبقي رقمها
-  if (!serial) { // الرقم التالي بعد أكبر رقم في InvoiceT وفي الأرقام المحجوزة (المحذوفة) في «تفاصيل الفواتير»
+  if (!serial && Number(b.serial) > 0) serial = Number(b.serial); // اعتُمدت قبل ورقة «تفاصيل الفواتير»: نُبقي رقمها
+  if (!serial) {
     let res = 0; if (S.bk.getId() === ss.getId()) values_(det).slice(1).forEach(r => { [DC.inv, DC.ser].forEach(c => { const n = Number(str_(r[c])); if (n > res) res = n; }); });
     serial = Math.max(serialMax_(S.bk, invV), Number(P.getProperty(FI_LAST) || 0), res) + 1; isNew = true; }
   let dups = fiDups_(S.bk, vat, inv.InvoiceNo, invV, oldInv);
   if (S.bk.getId() !== ss.getId()) dups = dups.concat(fiDups_(ss, vat, inv.InvoiceNo, null, oldInv)).filter((v, i, a) => a.indexOf(v) === i);
   const ext = (String(b.ext || '').match(/^\.[a-z0-9]{2,5}$/i) || ['.pdf'])[0].toLowerCase();
-  const name = (vat.length === 15 && vatShort_(vat) !== null ? vat : 'بدون') + '-' + serial + ext;
+  const nameOf = n => (vat.length === 15 && vatShort_(vat) !== null ? vat : 'بدون') + '-' + n + ext;
+  let name = b.nofile ? '' : nameOf(serial);
   // الملف في مجلد الوجهة: نُعيد تسمية النسخة السابقة إن وُجدت، وإلا ننشئ نسخة جديدة
-  let file = null; const oldId = local ? '' : old ? driveId_(old.r[DC.url]) : driveId_(b.url || '');
-  if (local) file = { getUrl: () => 'على الكمبيوتر: ' + name };
-  else if (oldId) { try { file = DriveApp.getFileById(oldId); if (file.isTrashed()) file.setTrashed(false); if (file.getName() !== name) file.setName(name); } catch (e) { file = null; } }
-  if (!file) {
+  let file = null, created = false, oldName = '';
+  const oldId = old ? driveId_(old.r[DC.url]) : driveId_(b.url || '');
+  if (oldId) { try { file = DriveApp.getFileById(oldId); if (file.isTrashed()) file.setTrashed(false); oldName = file.getName(); if (name && oldName !== name) file.setName(name); else if (!name) name = oldName; } catch (e) { file = null; } }
+  if (!file && !b.nofile) {
     if (b.b64) file = S.df.createFile(Utilities.newBlob(Utilities.base64Decode(String(b.b64)), b.mime || 'application/pdf', name));
-    else { const src = srcFile_(b.srcId, S.sf); if (!src || src.isTrashed()) return { ok: false, fi: 1, error: 'ملف الفاتورة لم يعد في مجلد المصدر' }; file = src.makeCopy(name, S.df); }
+    else {
+      if (!S.sf) return { ok: false, fi: 1, code: 'folders', state: S.st, error: 'مجلد المصدر في Drive غير موجود' };
+      const src = srcFile_(b.srcId, S.sf); if (!src || src.isTrashed()) return { ok: false, fi: 1, error: 'ملف الفاتورة لم يعد في مجلد المصدر' };
+      file = src.makeCopy(name, S.df);
+    }
+    created = true;
   }
+  const undoFile = () => { try { if (created) file.setTrashed(true); else if (file && oldName && file.getName() !== oldName) file.setName(oldName); } catch (e) { } };
   const note = dups.length ? 'مشابهة للفاتورة رقم ' + dups.join('، ') : '';
-  const d = Object.assign({}, inv, { id, File: name, Verified: true, Deleted: false, Serial: serial, Url: file.getUrl(), Dup: dups.join('، '), Sent: b.sent || null });
+  const d = Object.assign({}, inv, { id, File: name || inv.File || '', Verified: true, Deleted: false, Serial: serial, Url: file ? file.getUrl() : undefined, Dup: dups.join('، '), Sent: b.sent || null });
   if (note && String(d.Note || '').indexOf(note) < 0) d.Note = [d.Note, note].filter(Boolean).join(' | ');
-  const res = commit_(ss, [d], who, { allow: true })[0] || {};
-  if (!res.invId) return { ok: false, fi: 1, error: res.skipped || 'تعذّر تسجيل الفاتورة في الإقرار' };
+  let res;
+  try { res = commit_(ss, [d], who, { allow: true })[0] || {}; } catch (e) { undoFile(); throw e; }
+  if (!res.invId) { undoFile(); return { ok: false, fi: 1, error: res.skipped || 'تعذّر تسجيل الفاتورة في الإقرار' }; }
+  // الرقم النهائي = InvID في InvoiceT (قد يختلف إن كان للفاتورة صف سابق برقم آخر): اسم الملف يتبعه دائمًا
+  if (res.invId !== serial) {
+    serial = res.invId; isNew = false;
+    if (file && name) { name = nameOf(serial); try { file.setName(name); } catch (e) { } }
+    det.getRange(res.row, DC.file + 1, 1, 2).setValues([[name, serial]]);
+  }
   det.getRange(res.row, 1, 1, DET_HEAD.length).setBackground(dups.length ? FI_RED : null);
   if (isNew) P.setProperty(FI_LAST, String(serial));
-  return { ok: true, fi: 1, serial, name, url: file.getUrl(), dupOf: dups, note, row: res.row, invId: res.invId };
+  return { ok: true, fi: 1, serial, name, url: file ? file.getUrl() : '', dupOf: dups, note, row: res.row, invId: res.invId };
 }
 function rejFolder_(sf) { const it = sf.getFoldersByName(REJ_FOLDER); return it.hasNext() ? it.next() : sf.createFolder(REJ_FOLDER); }
 function fiReject_(ss, b) {

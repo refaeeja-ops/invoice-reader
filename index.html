@@ -585,21 +585,20 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 </div>
 <div class="pj" id="fi" hidden role="dialog" aria-modal="true" aria-labelledby="fiT">
   <form class="pjin fiin" id="fiForm">
-    <h2 id="fiT">مجلدات «رفع جديد»</h2>
+    <h2 id="fiT">مجلدات الفواتير</h2>
     <p class="fiw" id="fiWarn" hidden role="alert"></p>
     <div class="seg fimode" id="fiMode" role="group" aria-label="مكان المجلدات" hidden><button type="button" data-fim="drive" aria-pressed="true">☁️ Google Drive</button><button type="button" data-fim="local" aria-pressed="false">💻 مجلدات هذا الكمبيوتر</button></div>
     <div class="filoc" id="fiLoc" hidden>
-      <p class="fih">اختر المجلدين من هذا الكمبيوتر. يتذكرهما المتصفح، وقد يطلب منك السماح بالوصول عند أول «رفع جديد» في كل مرة تفتح فيها المتصفح.</p>
+      <p class="fih">اختر مجلد الفواتير الجديدة من هذا الكمبيوتر (المصدر). الفواتير المعتمدة تُحفظ في مجلد الوجهة في Drive أدناه. يتذكره المتصفح، وقد يطلب منك السماح بالوصول عند أول «رفع جديد» في كل مرة تفتح فيها المتصفح.</p>
       <div class="filrow"><span><b>مجلد الفواتير الجديدة (المصدر)</b><small id="fiLsrcS">لم يُحدد بعد</small></span><button type="button" id="fiLsrc">📂 اختيار المجلد</button></div>
-      <div class="filrow"><span><b>مجلد الفواتير المقروءة (الوجهة)</b><small id="fiLdstS">لم يُحدد بعد</small></span><button type="button" id="fiLdst">📂 اختيار المجلد</button></div>
     </div>
     <div id="fiDrv">
     <p class="fih">افتح المجلد في Google Drive وانسخ رابطه من شريط العنوان، ثم الصقه هنا. تُحفظ البيانات في الإقرار.</p>
-    <label for="fiSrc"><b>مجلد الفواتير الجديدة (المصدر)</b><small>يقرأ التطبيق الفواتير منه، وتُحذف ملفاته بعد نسخها</small></label>
+    <label for="fiSrc"><b>مجلد الفواتير الجديدة (المصدر، اختياري)</b><small>يقرأ التطبيق الفواتير منه، وتُحذف ملفاته بعد نسخها. اتركه فارغًا إن كنت ترفع الفواتير من «اختيار ملفات» فقط</small></label>
     <input id="fiSrc" dir="ltr" autocomplete="off" placeholder="https://drive.google.com/drive/folders/…"><small id="fiSrcS"></small>
-    <label for="fiDst"><b>مجلد الفواتير المقروءة (الوجهة)</b><small>تُنسخ إليه الفواتير المعتمدة باسم «الرقم الضريبي-التسلسلي»</small></label>
-    <input id="fiDst" dir="ltr" autocomplete="off" placeholder="https://drive.google.com/drive/folders/…"><small id="fiDstS"></small>
     </div>
+    <label for="fiDst"><b>مجلد الفواتير المعتمدة (الوجهة في Drive)</b><small>كل فاتورة معتمدة، مهما كان مصدرها، تُحفظ فيه باسم «الرقم الضريبي-InvID»</small></label>
+    <input id="fiDst" dir="ltr" autocomplete="off" placeholder="https://drive.google.com/drive/folders/…"><small id="fiDstS"></small>
     <label for="fiExp"><b>ملف أرقام الفواتير</b><small>الملف الذي فيه ورقة InvoiceT (التسلسلي = أكبر InvID + 1)</small></label>
     <input id="fiExp" dir="ltr" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…"><small id="fiExpS"></small>
     <div class="fibtns"><button class="primary" id="fiSave">حفظ</button><button type="button" id="fiClose">إلغاء</button></div>
@@ -629,7 +628,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612031948'; window.APP_VERSION = V;
+(function () { var V = '202612040647'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -637,12 +636,12 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612031948"></script>
-<script src="parse.js?v=202612031948"></script>
-<script src="export.js?v=202612031948"></script>
-<script src="digits.js?v=202612031948"></script>
-<script src="split.js?v=202612031948"></script>
-<script src="simple.js?v=202612031948"></script>
+<script src="config.js?v=202612040647"></script>
+<script src="parse.js?v=202612040647"></script>
+<script src="export.js?v=202612040647"></script>
+<script src="digits.js?v=202612040647"></script>
+<script src="split.js?v=202612040647"></script>
+<script src="simple.js?v=202612040647"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

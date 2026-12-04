@@ -609,8 +609,8 @@
     const d = $('vDlg'), w = v ? issues(x) : [], dup = v && twinsOf(x).length;
     const pts = v ? [
       'ستُعلَّم الفاتورة «معتمدة» وتُعدّ بياناتها نهائية.',
-      GURL ? (x.sentInvId ? `تُحدَّث بياناتها في الإقرار (InvoiceT، رقم ${x.sentInvId}).` : 'تُكتب مباشرة في الإقرار (InvoiceT) برقم جديد، وتفاصيلها الأخرى (الملف…) في ورقة «تفاصيل الفواتير».') : '',
-      x.drv ? (x.drvCopy ? 'تُحدَّث نسختها الموجودة في مجلد الوجهة بالبيانات الحالية.' : 'تُنسخ إلى مجلد الوجهة باسم «الرقم الضريبي-رقم تسلسلي جديد»، ويُحذف ملف المصدر بعد نسخ كل فواتيره.') : '',
+      GURL ? (x.sentInvId ? `تُحدَّث بياناتها في الإقرار (InvoiceT، رقم ${x.sentInvId}).` : 'تُكتب مباشرة في الإقرار (InvoiceT) برقم جديد (InvID)، وتفاصيلها الأخرى في ورقة «تفاصيل الفواتير».') : '',
+      GURL ? (x.drvCopy && !x.drvCopy.nofile ? 'تُحدَّث نسختها الموجودة في مجلد الوجهة بالبيانات الحالية.' : 'يُحفظ ملفها في مجلد الوجهة في Drive باسم «الرقم الضريبي-InvID»' + (x.drv ? '، ويُحذف ملف المصدر بعد نسخ كل فواتيره.' : '.')) : '',
       'لا يمكن حذف الفاتورة وهي معتمدة، وأي تعديل على خاناتها يلغي الاعتماد تلقائيًا.'
     ] : [
       'ستعود الفاتورة «غير معتمدة» لتتمكن من تعديلها أو حذفها.',
@@ -627,7 +627,7 @@
     d.showModal(); $('vDlgNo').focus();
   }
   async function verDo(x, v) {
-    if (x.drv && v && !x.verified) { // فاتورة «رفع جديد»: تُنسخ أولًا إلى مجلد الوجهة
+    if (srvOn() && v && !x.verified) { // كل الفواتير: تُعتمد في الإقرار وتُنسخ إلى مجلد الوجهة أولًا
       const b = document.querySelector(`[data-ver="${CSS.escape(x.id)}"]`); if (b) { b.disabled = true; b.textContent = '⏳ جارٍ النسخ…'; }
       const r = await drvApproveAll([x]);
       if (r.ok.length) ipdVerify(r.ok, r.msg || 'اعتُمدت الفاتورة', r.fresh); else if (r.err) toast('⚠ لم تُعتمد الفاتورة: ' + r.err); draw(); return; }
@@ -640,7 +640,7 @@
     x.delReason = why; list.splice(i, 1); x.deletedAt = new Date().toISOString(); trash.unshift(x); delete rrS[x.id]; save(); saveTrash(); draw(); if (ipd.open) ipdDraw();
     undoBar(x.drv ? 'رُفضت الفاتورة ونُقلت إلى «الفواتير المحذوفة»، وسيُنقل ملفها إلى مجلد «مرفوضة»' : `نُقلت الفاتورة إلى «الفواتير المحذوفة» أسفل الصفحة`,
       () => { trash.splice(trash.indexOf(x), 1); delete x.deletedAt; delete x.delReason; list.splice(Math.min(i, list.length), 0, x); save(); saveTrash(); draw(); if (ipd.open) ipdDraw(); },
-      () => { if (x.drv && x.deletedAt) { if (x.drvCopy) drvDropCopy(x); else drvReject(x); } else if (x.sentAt) scheduleSend(); });
+      () => { if (!x.deletedAt) return; if (x.drvCopy) drvDropCopy(x); else if (x.drv) drvReject(x); else if (x.sentAt) scheduleSend(); });
   }
   function unverify(x, undoFn) {
     if (!x || !x.verified) return;
@@ -2453,15 +2453,16 @@
   const sendState = x => !x.sentAt ? (x.sendErr ? 'err' : 'new') : x.sentSig === sentSig(x) ? 'ok' : 'dirty';
   // حالة نسخ ملف فاتورة «رفع جديد» إلى مجلد الوجهة (تظهر في القائمة وفي الفواتير المحذوفة)
   function copyBadge(x) {
-    const d = x.drv; if (!d) return '';
-    const where = d.local ? 'مجلد الوجهة على الكمبيوتر' : 'مجلد الوجهة';
-    if (x.deletedAt && (x.drvCopy || x.drvCopyDel)) return x.drvCopyDel ? `<small class="cpb rej">📁 حُذفت نسختها من ${where} (${esc(x.drvCopyDel)})، ورقمها التسلسلي محجوز</small>` : x.drvErr ? `<small class="cpb no">⚠ لم تُحذف نسختها من ${where} بعد: ${esc(x.drvErr)}</small>` : `<small class="cpb wait">📁 ستُحذف نسختها من ${where}</small>`;
-    if (x.deletedAt) return x.drvRej ? '<small class="cpb rej">📁 نُقل الملف إلى «مرفوضة»</small>' : x.drvErr ? `<small class="cpb no">⚠ لم يُنقل الملف إلى «مرفوضة» بعد: ${esc(x.drvErr)}</small>` : '<small class="cpb wait">📁 سيُنقل الملف إلى «مرفوضة»</small>';
+    const d = x.drv; if (!d && !x.drvCopy && !x.drvCopyDel) return '';
+    const where = 'مجلد الوجهة';
+    if (x.deletedAt && (x.drvCopy || x.drvCopyDel)) return x.drvCopyDel ? `<small class="cpb rej">📁 حُذفت نسختها من ${where} (${esc(x.drvCopyDel)})، ورقمها محجوز</small>` : x.drvErr ? `<small class="cpb no">⚠ لم تُحذف نسختها من ${where} بعد: ${esc(x.drvErr)}</small>` : `<small class="cpb wait">📁 ستُحذف نسختها من ${where}</small>`;
+    if (x.deletedAt) return !d ? '' : x.drvRej ? '<small class="cpb rej">📁 نُقل الملف إلى «مرفوضة»</small>' : x.drvErr ? `<small class="cpb no">⚠ لم يُنقل الملف إلى «مرفوضة» بعد: ${esc(x.drvErr)}</small>` : '<small class="cpb wait">📁 سيُنقل الملف إلى «مرفوضة»</small>';
     const c = x.drvCopy;
-    if (!c) return `<small class="cpb no">📁 لم يُنسخ إلى ${where} بعد (يُنسخ عند الاعتماد)</small>`;
+    if (!c) return d ? `<small class="cpb no">📁 لم يُنسخ إلى ${where} بعد (يُنسخ عند الاعتماد)</small>` : '';
+    if (c.nofile) return `<small class="cpb no">⚠ لا يوجد ملف محفوظ لهذه الفاتورة في المتصفح، فاعتُمدت بلا نسخة في ${where}. أرفق ملفها ثم اعتمدها من جديد</small>`;
     const nm = `<bdi dir="ltr">${esc(c.name)}</bdi>`, ln = c.url && /^https:/.test(c.url) ? ` <a href="${esc(c.url)}" target="_blank" rel="noopener">فتح</a>` : '';
-    if (!x.verified) return `<small class="cpb wait">📁 نُسخ إلى ${where} باسم ${nm}، ثم عُدّلت: اعتمدها لتحديث النسخة${ln}</small>`;
-    return `<small class="cpb ok">📁 نُسخ إلى ${where} باسم ${nm}${ln}</small>`;
+    if (!x.verified) return `<small class="cpb wait">📁 نُسخت إلى ${where} باسم ${nm}، ثم عُدّلت: اعتمدها لتحديث النسخة${ln}</small>`;
+    return `<small class="cpb ok">📁 نُسخت إلى ${where} باسم ${nm}${ln}</small>`;
   }
   function sentBadge(x) {
     if (!GURL && !x.sentAt) return '';
@@ -2476,8 +2477,8 @@
   // تُنقل المعتمدة فقط (وغير المعتمدة تبقى في التطبيق)، والمحذوفة التي نُقلت سابقًا تُحذف من الإقرار
   // ما ينتظر النقل: معتمدة جديدة أو عُدّلت (ومنها فواتير «رفع جديد» بعد نسخها، مثل تغيير المشروع)،
   // ومعتمدة سابقًا أُلغي اعتمادها (تصير «قيد المراجعة» في الإقرار)، ومحذوفة نُقلت سابقًا (تُحذف من الإقرار)
-  const sendKind = x => x.deletedAt ? (x.sentAt && !x.drv && sendState(x) === 'dirty' ? 'del' : '')
-    : x.verified ? (x.drv ? (x.sentAt && x.drvCopy && sendState(x) !== 'ok' ? 'up' : '') : (sendState(x) !== 'ok' || x.heldSent ? 'up' : ''))
+  const sendKind = x => x.deletedAt ? (x.sentAt && !x.drv && !x.drvCopy && !x.drvCopyDel && sendState(x) === 'dirty' ? 'del' : '')
+    : x.verified ? (x.drv || x.drvCopy ? (x.sentAt && x.drvCopy && sendState(x) !== 'ok' ? 'up' : '') : (sendState(x) !== 'ok' || x.heldSent ? 'up' : ''))
     : (x.sentAt && !x.heldSent && /\|v$/.test(x.sentSig || '') ? 'hold' : '');
   const toSend = () => list.filter(x => sendKind(x)).concat(trash.filter(x => sendKind(x)));
   let sending = false, autoT = null;
@@ -2669,7 +2670,7 @@
   }
   function ipdVerify(xs, msg, fresh) {
     const prev = xs.map(x => [x, !!x.verified, x.vNote || '']);
-    xs.forEach(x => { x.verified = true; x.vNote = ''; drvSent(x); }); save(); if (xs.some(x => !x.drv)) scheduleSend();
+    xs.forEach(x => { x.verified = true; x.vNote = ''; drvSent(x); }); save(); if (xs.some(x => !x.sentAt)) scheduleSend();
     undoBar(msg, () => { prev.forEach(([x, v, n]) => { x.verified = v; x.vNote = n; }); (fresh || []).forEach(drvUndo); save(); draw(); if (ipd.open) ipdDraw(); });
   }
   $('ipdOpen').onclick = ipdOpen;
@@ -2703,7 +2704,7 @@
         const w = issues(x);
         if (w.length && !ipd.armed) { ipd.armed = true; b.classList.add('arm'); b.textContent = '⚠ اضغط مرة أخرى لاعتمادها رغم النقص'; return; }
         let msg = w.length ? '⚠ اعتُمدت وفيها ملاحظات: ' + w[0] : `اعتُمدت فاتورة ${x.invoice_number || ''}`, fresh = [];
-        if (x.drv) { // «رفع جديد»: النسخ إلى مجلد الوجهة يجري في الخلفية (بالترتيب) ونعرض الفاتورة التالية فورًا
+        if (srvOn()) { // الاعتماد في الإقرار والنسخ إلى مجلد الوجهة يجريان في الخلفية (بالترتيب) ونعرض الفاتورة التالية فورًا
           if (ipd.pend.size) return; ipd.pend.add(x.id); const no = x.invoice_number || x.file || ''; // لا تُعالج في الخلفية أكثر من فاتورة واحدة const no = x.invoice_number || x.file || '';
           ipd.chain = ipd.chain.then(async () => {
             let r; try { r = await drvApproveAll([x]); } catch (e) { r = { ok: [], err: (e && e.message) || 'تعذّر الاتصال' }; }
@@ -2779,6 +2780,7 @@
   const r0dup = x => !!(x.drvCopy && x.drvCopy.dupOf && x.drvCopy.dupOf.length && x.drvCopy.fresh);
   function drvTag(x, job) { if (job.drv) { x.drv = { src: job.drv.src, name: job.drv.name, part: job.drv.part || 1, parts: job.drv.parts || 1 }; if (job.drv.local) x.drv.local = true; } }
   const drvAll = () => list.concat(trash);
+  const srvOn = () => !!(gs && GURL); // مربوط بالإقرار: الاعتماد يمر عبره (رقم + ملف + سجل)
   const blob64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(new Error('تعذّرت قراءة الملف')); r.readAsDataURL(b); });
   function fiNeed() {
     if (!GURL) { toast('رابط الإقرار غير مضبوط في التطبيق'); return false; }
@@ -2796,37 +2798,40 @@
       VATID: x.vendor_tax_number || '', Payment: x.payment_method || '', Project: x.project || '', Product: x.productId ?? '', Note: noteOf(x), File: x.file || '' }; };
   // آخر قيم نُقلت للإقرار في الحقول التي يمكن تعديلها هناك أيضًا: ما لم يتغير منها هنا لا يستبدل تعديل الإقرار
   const sentValsOf = x => { const o = invOf(x); return { Payment: o.Payment, Project: o.Project, Product: o.Product, Note: o.Note }; };
+  // الاعتماد الموحّد لكل الفواتير (ملفات، كاميرا، لصق، مجلد Drive، مجلد الكمبيوتر): الإقرار يعطي الرقم، ويحفظ الملف في مجلد الوجهة في Drive
+  // باسم «الرقم الضريبي-InvID»، ويكتب السجل، في خطوة واحدة. إن فشل أي جزء لا يُعتمد شيء
+  const mimeExt = m => /png/.test(m) ? '.png' : /jpe?g/.test(m) ? '.jpg' : /webp/.test(m) ? '.webp' : /gif/.test(m) ? '.gif' : /bmp/.test(m) ? '.bmp' : /hei[cf]/.test(m) ? '.heic' : '.pdf';
   async function drvApprove(x) {
     if (undoQ().some(u => u.id === x.id)) { await undoQRun(); if (undoQ().some(u => u.id === x.id)) throw new Error('التراجع السابق عن اعتماد هذه الفاتورة لم يصل إلى الإقرار بعد. تحقق من الاتصال ثم أعد المحاولة'); }
     const d = x.drv, had = !!x.drvCopy;
-    let b64 = '', ext = extOf(d.name) || '.pdf';
-    if (d.local) { // مجلدات الكمبيوتر: الإقرار يعطي الرقم ويسجل الفاتورة، والتطبيق يكتب النسخة
-      const blob = await locBlob(x), dst = await locDir('dst'); if (d.parts > 1) ext = '.pdf';
-      const j = await fiCall({ action: 'fiApprove', local: true, id: x.id, srcId: d.src, part: d.part, parts: d.parts, ext, inv: invOf(x), sent: x.sentVals || null, serial: had ? x.drvCopy.serial || x.serial || '' : '' });
-      if (!j.ok) throw new Error(j.error || 'تعذّر جلب الرقم التسلسلي من الإقرار');
-      if (had && x.drvCopy.name !== j.name) await dst.removeEntry(x.drvCopy.name).catch(() => { });
-      try { await locWrite(dst, j.name, blob); } catch (e) { throw new Error('تعذّر حفظ النسخة في «' + dst.name + '»: ' + (e.message || e)); }
-      return drvDone(x, j, had, '');
+    let b64 = '', ext = '', mime = '', nofile = false;
+    if (d && !d.local && (d.parts || 1) <= 1) ext = extOf(d.name) || '.pdf'; // مجلد Drive: الإقرار ينسخ الملف من المصدر مباشرة
+    else {
+      let blob = null;
+      if (d && d.local) blob = await locBlob(x); // مجلد الكمبيوتر: مصدر فقط، والنسخة تُحفظ في Drive
+      else { const r = await IMG.get(x.id); blob = (r && r.blob) || null; }
+      if (blob) { b64 = await blob64(blob); mime = blob.type || 'application/pdf'; ext = d && d.parts > 1 ? '.pdf' : extOf(blob.name || (d && d.name) || x.file_name || x.file) || mimeExt(mime); }
+      else if (d && !had) throw new Error('ملف هذه الفاتورة غير محفوظ في المتصفح');
+      else if (!had) nofile = true; // فاتورة قديمة بلا ملف محفوظ: تُعتمد بلا نسخة
     }
-    if (d.parts > 1) { const r = await IMG.get(x.id); if (r && r.blob) b64 = await blob64(r.blob); else if (!had) throw new Error('ملف هذه الفاتورة غير محفوظ في المتصفح'); ext = '.pdf'; }
-    // عند إعادة الاعتماد نرسل الرقم التسلسلي ورابط النسخة السابقة، فتُحدَّث نفس النسخة ونفس صف الإقرار
-    const j = await fiCall({ action: 'fiApprove', id: x.id, srcId: d.src, part: d.part, parts: d.parts, ext, b64, mime: 'application/pdf', inv: invOf(x), sent: x.sentVals || null, serial: had ? x.drvCopy.serial || x.serial || '' : '', url: had ? x.drvCopy.url || '' : '' });
-    if (!j.ok) throw new Error(j.error || 'تعذّر النسخ إلى مجلد الوجهة');
+    const prev = had ? x.drvCopy.serial || x.serial || '' : x.sentInvId || '';
+    const j = await fiCall({ action: 'fiApprove', id: x.id, srcId: d && !d.local ? d.src : '', part: d ? d.part : 1, parts: d ? d.parts : 1, ext, b64, mime, nofile, inv: invOf(x), sent: x.sentVals || null, serial: prev, url: had ? x.drvCopy.url || '' : '' });
+    if (!j.ok) { if (j.code === 'folders') fiOpen('⚠ ' + (j.error || 'حدّد مجلد الوجهة')); throw new Error(j.error || 'تعذّر الاعتماد في الإقرار'); }
     return drvDone(x, j, had, j.url || '');
   }
   function drvDone(x, j, had, url) {
     if (!had) { x.orig_file = x.file; x.orig_file_name = x.file_name; }
-    x.drvCopy = { serial: j.serial, name: j.name, url, dupOf: j.dupOf || [], fresh: true };
-    x.file = x.file_name = j.name; x.serial = j.serial; x._drvSent = j.row || 1; if (j.invId) x._drvInv = j.invId;
+    x.drvCopy = { serial: j.serial, name: j.name || '', url, dupOf: j.dupOf || [], fresh: true }; if (!j.name) x.drvCopy.nofile = true;
+    if (j.name) x.file = x.file_name = j.name; x.serial = j.serial; x._drvSent = j.row || 1; if (j.invId) x._drvInv = j.invId;
     if (j.note && !String(x.note || '').includes(j.note)) x.note = [x.note, j.note].filter(Boolean).join(' | ');
     save(); return !had;
   }
-  // يعتمد فواتير «رفع جديد» واحدة واحدة (الفواتير العادية تمر كما هي)
+  // يعتمد الفواتير واحدة واحدة عبر الإقرار (بدون ربط بالإقرار: تُعتمد في التطبيق فقط)
   async function drvApproveAll(xs) {
     const ok = [], fresh = [], dups = []; let err = '';
     drvAll().forEach(y => { if (y.drvCopy) y.drvCopy.fresh = false; });
     for (const x of xs) {
-      if (!x.drv) { ok.push(x); continue; }
+      if (!srvOn()) { ok.push(x); continue; }
       try { if (await drvApprove(x)) fresh.push(x); ok.push(x); if (x.drvCopy.dupOf.length) dups.push(x); }
       catch (e) { console.warn(e); err = err || ((e && e.message) || 'تعذّر الاتصال بالإقرار'); }
     }
@@ -2840,25 +2845,22 @@
   function drvSent(x) { if (!x._drvSent) return; x.sentAt = new Date().toISOString(); x.sentRow = x._drvSent; if (x._drvInv) x.sentInvId = x._drvInv; delete x._drvSent; delete x._drvInv; delete x.sendErr; delete x.heldSent; x.sentSig = sentSig(x); x.sentVals = sentValsOf(x); }
   // حذف فاتورة نُسخت سابقًا (بعد إلغاء «مدققة»): تُحذف نسختها من مجلد الوجهة، ويبقى رقمها محجوزًا، وصفها في الإقرار «محذوفة»
   async function drvDropCopy(x) {
-    const c = x.drvCopy, d = x.drv; if (!c || !d) return;
+    const c = x.drvCopy; if (!c) return;
     try {
       const j = await fiCall({ action: 'fiUndo', keep: true, id: x.id, why: x.delReason || '', inv: invOf(x), serial: c.serial || x.serial || '', url: c.url || '' }); if (!j.ok) throw new Error(j.error || 'تعذّر الحذف');
       if (j.kept && j.note) { x.delNote = j.note; showRep(j.note, true); }
-      if (d.local) { const h = await locDir('dst', false); await h.removeEntry(c.name).catch(e => { if (e.name !== 'NotFoundError') throw e; }); }
       x.drvCopyDel = c.name; delete x.drvCopy; delete x.drvErr; saveTrash(); draw();
     } catch (e) { x.drvErr = (e && e.message) || 'تعذّر الاتصال'; saveTrash(); draw(); toast('⚠ لم تُحذف نسخة الفاتورة من مجلد الوجهة: ' + x.drvErr); }
   }
   function drvUndo(x) {
-    if (!x.drvCopy || !x.drv) return; const d = x.drv;
-    const nm = x.drvCopy.name;
-    undoQSave(undoQ().filter(u => u.id !== x.id).concat([{ id: x.id, srcId: d.local ? '' : d.src }]));
+    if (!x.drvCopy) return; const d = x.drv;
+    undoQSave(undoQ().filter(u => u.id !== x.id).concat([{ id: x.id, srcId: d && !d.local ? d.src : '' }]));
     undoQRun().then(() => { if (undoQ().some(u => u.id === x.id)) toast('⚠ لم يصل التراجع إلى الإقرار بعد: سيُعاد تلقائيًا عند الاتصال'); });
-    if (d.local) locDir('dst', false).then(h => h.removeEntry(nm)).catch(e => console.warn(e));
     if (x.orig_file != null) { x.file = x.orig_file; x.file_name = x.orig_file_name; }
     ['drvCopy', 'serial', 'orig_file', 'orig_file_name'].forEach(k => delete x[k]);
     ['sentAt', 'sentSig', 'sentInvId', 'sentRow', 'sentVals', 'heldSent', 'sendErr', 'errSig'].forEach(k => delete x[k]); // لم تعد في الإقرار
     x.note = String(x.note || '').split(' | ').filter(t => !/^مشابهة للفاتورة رقم/.test(t)).join(' | ');
-    drvAll().forEach(y => { if (y.drv && y.drv.src === d.src) delete y.drvGone; });
+    if (d) drvAll().forEach(y => { if (y.drv && y.drv.src === d.src) delete y.drvGone; });
   }
   async function drvReject(x) {
     const d = x.drv; if (!d || x.drvRej || x.drvCopy) return;
@@ -2888,7 +2890,8 @@
   // فاتورة لم يصل تغييرها إلى الإقرار بعد (اعتماد أو حذف أو إلغاء اعتماد، أو ملف «رفع جديد» لم يُنقل/يُحذف بعد)
   function syncPending(x) {
     if (sendKind(x)) return true;
-    if (x.drv && x.deletedAt) return !!(x.drvCopy && !x.drvCopyDel) || (!x.drvCopy && !x.drvCopyDel && !x.drvRej);
+    if (x.deletedAt && x.drvCopy) return true; // نسختها وسجلها لم يُحذفا بعد
+    if (x.drv && x.deletedAt) return !x.drvCopyDel && !x.drvRej;
     return false;
   }
   // التراجع عن اعتماد فاتورة «رفع جديد» يُحفظ هنا حتى يصل إلى الإقرار (يُعاد تلقائيًا إن انقطع الاتصال)
@@ -2904,7 +2907,7 @@
   async function drvPending() {
     await undoQRun();
     for (const x of trash.filter(y => y.drv && !y.drvRej && !y.drvCopy && !y.drvCopyDel)) await drvReject(x);
-    for (const x of trash.filter(y => y.drv && y.drvCopy)) await drvDropCopy(x);
+    for (const x of trash.filter(y => y.drvCopy)) await drvDropCopy(x);
     for (const s of [...new Set(drvAll().filter(y => y.drv && !y.drvGone).map(y => y.drv.src))]) await drvSettle(s);
   }
   function delHtml(x) { // حذف الفاتورة من لوحة المراجعة: السبب إلزامي
@@ -2922,7 +2925,7 @@
   function fiWarn(st) {
     if (!st || !(st.src.set || st.dst.set || st.exp.set)) return '';
     const w = [];
-    if (!st.src.ok) w.push(st.src.set ? `لم أجد مجلد الفواتير الجديدة${st.src.name ? ' «' + st.src.name + '»' : ''}` : 'لم يُحدد مجلد الفواتير الجديدة');
+    if (!st.src.ok && st.src.set) w.push(`لم أجد مجلد الفواتير الجديدة${st.src.name ? ' «' + st.src.name + '»' : ''}`);
     if (!st.dst.ok) w.push(st.dst.set ? `لم أجد مجلد الفواتير المقروءة${st.dst.name ? ' «' + st.dst.name + '»' : ''}` : 'لم يُحدد مجلد الفواتير المقروءة');
     if (!st.exp.ok) w.push(st.exp.set ? `لم أستطع فتح ملف أرقام الفواتير${st.exp.name ? ' «' + st.exp.name + '»' : ''}` : 'لم يُحدد ملف أرقام الفواتير');
     if (st.same) w.push('مجلد المصدر والوجهة نفس المجلد');
@@ -2946,13 +2949,13 @@
   }
   async function fiLocNames() {
     if (!canLocal) return;
-    for (const k of ['src', 'dst']) {
-      const el = $(k === 'src' ? 'fiLsrcS' : 'fiLdstS'), h = fi.pend[k] || await FH.get(k);
+    for (const k of ['src']) {
+      const el = $('fiLsrcS'), h = fi.pend[k] || await FH.get(k);
       el.className = h ? 'ok' : ''; el.textContent = h ? '✓ ' + (fi.pend[k] ? 'المختار: ' : 'الحالي: ') + h.name : 'لم يُحدد بعد';
     }
   }
   $('fiMode').addEventListener('click', e => { const b = e.target.closest('[data-fim]'); if (!b) return; fiMode = b.dataset.fim; fiShowMode(); $('fiWarn').hidden = true; });
-  ['src', 'dst'].forEach(k => { $(k === 'src' ? 'fiLsrc' : 'fiLdst').onclick = async () => {
+  ['src'].forEach(k => { $('fiLsrc').onclick = async () => {
     try { fi.pend[k] = await window.showDirectoryPicker({ id: 'fi-' + k, mode: 'readwrite' }); } catch (e) { if (e.name !== 'AbortError') toast('تعذّر اختيار المجلد: ' + e.message); return; }
     fiLocNames();
   }; });
@@ -2964,16 +2967,14 @@
     b.disabled = true; b.textContent = 'جارٍ التحقق من المجلدات…';
     try {
       if (fiMode === 'local') {
-        const src = fi.pend.src || await FH.get('src'), dst = fi.pend.dst || await FH.get('dst'), w = [];
-        if (!src) w.push('اختر مجلد الفواتير الجديدة'); if (!dst) w.push('اختر مجلد الفواتير المقروءة');
-        if (src && dst && await src.isSameEntry(dst)) w.push('مجلد المصدر والوجهة نفس المجلد');
-        if (w.length) { $('fiWarn').hidden = false; $('fiWarn').textContent = '⚠ ' + w.join('، '); return; }
-        const j = await fiCall({ action: 'fiSet', expOnly: true, exp: $('fiExp').value.trim() });
-        if (!j.ok) { $('fiWarn').hidden = false; $('fiWarn').textContent = '⚠ ' + (j.error || 'تعذّر الحفظ'); const m = j.err && j.err.exp; $('fiExp').classList.toggle('bad', !!m); if (m) { $('fiExpS').className = 'bad'; $('fiExpS').textContent = '✗ ' + m; } return; }
-        if (!(await FH.put2('src', src)) || !(await FH.put2('dst', dst))) throw new Error('تعذّر حفظ المجلدات في المتصفح');
-        for (const h of [src, dst]) if (await h.queryPermission({ mode: 'readwrite' }) !== 'granted') await h.requestPermission({ mode: 'readwrite' });
+        const src = fi.pend.src || await FH.get('src');
+        if (!src) { $('fiWarn').hidden = false; $('fiWarn').textContent = '⚠ اختر مجلد الفواتير الجديدة'; return; }
+        const j = await fiCall({ action: 'fiSet', local: true, dst: $('fiDst').value.trim(), exp: $('fiExp').value.trim() });
+        if (!j.ok) { $('fiWarn').hidden = false; $('fiWarn').textContent = '⚠ ' + (j.error || 'تعذّر الحفظ'); FIK.forEach(([k, id]) => { if (k === 'src') return; const m = j.err && j.err[k]; $(id).classList.toggle('bad', !!m); if (m) { $(id + 'S').className = 'bad'; $(id + 'S').textContent = '✗ ' + m; } }); return; }
+        if (!(await FH.put2('src', src))) throw new Error('تعذّر حفظ المجلد في المتصفح');
+        if (await src.queryPermission({ mode: 'readwrite' }) !== 'granted') await src.requestPermission({ mode: 'readwrite' });
         try { localStorage.setItem(FMK, 'local'); } catch { }
-        fiClose(); toast('حُفظت مجلدات هذا الكمبيوتر ✓'); if (fi.after) fiRun(); return;
+        fiClose(); toast('حُفظ مجلد هذا الكمبيوتر ومجلد الوجهة ✓'); if (fi.after) fiRun(); return;
       }
       const j = await fiCall({ action: 'fiSet', src: $('fiSrc').value.trim(), dst: $('fiDst').value.trim(), exp: $('fiExp').value.trim() });
       if (!j.ok) {
@@ -2996,7 +2997,7 @@
       status('جارٍ فحص مجلدات «رفع جديد»…');
       const j = await fiCall({ action: 'fiList' });
       if (!j.ok) throw new Error(j.error || 'تعذّر قراءة المجلد');
-      if (!j.files) { status(''); fiOpen(null, true); return; }
+      if (!j.files) { status(''); fiOpen(j.state && j.state.ready && !j.state.src.ok ? '⚠ لجلب «رفع جديد» من Drive الصق رابط مجلد الفواتير الجديدة (المصدر).' : null, true); return; }
       await drvPending();
       const known = new Set(drvAll().map(y => y.drv && y.drv.src)
       .concat(        queue.map(q => q.drv && q.drv.src), curJob && curJob.drv ? [curJob.drv.src] : []).filter(Boolean));
@@ -3022,8 +3023,9 @@
       .concat(    queue.map(q => q.drv && q.drv.src), curJob && curJob.drv ? [curJob.drv.src] : []).filter(Boolean));
   async function fiRunLocal() {
     const H = {}, bad = [];
-    for (const k of ['src', 'dst']) { try { H[k] = await locDir(k); if (!(await locAlive(H[k]))) bad.push(`لم أجد ${LNAME[k]} «${H[k].name}» (ربما نُقل أو حُذف)`); } catch (e) { bad.push(e.message); } }
-    if (bad.length) { status(''); const first = !(await FH.get('src')) && !(await FH.get('dst')); fiOpen(first ? '' : '⚠ ' + bad.join('، ') + '. حدّث بيانات المجلدات ثم احفظ.', true); return; }
+    for (const k of ['src']) { try { H[k] = await locDir(k); if (!(await locAlive(H[k]))) bad.push(`لم أجد ${LNAME[k]} «${H[k].name}» (ربما نُقل أو حُذف)`); } catch (e) { bad.push(e.message); } }
+    if (!bad.length) { const j = await fiCall({ action: 'fiState' }); if (!j.state || !j.state.ready) bad.push('لم يُحدد مجلد الوجهة في Drive أو ملف أرقام الفواتير'); } // الفواتير المعتمدة تُحفظ دائمًا في مجلد الوجهة في Drive
+    if (bad.length) { status(''); const first = !(await FH.get('src')); fiOpen(first ? '' : '⚠ ' + bad.join('، ') + '. حدّث بيانات المجلدات ثم احفظ.', true); return; }
     status('جارٍ قراءة مجلد «' + H.src.name + '»…');
     await drvPending();
     const known = drvKnown(), files = [];
