@@ -437,6 +437,11 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 .ipbar .seg button{border:0;border-radius:0;min-height:40px;background:transparent;color:#fff;padding:4px 12px;font-size:15px}
 .ipbar .seg button+button{border-inline-start:1.5px solid #fff}
 .ipbar .seg button[aria-pressed=true]{background:#fff;color:var(--band);font-weight:700}
+fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.ro select,fieldset.ro textarea{background:#f3f3f3;color:#111;opacity:1}
+.ipro{grid-column:1/-1;background:#eef6ee;border:1px solid #0b6a35;border-radius:6px;padding:6px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ipro button{min-height:40px}
+#ipdF fieldset.ro{display:contents}
+.edbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}.edbar button{min-height:44px}.edt{font-weight:600;flex:1 1 260px}
+.inv.editing{outline:3px solid #b26a00;outline-offset:2px}
 .fiorg{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}.fiorg button{min-height:44px}
 #ipdSub{font:inherit;font-size:15px;min-height:40px;padding:4px 8px;border:1.5px solid #fff;border-radius:8px;max-width:100%}
 #ipdQ{font:inherit;font-size:15px;min-height:40px;padding:4px 10px;border:1.5px solid #fff;border-radius:8px;width:200px;max-width:100%}
@@ -639,7 +644,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612040725'; window.APP_VERSION = V;
+(function () { var V = '202612040741'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -647,12 +652,12 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612040725"></script>
-<script src="parse.js?v=202612040725"></script>
-<script src="export.js?v=202612040725"></script>
-<script src="digits.js?v=202612040725"></script>
-<script src="split.js?v=202612040725"></script>
-<script src="simple.js?v=202612040725"></script>
+<script src="config.js?v=202612040741"></script>
+<script src="parse.js?v=202612040741"></script>
+<script src="export.js?v=202612040741"></script>
+<script src="digits.js?v=202612040741"></script>
+<script src="split.js?v=202612040741"></script>
+<script src="simple.js?v=202612040741"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

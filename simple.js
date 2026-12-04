@@ -444,9 +444,9 @@
   const saveTrash = () => { try { localStorage.setItem(TK, JSON.stringify(trash)); } catch { toast('مساحة المتصفح ممتلئة'); } };
   const trOpen = {}; let trAsk = null, delAsk = null;
   let saveT = 0, dupIdx = null;
-  const save = () => { clearTimeout(saveT); saveT = 0; dupIdx = null; try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { toast('مساحة المتصفح ممتلئة: نزّل ملف Excel ثم احذف الفواتير القديمة'); } };
+  const save = () => { clearTimeout(saveT); saveT = 0; dupIdx = null; memoReset(); try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { toast('مساحة المتصفح ممتلئة: نزّل ملف Excel ثم احذف الفواتير القديمة'); } };
   // أثناء الكتابة في الخانات: الحفظ بعد توقف الكتابة بثلث ثانية (وفورًا عند إغلاق الصفحة أو الانتقال لتطبيق آخر)
-  const saveSoon = () => { dupIdx = null; clearTimeout(saveT); saveT = setTimeout(save, 300); };
+  const saveSoon = () => { dupIdx = null; memoReset(); clearTimeout(saveT); saveT = setTimeout(save, 300); };
   const flushSave = () => { if (saveT) save(); };
   addEventListener('pagehide', flushSave); document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); });
   const DB = (name, store) => {
@@ -502,7 +502,10 @@
   // ملاحظات البرنامج عن الفاتورة (تتحدث مع كل تعديل)
   // البيانات الأساسية التي لا تُعتمد فاتورة بدونها (قاعدة المستخدم، والإقرار يفحصها أيضًا):
   // رقم الفاتورة، التاريخ، المبلغ، الضريبة (لا فاتورة بلا ضريبة)، اسم المورد ورقمه الضريبي. يمكن الاعتماد بدون: طريقة الدفع، المشروع، المنتج، الملاحظات
-  function must(x) {
+  // نتائج الفحص تُحفظ مؤقتًا داخل التحديث الواحد للشاشة (تُمسح بعده مباشرة) بدل إعادة حسابها لكل عدّاد وفلتر وبطاقة
+  let memo = null; function memoReset() { memo = null; } const memoOf = () => { if (!memo) { memo = { must: new Map(), iss: new Map() }; queueMicrotask(() => { memo = null; }); } return memo; };
+  function must(x) { const c = memoOf().must; if (!c.has(x)) c.set(x, must0(x)); return c.get(x); }
+  function must0(x) {
     const m = [], num = v => { const t = n2(v); return typeof t === 'number' && isFinite(t) ? t : null; }, T = num(x.total), V = num(x.tax_amount);
     const vat = P.normDigits(String(x.vendor_tax_number ?? '')).replace(/\.0+$/, '').replace(/\D/g, '');
     if (blank(x.invoice_number) || !String(x.invoice_number).trim()) m.push('رقم الفاتورة');
@@ -514,7 +517,8 @@
     return m;
   }
   const mustMsg = m => '⛔ لا يمكن اعتمادها قبل استكمال: ' + m.join('، ');
-  function issues(x) {
+  function issues(x) { const c = memoOf().iss; if (!c.has(x)) c.set(x, issues0(x)); return c.get(x); }
+  function issues0(x) {
     const w = [];
     const miss = F.filter(([k]) => k !== 'payment_method' && blank(x[k])).map(f => f[1]);
     if (miss.length) w.push('لم تُقرأ: ' + miss.join('، '));
@@ -600,13 +604,17 @@
         <label class="f wide"><span>ملاحظات</span><textarea rows="2">${esc(x.note || '')}</textarea></label></div></fieldset>
       ${w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
       ${rvHtml(x)}</article>`;
-    const dup = twinsOf(x).length > 0;
-    return `<article class="inv${dup ? ' isdup' : ''}${opt && opt.odd ? ' odd' : ''}" id="c-${esc(x.id)}">
+    const dup = twinsOf(x).length > 0, ed = x.verified ? edA[x.id] : null, y = ed ? Object.assign({}, x, ed) : x;
+    // الفاتورة المعتمدة: خاناتها للقراءة فقط، وزر «تعديل» يفتحها في مسودة تُحفظ أو تُتجاهل
+    let grid = `${showF.map(f => fieldHtml(y, f)).join('')}${hide.includes('project') ? '' : projHtml(y)}
+        <label class="f wide"><span>ملاحظات</span><textarea data-id="${esc(x.id)}" data-k="note" rows="2" placeholder="اكتب أي إشكالية في الفاتورة">${esc(y.note || '')}</textarea></label>`;
+    if (ed) grid = grid.replace(/data-id="/g, 'data-ed="').replace(/data-proj="([^"]*)"/g, 'data-ed="$1" data-k="project"');
+    grid = x.verified && !ed ? `<fieldset class="ro" disabled><div class="grid">${grid}</div></fieldset>` : `<div class="grid">${grid}</div>`;
+    return `<article class="inv${dup ? ' isdup' : ''}${ed ? ' editing' : ''}${opt && opt.odd ? ' odd' : ''}" id="c-${esc(x.id)}">
       <header><div>${hide.includes('vendor_name') ? '' : `<b>${esc(x.vendor_name || 'مورد غير معروف')}</b>`}<small class="fp">📄 ${esc(x.file || '')}</small>${dupBadge(x)}${copyBadge(x)}${hide.includes('sent') ? '' : sentBadge(x)}</div><span class="hr"><span class="amt">${esc(money(x.total))}</span>${verSeg(x)}</span></header>
       ${x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : ''}
       ${dupLive(x) ? `<p class="dupn">⛔ مكررة للفاتورة رقم ${esc(dupLive(x).ids.join('، '))} في الإقرار، فلا يمكن اعتمادها. <button type="button" data-dupshow="${esc(x.id)}">عرض الأصلية</button></p>` : ''}
-      <div class="grid">${showF.map(f => fieldHtml(x, f)).join('')}${hide.includes('project') ? '' : projHtml(x)}
-        <label class="f wide"><span>ملاحظات</span><textarea data-id="${esc(x.id)}" data-k="note" rows="2" placeholder="اكتب أي إشكالية في الفاتورة">${esc(x.note || '')}</textarea></label></div>
+      ${grid}${x.verified ? `<div class="edbar" id="eb-${esc(x.id)}">${edBarHtml(x)}</div>` : ''}
       <div class="nosupbox">${noSupHtml(x)}</div>${w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>'}
       ${rrHtml(x)}
       <footer><button class="primary" data-rvw="${esc(x.id)}" data-rm="inv">🧾 بيانات الفاتورة</button><button class="primary" data-rvw="${esc(x.id)}" data-rm="ven">🏢 بيانات المورد</button><button data-reread="${esc(x.id)}"${live[x.id] ? ' disabled' : ''}>${live[x.id] ? (live[x.id].status === 'working' ? 'جارٍ إعادة القراءة…' : 'بانتظار إعادة القراءة…') : '🔄 إعادة القراءة'}</button>${x.verified ? '' : `<button class="del" data-del="${esc(x.id)}"${delAsk === x.id ? ' hidden' : ''}>🗑 حذف</button>`}</footer>
@@ -616,6 +624,44 @@
         <div class="zbtns"><button type="button" class="del" data-delok="${esc(x.id)}" disabled>احذف الفاتورة</button><button type="button" data-delno="">تراجع</button></div></div>` : ''}
     </article>`;
   }
+  // ---------- تعديل فاتورة معتمدة: مسودة (edA) لا تمس الفاتورة حتى «حفظ التعديل» ----------
+  const edA = {};
+  const edChanged = x => Object.keys(edA[x.id] || {}).length;
+  const edBarHtml = x => !edA[x.id] ? `<button type="button" class="edgo" data-edgo="${esc(x.id)}">✏️ تعديل الفاتورة</button>`
+    : `<span class="edt">✏️ وضع التعديل${edChanged(x) ? ` · عدّلت ${edChanged(x)} خانة` : ''}. التعديل لا يُحفظ في الإقرار ومجلد الوجهة إلا بعد «حفظ التعديل».</span>
+      <span class="zbtns"><button type="button" class="vgo" data-edsave="${esc(x.id)}"${edChanged(x) ? '' : ' disabled'}>💾 حفظ التعديل</button><button type="button" data-edno="${esc(x.id)}">↩ تجاهل التعديلات</button><button type="button" class="del" data-del="${esc(x.id)}">🗑 حذف الفاتورة</button></span>`;
+  const edBar = x => { const b = $('eb-' + x.id); if (b) b.innerHTML = edBarHtml(x); };
+  function edInput(el) {
+    const x = list.find(y => y.id === el.dataset.ed), k = el.dataset.k, d = x && edA[x.id]; if (!d || !k) return;
+    if (k === 'project' && /^__/.test(el.value)) { el.value = d.project ?? x.project ?? ''; return; }
+    let v = k === 'project' ? el.value : el.value.trim();
+    if (k === 'total' || k === 'tax_amount') v = n2(v);
+    if (k === 'vendor_tax_number') v = P.normDigits(v).replace(/\s/g, '');
+    if (String(x[k] ?? '') === String(v ?? '')) delete d[k]; else d[k] = v;
+    edBar(x);
+  }
+  async function edSave(x, b) {
+    const d = edA[x.id]; if (!d || !Object.keys(d).length || b.disabled) return;
+    const y = Object.assign({}, x, d), mm = must(y); if (mm.length) { toast(mustMsg(mm)); return; }
+    if (twinsOf(y).some(z => z !== x && z.verified && dupKey(z) === dupKey(y))) { toast('⛔ لا يُحفظ: فاتورة معتمدة أخرى بنفس المورد ونفس رقم الفاتورة'); return; }
+    const old = {}; Object.keys(d).forEach(k => { old[k] = x[k]; });
+    if (srvOn()) {
+      b.disabled = true; b.textContent = '⏳ جارٍ الحفظ في الإقرار…';
+      Object.assign(x, d);
+      try { await drvApprove(x); }
+      catch (e) { Object.assign(x, old); delete x.dupOrig; save(); edBar(x); toast('⚠ لم يُحفظ التعديل: ' + ((e && e.message) || 'تعذّر الاتصال')); return; }
+      drvSent(x);
+    } else { Object.assign(x, d); if (x.sentAt) scheduleSend(); }
+    Object.keys(d).forEach(k => { (x.edited = x.edited || {})[k] = 1; if (x.zsrc) delete x.zsrc[k]; });
+    delete edA[x.id]; save(); draw(); toast('✓ حُفظ التعديل' + (srvOn() ? ' في الإقرار ومجلد الوجهة' : ''));
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-edgo],[data-edsave],[data-edno]'); if (!b) return;
+    const id = b.dataset.edgo || b.dataset.edsave || b.dataset.edno, x = list.find(y => y.id === id); if (!x) return;
+    if (b.dataset.edgo) { edA[id] = {}; draw(); const f = document.querySelector(`#c-${CSS.escape(id)} [data-ed]`); if (f) f.focus({ preventScroll: true }); return; }
+    if (b.dataset.edno) { delete edA[id]; if (delAsk === id) delAsk = null; draw(); toast('تُجوهلت التعديلات'); return; }
+    edSave(x, b);
+  });
   // ---------- التدقيق: مدقق / غير مدقق (اللون على الزر فقط) ----------
   const verSeg = x => x.verified
     ? `<span class="vst"><span class="vok">✓ معتمدة${sendState(x) === 'ok' && x.sentInvId ? ' · في الإقرار رقم ' + esc(x.sentInvId) : ''}</span><button type="button" class="vun" data-ver="${esc(x.id)}" data-v="0">↩ تراجع عن الاعتماد</button></span>`
@@ -627,7 +673,7 @@
       'ستُعلَّم الفاتورة «معتمدة» وتُعدّ بياناتها نهائية.',
       GURL ? (x.sentInvId ? `تُحدَّث بياناتها في الإقرار (InvoiceT، رقم ${x.sentInvId}).` : 'تُكتب مباشرة في الإقرار (InvoiceT) برقم جديد (InvID)، وتفاصيلها الأخرى في ورقة «تفاصيل الفواتير».') : '',
       GURL ? (x.drvCopy && !x.drvCopy.nofile ? 'تُحدَّث نسختها الموجودة في مجلد الوجهة بالبيانات الحالية.' : 'يُحفظ ملفها في مجلد الوجهة في Drive باسم «الرقم الضريبي-InvID»' + (x.drv ? '، ويُحذف ملف المصدر بعد نسخ كل فواتيره.' : '.')) : '',
-      'لا يمكن حذف الفاتورة وهي معتمدة، وأي تعديل على خاناتها يلغي الاعتماد تلقائيًا.'
+      'بعد الاعتماد تصبح خاناتها للقراءة فقط، ولتعديلها أو حذفها اضغط «✏️ تعديل الفاتورة».'
     ] : [
       'ستعود الفاتورة «غير معتمدة» لتتمكن من تعديلها أو حذفها.',
       x.drvCopy ? 'نسختها في مجلد الوجهة تبقى كما هي، وتُحدَّث عند اعتمادها من جديد.' : '',
@@ -654,11 +700,11 @@
   }
   // أي تعديل على فاتورة مدققة يرجعها «غير مدققة» مع إمكانية التراجع
   // حذف فاتورة (مع السبب) إلى «الفواتير المحذوفة». فاتورة «رفع جديد» تُعد مرفوضة: يُنقل ملفها إلى مجلد «مرفوضة» بعد انتهاء مهلة التراجع
-  function trashInv(x, why, i) {
+  function trashInv(x, why, i, onUndo) {
     if (i == null) i = list.indexOf(x); if (i < 0) return;
     x.delReason = why; list.splice(i, 1); x.deletedAt = new Date().toISOString(); trash.unshift(x); delete rrS[x.id]; save(); saveTrash(); draw(); if (ipd.open) ipdDraw();
     undoBar(x.drv ? 'رُفضت الفاتورة ونُقلت إلى «الفواتير المحذوفة»، وسيُنقل ملفها إلى مجلد «مرفوضة»' : `نُقلت الفاتورة إلى «الفواتير المحذوفة» أسفل الصفحة`,
-      () => { trash.splice(trash.indexOf(x), 1); delete x.deletedAt; delete x.delReason; list.splice(Math.min(i, list.length), 0, x); save(); saveTrash(); draw(); if (ipd.open) ipdDraw(); },
+      () => { trash.splice(trash.indexOf(x), 1); delete x.deletedAt; delete x.delReason; if (onUndo) onUndo(); list.splice(Math.min(i, list.length), 0, x); save(); saveTrash(); draw(); if (ipd.open) ipdDraw(); },
       () => { if (!x.deletedAt) return; if (x.drvCopy) drvDropCopy(x); else if (x.drv) drvReject(x); else if (x.sentAt) scheduleSend(); });
   }
   function unverify(x, undoFn) {
@@ -838,6 +884,7 @@
   document.addEventListener('focusout', e => { const el = e.target, k = el.dataset && (el.dataset.k || el.dataset.ik || el.dataset.min);
     if (!['total', 'tax_amount'].includes(k) || el.tagName !== 'INPUT') return; const n = n2(el.value); if (typeof n === 'number') el.value = money(n); });
   document.addEventListener('input', e => {
+    if (e.target.dataset && e.target.dataset.ed) { edInput(e.target); return; }
     if (e.target.dataset.delwhy) { const ok = document.querySelector(`[data-delok="${CSS.escape(e.target.dataset.delwhy)}"]`); if (ok) ok.disabled = !e.target.value.trim(); return; }
     const el = e.target, id = el.dataset.id, k = el.dataset.k; if (!id || !k) return;
     const x = list.find(y => y.id === id); if (!x) return;
@@ -858,7 +905,7 @@
     if (b.id === 'vDlgOk') { const d = $('vDlg'), x = list.find(y => y.id === d.dataset.id), v = d.dataset.v === '1'; d.close(); if (x && !!x.verified !== v) verDo(x, v); return; }
     if (b.dataset.del) {
       const x = list.find(y => y.id === b.dataset.del); if (!x) return;
-      if (x.verified) { toast('لا يمكن حذف فاتورة معتمدة: تراجع عن الاعتماد أولًا ثم احذفها'); return; }
+      if (x.verified && !edA[x.id]) { toast('لحذف فاتورة معتمدة اضغط «✏️ تعديل الفاتورة» ثم «🗑 حذف الفاتورة»'); return; }
       delAsk = x.id; draw(); const t = $('dr-' + x.id); if (t) { t.focus({ preventScroll: true }); t.scrollIntoView({ block: 'center', behavior: RM ? 'auto' : 'smooth' }); }
     }
     if (b.dataset.delno !== undefined) { const id = delAsk; delAsk = null; draw(); const d = document.querySelector(`[data-del="${CSS.escape(id || '')}"]`); if (d) d.focus({ preventScroll: true }); }
@@ -866,7 +913,8 @@
       const x = list.find(y => y.id === b.dataset.delok); if (!x) return;
       const why = ($('dr-' + x.id) || {}).value; if (!why || !why.trim()) { const t = $('dr-' + x.id); if (t) t.focus(); return; }
       delAsk = null; const i = list.indexOf(x);
-      trashInv(x, why.trim(), i);
+      if (x.verified) { delete edA[x.id]; x.verified = false; x.vNote = ''; trashInv(x, why.trim(), i, () => { x.verified = true; }); } // حذف فاتورة معتمدة: تُحذف من الإقرار ومجلد الوجهة ويبقى رقمها محجوزًا
+      else trashInv(x, why.trim(), i);
     }
     if (b.dataset.view) view(b.dataset.view);
     if (b.dataset.rvw) openReview(b.dataset.rvw, b.dataset.rm);
@@ -2683,7 +2731,7 @@
     if (!x) { $('ipdNone').textContent = list.length ? (ipd.filt ? 'لا توجد فواتير بهذا الاختيار.' : ipd.tab === 'ver' ? 'لا توجد فواتير معتمدة بعد.' : 'لا توجد فواتير تحت المراجعة. كلها معتمدة ✓') : 'لا توجد فواتير بعد. ارفع فواتير ثم افتح اللوحة.'; if (ipd.v) { ipd.v.ro.disconnect(); ipd.v = null; } ipd.vid = null; return; }
     const g = G.find(z => z.k === (vKey(x) || '?')), bad = ipdBad(x), act = document.activeElement && document.activeElement.id && document.activeElement.id.startsWith('ipf-') ? document.activeElement.id : '';
     const Fx = Object.fromEntries(F.map(f => [f[0], f])), many = g.xs.length > 1, f1 = k => ipdField(x, k === 'project' ? ['project', 'المشروع', 'proj'] : Fx[k], bad, many);
-    $('ipdF').innerHTML = f1('vendor_name') + f1('vendor_tax_number') + f1('invoice_number') + f1('invoice_date') + f1('total') + f1('tax_amount') + f1('payment_method') + f1('project');
+    $('ipdF').innerHTML = (x.verified ? `<p class="edt ipro">🔒 فاتورة معتمدة: خاناتها للقراءة فقط. <button type="button" data-ipedit="${esc(x.id)}">✏️ تعديل الفاتورة</button></p><fieldset class="ro" disabled>` : '') + f1('vendor_name') + f1('vendor_tax_number') + f1('invoice_number') + f1('invoice_date') + f1('total') + f1('tax_amount') + f1('payment_method') + f1('project') + (x.verified ? '</fieldset>' : '');
     ipdInfo(x, g);
     if (ipd.vid !== x.id) { if (ipd.v) ipd.v.ro.disconnect(); ipd.vid = x.id; if (ipd.k) rv.cur[x.id] = ipd.k; ipd.v = makeViewer($('ipdV'), x); }
     if (act && $(act)) $(act).focus({ preventScroll: true });
@@ -2715,6 +2763,9 @@
   $('ipd').addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b || b.closest('.rvtb')) return;
     if (b.dataset.ipt) { ipdSetTab(b.dataset.ipt); return; }
+    if (b.dataset.ipedit) { // تعديل فاتورة معتمدة يكون في بطاقتها (حفظ التعديل / تجاهل / حذف)
+      const id = b.dataset.ipedit; ipdClose(); showTab('v'); vw.show = ''; saveVw(); edA[id] = {}; draw();
+      const c = $('c-' + id); if (c) { c.scrollIntoView({ block: 'start', behavior: RM ? 'auto' : 'smooth' }); const f = c.querySelector('[data-ed]'); if (f) setTimeout(() => f.focus({ preventScroll: true }), 300); } return; }
     if (b.dataset.ivi) { ipdSel(b.dataset.ivi); return; }
     if (b.dataset.ipcp) {
       const x = list.find(y => y.id === ipd.cur); if (!x) return; const k = b.dataset.ipcp, g = ipdGroups().find(z => z.k === (vKey(x) || '?'));
@@ -3034,7 +3085,11 @@
   $('fiClose').onclick = fiClose;
   $('fiOrg').onclick = async () => { // ترتيب الملفات الموجودة في مجلد الوجهة حسب الأرباع (مرة واحدة، أو كلما وُجدت ملفات خارجها)
     const b = $('fiOrg'), st = $('fiOrgS'); if (b.disabled || !fiNeed()) return; b.disabled = true; st.className = ''; st.textContent = '⏳ جارٍ الترتيب… قد يستغرق دقائق إن كانت الملفات كثيرة';
-    try { const j = await fiCall({ action: 'fiOrganize' }, 330000); if (!j.ok) throw new Error(j.error || 'تعذّر الترتيب'); st.textContent = '✓ ' + j.msg; }
+    try { // دفعات قصيرة (25 ثانية لكل دفعة) حتى لا يتوقف الاعتماد عند الآخرين أثناء الترتيب
+      const t = { moved: 0, noDates: 0, filled: 0 }; let j, n = 0, where = '';
+      do { j = await fiCall({ action: 'fiOrganize' }, 120000); if (!j.ok) throw new Error(j.error || 'تعذّر الترتيب'); n++; where = j.where || where;
+        ['moved', 'noDates', 'filled'].forEach(k => { t[k] += j[k] || 0; }); if (j.left) st.textContent = `⏳ الدفعة ${n}: نُقل ${t.moved + t.noDates} ملف حتى الآن، بقي ${j.left}…`; } while (j.left && n < 60);
+      st.textContent = '✓ ' + (t.moved || t.noDates || t.filled ? `نُقل ${t.moved} ملف إلى مجلدات الأرباع${t.noDates ? `، و${t.noDates} ملف بلا تاريخ إلى مجلد NoDates داخل ${where}` : ''}${t.filled ? `، وكُتب مكان ${t.filled} ملف ورابطه في InvoiceT` : ''}` : 'لا توجد ملفات تحتاج ترتيبًا في مجلد الوجهة'); }
     catch (e) { st.className = 'bad'; st.textContent = '⚠ ' + ((e && e.message) || 'تعذّر الاتصال'); }
     finally { b.disabled = false; }
   };
