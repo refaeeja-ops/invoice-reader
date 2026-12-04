@@ -43,150 +43,178 @@ td.f{color:var(--bad)}td.t{color:var(--ok)}
 .q{font-size:13px;color:var(--mute)}
 .sup{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:8px 0}
 .chip{display:inline-block;border:1px solid var(--line);border-radius:14px;padding:2px 10px;margin:3px 2px;font-size:14px;background:var(--soft)}
+.menu{border:1.5px solid var(--ink);border-radius:10px;background:#fff;padding:6px;margin-top:6px;display:flex;flex-direction:column;gap:6px;max-width:360px}.menu button{text-align:right}
+.demo .seg{display:inline-flex;border:1.5px solid #111;border-radius:8px;overflow:hidden;vertical-align:middle}.demo .seg button{border:0;border-radius:0;min-height:36px}.demo .seg button[aria-pressed=true]{background:#111;color:#fff}
+.chip button{min-height:28px;padding:0 8px;font-size:13px;margin-inline-start:6px}
 .chip.off{text-decoration:line-through;color:var(--mute)}
 </style>
 </head>
 <body>
-<div class="demo"><b>نموذج تجريبي</b> ببيانات وهمية. لا يتصل بالإقرار ولا يغيّر شيئًا. الجدولان على اليسار يحاكيان ProductsT و SupplierProductT ليظهر ما سيُكتب. <button class="lnk" id="reset">إعادة البيانات</button></div>
-<header class="top"><h1>قراءة الفواتير</h1><p>نموذج: إضافة منتج جديد وربط منتج بمورد</p></header>
+<div class="demo"><b>نموذج تجريبي</b> ببيانات وهمية. لا يتصل بالإقرار ولا يغيّر شيئًا. الجدولان يحاكيان ProductsT و SupplierProductT ليظهر ما سيُكتب.
+ <button class="lnk" id="reset">إعادة البيانات</button></div>
+<header class="top"><h1>قراءة الفواتير</h1><p>نموذج: إضافة منتج وتعديله وربطه بمورد</p></header>
 <main>
 <section class="box">
   <div class="tabs">
     <button data-v="inv" aria-pressed="true">من نافذة «تعديل بيانات الفاتورة»</button>
     <button data-v="sup" aria-pressed="false">من تبويب «الموردون»</button>
   </div>
-
   <div id="vInv">
     <h2>تعديل بيانات الفاتورة</h2>
     <div class="inv">ELECTRIC WORLD COMPANY · فاتورة PS-<br><span style="font-weight:400">142630781 · InvID 3122</span></div>
     <label class="f"><span>المشروع</span><select><option>الدرة 7 السيف</option></select></label>
     <label class="f"><span>المنتج <small>(منتجات هذا المورد فقط)</small></span><select id="iPd"></select></label>
-    <div class="mini"><button id="iNew">＋ منتج جديد</button><button id="iLink">🔗 ربط منتج موجود بهذا المورد</button></div>
+    <button id="iMenuB" aria-expanded="false">📦 منتج ▾</button>
+    <div class="menu" id="iMenu" hidden>
+      <button id="iNew">＋ إضافة منتج جديد</button>
+      <button id="iEdit">✏ تعديل المنتج المختار (الاسم، الحالة، الربط بمورد آخر)</button>
+      <button id="iLink">🔗 ربط منتج موجود بهذا المورد</button>
+    </div>
     <div id="iPanel"></div>
     <label class="f"><span>طريقة الدفع</span><select><option>نقدي</option></select></label>
     <div class="row"><button class="go" style="flex:1">تم</button><button style="flex:1">إلغاء</button></div>
   </div>
-
   <div id="vSup" hidden>
     <h2>الموردون ومنتجاتهم</h2>
-    <div class="mini"><button id="sNew">＋ منتج جديد</button><button id="sLink">🔗 ربط منتج بمورد</button></div>
+    <div class="mini"><button id="sNew">＋ منتج جديد</button><button id="sEdit">✏ تعديل منتج</button></div>
     <div id="sPanel"></div>
     <div id="sList"></div>
   </div>
 </section>
-
 <section class="box">
   <h2>ما سيُكتب في الإقرار (محاكاة)</h2>
-  <h3 style="margin:6px 0">ProductsT</h3>
-  <div id="tP"></div>
-  <h3 style="margin:14px 0 6px">SupplierProductT</h3>
-  <div id="tS"></div>
-  <p class="q">الأخضر صف جديد، والأصفر صف حُدِّث. عمود الحالة في ProductsT اسمه هنا ProductStatus افتراضًا حتى تؤكد اسمه.</p>
+  <h3 style="margin:6px 0">ProductsT</h3><div id="tP"></div>
+  <h3 style="margin:14px 0 6px">SupplierProductT</h3><div id="tS"></div>
+  <p class="q">الأخضر صف جديد، والأصفر صف حُدِّث. المنتج الجديد يُضاف بـ Active = FALSE في ProductsT، والربط الجديد بـ Active = TRUE في SupplierProductT. الربط الذي قيمته FALSE لا يظهر في قائمة منتجات الفاتورة، وعمود Active في ProductsT لا يُخفي أي منتج (كما هو اليوم).</p>
 </section>
 </main>
-
 <script>
 const SUPS=[{id:4,name:'ELECTRIC WORLD COMPANY'},{id:7,name:'مؤسسة البناء الحديث'},{id:12,name:'شركة الأنابيب المتحدة'},{id:19,name:'مصنع الخرسانة الجاهزة'}];
-const CUR_SUP=4;
-let P,L,mark;
+const CUR_SUP=4,WHO='by application >> user@example.com';
+let P,L,mark;const DEF=false;
 function seed(){
-  P=[{id:1,name:'كابلات كهربائية',st:false},{id:2,name:'إنارة',st:false},{id:3,name:'أنابيب PVC',st:false},{id:4,name:'خرسانة',st:false},{id:5,name:'حديد تسليح',st:false},{id:6,name:'Cement',st:false},{id:9,name:'مفاتيح وأفياش',st:false}];
-  L=[{s:4,p:1,a:true},{s:4,p:2,a:true},{s:4,p:9,a:false},{s:7,p:5,a:true},{s:7,p:6,a:true},{s:12,p:3,a:true},{s:19,p:4,a:true}];
+  P=[[1,'كابلات كهربائية'],[2,'إنارة'],[3,'أنابيب PVC'],[4,'خرسانة'],[5,'حديد تسليح'],[6,'Cement'],[9,'مفاتيح وأفياش']].map(([id,name])=>({id,name,a:false,by:''}));
+  L=[[4,1,true],[4,2,true],[4,9,false],[7,5,true],[7,6,true],[12,3,true],[19,4,true]].map(([s,p,a])=>({s,p,a,by:''}));
   mark={p:{},l:{}};
 }
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-// توحيد الاسم للمقارنة: مسافات، حالة الأحرف، الهمزات، التاء المربوطة، الألف المقصورة، التشكيل والتطويل
-const norm=s=>String(s).trim().toLowerCase().replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ');
-const pName=id=>(P.find(p=>p.id===id)||{}).name||'';
+// توحيد الاسم للمقارنة: المسافات (وبعد «و»)، حالة الأحرف، الهمزات، التاء المربوطة، الألف المقصورة، التشكيل والتطويل
+const norm=s=>String(s).trim().toLowerCase().replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').replace(/(^| )و /g,'$1و');
+const prod=id=>P.find(p=>p.id===id)||{};
+const pName=id=>prod(id).name||'';
 const sName=id=>(SUPS.find(s=>s.id===id)||{}).name||'';
 const supProds=s=>L.filter(x=>x.s===s&&x.a).map(x=>x.p);
-
+const dupOf=(v,except)=>P.find(p=>p.id!==except&&norm(p.name)===norm(v));
+const tf=v=>`<td class="${v?'t':'f'}">${v?'TRUE':'FALSE'}</td>`;
 function tables(){
-  $('tP').innerHTML='<table><tr><th>ProductID</th><th>ProductName</th><th>ProductStatus</th></tr>'+P.map(p=>`<tr class="${mark.p[p.id]||''}"><td>${p.id}</td><td>${esc(p.name)}</td><td class="${p.st?'t':'f'}">${p.st?'TRUE':'FALSE'}</td></tr>`).join('')+'</table>';
-  $('tS').innerHTML='<table><tr><th>SupID</th><th>ProductID</th><th>Active</th><th class="q">(للتوضيح)</th></tr>'+L.map(x=>`<tr class="${mark.l[x.s+'|'+x.p]||''}"><td>${x.s}</td><td>${x.p}</td><td class="${x.a?'t':'f'}">${x.a?'TRUE':'FALSE'}</td><td class="q">${esc(sName(x.s))} ← ${esc(pName(x.p))}</td></tr>`).join('')+'</table>';
+  $('tP').innerHTML='<table><tr><th>ProductID</th><th>ProductName</th><th>Active</th><th>EnteredBy</th></tr>'+P.map(p=>`<tr class="${mark.p[p.id]||''}"><td>${p.id}</td><td>${esc(p.name)}</td>${tf(p.a)}<td class="q">${esc(p.by)}</td></tr>`).join('')+'</table>';
+  $('tS').innerHTML='<table><tr><th>SupID</th><th>ProductID</th><th>Active</th><th>EnteredBy</th><th class="q">(للتوضيح)</th></tr>'+L.map(x=>`<tr class="${mark.l[x.s+'|'+x.p]||''}"><td>${x.s}</td><td>${x.p}</td>${tf(x.a)}<td class="q">${esc(x.by)}</td><td class="q">${esc(sName(x.s))} ← ${esc(pName(x.p))}</td></tr>`).join('')+'</table>';
 }
 function invSel(sel){
-  const mine=supProds(CUR_SUP);
+  const cur=sel!=null?sel:$('iPd').value,mine=supProds(CUR_SUP);
   $('iPd').innerHTML='<option value="">بدون منتج</option>'+mine.map(id=>`<option value="${id}">${esc(pName(id))}</option>`).join('');
-  if(sel!=null)$('iPd').value=sel;
+  $('iPd').value=mine.includes(Number(cur))?String(cur):'';
 }
 function supList(){
-  $('sList').innerHTML=SUPS.map(s=>{const ls=L.filter(x=>x.s===s.id);return `<div class="sup"><b>${esc(s.name)}</b> <span class="q">SupID ${s.id}</span><div>${ls.length?ls.map(x=>`<span class="chip ${x.a?'':'off'}" title="${x.a?'مفعّل':'غير مفعّل'}">${esc(pName(x.p))}</span>`).join(''):'<span class="q">لا منتجات مربوطة</span>'}</div></div>`}).join('');
+  $('sList').innerHTML=SUPS.map(s=>{const ls=L.filter(x=>x.s===s.id);return `<div class="sup"><div class="row" style="justify-content:space-between"><span><b>${esc(s.name)}</b> <span class="q">SupID ${s.id}</span></span><button class="sl" data-s="${s.id}" style="min-height:36px;font-size:14px">🔗 ربط بمنتج</button></div><div>${ls.length?ls.map(x=>`<span class="chip ${x.a?'':'off'}" title="${x.a?'مفعّل':'غير مفعّل'}">${esc(pName(x.p))}</span>`).join(''):'<span class="q">لا منتجات مربوطة</span>'}</div><div class="sp"></div></div>`}).join('');
+  document.querySelectorAll('.sl').forEach(b=>b.onclick=()=>{document.querySelectorAll('.sp').forEach(x=>x.innerHTML='');$('sPanel').innerHTML='';linkForm(b.closest('.sup').querySelector('.sp'),{sup:Number(b.dataset.s)});});
 }
 function all(sel){tables();invSel(sel);supList();}
+function closeMenu(){$('iMenu').hidden=true;$('iMenuB').setAttribute('aria-expanded','false');}
 
-// ===== نموذج «منتج جديد» =====
+// ===== ربط / تحديث ربط =====
+function setLink(s,p,a){
+  const k=s+'|'+p,row=L.find(x=>x.s===s&&x.p===p);
+  if(row){if(row.a===a)return a?`«${esc(pName(p))}» مربوط مسبقًا بالمورد «${esc(sName(s))}»، لم يتغيّر شيء.`:'لم يتغيّر شيء.';
+    row.a=a;row.by=WHO;if(mark.l[k]!=='new')mark.l[k]='upd';
+    return a?`أُعيد تفعيل ربط «${esc(pName(p))}» بالمورد «${esc(sName(s))}» (حُدِّث الصف نفسه).`:`أُوقف ربط «${esc(pName(p))}» بالمورد «${esc(sName(s))}» (Active = FALSE).`;}
+  L.push({s,p,a:true,by:WHO});mark.l[k]='new';return `رُبط «${esc(pName(p))}» بالمورد «${esc(sName(s))}».`;
+}
+
+// ===== منتج جديد =====
 function newForm(host,ctx){
-  const inv=ctx==='inv';
+  const inv=ctx==='inv',nextId=Math.max(0,...P.map(p=>p.id))+1;
   host.innerHTML=`<div class="panel"><h3>＋ منتج جديد</h3>
   <label class="f"><span>اسم المنتج</span><input type="text" id="nName" autocomplete="off" placeholder="مثال: لوحات توزيع"></label>
   <div id="nMsg"></div>
-  ${inv?`<label class="row" style="margin:8px 0"><input type="checkbox" id="nLink" checked style="width:22px;height:22px"> اربطه أيضًا بالمورد «${esc(sName(CUR_SUP))}» واختره لهذه الفاتورة</label>`:''}
-  <p class="q">رقم المنتج يُعطى تلقائيًا: ${Math.max(0,...P.map(p=>p.id))+1} (أكبر رقم + 1). الحالة: FALSE (مفعّل).</p>
+  ${inv?`<label class="row" style="margin:8px 0"><input type="checkbox" id="nLink" checked style="width:22px;height:22px"> اربطه بالمورد «${esc(sName(CUR_SUP))}» واختره لهذه الفاتورة</label>`:''}
+  <p class="q">رقم المنتج يُعطى تلقائيًا: ${nextId} (أكبر رقم + 1). Active = ${DEF?'TRUE':'FALSE'}.</p>
   <div class="row"><button class="pri" id="nOk" disabled>إضافة المنتج</button><button id="nNo">إلغاء</button></div></div>`;
   const inp=$('nName'),ok=$('nOk'),msg=$('nMsg');
   const check=()=>{
-    const v=inp.value.trim();msg.innerHTML='';ok.disabled=!v;
-    if(!v)return null;
-    const hit=P.find(p=>norm(p.name)===norm(v));
-    if(hit){ok.disabled=true;
-      const linked=supProds(CUR_SUP).includes(hit.id);
+    const v=inp.value.trim();msg.innerHTML='';ok.disabled=!v;if(!v)return null;
+    const hit=dupOf(v);
+    if(hit){ok.disabled=true;const linked=supProds(CUR_SUP).includes(hit.id);
       msg.innerHTML=`<div class="msg bad">الاسم مستخدم سابقًا: «${esc(hit.name)}» (رقم ${hit.id}).${inv?(linked?' وهو مربوط بهذا المورد، اختره من القائمة.':` <button class="lnk" id="nUse">اربطه بهذا المورد بدلًا من ذلك</button>`):''}</div>`;
-      const u=$('nUse');if(u)u.onclick=()=>{const r=doLink(CUR_SUP,hit.id);host.innerHTML=`<div class="msg ok">${r}</div>`;all(hit.id);};
-    } else {
-      const near=P.filter(p=>norm(p.name).includes(norm(v))||norm(v).includes(norm(p.name))).slice(0,3);
-      if(near.length&&norm(v).length>=3)msg.innerHTML=`<div class="msg inf">أسماء قريبة موجودة: ${near.map(p=>'«'+esc(p.name)+'»').join('، ')}. تأكد أنه منتج مختلف.</div>`;
-    }
-    return hit;
+      const u=$('nUse');if(u)u.onclick=()=>{const r=setLink(CUR_SUP,hit.id,true);host.innerHTML=`<div class="msg ok">${r}</div>`;all(hit.id);};
+    } else {const near=P.filter(p=>norm(v).length>=3&&(norm(p.name).includes(norm(v))||norm(v).includes(norm(p.name)))).slice(0,3);
+      if(near.length)msg.innerHTML=`<div class="msg inf">أسماء قريبة موجودة: ${near.map(p=>'«'+esc(p.name)+'»').join('، ')}. تأكد أنه منتج مختلف.</div>`;}
+    return hit;};
+  inp.oninput=check;inp.focus();$('nNo').onclick=()=>host.innerHTML='';
+  ok.onclick=()=>{if(check())return;
+    const name=inp.value.trim().replace(/\s+/g,' '),lk=inv&&$('nLink').checked;
+    P.push({id:nextId,name,a:DEF,by:WHO});mark.p[nextId]='new';
+    let t=`أُضيف المنتج «${esc(name)}» برقم ${nextId} (Active = ${DEF?'TRUE':'FALSE'}).`;
+    if(lk)t+=' '+setLink(CUR_SUP,nextId,true);
+    host.innerHTML=`<div class="msg ok">${t}</div>`;all(lk?nextId:undefined);};
+}
+
+// ===== تعديل منتج =====
+function editForm(host,pid){
+  host.innerHTML=`<div class="panel"><h3>✏ تعديل منتج</h3>
+  <label class="f"><span>المنتج</span><select id="eP"><option value="">اختر المنتج</option>${P.map(p=>`<option value="${p.id}">${esc(p.name)} (${p.id})</option>`).join('')}</select></label>
+  <div id="eBody"></div><div class="row" style="margin-top:8px"><button id="eNo">إغلاق</button></div></div>`;
+  const sel=$('eP');if(pid)sel.value=pid;
+  const draw=(note)=>{const id=Number(sel.value),b=$('eBody');if(!id){b.innerHTML='';return;}const p=prod(id),ls=L.filter(x=>x.p===id),free=SUPS.filter(s=>!ls.some(x=>x.s===s.id&&x.a));
+    b.innerHTML=`${note?`<div class="msg ok">${note}</div>`:''}
+    <label class="f"><span>الاسم</span><input type="text" id="eName" value="${esc(p.name)}" autocomplete="off"></label>
+    <label class="row" style="margin:6px 0"><input type="checkbox" id="eAct" ${p.a?'checked':''} style="width:22px;height:22px"> قيمة Active في ProductsT = TRUE <span class="q">(الافتراضي FALSE)</span></label>
+    <div id="eMsg"></div><button class="pri" id="eSave" disabled>حفظ الاسم والحالة</button>
+    <h3 style="margin:14px 0 4px">الموردون المربوطون</h3>
+    <div>${ls.length?ls.map(x=>`<span class="chip ${x.a?'':'off'}">${esc(sName(x.s))}<button data-s="${x.s}" data-a="${x.a?0:1}" class="eT">${x.a?'إيقاف':'تفعيل'}</button></span>`).join(''):'<span class="q">غير مربوط بأي مورد</span>'}</div>
+    <label class="f"><span>ربط بمورد آخر</span><select id="eS"><option value="">اختر المورد</option>${free.map(s=>`<option value="${s.id}">${esc(s.name)}${ls.some(x=>x.s===s.id)?' (ربط غير مفعّل)':''}</option>`).join('')}</select></label>
+    <button id="eLink" disabled>🔗 ربط</button>`;
+    const nm=$('eName'),ac=$('eAct'),sv=$('eSave'),em=$('eMsg');
+    const chk=()=>{const v=nm.value.trim(),hit=v&&dupOf(v,id);em.innerHTML=hit?`<div class="msg bad">الاسم مستخدم لمنتج آخر: «${esc(hit.name)}» (رقم ${hit.id}).</div>`:'';sv.disabled=!v||!!hit||(v===p.name&&ac.checked===p.a);};
+    nm.oninput=chk;ac.onchange=chk;
+    sv.onclick=()=>{p.name=nm.value.trim().replace(/\s+/g,' ');p.a=ac.checked;p.by=WHO;if(mark.p[id]!=='new')mark.p[id]='upd';all();draw('حُفظ التعديل في الصف نفسه (رقم المنتج لم يتغيّر).');};
+    $('eS').onchange=()=>$('eLink').disabled=!$('eS').value;
+    $('eLink').onclick=()=>{const r=setLink(Number($('eS').value),id,true);all();draw(r);};
+    b.querySelectorAll('.eT').forEach(t=>t.onclick=()=>{const r=setLink(Number(t.dataset.s),id,t.dataset.a==='1');all();draw(r);});
   };
-  inp.oninput=check;inp.focus();
-  $('nNo').onclick=()=>host.innerHTML='';
-  ok.onclick=()=>{
-    if(check())return;
-    const id=Math.max(0,...P.map(p=>p.id))+1,name=inp.value.trim().replace(/\s+/g,' ');
-    P.push({id,name,st:false});mark.p[id]='new';
-    const lk=inv&&$('nLink').checked;
-    let t=`أُضيف المنتج «${esc(name)}» برقم ${id}.`;
-    if(lk)t+=' '+doLink(CUR_SUP,id);
-    host.innerHTML=`<div class="msg ok">${t}</div>`;
-    all(lk?id:undefined);
-  };
+  sel.onchange=()=>draw();draw();$('eNo').onclick=()=>host.innerHTML='';
 }
 
 // ===== ربط منتج بمورد =====
-function doLink(s,p){
-  const k=s+'|'+p,row=L.find(x=>x.s===s&&x.p===p);
-  if(row&&row.a)return `المنتج «${esc(pName(p))}» مربوط مسبقًا بالمورد، لم يتغيّر شيء.`;
-  if(row){row.a=true;mark.l[k]='upd';return `أُعيد تفعيل ربط «${esc(pName(p))}» بالمورد «${esc(sName(s))}» (حُدِّث الصف نفسه، لا صف جديد).`;}
-  L.push({s,p,a:true});mark.l[k]='new';return `رُبط «${esc(pName(p))}» بالمورد «${esc(sName(s))}».`;
-}
-function linkForm(host,ctx){
-  const inv=ctx==='inv';
+function linkForm(host,o){
+  const fixed=o.sup;
   host.innerHTML=`<div class="panel"><h3>🔗 ربط منتج بمورد</h3>
-  <label class="f"><span>المورد</span><select id="lS"${inv?' disabled':''}><option value="">اختر المورد</option>${SUPS.map(s=>`<option value="${s.id}"${inv&&s.id===CUR_SUP?' selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
+  <label class="f"><span>المورد</span><select id="lS"${fixed?' disabled':''}><option value="">اختر المورد</option>${SUPS.map(s=>`<option value="${s.id}"${s.id===fixed?' selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
   <label class="f"><span>المنتج</span><input type="text" id="lQ" placeholder="ابحث في المنتجات…" autocomplete="off" style="margin-bottom:6px"><select id="lP" size="6" style="min-height:150px"></select></label>
   <div id="lMsg"></div>
   <div class="row"><button class="pri" id="lOk" disabled>ربط</button><button id="lNo">إلغاء</button></div></div>`;
   const S=$('lS'),Q=$('lQ'),Pp=$('lP'),ok=$('lOk'),msg=$('lMsg');
   const fill=()=>{const s=Number(S.value),q=norm(Q.value);
     Pp.innerHTML=P.filter(p=>!q||norm(p.name).includes(q)).map(p=>{const r=s&&L.find(x=>x.s===s&&x.p===p.id);const tag=r?(r.a?' ✓ مربوط':' (ربط غير مفعّل)'):'';return `<option value="${p.id}"${r&&r.a?' disabled':''}>${esc(p.name)}${tag}</option>`}).join('');upd();};
-  const upd=()=>{const s=Number(S.value),p=Number(Pp.value);msg.innerHTML='';ok.disabled=!(s&&p);
+  const upd=()=>{const s=Number(S.value),p=Number(Pp.value);msg.innerHTML='';ok.disabled=!(s&&p);ok.textContent='ربط';
     if(s&&p){const r=L.find(x=>x.s===s&&x.p===p);
       if(r&&r.a){ok.disabled=true;msg.innerHTML='<div class="msg bad">هذا الربط موجود مسبقًا.</div>';}
-      else if(r){ok.textContent='إعادة تفعيل الربط';msg.innerHTML='<div class="msg inf">يوجد ربط سابق غير مفعّل (Active = FALSE). سيُحدَّث إلى TRUE بدل إضافة صف جديد.</div>';}
-      else ok.textContent='ربط';}};
+      else if(r){ok.textContent='إعادة تفعيل الربط';msg.innerHTML='<div class="msg inf">يوجد ربط سابق غير مفعّل (Active = FALSE). سيُحدَّث إلى TRUE بدل إضافة صف جديد.</div>';}}};
   S.onchange=fill;Q.oninput=fill;Pp.onchange=upd;fill();
   $('lNo').onclick=()=>host.innerHTML='';
-  ok.onclick=()=>{const s=Number(S.value),p=Number(Pp.value);const r=doLink(s,p);host.innerHTML=`<div class="msg ok">${r}</div>`;all(inv?p:undefined);};
+  ok.onclick=()=>{const s=Number(S.value),p=Number(Pp.value);const r=setLink(s,p,true);all(o.inv?p:undefined);host.innerHTML=`<div class="msg ok">${r}</div>`;};
 }
 
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('vInv').hidden=b.dataset.v!=='inv';$('vSup').hidden=b.dataset.v!=='sup';$('iPanel').innerHTML=$('sPanel').innerHTML='';});
-$('iNew').onclick=()=>newForm($('iPanel'),'inv');
-$('iLink').onclick=()=>linkForm($('iPanel'),'inv');
-$('sNew').onclick=()=>newForm($('sPanel'),'sup');
-$('sLink').onclick=()=>linkForm($('sPanel'),'sup');
-$('reset').onclick=()=>{seed();$('iPanel').innerHTML=$('sPanel').innerHTML='';all();};
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('vInv').hidden=b.dataset.v!=='inv';$('vSup').hidden=b.dataset.v!=='sup';$('iPanel').innerHTML=$('sPanel').innerHTML='';closeMenu();supList();});
+$('iMenuB').onclick=()=>{const h=!$('iMenu').hidden;$('iMenu').hidden=h;$('iMenuB').setAttribute('aria-expanded',String(!h));$('iEdit').disabled=!$('iPd').value;};
+$('iPd').onchange=()=>{$('iEdit').disabled=!$('iPd').value;};
+$('iNew').onclick=()=>{closeMenu();newForm($('iPanel'),'inv');};
+$('iEdit').onclick=()=>{closeMenu();editForm($('iPanel'),Number($('iPd').value));};
+$('iLink').onclick=()=>{closeMenu();linkForm($('iPanel'),{sup:CUR_SUP,inv:1});};
+$('sNew').onclick=()=>{document.querySelectorAll('.sp').forEach(x=>x.innerHTML='');newForm($('sPanel'),'sup');};
+$('sEdit').onclick=()=>{document.querySelectorAll('.sp').forEach(x=>x.innerHTML='');editForm($('sPanel'));};
+$('reset').onclick=()=>{seed();$('iPanel').innerHTML=$('sPanel').innerHTML='';closeMenu();all();};
 seed();all();
 </script>
 </body>
