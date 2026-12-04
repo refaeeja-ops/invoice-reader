@@ -2761,7 +2761,6 @@
     b.disabled = x.verified && !more && !r0dup(x);
     const incomplete = !x.verified && issues(x).length > 0; b.classList.toggle('warn', incomplete); // لون أصفر من البداية إن كانت بياناتها ناقصة
     if (ipd.pend.has(x.id)) { b.disabled = true; b.classList.remove('warn'); b.textContent = '⏳ جارٍ النسخ…'; $('ipdRej').hidden = true; }
-    else if (x.drv && !x.verified && ipd.pend.size) { b.disabled = true; b.classList.remove('warn'); b.textContent = '⏳ انتظر انتهاء النسخ…'; } // فاتورة واحدة فقط في الخلفية
     else b.textContent = !x.verified ? (must(x).includes(DUP_M) ? '⛔ مكررة: عدّلها أو احذفها' : must(x).length ? '⛔ بياناتها الأساسية ناقصة' : incomplete ? '⚠ فيها ملاحظات: اعتمد البيانات؟' : '✓ اعتمد البيانات؟') : more ? '✓ معتمدة' : r0dup(x) ? '✓ إنهاء والعودة للقائمة' : '✓ لا توجد فواتير أخرى';
     const bad = ipdBad(x); F.forEach(([k]) => { const el = $('ipf-' + k); if (el) el.classList.toggle('bad', bad.has(k)); });
     { const el = $('ipf-vendor_tax_number'); if (el) { let n = el.parentNode.querySelector('.ipfnote'); const on = noSup(x) && !P.blockedVat(x.vendor_tax_number); // ملاحظة قصيرة تحت خانة الرقم الضريبي
@@ -2793,6 +2792,7 @@
     if (act && $(act)) $(act).focus({ preventScroll: true });
     const cur = $('ipdVl').querySelector('[aria-current]'); if (cur) cur.scrollIntoView({ block: 'nearest' });
   }
+  window.addEventListener('beforeunload', e => { if (ipd.pend.size) { e.preventDefault(); e.returnValue = ''; } }); // فواتير قيد الحفظ في الإقرار
   function ipdPickUi() { $('ipd').classList.toggle('pick', !!ipd.pick); const b = $('ipdTpl'); if (b) { b.textContent = ipd.pick ? '✓ إنهاء التحديد' : '📐 تحديد الخانات على الصورة'; b.setAttribute('aria-pressed', !!ipd.pick); } }
   function ipdOpen() { if (!ipd.open) { ipd.tab = isVerTab() ? 'ver' : 'rev'; ipd.filt = ''; } ipd.open = true; ipd.pick = false; ipdPickUi(); $('ipd').hidden = false; document.body.style.overflow = 'hidden'; if (location.hash !== '#review') history.replaceState(null, '', '#review'); ipdDraw(); }
   function ipdClose() { ipd.open = false; $('ipd').hidden = true; document.body.style.overflow = ''; if (ipd.v) { ipd.v.ro.disconnect(); ipd.v = null; } ipd.vid = null;
@@ -2862,11 +2862,12 @@
         if (w.length && !ipd.armed) { ipd.armed = true; b.classList.add('arm'); b.textContent = '⚠ اضغط مرة أخرى لاعتمادها رغم الملاحظات'; return; }
         let msg = w.length ? '⚠ اعتُمدت وفيها ملاحظات: ' + w[0] : `اعتُمدت فاتورة ${x.invoice_number || ''}`, fresh = [];
         if (srvOn()) { // الاعتماد في الإقرار والنسخ إلى مجلد الوجهة يجريان في الخلفية (بالترتيب) ونعرض الفاتورة التالية فورًا
-          if (ipd.pend.size) return; ipd.pend.add(x.id); const no = x.invoice_number || x.file || ''; // لا تُعالج في الخلفية أكثر من فاتورة واحدة const no = x.invoice_number || x.file || '';
+          if (ipd.pend.has(x.id)) return; if (ipd.pend.size >= 20) { toast('⏳ انتظر قليلًا: 20 فاتورة قيد الحفظ في الإقرار'); return; }
+          ipd.pend.add(x.id); const no = x.invoice_number || x.file || ''; // طابور في الخلفية: تُحفظ بالترتيب وتنتقل أنت فورًا للتالية
           ipd.chain = ipd.chain.then(async () => {
             let r; try { r = await drvApproveAll([x]); } catch (e) { r = { ok: [], err: (e && e.message) || 'تعذّر الاتصال' }; }
             ipd.pend.delete(x.id);
-            if (!r.ok.length) { if (!r.dup) toast(`⚠ لم تُعتمد الفاتورة ${no}: ${r.err}. ارجع إليها واضغط «اعتمد البيانات؟» من جديد`); }
+            if (!r.ok.length) { if (!r.dup) { x.vNote = '⚠ لم تُعتمد: ' + (r.err || 'تعذّر الاتصال') + '. صحّح ما يلزم واضغط «اعتمد البيانات؟» من جديد'; save(); toast(`⚠ لم تُعتمد الفاتورة ${no}: ${r.err}`); } }
             else { ipdVerify([x], msg + r.msg, r.fresh); if (r0dup(x)) toast(`⚠ الفاتورة ${no} مشابهة للفاتورة رقم ${x.drvCopy.dupOf.join('، ')}: اعتُمدت ونُسخت مع ملاحظة`); }
             draw(); if (ipd.open) { ipdDraw(); if (!ipd.pend.size) ipdMaybeDone(); }
           }).catch(e => { console.error(e); ipd.pend.delete(x.id); if (ipd.open) ipdDraw(); });
@@ -2959,6 +2960,18 @@
   // الاعتماد الموحّد لكل الفواتير (ملفات، كاميرا، لصق، مجلد Drive، مجلد الكمبيوتر): الإقرار يعطي الرقم، ويحفظ الملف في مجلد الوجهة في Drive
   // باسم «الرقم الضريبي-InvID»، ويكتب السجل، في خطوة واحدة. إن فشل أي جزء لا يُعتمد شيء
   const mimeExt = m => /png/.test(m) ? '.png' : /jpe?g/.test(m) ? '.jpg' : /webp/.test(m) ? '.webp' : /gif/.test(m) ? '.gif' : /bmp/.test(m) ? '.bmp' : /hei[cf]/.test(m) ? '.heic' : '.pdf';
+  // صورة كبيرة (كاميرا): تُصغَّر قبل الإرسال إلى الإقرار (أطول ضلع 2400 بكسل، JPEG جودة 0.85) فيقل وقت الرفع. ملفات PDF تُرسل كما هي
+  async function shrinkImg(blob) {
+    if (!blob || !/^image\/(jpe?g|png|webp|heic|heif)/i.test(blob.type || '') || blob.size < 1200000) return blob;
+    try {
+      const bm = await createImageBitmap(blob), M = 2400, r = Math.min(1, M / Math.max(bm.width, bm.height));
+      const c = document.createElement('canvas'); c.width = Math.round(bm.width * r); c.height = Math.round(bm.height * r);
+      c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); if (bm.close) bm.close();
+      const out = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.85));
+      if (!out || out.size >= blob.size) return blob;
+      try { return new File([out], String(blob.name || 'invoice').replace(/\.[a-z0-9]+$/i, '') + '.jpg', { type: 'image/jpeg' }); } catch { return out; }
+    } catch (e) { console.warn(e); return blob; }
+  }
   // رقم الفاتورة والرقم الضريبي كما نُقلا آخر مرة (من بصمة آخر نقل، للفواتير المعتمدة قبل حفظ srvKey)
   const lastSent = x => { try { const a = JSON.parse(String(x.sentSig || '').replace(/\|v$/, '')); return Array.isArray(a) ? { no: String(a[0] ?? ''), vat: String(a[5] ?? '') } : null; } catch { return null; } };
   async function drvApprove(x, edit) {
@@ -2970,7 +2983,7 @@
       let blob = null;
       if (d && d.local) blob = await locBlob(x); // مجلد الكمبيوتر: مصدر فقط، والنسخة تُحفظ في Drive
       else { const r = await IMG.get(x.id); blob = (r && r.blob) || null; }
-      if (blob) { b64 = await blob64(blob); mime = blob.type || 'application/pdf'; ext = d && d.parts > 1 ? '.pdf' : extOf(blob.name || (d && d.name) || x.file_name || x.file) || mimeExt(mime); }
+      if (blob) { const b0 = blob; blob = await shrinkImg(blob); b64 = await blob64(blob); mime = blob.type || 'application/pdf'; ext = blob !== b0 ? '.jpg' : d && d.parts > 1 ? '.pdf' : extOf(blob.name || (d && d.name) || x.file_name || x.file) || mimeExt(mime); }
       else if (d && !had) throw new Error('ملف هذه الفاتورة غير محفوظ في المتصفح');
       else if (!had) nofile = true; // فاتورة قديمة بلا ملف محفوظ: تُعتمد بلا نسخة
     }
