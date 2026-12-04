@@ -630,11 +630,12 @@
       <button type="button" data-reread="${esc(x.id)}"${live[x.id] ? ' disabled' : ''}>${live[x.id] ? (live[x.id].status === 'working' ? 'جارٍ إعادة القراءة…' : 'بانتظار إعادة القراءة…') : '🔄 إعادة القراءة'}</button>
       ${x.verified ? '' : `<button type="button" class="del" data-del="${esc(x.id)}">🗑 حذف الفاتورة</button>`}</div></details>`;
   // ---------- تعديل فاتورة معتمدة: مسودة (edA) لا تمس الفاتورة حتى «حفظ التعديل» ----------
-  const edA = {};
+  const edA = {}, edBusy = {}, edErr = {}; // edBusy: الحفظ جارٍ (يبقى ظاهرًا حتى لو أُعيد رسم البطاقة)، edErr: سبب فشل آخر حفظ (يبقى ظاهرًا)
   const edChanged = x => Object.keys(edA[x.id] || {}).length;
   const edBarHtml = x => !edA[x.id] ? `<button type="button" class="edgo" data-edgo="${esc(x.id)}">✏️ تعديل الفاتورة</button>`
     : `<span class="edt">✏️ وضع التعديل${edChanged(x) ? ` · عدّلت ${edChanged(x)} خانة` : ''}. التعديل لا يُحفظ في الإقرار ومجلد الوجهة إلا بعد «حفظ التعديل».</span>
-      <span class="zbtns"><button type="button" class="vgo" data-edsave="${esc(x.id)}"${edChanged(x) ? '' : ' disabled'}>💾 حفظ التعديل</button><button type="button" data-edno="${esc(x.id)}">↩ تجاهل التعديلات</button>
+      ${edErr[x.id] ? `<p class="ederr" role="alert">⚠ لم يُحفظ التعديل: ${esc(edErr[x.id])}</p>` : ''}
+      <span class="zbtns"><button type="button" class="vgo" data-edsave="${esc(x.id)}"${edChanged(x) && !edBusy[x.id] ? '' : ' disabled'}>${edBusy[x.id] ? '⏳ جارٍ الحفظ في الإقرار…' : '💾 حفظ التعديل'}</button><button type="button" data-edno="${esc(x.id)}">↩ تجاهل التعديلات</button>
         <details class="more"><summary class="btn">⋯</summary><div class="pop"><button type="button" data-ver="${esc(x.id)}" data-v="0">↩ تراجع عن الاعتماد (تعود «تحت المراجعة»)</button><button type="button" class="del" data-del="${esc(x.id)}">🗑 حذف الفاتورة</button></div></details></span>`;
   const edBar = x => { const b = $('eb-' + x.id); if (b) b.innerHTML = edBarHtml(x); };
   function edInput(el) {
@@ -647,15 +648,17 @@
     edBar(x);
   }
   async function edSave(x, b) {
-    const d = edA[x.id]; if (!d || !Object.keys(d).length || b.disabled) return;
-    const y = Object.assign({}, x, d), mm = must(y); if (mm.length) { toast(mustMsg(mm)); return; }
-    if (twinsOf(y).some(z => z !== x && z.verified && dupKey(z) === dupKey(y))) { toast('⛔ لا يُحفظ: فاتورة معتمدة أخرى بنفس المورد ونفس رقم الفاتورة'); return; }
+    const d = edA[x.id]; if (!d || !Object.keys(d).length || b.disabled || edBusy[x.id]) return;
+    const fail = m => { edErr[x.id] = m; edBar(x); toast('⚠ لم يُحفظ التعديل: ' + m); };
+    const y = Object.assign({}, x, d), mm = must(y); if (mm.length) { fail(mustMsg(mm).replace(/^⛔\s*/, '')); return; }
+    if (twinsOf(y).some(z => z !== x && z.verified && dupKey(z) === dupKey(y))) { fail('فاتورة معتمدة أخرى في التطبيق بنفس المورد ونفس رقم الفاتورة'); return; }
     const old = {}; Object.keys(d).forEach(k => { old[k] = x[k]; });
     if (srvOn()) {
-      b.disabled = true; b.textContent = '⏳ جارٍ الحفظ في الإقرار…';
+      edBusy[x.id] = 1; delete edErr[x.id]; edBar(x);
       Object.assign(x, d);
       try { await drvApprove(x); }
-      catch (e) { Object.assign(x, old); delete x.dupOrig; save(); edBar(x); toast('⚠ لم يُحفظ التعديل: ' + ((e && e.message) || 'تعذّر الاتصال')); return; }
+      catch (e) { delete edBusy[x.id]; Object.assign(x, old); delete x.dupOrig; save(); fail((e && e.message) || 'تعذّر الاتصال بالإقرار'); return; }
+      delete edBusy[x.id]; delete edErr[x.id];
       drvSent(x);
     } else { Object.assign(x, d); if (x.sentAt) scheduleSend(); }
     Object.keys(d).forEach(k => { (x.edited = x.edited || {})[k] = 1; if (x.zsrc) delete x.zsrc[k]; });
@@ -665,7 +668,7 @@
     const b = e.target.closest('[data-edgo],[data-edsave],[data-edno]'); if (!b) return;
     const id = b.dataset.edgo || b.dataset.edsave || b.dataset.edno, x = list.find(y => y.id === id); if (!x) return;
     if (b.dataset.edgo) { edA[id] = {}; draw(); const f = document.querySelector(`#c-${CSS.escape(id)} [data-ed]`); if (f) f.focus({ preventScroll: true }); return; }
-    if (b.dataset.edno) { delete edA[id]; if (delAsk === id) delAsk = null; draw(); toast('تُجوهلت التعديلات'); return; }
+    if (b.dataset.edno) { if (edBusy[id]) return; delete edA[id]; delete edErr[id]; if (delAsk === id) delAsk = null; draw(); toast('تُجوهلت التعديلات'); return; }
     edSave(x, b);
   });
   // ---------- التدقيق: مدقق / غير مدقق (اللون على الزر فقط) ----------
