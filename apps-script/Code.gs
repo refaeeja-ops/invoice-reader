@@ -604,6 +604,7 @@ function doPost(e) {
   if (body.action === 'sup') return json_(supVats_(SpreadsheetApp.getActiveSpreadsheet()));
   if (body.action === 'projects') { try { return json_({ ok: true, projects: declLists_(SpreadsheetApp.getActiveSpreadsheet()).projects }); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // قائمة المشاريع (ProjectsT) لبطاقات الفواتير
   if (body.action === 'tabData') { try { return json_(tabData_(SpreadsheetApp.getActiveSpreadsheet(), body.kind)); } catch (er) { return json_({ ok: false, tab: 1, error: String(er && er.message || er) }); } }
+  if (body.action === 'invCheck') { try { return json_(invCheck_(SpreadsheetApp.getActiveSpreadsheet(), body)); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // قراءة فقط
   if (/^fi(State|List|File)$/.test(body.action || '')) { // «رفع جديد»: قراءة فقط، بلا قفل
     const ss0 = SpreadsheetApp.getActiveSpreadsheet();
     try { return json_(body.action === 'fiState' ? { ok: true, fi: 1, state: fiState_(ss0).st } : body.action === 'fiList' ? fiList_(ss0) : fiFile_(ss0, body)); }
@@ -833,6 +834,20 @@ function fiDups_(book, vat, no, invV, skip, supV) {
   const iv = invV || values_(inv); if (!iv.length) return out; const ih = iv[0].map(str_), ci = hIdx_(ih, 'InvID'), cn = hIdx_(ih, 'InvoiceNo'), cp = hIdx_(ih, 'SupID');
   if (ci >= 0 && cn >= 0 && cp >= 0) iv.slice(1).forEach(r => { if (ids[str_(r[cp])] && invKey_(r[cn]) === k && Number(str_(r[ci])) !== skip) out.push(str_(r[ci])); });
   return out.filter((v, i, a) => v && a.indexOf(v) === i);
+}
+// التحقق من وجود الفواتير المعتمدة في InvoiceT: بالرقم الضريبي (عبر SuppliersT) ورقم الفاتورة معًا. قراءة فقط
+function invCheck_(ss, b) {
+  const items = Array.isArray(b.items) ? b.items.slice(0, 5000) : [];
+  const x = (cfgRead_(ss)[CFG_EXP] || {}).id, bk = (x && bookOk_(x)) || ss; // ملف الأرقام (الإقرار)
+  const sv = values_(sheet_(bk, 'SuppliersT')), iv = values_(sheet_(bk, 'InvoiceT'));
+  if (!iv.length) return { ok: false, error: 'لم أجد ورقة InvoiceT' };
+  const sup = {}; if (sv.length) { const sh = sv[0].map(str_), cs = hIdx_(sh, 'SupID'), cv = hIdx_(sh, 'VATID'); if (cs >= 0 && cv >= 0) sv.slice(1).forEach(r => { const v = vatShort_(r[cv]); if (v !== null) sup[str_(r[cs])] = v; }); }
+  const ih = iv[0].map(str_), ci = hIdx_(ih, 'InvID'), cn = hIdx_(ih, 'InvoiceNo'), cp = hIdx_(ih, 'SupID'), have = {};
+  iv.slice(1).forEach(r => { const v = sup[str_(r[cp])], k = invKey_(r[cn]); if (v != null && k) (have[v + '|' + k] = have[v + '|' + k] || []).push(str_(r[ci])); });
+  const found = {}, missing = [];
+  items.forEach(it => { const v = vatShort_(vatDigits_(it.vat)), k = invKey_(it.no), hit = v !== null && k ? have[v + '|' + k] : null;
+    if (hit) found[str_(it.id)] = hit; else missing.push(str_(it.id)); });
+  return { ok: true, checked: items.length, missing, found, at: new Date().toISOString() };
 }
 // صف InvoiceT برقم n هو صف هذه الفاتورة نفسها: ملاحظاته تحمل معرّف التطبيق، أو نفس المورد ونفس رقم الفاتورة
 function ownRow_(invV, n, id, vat, no, book, supV) {

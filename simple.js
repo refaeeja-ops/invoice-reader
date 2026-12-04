@@ -612,7 +612,7 @@
     grid = x.verified && !ed ? `<fieldset class="ro" disabled><div class="grid">${grid}</div></fieldset>` : `<div class="grid">${grid}</div>`;
     return `<article class="inv${dup ? ' isdup' : ''}${ed ? ' editing' : ''}${opt && opt.odd ? ' odd' : ''}" id="c-${esc(x.id)}">
       <header><div>${hide.includes('vendor_name') ? '' : `<b>${esc(x.vendor_name || 'مورد غير معروف')}</b>`}<small class="fp">📄 ${esc(x.file || '')}</small>${dupBadge(x)}${copyBadge(x)}${hide.includes('sent') ? '' : sentBadge(x)}</div><span class="hr"><span class="amt">${esc(money(x.total))}</span>${verSeg(x)}</span></header>
-      ${x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : ''}
+      ${x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : ''}${x.verified && x.srvMiss ? '<p class="dupn">⛔ لم أجد هذه الفاتورة في الإقرار (InvoiceT) بالرقم الضريبي ورقم الفاتورة عند آخر تحقق.</p>' : ''}
       ${dupLive(x) ? `<p class="dupn">⛔ مكررة للفاتورة رقم ${esc(dupLive(x).ids.join('، '))} في الإقرار، فلا يمكن اعتمادها. <button type="button" data-dupshow="${esc(x.id)}">عرض الأصلية</button></p>` : ''}
       ${grid}${x.verified ? `<div class="edbar" id="eb-${esc(x.id)}">${edBarHtml(x)}</div>` : ''}
       <div class="nosupbox">${noSupHtml(x)}</div>${w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>'}
@@ -757,7 +757,7 @@
   if (vw.mode !== 'cards') vw.mode = 'rows';
   let rowOpen = null; // في عرض الصفوف: فاتورة مفتوحة كبطاقة كاملة في مكانها (من «فتح الفاتورة في القائمة»)
   // صف مختصر: المورد ورقم الفاتورة، التاريخ، المبلغ، الضريبة، الحالة. الضغط يفتحه في صفحة المراجعة مع الصورة
-  const rowChip = x => x.verified ? (stuck(x) ? '<span class="chip bad">⚠ لم تُنقل</span>' : x.drvCopy && x.drvCopy.nofile ? '<span class="chip w">✓ بلا ملف</span>' : '<span class="chip ok">✓ معتمدة</span>')
+  const rowChip = x => x.verified ? (x.srvMiss ? '<span class="chip bad">⛔ ليست في الإقرار</span>' : stuck(x) ? '<span class="chip bad">⚠ لم تُنقل</span>' : x.drvCopy && x.drvCopy.nofile ? '<span class="chip w">✓ بلا ملف</span>' : '<span class="chip ok">✓ معتمدة</span>')
     : dupLive(x) ? '<span class="chip bad">⛔ مكررة</span>' : must(x).length ? '<span class="chip bad">⛔ ناقصة</span>' : twinsOf(x).length ? '<span class="chip w">⚠ مكررة</span>' : issues(x).length ? '<span class="chip w">ملاحظات</span>' : '<span class="chip n">جاهزة</span>';
   const rowHtml = (x, hideV) => `<button type="button" class="r" id="c-${esc(x.id)}" data-row="${esc(x.id)}"><span class="rvn">${hideV ? '' : `<b>${esc(vLabel(x))}</b>`}<small>رقم <bdi>${esc(x.invoice_number || '—')}</bdi></small></span><span class="rd">${esc(dOf(x) || '—')}</span><span class="rn">${esc(money(x.total))}</span><span class="rn rx">${esc(money(x.tax_amount))}</span>${rowChip(x)}</button>`;
   const rowsHead = '<div class="r hd" aria-hidden="true"><span>المورد · رقم الفاتورة</span><span>التاريخ</span><span class="rn">المبلغ</span><span class="rn rx">الضريبة</span><span>الحالة</span></div>';
@@ -774,8 +774,8 @@
   let curTab = 'i'; // التبويب الحالي (i: تحت المراجعة، v: المعتمدة، u، d، s، z)
   const isVerTab = () => curTab === 'v';
   const partList = () => list.filter(x => !!x.verified === isVerTab());
-  const SHOWS = { rev: ['', 'must', 'iss', 'dup', 'dupsrv'], ver: ['', 'stuck', 'nofile'] };
-  const SHOWF = { must: x => must(x).length, iss: x => issues(x).length, dup: x => twinsOf(x).length, dupsrv: x => dupLive(x), stuck: x => stuck(x), nofile: x => x.drvCopy && x.drvCopy.nofile };
+  const SHOWS = { rev: ['', 'must', 'iss', 'dup', 'dupsrv'], ver: ['', 'srvmiss', 'stuck', 'nofile'] };
+  const SHOWF = { must: x => must(x).length, iss: x => issues(x).length, dup: x => twinsOf(x).length, dupsrv: x => dupLive(x), srvmiss: x => x.verified && x.srvMiss, stuck: x => stuck(x), nofile: x => x.drvCopy && x.drvCopy.nofile };
   function viewList() {
     let a = partList();
     if (!SHOWS[isVerTab() ? 'ver' : 'rev'].includes(vw.show)) vw.show = '';
@@ -802,7 +802,7 @@
     bar.innerHTML = `<span class="vmode" role="group" aria-label="طريقة العرض"><span class="vml">طريقة العرض</span><span class="seg"><button type="button" data-vmode="rows" aria-pressed="${vw.mode !== 'cards'}">☰ صفوف</button><button type="button" data-vmode="cards" aria-pressed="${vw.mode === 'cards'}">▦ بطاقات</button></span></span><label><span>تجميع حسب</span><select id="vwGroup">${o('vendor', 'المورد', vw.group)}${o('project', 'المشروع', vw.group)}${o('pay', 'طريقة الدفع', vw.group)}${o('month', 'شهر الفاتورة', vw.group)}${o('', 'بدون تجميع', vw.group)}</select></label>
       <label><span>${vw.group ? 'الترتيب داخل المجموعة' : 'الترتيب'}</span><select id="vwSort">${o('new', 'الأحدث إضافة', vw.sort)}${o('old', 'الأقدم إضافة', vw.sort)}${o('date', 'تاريخ الفاتورة (الأحدث)', vw.sort)}${o('amount', 'المبلغ (الأكبر)', vw.sort)}${o('no', 'رقم الفاتورة', vw.sort)}</select></label>
       <label><span>عرض</span><select id="vwShow">${o('', (V ? 'كل المعتمدة (' : 'كل الفواتير تحت المراجعة (') + P0.length + ')', vw.show)}${(V
-        ? [['stuck', '⚠ لم تُنقل للإقرار'], ['nofile', 'بلا ملف في مجلد الوجهة']]
+        ? [['srvmiss', '⛔ غير موجودة في الإقرار'], ['stuck', '⚠ لم تُنقل للإقرار'], ['nofile', 'بلا ملف في مجلد الوجهة']]
         : [['must', '⛔ بياناتها الأساسية ناقصة'], ['iss', 'فيها ملاحظات'], ['dup', 'مكررة داخل التطبيق'], ['dupsrv', '⛔ مكررة لفاتورة في الإقرار']]).map(([k, t]) => { const n = cnt(k); return n ? o(k, t + ' (' + n + ')', vw.show) : ''; }).join('')}</select></label>`;
     if (act) $(act).focus({ preventScroll: true });
     if (tot) { const a = viewList(), ds = a.map(dOf).filter(Boolean).sort(); tot.hidden = !list.length;
@@ -877,6 +877,7 @@
     const pb = v => v.status === 'split' || v.cancel || v.status === 'working' ? '' : `<span class="pbtn">${v.status === 'working' ? '' : `<button type="button" data-skip="${esc(v.id)}" data-how="del">✕ حذف</button>`}</span>`;
     $('list').innerHTML = pend.map(v => `<article class="inv pend"><b>📄 ${esc(v.file)}</b> <span>${v.status === 'working' ? (v.cancel ? 'سيُنقل أو يُحذف بعد انتهاء قراءته' : 'جارٍ القراءة…') : v.status === 'split' ? 'بانتظار اختيار طريقة قراءة الملف' : v.later ? 'مؤجل إلى الآخر' : 'بالانتظار'}</span>${pb(v)}</article>`).join('')
       + (listHtml() || (pend.length ? '' : '<p class="empty">لا توجد فواتير بعد. ارفع فاتورة أو صوّرها للبدء.</p>'));
+    { const cb = $('chkBar'); if (cb) cb.hidden = !isVerTab() || !srvOn() || !list.some(x => x.verified); }
     drawBar(); drawDups(); drawZones(); drawTrash(); drawWipe(); rvAllLabel(); sendLabel(); mountViewers(); if (typeof drawU === 'function') try { drawU(); } catch (e) { }
     if (ipd.open) ipdDraw();
     if (keepWhy) { const t = $('dr-' + delAsk), ok = document.querySelector(`[data-delok="${CSS.escape(delAsk)}"]`); if (t) t.value = keepWhy; if (ok) ok.disabled = !keepWhy.trim(); }
@@ -2677,7 +2678,7 @@
     return b;
   }
   // تبويبان كما في الصفحة الرئيسية: «تحت المراجعة» و«المعتمدة»، ولكل منهما فلاتره (ipd.filt)
-  const IPSUB = { rev: [['', 'كل الفواتير تحت المراجعة'], ['must', '⛔ بياناتها الأساسية ناقصة'], ['iss', 'فيها ملاحظات'], ['dup', 'مكررة داخل التطبيق'], ['dupsrv', '⛔ مكررة لفاتورة في الإقرار']], ver: [['', 'كل المعتمدة'], ['stuck', '⚠ لم تُنقل للإقرار'], ['nofile', 'بلا ملف في مجلد الوجهة']] };
+  const IPSUB = { rev: [['', 'كل الفواتير تحت المراجعة'], ['must', '⛔ بياناتها الأساسية ناقصة'], ['iss', 'فيها ملاحظات'], ['dup', 'مكررة داخل التطبيق'], ['dupsrv', '⛔ مكررة لفاتورة في الإقرار']], ver: [['', 'كل المعتمدة'], ['srvmiss', '⛔ غير موجودة في الإقرار'], ['stuck', '⚠ لم تُنقل للإقرار'], ['nofile', 'بلا ملف في مجلد الوجهة']] };
   const ipdTab = x => !!x.verified === (ipd.tab === 'ver');
   const ipdShown = x => {
     if (!ipdTab(x)) return false;
@@ -2958,9 +2959,26 @@
     delete x.dupOrig;
     return drvDone(x, j, had, j.url || '');
   }
+  // التحقق من وجود المعتمدة في الإقرار (InvoiceT) بالرقم الضريبي ورقم الفاتورة معًا
+  async function invCheck(btn) {
+    const xs = list.filter(x => x.verified), st = $('invChkS'); if (!xs.length || !fiNeed()) return;
+    btn.disabled = true; st.textContent = `⏳ جارٍ التحقق من ${xs.length} فاتورة…`;
+    try {
+      const j = await gsPost({ action: 'invCheck', items: xs.map(x => ({ id: x.id, no: String(x.invoice_number || ''), vat: String(x.vendor_tax_number || '') })) }, { ms: 120000 });
+      if (!j || !j.ok || !Array.isArray(j.missing)) throw new Error(j && j.error ? j.error : 'الإقرار لا يدعم هذا التحقق بعد: حدّث كود Apps Script وانشر نسخة جديدة (New version)');
+      const miss = new Set(j.missing); xs.forEach(x => { if (miss.has(x.id)) x.srvMiss = true; else delete x.srvMiss; }); save();
+      const t = new Date().toLocaleTimeString('ar-SA-u-nu-latn', { hour: '2-digit', minute: '2-digit' });
+      st.innerHTML = miss.size ? `<b class="bad">⛔ ${miss.size} من ${xs.length} فاتورة معتمدة غير موجودة في الإقرار</b> <button type="button" class="lnkb" id="invChkShow">عرضها</button> <small>(${esc(t)})</small>` : `✓ كل الفواتير المعتمدة (${xs.length}) موجودة في الإقرار <small>(${esc(t)})</small>`;
+      if (miss.size) { vw.show = 'srvmiss'; saveVw(); }
+      draw(); toast(miss.size ? `⛔ ${miss.size} فاتورة معتمدة غير موجودة في الإقرار` : '✓ كل الفواتير المعتمدة موجودة في الإقرار');
+    } catch (e) { st.textContent = '⚠ تعذّر التحقق: ' + ((e && e.message) || 'تعذّر الاتصال'); }
+    btn.disabled = false;
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('#invChk,#invChkShow'); if (!b) return;
+    if (b.id === 'invChk') invCheck(b); else { vw.show = 'srvmiss'; saveVw(); draw(); } });
   function drvDone(x, j, had, url) {
     if (!had) { x.orig_file = x.file; x.orig_file_name = x.file_name; }
-    x.drvCopy = { serial: j.serial, name: j.name || '', url, dupOf: j.dupOf || [], fresh: true }; if (!j.name) x.drvCopy.nofile = true;
+    delete x.srvMiss; x.drvCopy = { serial: j.serial, name: j.name || '', url, dupOf: j.dupOf || [], fresh: true }; if (!j.name) x.drvCopy.nofile = true;
     if (j.name) x.file = x.file_name = j.name; x.serial = j.serial; x._drvSent = j.row || 1; if (j.invId) x._drvInv = j.invId;
     if (j.note && !String(x.note || '').includes(j.note)) x.note = [x.note, j.note].filter(Boolean).join(' | ');
     save(); return !had;
