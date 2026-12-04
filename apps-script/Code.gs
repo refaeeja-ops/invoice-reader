@@ -238,7 +238,7 @@ function commit_(ss, list, who, opt) {
   sv.slice(1).forEach(r => { const id = Number(r[S('SupID')]); if (id > maxSup) maxSup = id; const n = vatShort_(r[S('VATID')]); if (n !== null && supByVat[n] === undefined) supByVat[n] = r[S('SupID')]; });
   // InvoiceT
   const iv = values_(invSh), ih = iv[0].map(str_);
-  ['InvID', 'InvoiceNo', 'SupID', 'InvDate', 'Invamount', 'InvVat', 'Paymethod', 'EnteredBy', 'InvNote', 'RevDate', 'VATID', 'ProjectID', INV_VER_COL].forEach(n => { if (hIdx_(ih, n) < 0) ensureCol_(invSh, ih, n); });
+  ['InvID', 'InvoiceNo', 'SupID', 'InvDate', 'Invamount', 'InvVat', 'Paymethod', 'EnteredBy', 'InvNote', 'RevDate', 'VATID', 'ProjectID', INV_VER_COL, INV_FILE_COL, INV_URL_COL].forEach(n => { if (hIdx_(ih, n) < 0) ensureCol_(invSh, ih, n); });
   const I = n => hIdx_(ih, n), PD = hIdx_(ih, 'Product') >= 0 ? hIdx_(ih, 'Product') : hIdx_(ih, 'ProductID');
   const rowById = {}, existing = {}, used = {}; let maxInv = 0;
   iv.slice(1).forEach((r, k) => { const id = Number(r[I('InvID')]); if (id > maxInv) maxInv = id; if (id > 0) { used[id] = 1; rowById[id] = k + 2; } if (str_(r[I('InvoiceNo')])) existing[str_(r[I('SupID')]) + '|' + invKey_(r[I('InvoiceNo')])] = id; });
@@ -306,6 +306,7 @@ function commit_(ss, list, who, opt) {
       if (!upd || !same('Note')) row[I('InvNote')] = safe_(d.Note);
       if (!upd || !same('Project')) row[I('ProjectID')] = /^\d+$/.test(pj) ? Number(pj) : safe_(pj);
       row[I('RevDate')] = now; row[I('VATID')] = vat; row[I(INV_VER_COL)] = 'مدقق';
+      if (d.Url !== undefined) { row[I(INV_FILE_COL)] = d.File ? safe_((d.Folder ? d.Folder + '/' : '') + d.File) : ''; row[I(INV_URL_COL)] = /^https:\/\//.test(str_(d.Url)) ? str_(d.Url) : ''; } // مكان ملف الفاتورة ورابطه
       if (PD >= 0 && d.Product !== undefined && d.Product !== '' && (!upd || !same('Product'))) row[PD] = Number(d.Product) || d.Product;
     };
     const fmt = rowNo => { invSh.getRange(rowNo, I('InvoiceNo') + 1).setNumberFormat('@'); invSh.getRange(rowNo, I('VATID') + 1).setNumberFormat('@');
@@ -323,7 +324,7 @@ function commit_(ss, list, who, opt) {
       rowNo = invSh.getLastRow() + 1; fmt(rowNo); invSh.getRange(rowNo, 1, 1, ih.length).setValues([row]); iv.push(row); rowById[nid] = rowNo; existing[key] = nid;
     }
     invId = nid; const detNo = detPut('نشطة');
-    out.push({ id, invId: nid, row: detNo, updated: !!ir });
+    out.push({ id, invId: nid, row: detNo, invRow: rowNo, updated: !!ir });
     lines.push([ir ? 'فاتورة حُدّثت' : 'فاتورة جديدة', 'InvID ' + nid + ': فاتورة ' + no + ' | ' + (d.Vendor || '') + ' | SupID ' + sup]);
   });
   const nNew = out.filter(o => o.invId && !o.updated && !o.removed && !o.kept && !o.held && !o.dup).length;
@@ -898,7 +899,7 @@ function fiApprove_(ss, b, who) {
   const undoFile = () => { try { if (created) file.setTrashed(true); else if (file) { if (oldName && file.getName() !== oldName) file.setName(oldName); if (oldParent) file.moveTo(oldParent); } } catch (e) { }
     try { if (qd && qd.made && !qd.f.getFiles().hasNext()) qd.f.setTrashed(true); } catch (e) { } }; // مجلد ربع أُنشئ لهذه الفاتورة فقط
   const note = dups.length ? 'مشابهة للفاتورة رقم ' + dups.join('، ') : '';
-  const d = Object.assign({}, inv, { id, File: name || inv.File || '', Verified: true, Deleted: false, Serial: serial, Url: file ? file.getUrl() : undefined, Dup: dups.join('، '), Sent: b.sent || null });
+  const d = Object.assign({}, inv, { id, File: name || inv.File || '', Verified: true, Deleted: false, Serial: serial, Url: file ? file.getUrl() : undefined, Folder: file && qd ? qd.f.getName() : '', Dup: dups.join('، '), Sent: b.sent || null });
   if (note && String(d.Note || '').indexOf(note) < 0) d.Note = [d.Note, note].filter(Boolean).join(' | ');
   let res;
   try { res = commit_(ss, [d], who, { serialOk: true })[0] || {}; } catch (e) { undoFile(); throw e; }
@@ -906,7 +907,7 @@ function fiApprove_(ss, b, who) {
   // الرقم النهائي = InvID في InvoiceT (قد يختلف إن كان للفاتورة صف سابق برقم آخر): اسم الملف يتبعه دائمًا
   if (res.invId !== serial) {
     serial = res.invId; isNew = false;
-    if (file && name) { name = nameOf(serial); try { file.setName(name); } catch (e) { } }
+    if (file && name) { name = nameOf(serial); try { file.setName(name); } catch (e) { } invFileSet_(ss, res.invRow, (qd ? qd.f.getName() + '/' : '') + name, file.getUrl()); }
     det.getRange(res.row, DC.file + 1, 1, 2).setValues([[name, serial]]);
   }
   det.getRange(res.row, 1, 1, DET_HEAD.length).setBackground(dups.length ? FI_RED : null);
@@ -915,6 +916,13 @@ function fiApprove_(ss, b, who) {
 }
 // مجلد الربع داخل مجلد الوجهة حسب تاريخ الفاتورة: Q1-2026 … Q4-2026 (يُنشأ عند الحاجة)
 const NODATE_FOLDER = 'NoDates';
+// عمودا InvoiceT لملف الفاتورة: «المجلد/اسم الملف» ورابط الملف في Drive
+const INV_FILE_COL = 'InvFile', INV_URL_COL = 'InvFileUrl';
+function invFileSet_(ss, invRow, path, url) {
+  const sh = sheet_(ss, 'InvoiceT'); if (!sh || !invRow) return; const h = values_(sh)[0].map(str_);
+  [INV_FILE_COL, INV_URL_COL].forEach(n => { if (hIdx_(h, n) < 0) ensureCol_(sh, h, n); });
+  sh.getRange(invRow, hIdx_(h, INV_FILE_COL) + 1).setValue(safe_(path)); sh.getRange(invRow, hIdx_(h, INV_URL_COL) + 1).setValue(url || '');
+}
 function qName_(date) { const m = /^(\d{4})-(\d{2})-\d{2}$/.exec(str_(date)); return m && +m[2] >= 1 && +m[2] <= 12 ? 'Q' + Math.ceil(+m[2] / 3) + '-' + m[1] : ''; }
 function subFolder_(parent, name) { const it = parent.getFoldersByName(name); if (it.hasNext()) return { f: it.next(), made: false }; return { f: parent.createFolder(name), made: true }; }
 const parentOf_ = f => { try { const it = f.getParents(); return it.hasNext() ? it.next() : null; } catch (e) { return null; } };
@@ -924,18 +932,23 @@ function fiOrganize_(ss) {
   const S = fiState_(ss); if (!S.df) return { ok: false, fi: 1, code: 'folders', state: S.st, error: 'حدّد مجلد الوجهة في Drive من ⚙ إعدادات «رفع جديد»' };
   const t0 = Date.now(), byFile = {}, dates = {};
   values_(detSheet_(ss)).slice(1).forEach(r => { const id = driveId_(r[DC.url]), n = Number(str_(r[DC.inv])); if (id && n) byFile[id] = n; });
-  const iv = values_(sheet_(ss, 'InvoiceT')); if (iv.length) { const h = iv[0].map(str_), ci = hIdx_(h, 'InvID'), cd = hIdx_(h, 'InvDate');
-    iv.slice(1).forEach(r => { const n = Number(str_(r[ci])), d = r[cd]; if (n) dates[n] = d instanceof Date ? Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd') : str_(d); }); }
-  const qs = {}, out = { ok: true, fi: 1, moved: 0, noDates: 0, left: 0, folders: [] }; let nd = null;
+  const rows = {}, iv = values_(sheet_(ss, 'InvoiceT')); if (iv.length) { const h = iv[0].map(str_), ci = hIdx_(h, 'InvID'), cd = hIdx_(h, 'InvDate');
+    iv.slice(1).forEach((r, k) => { const n = Number(str_(r[ci])), d = r[cd]; if (n) rows[n] = k + 2; if (n) dates[n] = d instanceof Date ? Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd') : str_(d); }); }
+  const done = {}, qs = {}, out = { ok: true, fi: 1, moved: 0, noDates: 0, left: 0, folders: [] }; let nd = null;
   const all = [], it = S.df.getFiles(); while (it.hasNext()) all.push(it.next()); // نجمعها أولًا: النقل أثناء التصفح قد يتخطى ملفات
   for (const f of all) {
     if (Date.now() - t0 > 270000) { out.left++; continue; } // حد وقت التشغيل: الباقي في مرة تالية
     const q = qName_(dates[byFile[f.getId()]] || '');
-    if (q) { if (!qs[q]) { qs[q] = subFolder_(S.df, q).f; out.folders.push(q); } f.moveTo(qs[q]); out.moved++; }
+    if (q) { if (!qs[q]) { qs[q] = subFolder_(S.df, q).f; out.folders.push(q); } f.moveTo(qs[q]); out.moved++; invFileSet_(ss, rows[byFile[f.getId()]], q + '/' + f.getName(), f.getUrl()); done[byFile[f.getId()]] = 1; }
     else { if (!nd) nd = subFolder_(S.sf || S.df, NODATE_FOLDER).f; f.moveTo(nd); out.noDates++; }
   }
+  // تعبئة عمودي الملف في InvoiceT للفواتير التي ملفها في مجلد ربع ولم يُكتب مكانه بعد
+  out.filled = 0; const ih = iv.length ? iv[0].map(str_) : [], cf = hIdx_(ih, INV_FILE_COL), ci2 = hIdx_(ih, 'InvID');
+  const empty = {}; if (iv.length) iv.slice(1).forEach(r => { const n = Number(str_(r[ci2])); if (n && (cf < 0 || !str_(r[cf]))) empty[n] = 1; });
+  Object.keys(byFile).forEach(fid => { const n = byFile[fid]; if (!empty[n] || done[n] || !rows[n] || Date.now() - t0 > 270000) return;
+    try { const f = DriveApp.getFileById(fid); if (f.isTrashed()) return; const p = parentOf_(f), pn = p && p.getId() !== S.df.getId() ? p.getName() + '/' : ''; invFileSet_(ss, rows[n], pn + f.getName(), f.getUrl()); out.filled++; } catch (e) { } });
   out.where = S.sf ? 'مجلد المصدر' : 'مجلد الوجهة';
-  out.msg = (out.moved || out.noDates ? 'نُقل ' + out.moved + ' ملف إلى مجلدات الأرباع' + (out.folders.length ? ' (' + out.folders.sort().join('، ') + ')' : '') + (out.noDates ? '، و' + out.noDates + ' ملف بلا تاريخ إلى مجلد ' + NODATE_FOLDER + ' داخل ' + out.where : '') : 'لا توجد ملفات خارج مجلدات الأرباع في مجلد الوجهة') + (out.left ? '. بقي ' + out.left + ' ملف: أعد الترتيب مرة أخرى' : '');
+  out.msg = (out.moved || out.noDates ? 'نُقل ' + out.moved + ' ملف إلى مجلدات الأرباع' + (out.folders.length ? ' (' + out.folders.sort().join('، ') + ')' : '') + (out.noDates ? '، و' + out.noDates + ' ملف بلا تاريخ إلى مجلد ' + NODATE_FOLDER + ' داخل ' + out.where : '') : 'لا توجد ملفات خارج مجلدات الأرباع في مجلد الوجهة') + (out.filled ? '. وكُتب مكان ' + out.filled + ' ملف ورابطه في InvoiceT' : '') + (out.left ? '. بقي ' + out.left + ' ملف: أعد الترتيب مرة أخرى' : '');
   return out;
 }
 function organizeFolders() { const ui = SpreadsheetApp.getUi(), lock = LockService.getScriptLock(); if (!lock.tryLock(30000)) { ui.alert('الإقرار مشغول الآن، أعد المحاولة بعد لحظات'); return; }

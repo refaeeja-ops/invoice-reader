@@ -610,7 +610,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
     <label for="fiExp"><b>ملف أرقام الفواتير</b><small>الملف الذي فيه ورقة InvoiceT (التسلسلي = أكبر InvID + 1)</small></label>
     <input id="fiExp" dir="ltr" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…"><small id="fiExpS"></small>
     <div class="fibtns"><button class="primary" id="fiSave">حفظ</button><button type="button" id="fiClose">إلغاء</button></div>
-    <div class="fiorg"><button type="button" id="fiOrg">🗂 ترتيب الملفات الموجودة في مجلد الوجهة حسب الأرباع</button><small>ينقل كل ملف خارج مجلدات الأرباع إلى ربع تاريخ فاتورته، وما لا تاريخ له إلى مجلد NoDates داخل مجلد المصدر</small><small id="fiOrgS" role="status"></small></div>
+    <div class="fiorg"><button type="button" id="fiOrg">🗂 ترتيب الملفات الموجودة في مجلد الوجهة حسب الأرباع</button><small>ينقل كل ملف خارج مجلدات الأرباع إلى ربع تاريخ فاتورته، وما لا تاريخ له إلى مجلد NoDates داخل مجلد المصدر، ويكتب مكان كل ملف ورابطه في InvoiceT</small><small id="fiOrgS" role="status"></small></div>
   </form>
 </div>
 <section class="ipd" id="ipd" hidden role="dialog" aria-modal="true" aria-labelledby="ipdH">
@@ -639,7 +639,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612040721'; window.APP_VERSION = V;
+(function () { var V = '202612040725'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -647,12 +647,12 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612040721"></script>
-<script src="parse.js?v=202612040721"></script>
-<script src="export.js?v=202612040721"></script>
-<script src="digits.js?v=202612040721"></script>
-<script src="split.js?v=202612040721"></script>
-<script src="simple.js?v=202612040721"></script>
+<script src="config.js?v=202612040725"></script>
+<script src="parse.js?v=202612040725"></script>
+<script src="export.js?v=202612040725"></script>
+<script src="digits.js?v=202612040725"></script>
+<script src="split.js?v=202612040725"></script>
+<script src="simple.js?v=202612040725"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
