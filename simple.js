@@ -3126,10 +3126,10 @@
   $('fiOrg').onclick = async () => { // ترتيب الملفات الموجودة في مجلد الوجهة حسب الأرباع (مرة واحدة، أو كلما وُجدت ملفات خارجها)
     const b = $('fiOrg'), st = $('fiOrgS'); if (b.disabled || !fiNeed()) return; b.disabled = true; st.className = ''; st.textContent = '⏳ جارٍ الترتيب… قد يستغرق دقائق إن كانت الملفات كثيرة';
     try { // دفعات قصيرة (25 ثانية لكل دفعة) حتى لا يتوقف الاعتماد عند الآخرين أثناء الترتيب
-      const t = { moved: 0, noDates: 0, filled: 0 }; let j, n = 0, where = '';
+      const t = { moved: 0, noDates: 0, filled: 0, back: 0, unknown: 0 }; let j, n = 0, where = '';
       do { j = await fiCall({ action: 'fiOrganize' }, 120000); if (!j.ok) throw new Error(j.error || 'تعذّر الترتيب'); n++; where = j.where || where;
-        ['moved', 'noDates', 'filled'].forEach(k => { t[k] += j[k] || 0; }); if (j.left) st.textContent = `⏳ الدفعة ${n}: نُقل ${t.moved + t.noDates} ملف حتى الآن، بقي ${j.left}…`; } while (j.left && n < 60);
-      st.textContent = '✓ ' + (t.moved || t.noDates || t.filled ? `نُقل ${t.moved} ملف إلى مجلدات الأرباع${t.noDates ? `، و${t.noDates} ملف بلا تاريخ إلى مجلد NoDates داخل ${where}` : ''}${t.filled ? `، وكُتب مكان ${t.filled} ملف ورابطه في InvoiceT` : ''}` : 'لا توجد ملفات تحتاج ترتيبًا في مجلد الوجهة'); }
+        ['moved', 'noDates', 'filled', 'back'].forEach(k => { t[k] += j[k] || 0; }); t.unknown = j.unknown || 0; if (j.left) st.textContent = `⏳ الدفعة ${n}: نُقل ${t.moved + t.noDates} ملف حتى الآن، بقي ${j.left}…`; } while (j.left && n < 60);
+      st.textContent = '✓ ' + (t.back ? `أُعيد ${t.back} ملف من مجلد NoDates إلى مجلد الوجهة. ` : '') + (t.moved || t.noDates || t.filled ? `نُقل ${t.moved} ملف إلى مجلدات الأرباع${t.noDates ? `، و${t.noDates} ملف بلا تاريخ إلى مجلد NoDates داخل ${where}` : ''}${t.filled ? `، وكُتب مكان ${t.filled} ملف ورابطه في InvoiceT` : ''}` : 'لا توجد ملفات تحتاج ترتيبًا في مجلد الوجهة') + (t.unknown ? `. ${t.unknown} ملف لم تُعرف فاتورته فبقي مكانه في مجلد الوجهة` : ''); }
     catch (e) { st.className = 'bad'; st.textContent = '⚠ ' + ((e && e.message) || 'تعذّر الاتصال'); }
     finally { b.disabled = false; }
   };

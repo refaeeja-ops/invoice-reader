@@ -929,22 +929,30 @@ function qName_(date) { const m = /^(\d{4})-(\d{2})-\d{2}$/.exec(str_(date)); re
 function subFolder_(parent, name) { const it = parent.getFoldersByName(name); if (it.hasNext()) return { f: it.next(), made: false }; return { f: parent.createFolder(name), made: true }; }
 const parentOf_ = f => { try { const it = f.getParents(); return it.hasNext() ? it.next() : null; } catch (e) { return null; } };
 // ترتيب الملفات الموجودة مباشرة في مجلد الوجهة (قبل مجلدات الأرباع): كل ملف يُنقل إلى مجلد ربع تاريخ فاتورته (من InvoiceT عبر «تفاصيل الفواتير»)،
-// وما لا تاريخ له (أو لا فاتورة مرتبطة به) يُنقل إلى مجلد NoDates داخل مجلد المصدر (أو داخل مجلد الوجهة إن لم يُحدد مصدر). المجلدات الفرعية لا تُمس
+// وفاتورة بلا تاريخ يُنقل ملفها إلى مجلد NoDates داخل مجلد المصدر (أو الوجهة إن لم يُحدد مصدر). الملف الذي لا تُعرف فاتورته لا يُنقل أبدًا. مجلدات الأرباع لا تُمس
 const ORG_MS = 25000; // كل دفعة ترتيب لا تتجاوز 25 ثانية، فلا يُحجز الإقرار طويلًا (التطبيق يكرر الدفعات حتى تنتهي)
 function fiOrganize_(ss, ms) {
   ms = ms || ORG_MS; const fc = {};
   const S = fiState_(ss); if (!S.df) return { ok: false, fi: 1, code: 'folders', state: S.st, error: 'حدّد مجلد الوجهة في Drive من ⚙ إعدادات «رفع جديد»' };
   const t0 = Date.now(), byFile = {}, dates = {};
   values_(detSheet_(ss)).slice(1).forEach(r => { const id = driveId_(r[DC.url]), n = Number(str_(r[DC.inv])); if (id && n) byFile[id] = n; });
-  const rows = {}, iv = values_(sheet_(ss, 'InvoiceT')); if (iv.length) { const h = iv[0].map(str_), ci = hIdx_(h, 'InvID'), cd = hIdx_(h, 'InvDate');
-    iv.slice(1).forEach((r, k) => { const n = Number(str_(r[ci])), d = r[cd]; if (n) rows[n] = k + 2; if (n) dates[n] = d instanceof Date ? Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd') : str_(d); }); }
-  const done = {}, qs = {}, out = { ok: true, fi: 1, moved: 0, noDates: 0, left: 0, folders: [] }; let nd = null;
+  const rows = {}, iv = values_(sheet_(ss, 'InvoiceT')); if (iv.length) { const h = iv[0].map(str_), ci = hIdx_(h, 'InvID'), cd = hIdx_(h, 'InvDate'), cu = hIdx_(h, INV_URL_COL);
+    iv.slice(1).forEach((r, k) => { const n = Number(str_(r[ci])), d = r[cd]; if (n) rows[n] = k + 2; if (n) dates[n] = d instanceof Date ? Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd') : str_(d);
+      const u = cu >= 0 ? driveId_(r[cu]) : ''; if (n && u && !byFile[u]) byFile[u] = n; }); }
+  // ربط الملف بفاتورته: «تفاصيل الفواتير» ثم رابط InvFileUrl ثم اسم الملف «الرقم الضريبي-InvID» (ملفات اعتُمدت قبل «تفاصيل الفواتير»)
+  const invOf = f => { const a = byFile[f.getId()]; if (a) return a; const m = /^(?:\d{15}|بدون)-(\d+)(?:\.[^.]+)?$/.exec(str_(f.getName()).trim()); const n = m ? Number(m[1]) : 0; return n && rows[n] ? n : 0; };
+  const done = {}, qs = {}, out = { ok: true, fi: 1, moved: 0, noDates: 0, unknown: 0, back: 0, left: 0, folders: [] }; let nd = null;
+  // ما نُقل سابقًا إلى NoDates يُعاد إلى مجلد الوجهة ليُصنَّف من جديد (بعض الملفات نُقلت خطأً لأن فاتورتها لم تُعرف)
+  [S.sf, S.df].forEach(par => { if (!par) return; const fi = par.getFoldersByName(NODATE_FOLDER); while (fi.hasNext()) { const d = fi.next(), xs = [], it2 = d.getFiles(); while (it2.hasNext()) xs.push(it2.next());
+    xs.forEach(f => { if (Date.now() - t0 > ms) { out.left++; return; } const n = invOf(f); if (n && !qName_(dates[n] || '')) return; f.moveTo(S.df); out.back++; }); } }); // فاتورة بلا تاريخ تبقى فيه
   const all = [], it = S.df.getFiles(); while (it.hasNext()) all.push(it.next()); // نجمعها أولًا: النقل أثناء التصفح قد يتخطى ملفات
   for (const f of all) {
     if (Date.now() - t0 > ms) { out.left++; continue; } // حد وقت الدفعة: الباقي في الدفعة التالية
-    const q = qName_(dates[byFile[f.getId()]] || '');
-    if (q) { if (!qs[q]) { qs[q] = subFolder_(S.df, q).f; out.folders.push(q); } f.moveTo(qs[q]); out.moved++; invFileSet_(ss, rows[byFile[f.getId()]], q + '/' + f.getName(), f.getUrl(), fc); done[byFile[f.getId()]] = 1; }
-    else { if (!nd) nd = subFolder_(S.sf || S.df, NODATE_FOLDER).f; f.moveTo(nd); out.noDates++; }
+    const n = invOf(f);
+    if (!n) { out.unknown++; continue; } // ملف لا تُعرف فاتورته: يبقى مكانه في مجلد الوجهة ولا يُنقل أبدًا
+    const q = qName_(dates[n] || '');
+    if (q) { if (!qs[q]) { qs[q] = subFolder_(S.df, q).f; out.folders.push(q); } f.moveTo(qs[q]); out.moved++; invFileSet_(ss, rows[n], q + '/' + f.getName(), f.getUrl(), fc); done[n] = 1; }
+    else { if (!nd) nd = subFolder_(S.sf || S.df, NODATE_FOLDER).f; f.moveTo(nd); out.noDates++; invFileSet_(ss, rows[n], NODATE_FOLDER + '/' + f.getName(), f.getUrl(), fc); done[n] = 1; } // فاتورة بلا تاريخ
   }
   // تعبئة عمودي الملف في InvoiceT للفواتير التي ملفها في مجلد ربع ولم يُكتب مكانه بعد
   out.filled = 0; const ih = iv.length ? iv[0].map(str_) : [], cf = hIdx_(ih, INV_FILE_COL), ci2 = hIdx_(ih, 'InvID');
@@ -954,16 +962,16 @@ function fiOrganize_(ss, ms) {
     if (!f) { invFileSet_(ss, rows[n], 'لا يوجد ملف', '', fc); return; } // يُكتب مرة واحدة فلا يُعاد فحصه في كل ترتيب
     const p = parentOf_(f), pn = p && p.getId() !== S.df.getId() ? p.getName() + '/' : ''; invFileSet_(ss, rows[n], pn + f.getName(), f.getUrl(), fc); out.filled++; });
   out.where = S.sf ? 'مجلد المصدر' : 'مجلد الوجهة';
-  out.msg = (out.moved || out.noDates ? 'نُقل ' + out.moved + ' ملف إلى مجلدات الأرباع' + (out.folders.length ? ' (' + out.folders.sort().join('، ') + ')' : '') + (out.noDates ? '، و' + out.noDates + ' ملف بلا تاريخ إلى مجلد ' + NODATE_FOLDER + ' داخل ' + out.where : '') : 'لا توجد ملفات خارج مجلدات الأرباع في مجلد الوجهة') + (out.filled ? '. وكُتب مكان ' + out.filled + ' ملف ورابطه في InvoiceT' : '') + (out.left ? '. بقي ' + out.left + ' للدفعة التالية' : '');
+  out.msg = (out.back ? 'أُعيد ' + out.back + ' ملف من مجلد ' + NODATE_FOLDER + ' إلى مجلد الوجهة. ' : '') + (out.moved || out.noDates ? 'نُقل ' + out.moved + ' ملف إلى مجلدات الأرباع' + (out.folders.length ? ' (' + out.folders.sort().join('، ') + ')' : '') + (out.noDates ? '، و' + out.noDates + ' ملف بلا تاريخ إلى مجلد ' + NODATE_FOLDER + ' داخل ' + out.where : '') : 'لا توجد ملفات خارج مجلدات الأرباع في مجلد الوجهة') + (out.filled ? '. وكُتب مكان ' + out.filled + ' ملف ورابطه في InvoiceT' : '') + (out.unknown ? '. و' + out.unknown + ' ملف لم تُعرف فاتورته فبقي مكانه في مجلد الوجهة' : '') + (out.left ? '. بقي ' + out.left + ' للدفعة التالية' : '');
   return out;
 }
 function organizeFolders() { // دفعات قصيرة، ويُفك القفل بينها حتى لا يتوقف الاعتماد عند المستخدمين الآخرين
-  const ui = SpreadsheetApp.getUi(), lock = LockService.getScriptLock(), t0 = Date.now(), tot = { moved: 0, noDates: 0, filled: 0 }; let r = null;
+  const ui = SpreadsheetApp.getUi(), lock = LockService.getScriptLock(), t0 = Date.now(), tot = { moved: 0, noDates: 0, filled: 0, back: 0 }; let r = null;
   do { if (!lock.tryLock(30000)) { ui.alert('الإقرار مشغول الآن، أعد المحاولة بعد لحظات'); return; }
     try { r = fiOrganize_(SpreadsheetApp.getActiveSpreadsheet()); } finally { lock.releaseLock(); }
-    if (!r.ok) { ui.alert('ترتيب مجلد الوجهة', r.error, ui.ButtonSet.OK); return; } ['moved', 'noDates', 'filled'].forEach(k => { tot[k] += r[k] || 0; }); Utilities.sleep(300);
+    if (!r.ok) { ui.alert('ترتيب مجلد الوجهة', r.error, ui.ButtonSet.OK); return; } ['moved', 'noDates', 'filled', 'back'].forEach(k => { tot[k] += r[k] || 0; }); Utilities.sleep(300);
   } while (r.left && Date.now() - t0 < 280000);
-  ui.alert('ترتيب مجلد الوجهة', 'نُقل ' + tot.moved + ' ملف إلى مجلدات الأرباع، و' + tot.noDates + ' ملف بلا تاريخ إلى ' + NODATE_FOLDER + '، وكُتب مكان ' + tot.filled + ' ملف في InvoiceT' + (r.left ? '. بقي ' + r.left + ': شغّل الترتيب مرة أخرى' : ''), ui.ButtonSet.OK); }
+  ui.alert('ترتيب مجلد الوجهة', (tot.back ? 'أُعيد ' + tot.back + ' ملف من ' + NODATE_FOLDER + ' إلى مجلد الوجهة. ' : '') + 'نُقل ' + tot.moved + ' ملف إلى مجلدات الأرباع، و' + tot.noDates + ' ملف بلا تاريخ إلى ' + NODATE_FOLDER + '، وكُتب مكان ' + tot.filled + ' ملف في InvoiceT' + (r.unknown ? '. و' + r.unknown + ' ملف لم تُعرف فاتورته فبقي مكانه' : '') + (r.left ? '. بقي ' + r.left + ': شغّل الترتيب مرة أخرى' : ''), ui.ButtonSet.OK); }
 function rejFolder_(sf) { const it = sf.getFoldersByName(REJ_FOLDER); return it.hasNext() ? it.next() : sf.createFolder(REJ_FOLDER); }
 function fiReject_(ss, b) {
   const S = fiState_(ss, true); if (!S.st.src.ok) return { ok: false, fi: 1, code: 'folders', state: S.st, error: 'مجلد المصدر غير موجود' };
