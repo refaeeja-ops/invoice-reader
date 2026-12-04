@@ -1265,17 +1265,17 @@
   const xlFull = (x, k) => k === 'at' ? stamp(x.at) : k === 'edited' ? Object.keys(x.edited || {}).map(label).join('، ')
     : k === 'tpl' ? Object.keys(x.zsrc || {}).filter(f => x.zsrc[f] !== 'pick').map(label).join('، ') : xlCell(x, k);
   function wipeBook() {
-    const sh = [{ name: 'الفواتير', rows: [XL2.map(c => c[1]), ...list.map(x => XL2.map(([k]) => xlFull(x, k)))], widths: XL2.map(c => c[2]) }];
+    const sh = [{ name: 'الفواتير', rows: [XL2.map(c => c[1]), ...list.filter(x => !dupBlocked(x)).map(x => XL2.map(([k]) => xlFull(x, k)))], widths: XL2.map(c => c[2]) }];
     if (trash.length) { const T = [...XL2, ['delReason', 'سبب الحذف', 30], ['deletedAt', 'وقت الحذف', 17]];
       sh.push({ name: 'المحذوفة', rows: [T.map(c => c[1]), ...trash.map(x => T.map(([k]) => k === 'delReason' ? x.delReason || '' : k === 'deletedAt' ? stamp(x.deletedAt) : xlFull(x, k)))], widths: T.map(c => c[2]) }); }
     return X.xlsx(sh);
   }
   function drawWipe() {
-    const n = list.length, m = trash.length, el = $('wpBox');
+    const nd = list.filter(dupBlocked).length, n = list.length - nd, m = trash.length, el = $('wpBox');
     $('wpBtn').disabled = !n && !m; $('wpBtn').hidden = !el.hidden;
     if (el.hidden) return;
     el.innerHTML = `<b>تصدير وحذف جميع الفواتير؟</b>
-      <p>سيُنزَّل ملف Excel فيه ${n} فاتورة${m ? ` و${m} فاتورة محذوفة (في ورقة مستقلة)` : ''} بكل بياناتها، ثم تُحذف كل الفواتير وصورها من هذا المتصفح. قوالب الموردين وقائمة المشاريع تبقى كما هي.</p>
+      <p>سيُنزَّل ملف Excel فيه ${n} فاتورة${m ? ` و${m} فاتورة محذوفة (في ورقة مستقلة)` : ''} بكل بياناتها، ثم تُحذف ${nd ? 'هذه الفواتير' : 'كل الفواتير'} وصورها من هذا المتصفح. قوالب الموردين وقائمة المشاريع تبقى كما هي.</p>${nd ? `<p class="dupn">⛔ ${nd} فاتورة مكررة لا تُصدَّر ولا تُحذف: تبقى في التطبيق حتى تعدّلها أو تحذفها.</p>` : ''}
       <label for="wpCode">اكتب رمز التأكيد للمتابعة</label><input id="wpCode" inputmode="numeric" autocomplete="off" placeholder="الرمز">
       <div class="zbtns"><button type="button" class="del" id="wpGo" disabled>صدّر إلى Excel واحذف الكل</button><button type="button" id="wpNo">تراجع</button></div>`;
   }
@@ -1291,11 +1291,11 @@
         if (n) { toast(`⚠ ${n} ${n === 1 ? 'فاتورة لم يكتمل نقلها أو حذفها' : 'فواتير لم يكتمل نقلها أو حذفها'} في الإقرار. انتظر اكتمال النقل ثم أعد المحاولة`); sendNow(false); drvPending(); return; } }
       let blob; try { blob = wipeBook(); } catch (er) { console.error(er); toast('تعذّر إنشاء ملف Excel، لم يُحذف شيء'); return; }
       download(blob, `all-invoices-${new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-')}.xlsx`);
-      const oldL = list.slice(), oldT = trash.slice();
-      list.length = 0; trash.length = 0; for (const k in rrS) delete rrS[k]; upSum = null; drawSum();
+      const oldL = list.slice(), oldT = trash.slice(), keep = list.filter(dupBlocked), gone = oldL.filter(x => !keep.includes(x)).concat(oldT); // المكررة تبقى في التطبيق
+      list.length = 0; list.push(...keep); trash.length = 0; for (const k in rrS) if (!keep.some(x => x.id === k)) delete rrS[k]; upSum = null; drawSum();
       save(); saveTrash(); $('wpBox').hidden = true; draw();
-      undoBar(`صُدّرت ${oldL.length + oldT.length} فاتورة إلى Excel وحُذفت`, () => { list.push(...oldL); trash.push(...oldT); save(); saveTrash(); draw(); },
-        () => { for (const k in rvPages) delete rvPages[k]; IMG.clear(); });
+      undoBar(`صُدّرت ${gone.length} فاتورة إلى Excel وحُذفت` + (keep.length ? ` · بقيت ${keep.length} مكررة في التطبيق` : ''), () => { list.length = 0; list.push(...oldL); trash.length = 0; trash.push(...oldT); save(); saveTrash(); draw(); },
+        () => { gone.forEach(x => { delete rvPages[x.id]; IMG.del(x.id); }); if (!keep.length) IMG.clear(); });
     }
   });
 
