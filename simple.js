@@ -503,7 +503,7 @@
   // البيانات الأساسية التي لا تُعتمد فاتورة بدونها (قاعدة المستخدم، والإقرار يفحصها أيضًا):
   // رقم الفاتورة، التاريخ، المبلغ، الضريبة (لا فاتورة بلا ضريبة)، اسم المورد ورقمه الضريبي. يمكن الاعتماد بدون: طريقة الدفع، المشروع، المنتج، الملاحظات
   // نتائج الفحص تُحفظ مؤقتًا داخل التحديث الواحد للشاشة (تُمسح بعده مباشرة) بدل إعادة حسابها لكل عدّاد وفلتر وبطاقة
-  let memo = null; function memoReset() { memo = null; } const memoOf = () => { if (!memo) { memo = { must: new Map(), iss: new Map() }; queueMicrotask(() => { memo = null; }); } return memo; };
+  var memo = null; function memoReset() { memo = null; } const memoOf = () => { if (!memo) { memo = { must: new Map(), iss: new Map() }; queueMicrotask(() => { memo = null; }); } return memo; };
   function must(x) { const c = memoOf().must; if (!c.has(x)) c.set(x, must0(x)); return c.get(x); }
   function must0(x) {
     const m = [], num = v => { const t = n2(v); return typeof t === 'number' && isFinite(t) ? t : null; }, T = num(x.total), V = num(x.tax_amount);
@@ -617,19 +617,25 @@
       ${grid}${x.verified ? `<div class="edbar" id="eb-${esc(x.id)}">${edBarHtml(x)}</div>` : ''}
       <div class="nosupbox">${noSupHtml(x)}</div>${w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>'}
       ${rrHtml(x)}
-      <footer><button class="primary" data-rvw="${esc(x.id)}" data-rm="inv">🧾 بيانات الفاتورة</button><button class="primary" data-rvw="${esc(x.id)}" data-rm="ven">🏢 بيانات المورد</button><button data-reread="${esc(x.id)}"${live[x.id] ? ' disabled' : ''}>${live[x.id] ? (live[x.id].status === 'working' ? 'جارٍ إعادة القراءة…' : 'بانتظار إعادة القراءة…') : '🔄 إعادة القراءة'}</button>${x.verified ? '' : `<button class="del" data-del="${esc(x.id)}"${delAsk === x.id ? ' hidden' : ''}>🗑 حذف</button>`}</footer>
+      <footer class="cft">${x.verified ? '' : `<button type="button" data-openipd="${esc(x.id)}">📋 فتح مع الصورة</button>`}<span class="fsp"></span>${rowOpen === x.id && vw.mode !== 'cards' ? `<button type="button" data-rowclose="1">▲ طيّ إلى صف</button>` : ''}${moreHtml(x)}</footer>
       ${delAsk === x.id ? `<div class="delask" role="alert"><label for="dr-${esc(x.id)}"><b>سبب حذف هذه الفاتورة (إلزامي)</b></label>
         <textarea id="dr-${esc(x.id)}" data-delwhy="${esc(x.id)}" rows="2" placeholder="مثال: فاتورة مكررة، أو ليست لنا"></textarea>
         <small>تنتقل الفاتورة إلى «الفواتير المحذوفة» أسفل الصفحة مع السبب، ويمكن استرجاعها.${x.sentInvId ? ` وتُحذف من الإقرار (InvoiceT، رقم ${esc(x.sentInvId)}) ويبقى رقمها محجوزًا.` : ''}</small>
         <div class="zbtns"><button type="button" class="del" data-delok="${esc(x.id)}" disabled>احذف الفاتورة</button><button type="button" data-delno="">تراجع</button></div></div>` : ''}
     </article>`;
   }
+  // قائمة «⋯ المزيد» في البطاقة: تحديد الخانات على الصورة، إعادة القراءة، الحذف (بدل أربعة أزرار ظاهرة)
+  const moreHtml = x => `<details class="more"><summary class="btn">⋯ المزيد</summary><div class="pop">
+      <button type="button" data-rvw="${esc(x.id)}" data-rm="inv">🧾 تحديد خانات الفاتورة على الصورة</button><button type="button" data-rvw="${esc(x.id)}" data-rm="ven">🏢 تحديد بيانات المورد على الصورة</button>
+      <button type="button" data-reread="${esc(x.id)}"${live[x.id] ? ' disabled' : ''}>${live[x.id] ? (live[x.id].status === 'working' ? 'جارٍ إعادة القراءة…' : 'بانتظار إعادة القراءة…') : '🔄 إعادة القراءة'}</button>
+      ${x.verified ? '' : `<button type="button" class="del" data-del="${esc(x.id)}">🗑 حذف الفاتورة</button>`}</div></details>`;
   // ---------- تعديل فاتورة معتمدة: مسودة (edA) لا تمس الفاتورة حتى «حفظ التعديل» ----------
   const edA = {};
   const edChanged = x => Object.keys(edA[x.id] || {}).length;
   const edBarHtml = x => !edA[x.id] ? `<button type="button" class="edgo" data-edgo="${esc(x.id)}">✏️ تعديل الفاتورة</button>`
     : `<span class="edt">✏️ وضع التعديل${edChanged(x) ? ` · عدّلت ${edChanged(x)} خانة` : ''}. التعديل لا يُحفظ في الإقرار ومجلد الوجهة إلا بعد «حفظ التعديل».</span>
-      <span class="zbtns"><button type="button" class="vgo" data-edsave="${esc(x.id)}"${edChanged(x) ? '' : ' disabled'}>💾 حفظ التعديل</button><button type="button" data-edno="${esc(x.id)}">↩ تجاهل التعديلات</button><button type="button" class="del" data-del="${esc(x.id)}">🗑 حذف الفاتورة</button></span>`;
+      <span class="zbtns"><button type="button" class="vgo" data-edsave="${esc(x.id)}"${edChanged(x) ? '' : ' disabled'}>💾 حفظ التعديل</button><button type="button" data-edno="${esc(x.id)}">↩ تجاهل التعديلات</button>
+        <details class="more"><summary class="btn">⋯</summary><div class="pop"><button type="button" data-ver="${esc(x.id)}" data-v="0">↩ تراجع عن الاعتماد (تعود «تحت المراجعة»)</button><button type="button" class="del" data-del="${esc(x.id)}">🗑 حذف الفاتورة</button></div></details></span>`;
   const edBar = x => { const b = $('eb-' + x.id); if (b) b.innerHTML = edBarHtml(x); };
   function edInput(el) {
     const x = list.find(y => y.id === el.dataset.ed), k = el.dataset.k, d = x && edA[x.id]; if (!d || !k) return;
@@ -664,7 +670,7 @@
   });
   // ---------- التدقيق: مدقق / غير مدقق (اللون على الزر فقط) ----------
   const verSeg = x => x.verified
-    ? `<span class="vst"><span class="vok">✓ معتمدة${sendState(x) === 'ok' && x.sentInvId ? ' · في الإقرار رقم ' + esc(x.sentInvId) : ''}</span><button type="button" class="vun" data-ver="${esc(x.id)}" data-v="0">↩ تراجع عن الاعتماد</button></span>`
+    ? `<span class="vst"><span class="vok">✓ معتمدة${sendState(x) === 'ok' && x.sentInvId ? ' · في الإقرار رقم ' + esc(x.sentInvId) : ''}</span></span>`
     : `<span class="vst"><button type="button" class="vgo" data-ver="${esc(x.id)}" data-v="1">✓ اعتمد البيانات؟</button></span>`;
   // صندوق حوار مستقل يشرح ما سيحدث قبل الاعتماد أو التراجع عنه
   function verAsk(x, v) {
@@ -722,7 +728,7 @@
   const dupBadge = x => twinsOf(x).length ? `<small class="db">⚠ مكررة: نفس المورد ونفس رقم الفاتورة</small>` : '';
   // ---------- التجميع (المورد، المشروع، طريقة الدفع، الشهر، التصدير) والترتيب ----------
   const VK = 'invoice-simple-view-v2';
-  let vw = { group: '', sort: 'new', show: '' }; try { Object.assign(vw, JSON.parse(localStorage.getItem(VK) || '{}')); } catch { }
+  let vw = { group: '', sort: 'new', show: '', mode: 'rows' }; try { Object.assign(vw, JSON.parse(localStorage.getItem(VK) || '{}')); } catch { }
   const saveVw = () => { try { localStorage.setItem(VK, JSON.stringify(vw)); } catch { } };
   const vLabel = x => x.vendor_name || vatShort(x.vendor_tax_number) || 'مورد غير معروف';
   const cmpAr = (a, b) => String(a).localeCompare(String(b), 'ar', { numeric: true, sensitivity: 'base' });
@@ -742,6 +748,22 @@
   if (['sent', 'unsent', 'ver', 'unver'].includes(vw.show)) vw.show = '';
   if (vw.group && !GR[vw.group]) vw.group = '';
   const gClosed = new Set();
+  if (vw.mode !== 'cards') vw.mode = 'rows';
+  let rowOpen = null; // في عرض الصفوف: فاتورة مفتوحة كبطاقة كاملة في مكانها (من «فتح الفاتورة في القائمة»)
+  // صف مختصر: المورد ورقم الفاتورة، التاريخ، المبلغ، الضريبة، الحالة. الضغط يفتحه في صفحة المراجعة مع الصورة
+  const rowChip = x => x.verified ? (stuck(x) ? '<span class="chip bad">⚠ لم تُنقل</span>' : x.drvCopy && x.drvCopy.nofile ? '<span class="chip w">✓ بلا ملف</span>' : '<span class="chip ok">✓ معتمدة</span>')
+    : dupLive(x) ? '<span class="chip bad">⛔ مكررة</span>' : must(x).length ? '<span class="chip bad">⛔ ناقصة</span>' : twinsOf(x).length ? '<span class="chip w">⚠ مكررة</span>' : issues(x).length ? '<span class="chip w">ملاحظات</span>' : '<span class="chip n">جاهزة</span>';
+  const rowHtml = (x, hideV) => `<button type="button" class="r" id="c-${esc(x.id)}" data-row="${esc(x.id)}"><span class="rvn">${hideV ? '' : `<b>${esc(vLabel(x))}</b>`}<small>رقم <bdi>${esc(x.invoice_number || '—')}</bdi></small></span><span class="rd">${esc(dOf(x) || '—')}</span><span class="rn">${esc(money(x.total))}</span><span class="rn rx">${esc(money(x.tax_amount))}</span>${rowChip(x)}</button>`;
+  const rowsHead = '<div class="r hd" aria-hidden="true"><span>المورد · رقم الفاتورة</span><span>التاريخ</span><span class="rn">المبلغ</span><span class="rn rx">الضريبة</span><span>الحالة</span></div>';
+  // يُعرض كبطاقة كاملة: في عرض البطاقات، أو أثناء تعديل فاتورة معتمدة، أو طلب حذفها، أو فتحها من صفحة المراجعة
+  const asCard = x => vw.mode === 'cards' || edA[x.id] || delAsk === x.id || rowOpen === x.id;
+  function itemsHtml(xs, hide) {
+    if (vw.mode === 'cards') return xs.map((x, i) => card(x, false, { odd: i % 2, hide })).join('');
+    let h = '', run = [];
+    const flush = () => { if (run.length) h += `<div class="rows">${rowsHead}${run.map(x => rowHtml(x, hide && hide.includes('vendor_name'))).join('')}</div>`; run = []; };
+    xs.forEach(x => { if (asCard(x)) { flush(); h += card(x, false, { hide }); } else run.push(x); }); flush();
+    return h + '<p class="rhint">اضغط أي فاتورة لفتحها في صفحة المراجعة (الصورة والخانات معًا).</p>';
+  }
   // تبويبان للفواتير: «تحت المراجعة» (غير المعتمدة) و«المعتمدة»، ولكل منهما فلاتره
   let curTab = 'i'; // التبويب الحالي (i: تحت المراجعة، v: المعتمدة، u، d، s، z)
   const isVerTab = () => curTab === 'v';
@@ -765,13 +787,13 @@
   const sumOf = a => ({ n: a.length, t: a.reduce((s, x) => s + (+x.total || 0), 0), v: a.reduce((s, x) => s + (+x.tax_amount || 0), 0) });
   const statsHtml = s => `<span>${s.n} فاتورة</span><span>الإجمالي <b>${esc(money(s.t))}</b></span><span>الضريبة <b>${esc(money(s.v))}</b></span>`;
   function drawBar() {
-    const P0 = partList(), V = isVerTab(), bar = $('lbar'), tot = $('ltot'); if (!bar) return; bar.hidden = P0.length < 2 && !vw.show && !vw.group;
+    const P0 = partList(), V = isVerTab(), bar = $('lbar'), tot = $('ltot'); if (!bar) return; bar.hidden = !P0.length && !vw.show && !vw.group;
     const cnt = k => P0.filter(x => SHOWF[k](x)).length, nv = list.filter(x => x.verified).length;
     if (vw.show && !cnt(vw.show)) vw.show = '';
     if (vw.group === 'ver') vw.group = '';
     const o = (v, t, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`;
     const act = document.activeElement && ['vwGroup', 'vwSort', 'vwShow'].includes(document.activeElement.id) ? document.activeElement.id : '';
-    bar.innerHTML = `<label><span>تجميع حسب</span><select id="vwGroup">${o('vendor', 'المورد', vw.group)}${o('project', 'المشروع', vw.group)}${o('pay', 'طريقة الدفع', vw.group)}${o('month', 'شهر الفاتورة', vw.group)}${o('', 'بدون تجميع', vw.group)}</select></label>
+    bar.innerHTML = `<span class="vmode" role="group" aria-label="طريقة العرض"><span class="vml">طريقة العرض</span><span class="seg"><button type="button" data-vmode="rows" aria-pressed="${vw.mode !== 'cards'}">☰ صفوف</button><button type="button" data-vmode="cards" aria-pressed="${vw.mode === 'cards'}">▦ بطاقات</button></span></span><label><span>تجميع حسب</span><select id="vwGroup">${o('vendor', 'المورد', vw.group)}${o('project', 'المشروع', vw.group)}${o('pay', 'طريقة الدفع', vw.group)}${o('month', 'شهر الفاتورة', vw.group)}${o('', 'بدون تجميع', vw.group)}</select></label>
       <label><span>${vw.group ? 'الترتيب داخل المجموعة' : 'الترتيب'}</span><select id="vwSort">${o('new', 'الأحدث إضافة', vw.sort)}${o('old', 'الأقدم إضافة', vw.sort)}${o('date', 'تاريخ الفاتورة (الأحدث)', vw.sort)}${o('amount', 'المبلغ (الأكبر)', vw.sort)}${o('no', 'رقم الفاتورة', vw.sort)}</select></label>
       <label><span>عرض</span><select id="vwShow">${o('', (V ? 'كل المعتمدة (' : 'كل الفواتير تحت المراجعة (') + P0.length + ')', vw.show)}${(V
         ? [['stuck', '⚠ لم تُنقل للإقرار'], ['nofile', 'بلا ملف في مجلد الوجهة']]
@@ -819,6 +841,9 @@
   document.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'dupOnly') { vw.show = 'dup'; vw.group = 'vendor'; saveVw(); draw(); }
+    if (b.dataset.vmode) { vw.mode = b.dataset.vmode; rowOpen = null; saveVw(); draw(); const n = document.querySelector(`[data-vmode="${vw.mode}"]`); if (n) n.focus({ preventScroll: true }); return; }
+    if (b.dataset.row) { rowOpen = null; ipdOpen(); ipdSel(b.dataset.row); return; }
+    if (b.dataset.rowclose) { const id = rowOpen; rowOpen = null; draw(); const r = id && $('c-' + id); if (r) r.focus({ preventScroll: true }); return; }
     if (b.dataset.grp) { const id = b.dataset.grp; gClosed.has(id) ? gClosed.delete(id) : gClosed.add(id); draw(); const n = document.querySelector(`[data-grp="${CSS.escape(id)}"]`); if (n) n.focus({ preventScroll: true }); }
     if (b.dataset.go) { let c = $('c-' + b.dataset.go);
       if (!c) { const x = list.find(y => y.id === b.dataset.go); if (x && !!x.verified !== isVerTab()) showTab(x.verified ? 'v' : 'i'); vw.show = ''; gClosed.clear(); saveVw(); draw(); c = $('c-' + b.dataset.go); }
@@ -827,12 +852,12 @@
   function listHtml() {
     const a = viewList();
     if (!a.length) return list.length ? `<p class="empty">${vw.show ? 'لا توجد فواتير تطابق الاختيار الحالي.' : isVerTab() ? 'لا توجد فواتير معتمدة بعد.' : 'لا توجد فواتير تحت المراجعة. كلها معتمدة ✓'}</p>` : '';
-    if (!vw.group) return `<div class="flat">${a.map((x, i) => card(x, false, { odd: i % 2 })).join('')}</div>`;
+    if (!vw.group) return `<div class="flat">${itemsHtml(a)}</div>`;
     const G = GR[vw.group], m = new Map(); a.forEach(x => { const k = G.k(x); (m.get(k) || m.set(k, []).get(k)).push(x); });
     return [...m.keys()].sort(G.order).map(k => { const xs = m.get(k), id = vw.group + ':' + k, c = gClosed.has(id), meta = G.meta ? G.meta(k) : '';
       const hide = k === '?' || (vw.group === 'sent' && k === '0') ? [] : G.hide;
       return `<section class="grp${c ? ' closed' : ''}"><button type="button" class="gh" data-grp="${esc(id)}" aria-expanded="${!c}"><span class="ar" aria-hidden="true">${c ? '◀' : '▼'}</span><span class="gn">${esc(G.name(k))}</span>${meta ? `<span class="gm">${esc(meta)}</span>` : ''}<span class="gs">${statsHtml(sumOf(xs))}</span></button>
-        <div class="gb">${c ? '' : xs.map((x, i) => card(x, false, { odd: i % 2, hide })).join('')}</div></section>`; }).join('');
+        <div class="gb">${c ? '' : itemsHtml(xs, hide)}</div></section>`; }).join('');
   }
   function draw() {
     const dw = delAsk && $('dr-' + delAsk), keepWhy = dw ? dw.value : '';
@@ -862,7 +887,7 @@
   // تحديث ملاحظات وحالة بطاقة واحدة بدون إعادة رسم (حتى لا يضيع مكان الكتابة)
   // peers: الفواتير التي قد تتغير حالة تكرارها فقط (بدون تحديد: كل الفواتير)
   function refreshCard(x, only, peers) {
-    const c = $('c-' + x.id); if (!c) return;
+    const c = $('c-' + x.id); if (!c || c.classList.contains('r')) return;
     c.classList.toggle('isdup', twinsOf(x).length > 0);
     { const hd = c.querySelector('header > div'), od = hd && hd.querySelector('.db'); if (od) od.remove(); if (hd) hd.querySelector('.fp').insertAdjacentHTML('afterend', dupBadge(x)); }
     if (!only) { (peers || list).forEach(y => { if (y !== x) refreshCard(y, true); }); drawDups(); }
@@ -916,6 +941,7 @@
       if (x.verified) { delete edA[x.id]; x.verified = false; x.vNote = ''; trashInv(x, why.trim(), i, () => { x.verified = true; }); } // حذف فاتورة معتمدة: تُحذف من الإقرار ومجلد الوجهة ويبقى رقمها محجوزًا
       else trashInv(x, why.trim(), i);
     }
+    if (b.dataset.openipd) { ipdOpen(); ipdSel(b.dataset.openipd); return; }
     if (b.dataset.view) view(b.dataset.view);
     if (b.dataset.rvw) openReview(b.dataset.rvw, b.dataset.rm);
     if (b.dataset.pick) { const k = b.dataset.pk, m = MR.inv.ks.includes(k) ? 'inv' : MR.ven.ks.includes(k) ? 'ven' : ''; if (m) openReview(b.dataset.pick, m, k); else openPick(b.dataset.pick, k); }
@@ -2567,6 +2593,7 @@
     const c = k => it.filter(x => sendKind(x) === k).length, up = c('up'), dl = c('del'), hd = c('hold');
     b.textContent = sending ? 'جارٍ النقل إلى الإقرار…' : '☁️ ' + [up ? `نقل ${up} معتمدة` : '', dl ? `حذف ${dl} من الإقرار` : '', hd ? `تحديث ${hd} أُلغي اعتمادها` : ''].filter(Boolean).join('، ') + ' (لم يكتمل بعد)';
     const u = $('uSend'); if (u) { u.hidden = b.hidden; u.disabled = sending; u.textContent = b.textContent; }
+    const sb = $('stuckBar'); if (sb) sb.hidden = b.hidden || (!isVerTab() && !dl && !hd); // نقل المعتمدة يظهر في تبويب المعتمدة؛ الحذف/التحديث في أي تبويب
   }
   // نقل تلقائي بعد الاعتماد أو الحذف (بعد انتهاء مهلة «تراجع»)
   function scheduleSend() { if (!gs || !GURL) return; clearTimeout(autoT); autoT = setTimeout(() => { autoT = null; if (toSend().length) sendNow(true); else sendLabel(); }, 8500); sendLabel(); }
@@ -2672,7 +2699,7 @@
     else if (type === 'pay') inp = `<select ${a}><option value="">اختر طريقة الدفع</option>${(blank(v) || PAYS.includes(v) ? PAYS : [v, ...PAYS]).map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
     else if (type === 'proj') inp = ipdProj(x);
     else inp = `<input ${a} value="${esc(type === 'num' && !blank(v) && isFinite(+v) ? money(v) : v)}"${type !== 'text' ? ' inputmode="decimal" dir="ltr"' : ''} autocomplete="off" placeholder="${blank(v) && k !== 'payment_method' ? 'لم يُقرأ — أدخله' : ''}">`;
-    const cp = many && SHARED.includes(k) ? `<button type="button" class="cpall" data-ipcp="${k}" title="نسخ هذه القيمة إلى كل فواتير المورد">نسخ للكل</button>` : '';
+    const cp = '';
     const zs = x.zsrc && x.zsrc[k], zb = zs ? `<em class="zb${zs === 'pick' ? ' m' : zs === 'new' ? ' g' : ''}">${zs === 'pick' ? 'محددة يدويًا' : zs === 'new' ? 'حُدّث بالقالب' : 'من القالب'}</em>` : '';
     const pk = k === 'project' ? '' : `<button type="button" class="pkb${blank(v) && k !== 'payment_method' ? ' need' : ''}" data-pick="${esc(x.id)}" data-pk="${k}" aria-label="حدد مكان ${esc(lb)} على الفاتورة وحدّث قالب المورد" title="حدد مكان ${esc(lb)} على الفاتورة وحدّث قالب المورد">${PICK_ICON}</button>`;
     return `<div class="f${k === 'vendor_name' || k === 'vendor_tax_number' ? ' w' : ''}"><span class="fl"><label for="ipf-${k}">${esc(lb)}${x.edited && x.edited[k] ? ' <em>عدّلتَه</em>' : ''}</label>${zb}<span class="fsp"></span>${cp}${pk}</span>${inp}</div>`;
@@ -2695,7 +2722,7 @@
     $('ipdSt').innerHTML = x.verified ? '<span class="ipill ok">✓ معتمدة</span>' : w.length ? `<span class="ipill bad">${w.length} ملاحظة</span>` : '<span class="ipill">جاهزة للاعتماد</span>';
     $('ipdSum').innerHTML = `<span>${esc(g.name)}</span><b>مجموع المورد: ${esc(money(g.t))}</b>`;
     $('ipdFn').innerHTML = `<bdi>${esc(x.file || '')}</bdi>` + (x.drv ? ` <small class="drvt">☁️ من «رفع جديد»${x.drv.parts > 1 ? ` · فاتورة ${x.drv.part} من ${x.drv.parts} في الملف` : ''}</small>` : '');
-    $('ipdRej').hidden = !!x.verified; $('ipdUnv').hidden = !x.verified;
+    $('ipdRej').hidden = !!x.verified; $('ipdUnv').hidden = true; // التراجع عن الاعتماد صار داخل «✏️ تعديل الفاتورة»
     $('ipdRej').closest('.ipact').classList.toggle('has-rej', !$('ipdRej').hidden || !$('ipdUnv').hidden);
     $('ipdW').innerHTML = (w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>') + (ns ? `<p class="nosupline">⚠ مورد غير موجود في جدول الموردين</p>` : '') + (x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : '') + (dupLive(x) ? `<p class="dupn">⛔ مكررة للفاتورة رقم ${esc(dupLive(x).ids.join('، '))} في الإقرار، فلا يمكن اعتمادها. <button type="button" data-dupshow="${esc(x.id)}">عرض الأصلية</button></p>` : '') + rrHtml(x);
     $('ipdD').innerHTML = delHtml(x) + drvHtml(x);
@@ -2731,13 +2758,14 @@
     if (!x) { $('ipdNone').textContent = list.length ? (ipd.filt ? 'لا توجد فواتير بهذا الاختيار.' : ipd.tab === 'ver' ? 'لا توجد فواتير معتمدة بعد.' : 'لا توجد فواتير تحت المراجعة. كلها معتمدة ✓') : 'لا توجد فواتير بعد. ارفع فواتير ثم افتح اللوحة.'; if (ipd.v) { ipd.v.ro.disconnect(); ipd.v = null; } ipd.vid = null; return; }
     const g = G.find(z => z.k === (vKey(x) || '?')), bad = ipdBad(x), act = document.activeElement && document.activeElement.id && document.activeElement.id.startsWith('ipf-') ? document.activeElement.id : '';
     const Fx = Object.fromEntries(F.map(f => [f[0], f])), many = g.xs.length > 1, f1 = k => ipdField(x, k === 'project' ? ['project', 'المشروع', 'proj'] : Fx[k], bad, many);
-    $('ipdF').innerHTML = (x.verified ? `<p class="edt ipro">🔒 فاتورة معتمدة: خاناتها للقراءة فقط. <button type="button" data-ipedit="${esc(x.id)}">✏️ تعديل الفاتورة</button></p><fieldset class="ro" disabled>` : '') + f1('vendor_name') + f1('vendor_tax_number') + f1('invoice_number') + f1('invoice_date') + f1('total') + f1('tax_amount') + f1('payment_method') + f1('project') + (x.verified ? '</fieldset>' : '');
+    $('ipdF').innerHTML = (x.verified ? `<p class="edt ipro">🔒 فاتورة معتمدة: خاناتها للقراءة فقط. <button type="button" data-ipedit="${esc(x.id)}">✏️ تعديل الفاتورة</button></p><fieldset class="ro" disabled>` : '') + f1('vendor_name') + f1('vendor_tax_number') + f1('invoice_number') + f1('invoice_date') + f1('total') + f1('tax_amount') + f1('payment_method') + f1('project') + (x.verified ? '</fieldset>' : '') + (many && !x.verified ? `<p class="cpline"><button type="button" data-ipcpall="1">⧉ نسخ المورد والدفع والمشروع لكل فواتير المورد</button></p>` : '');
     ipdInfo(x, g);
     if (ipd.vid !== x.id) { if (ipd.v) ipd.v.ro.disconnect(); ipd.vid = x.id; if (ipd.k) rv.cur[x.id] = ipd.k; ipd.v = makeViewer($('ipdV'), x); }
     if (act && $(act)) $(act).focus({ preventScroll: true });
     const cur = $('ipdVl').querySelector('[aria-current]'); if (cur) cur.scrollIntoView({ block: 'nearest' });
   }
-  function ipdOpen() { if (!ipd.open) { ipd.tab = isVerTab() ? 'ver' : 'rev'; ipd.filt = ''; } ipd.open = true; $('ipd').hidden = false; document.body.style.overflow = 'hidden'; if (location.hash !== '#review') history.replaceState(null, '', '#review'); ipdDraw(); }
+  function ipdPickUi() { $('ipd').classList.toggle('pick', !!ipd.pick); const b = $('ipdTpl'); if (b) { b.textContent = ipd.pick ? '✓ إنهاء التحديد' : '📐 تحديد الخانات على الصورة'; b.setAttribute('aria-pressed', !!ipd.pick); } }
+  function ipdOpen() { if (!ipd.open) { ipd.tab = isVerTab() ? 'ver' : 'rev'; ipd.filt = ''; } ipd.open = true; ipd.pick = false; ipdPickUi(); $('ipd').hidden = false; document.body.style.overflow = 'hidden'; if (location.hash !== '#review') history.replaceState(null, '', '#review'); ipdDraw(); }
   function ipdClose() { ipd.open = false; $('ipd').hidden = true; document.body.style.overflow = ''; if (ipd.v) { ipd.v.ro.disconnect(); ipd.v = null; } ipd.vid = null;
     if (location.hash === '#review') history.replaceState(null, '', location.pathname + location.search); const id = ipd.cur; draw();
     return id; }
@@ -2767,6 +2795,16 @@
       const id = b.dataset.ipedit; ipdClose(); showTab('v'); vw.show = ''; saveVw(); edA[id] = {}; draw();
       const c = $('c-' + id); if (c) { c.scrollIntoView({ block: 'start', behavior: RM ? 'auto' : 'smooth' }); const f = c.querySelector('[data-ed]'); if (f) setTimeout(() => f.focus({ preventScroll: true }), 300); } return; }
     if (b.dataset.ivi) { ipdSel(b.dataset.ivi); return; }
+    if (b.dataset.ipcpall) { // نسخ واحد للحقول المشتركة إلى فواتير المورد غير المعتمدة فقط (المعتمدة للقراءة فقط)
+      const x = list.find(y => y.id === ipd.cur); if (!x) return; const g = ipdGroups().find(z => z.k === (vKey(x) || '?'));
+      const ys = g.xs.filter(y => y !== x && !y.verified && SHARED.some(k => String(y[k] ?? '') !== String(x[k] ?? '')));
+      if (!ys.length) { toast(g.xs.some(y => y !== x && !y.verified) ? 'كل فواتير المورد تحت المراجعة فيها القيم نفسها' : 'لا توجد فواتير أخرى للمورد تحت المراجعة'); return; }
+      const old = ys.map(y => [y, SHARED.map(k => [k, y[k], !!(y.edited && y.edited[k])])]);
+      ys.forEach(y => SHARED.forEach(k => { if (String(y[k] ?? '') === String(x[k] ?? '')) return; y[k] = x[k]; if (k !== 'project') { (y.edited = y.edited || {})[k] = 1; if (y.zsrc) delete y.zsrc[k]; } }));
+      save(); ipdDraw();
+      undoBar(`نُسخت بيانات المورد والدفع والمشروع إلى ${ys.length} فاتورة أخرى تحت المراجعة`, () => { old.forEach(([y, ks]) => ks.forEach(([k, v, ed]) => { y[k] = v; if (!ed && y.edited) delete y.edited[k]; })); save(); draw(); if (ipd.open) ipdDraw(); });
+      return;
+    }
     if (b.dataset.ipcp) {
       const x = list.find(y => y.id === ipd.cur); if (!x) return; const k = b.dataset.ipcp, g = ipdGroups().find(z => z.k === (vKey(x) || '?'));
       const ys = g.xs.filter(y => y !== x && String(y[k] ?? '') !== String(x[k] ?? '')); if (!ys.length) { toast('كل فواتير المورد فيها القيمة نفسها'); return; }
@@ -2783,9 +2821,10 @@
       undoBar('أُلغي اعتماد الفاتورة' + (x.drvCopy ? '. نسختها في مجلد الوجهة باقية، وتُحدَّث عند اعتمادها من جديد' : ''), () => { x.verified = true; x.vNote = pv; save(); draw(); if (ipd.open) ipdDraw(); });
       return;
     }
-    if (b.id === 'ipdTpl') { if (ipd.cur) openReview(ipd.cur, 'inv'); return; }
+    if (b.id === 'ipdTpl') { ipd.pick = !ipd.pick; ipdPickUi(); return; }
+    if (b.id === 'ipdTplFull') { if (ipd.cur) openReview(ipd.cur, 'inv'); return; }
     if (b.id === 'ipdAiTpl') { if (ipd.cur) aiTplUpdate(ipd.cur, b); return; }
-    if (b.id === 'ipdList') { const id = ipdClose(); const c = id && $('c-' + id); if (c) c.scrollIntoView({ block: 'start' }); return; }
+    if (b.id === 'ipdList') { rowOpen = ipd.cur; const id = ipdClose(); const c = id && $('c-' + id); if (c) c.scrollIntoView({ block: 'start' }); return; }
     if (b.id === 'ipdOk') {
       const x = list.find(y => y.id === ipd.cur); if (!x || ipd.busy) return;
       if (!x.verified) {
@@ -2952,6 +2991,7 @@
   }
   function dupEdit(x) {
     if (ipd.open) { ipdSel(x.id); return; }
+    if (vw.mode !== 'cards') { ipdOpen(); ipdSel(x.id); return; }
     if (curTab !== 'i') showTab('i'); vw.show = ''; saveVw(); draw(); const c = $('c-' + x.id); if (!c) return;
     c.scrollIntoView({ block: 'start', behavior: RM ? 'auto' : 'smooth' }); const f = c.querySelector('input,select,textarea'); if (f) setTimeout(() => f.focus({ preventScroll: true }), 300);
   }
@@ -3178,6 +3218,8 @@
   // ---------- التبويبات: الفواتير / لم تُنقل / الإقرار / الموردون / قوالب الموردين ----------
   const TABS = { i: ['tabInv', ''], v: ['tabVer', '#approved'], u: ['tabU', '#unsent'], d: ['tabD', '#decl'], s: ['tabS', '#suppliers'], z: ['tabZ', '#templates'] };
   function showTab(t, force) {
+    if (t === 'u') { vw.show = 'stuck'; saveVw(); t = 'v'; } // تبويب «لم تُنقل» صار فلترًا في «المعتمدة»
+    if (t === 'z') { showTab('s', force); setTimeout(() => { const z = $('zSec'); if (z) z.scrollIntoView({ block: 'start' }); }, 50); return; } // القوالب في تبويب «الموردون والقوالب»
     if (!force && curTab === 'd' && t !== 'd' && deCount()) { deLeave(() => { showTab(t, true); window.scrollTo(0, 0); }); return; }
     curTab = t;
     Object.keys(TABS).forEach(k => { if (k !== 'i') document.body.classList.toggle('tab-' + k, t === k); $(TABS[k][0]).setAttribute('aria-selected', t === k); });
@@ -3353,6 +3395,8 @@
   $('dQ').addEventListener('input', () => drawTab('d')); $('sQ').addEventListener('input', () => drawTab('s'));
   $('dRe').onclick = () => deCount() ? deLeave(() => loadTab('d')) : loadTab('d'); $('sRe').onclick = () => loadTab('s');
   const hashTab = Object.keys(TABS).find(k => TABS[k][1] && TABS[k][1] === location.hash); if (hashTab) showTab(hashTab);
+  // قوائم «⋯» (details.more): تُغلق عند الضغط خارجها أو بعد اختيار بند منها
+  document.addEventListener('click', e => { document.querySelectorAll('details.more[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.pop button, .pop label')) setTimeout(() => { d.open = false; }, 250); }); });
 
   // إزالة أي Service Worker قديم حتى تظهر آخر نسخة دائمًا
   if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => { });

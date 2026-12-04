@@ -327,6 +327,13 @@ button,.btn{touch-action:manipulation}
 .gb .inv:last-child{border-bottom:0}
 .gb .inv.isdup{box-shadow:inset 4px 0 0 var(--stamp)}
 .grp.closed .gb{display:none}
+.cft{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.cft .fsp{flex:1}
+.stuckbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fde2e2;border:2px solid #b3121f;border-radius:8px;padding:8px 12px;margin:10px 0;font-weight:600}.stuckbar span{flex:1 1 220px}
+details.more{position:relative;display:inline-block}details.more>summary{list-style:none;cursor:pointer}details.more>summary::-webkit-details-marker{display:none}
+details.more .pop{position:absolute;top:calc(100% + 4px);inset-inline-end:0;z-index:30;background:#fff;border:1.5px solid #111;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.18);padding:6px;min-width:240px;display:flex;flex-direction:column;gap:4px}
+details.more .pop button,details.more .pop label{width:100%;text-align:start;justify-content:flex-start;margin:0}
+.upm .pop{inset-inline-end:auto;inset-inline-start:0}
+.ficfgl{margin:6px 0 0;text-align:center}.lnkb{border:0;background:none;color:var(--blue);text-decoration:underline;min-height:40px;padding:4px 8px;font-size:14px}
 .lhead .gssend{font-size:14px;min-height:40px;border-color:var(--ok);color:var(--ok);font-weight:700}
 .tabs{display:flex;gap:6px;background:var(--paper);border-radius:8px;padding:6px;box-shadow:0 1px 0 var(--cardline)}
 .tabs button{flex:1;border:0;font-weight:700;font-size:16px}
@@ -334,8 +341,8 @@ button,.btn{touch-action:manipulation}
 body.tab-u main,body.tab-d main,body.tab-s main{max-width:min(1600px,100%);padding:0 10px}
 body.tab-d #dT,body.tab-u #uT,body.tab-s #sT{max-height:78vh}
 body.tab-z main>section:not(#zSec),body.tab-z main>p{display:none!important}
-body:not(.tab-z) #zSec{display:none!important}
-body.tab-u main>section:not(#uSec),body.tab-d main>section:not(#dSec),body.tab-s main>section:not(#sSec),body.tab-u main>p,body.tab-d main>p,body.tab-s main>p{display:none!important}
+body:not(.tab-z):not(.tab-s) #zSec{display:none!important}
+body.tab-u main>section:not(#uSec),body.tab-d main>section:not(#dSec),body.tab-s main>section:not(#sSec):not(#zSec),body.tab-u main>p,body.tab-d main>p,body.tab-s main>p{display:none!important}
 body.tab-v #upSec,body.tab-v #dupBox{display:none!important}
 body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:none!important}
 .tabs{flex-wrap:wrap}.tabs button{flex:1 1 auto;font-size:15px;padding:8px 10px}
@@ -481,6 +488,24 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 @media (max-width:1100px){.ipapp{grid-template-columns:minmax(0,1fr) 350px}}
 @media (max-width:900px){.ipapp{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,50%) minmax(0,50%)}.ipmid,.ipform{grid-column:1}.ipmid{border-inline-end:0;border-bottom:1px solid var(--cardline)}}
 @media (max-width:640px){.ipd{overflow:auto}.ipapp{display:flex;flex-direction:column;flex:none}.ipven{flex:none}.ipmid{height:52vh;flex:none}.ipform{min-height:0}.ipbody{overflow:visible}#ipdQ{width:100%}.ipbar .cnt{flex:none}}
+#ipd:not(.pick) .pkb{display:none}
+#ipd.pick #ipdTpl{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+.cpline{grid-column:1/-1;margin:2px 0 0}.cpline button{width:100%}
+.rows{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;margin:8px 0}
+.r{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.9fr) auto;gap:8px;align-items:center;width:100%;padding:10px 12px;border:0;border-top:1px solid var(--line);border-radius:0;background:#fff;color:var(--ink);font:inherit;text-align:start;cursor:pointer;min-height:52px}
+.r:first-child{border-top:0}.r:hover{background:#eef3ff}.r:focus-visible{outline:3px solid #1d4ed8;outline-offset:-3px}
+.r.hd{background:var(--soft);font-weight:700;font-size:13px;cursor:default;min-height:0;padding:6px 12px;color:var(--lbl)}
+.r .rvn{min-width:0}.r .rvn b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.r small{display:block;font-size:13px;color:#444}
+.r .rn{direction:ltr;text-align:end;font-variant-numeric:tabular-nums}.r.hd .rn{direction:rtl}
+.r.flash{background:#fff3c4}
+.chip{font-size:13px;font-weight:700;padding:2px 8px;border-radius:20px;border:1.5px solid;white-space:nowrap;justify-self:start}
+.chip.ok{color:#0a6b2d;background:#e6f6ec}.chip.bad{color:#a10f0f;background:#fde2e2}.chip.w{color:#7a4d00;background:#fff3c4}.chip.n{color:#333;background:#f3f3f3}
+.rhint{font-size:13px;color:#444;margin:4px 2px 10px}
+.vmode{display:grid;gap:2px;font-size:13px;font-weight:700;color:var(--lbl)}
+.vmode .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.vmode .seg button{min-height:44px;border:0;border-radius:0;background:#fff;padding:6px 12px;font:inherit;font-size:15px;color:var(--ink)}
+.vmode .seg button[aria-pressed=true]{background:#1d4ed8;color:#fff}
+@media (max-width:620px){.r{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto}.r .rx,.r .rd{display:none}}
 </style>
 </head>
 <body>
@@ -489,26 +514,29 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
   <p>صوّر الفاتورة أو ارفعها، راجع البيانات وأكمل الناقص، ثم اعتمدها لتُنقل إلى الإقرار تلقائيًا.</p>
 </header>
 <main>
-  <nav class="tabs" role="tablist" aria-label="أقسام التطبيق"><button role="tab" id="tabInv" aria-selected="true" aria-controls="lT">📝 تحت المراجعة <span id="tRevN"></span></button><button role="tab" id="tabVer" aria-selected="false" aria-controls="lT">✓ المعتمدة <span id="tVerN"></span></button><button role="tab" id="tabU" aria-selected="false" aria-controls="uSec">⏳ لم تُنقل للإقرار <span id="uCount"></span></button><button role="tab" id="tabD" aria-selected="false" aria-controls="dSec">📊 الإقرار</button><button role="tab" id="tabS" aria-selected="false" aria-controls="sSec">🏢 الموردون</button><button role="tab" id="tabZ" aria-selected="false" aria-controls="zSec">📐 قوالب الموردين <span id="zCount"></span></button></nav>
+  <nav class="tabs" role="tablist" aria-label="أقسام التطبيق"><button role="tab" id="tabInv" aria-selected="true" aria-controls="lT">📝 تحت المراجعة <span id="tRevN"></span></button><button role="tab" id="tabVer" aria-selected="false" aria-controls="lT">✓ المعتمدة <span id="tVerN"></span></button><button role="tab" id="tabU" hidden aria-selected="false" aria-controls="uSec">⏳ لم تُنقل للإقرار <span id="uCount"></span></button><button role="tab" id="tabD" aria-selected="false" aria-controls="dSec">📊 الإقرار</button><button role="tab" id="tabS" aria-selected="false" aria-controls="sSec">🏢 الموردون والقوالب</button><button role="tab" id="tabZ" hidden aria-selected="false" aria-controls="zSec">📐 قوالب الموردين <span id="zCount"></span></button></nav>
   <section class="slip" id="upSec">
     <div class="drop" id="drop">
       <p>اسحب الفواتير إلى هنا (صور أو PDF)، أو اختر:</p>
       <div class="btns">
         <label class="btn primary">📷 تصوير فاتورة<input id="cam" type="file" accept="image/*" capture="environment"></label>
-        <label class="btn">📄 اختيار ملفات<input id="pick" type="file" accept="image/*,application/pdf" multiple></label>
-        <label class="btn">📂 اختيار مجلد<input id="dir" type="file" webkitdirectory multiple></label>
-        <span class="figrp"><button type="button" class="btn" id="fiBtn">☁️ رفع جديد</button><button type="button" class="btn fic" id="fiCfg" aria-label="تعديل مجلدات «رفع جديد»" title="تعديل مجلدات «رفع جديد»">⚙️</button></span>
+        <details class="more upm"><summary class="btn">📄 رفع ملفات أو مجلد ▾</summary><div class="pop">
+          <label class="btn">📄 اختيار ملفات<input id="pick" type="file" accept="image/*,application/pdf" multiple></label>
+          <label class="btn">📂 اختيار مجلد كامل<input id="dir" type="file" webkitdirectory multiple></label></div></details>
+        <button type="button" class="btn" id="fiBtn">☁️ رفع جديد</button>
       </div>
       <div class="pz" id="pz" contenteditable="true" role="textbox" inputmode="none" spellcheck="false" aria-label="مساحة لصق الفاتورة: الصق هنا صورة أو ملف PDF، أو اسحب الملف وأفلته"></div>
       <div class="pzhelp" id="pzHelp" role="alert" hidden></div>
     </div>
     <p class="ailine" id="aiLine" hidden></p>
+    <p class="ficfgl"><button type="button" class="lnkb" id="fiCfg">⚙️ إعدادات مجلدات «رفع جديد» ومجلد الوجهة</button></p>
     <div class="prog" id="prog"><div class="bar"><i id="barI"></i></div></div>
     <div class="status" id="status" role="status" aria-live="polite"></div>
     <div class="upsum" id="upSum" hidden aria-live="polite"></div>
   </section>
   <section class="slip" aria-labelledby="lT">
-    <div class="lhead"><h2 id="lT"><span id="lTn">الفواتير تحت المراجعة</span> <span id="count"></span></h2><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="ipdopen" id="ipdOpen">📋 مراجعة الفواتير حسب المورد</button><button class="gssend" id="gsSend" hidden>☁️ نقل المعتمدة التي لم تُنقل</button><button class="primary" id="xl" disabled>تنزيل ملف Excel</button></span><span class="note" id="sum"></span></div>
+    <div class="lhead"><h2 id="lT"><span id="lTn">الفواتير تحت المراجعة</span> <span id="count"></span></h2><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="ipdopen" id="ipdOpen">📋 مراجعة حسب المورد</button></span><span class="note" id="sum"></span></div>
+    <div id="stuckBar" class="stuckbar" hidden><span>⚠ فواتير لم يكتمل نقلها إلى الإقرار (يتم تلقائيًا عادةً)</span><button class="gssend" id="gsSend" hidden>☁️ نقل المعتمدة التي لم تُنقل</button></div>
     <div id="gsRep" class="gsrep" hidden role="status"></div>
     <div id="dupBox" class="dupbox" hidden role="alert"></div>
     <div id="lbar" class="lbar" hidden aria-label="تجميع وترتيب الفواتير"></div>
@@ -525,9 +553,9 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     <ul id="trList"></ul>
   </section>
   <section class="slip wipe" aria-labelledby="wpT">
-    <h2 id="wpT">تصدير وحذف جميع الفواتير</h2>
-    <p class="note">لبدء دفعة جديدة: يُنزَّل ملف Excel بكل الفواتير وبياناتها، ثم تُحذف كلها من التطبيق بعد التأكيد والرمز.</p>
-    <button type="button" class="del" id="wpBtn">🗑 تصدير وحذف جميع الفواتير</button>
+    <h2 id="wpT">⬇ التصدير</h2>
+    <p class="note">«تنزيل ملف Excel» يُنزّل كل الفواتير وبياناتها. «تصدير وحذف جميع الفواتير» لبدء دفعة جديدة: يُنزّل الملف ثم تُحذف كلها من التطبيق بعد التأكيد والرمز.</p>
+    <div class="zbtns"><button class="primary" id="xl" disabled>تنزيل ملف Excel</button><button type="button" class="del" id="wpBtn">🗑 تصدير وحذف جميع الفواتير</button></div>
     <div class="wpbox" id="wpBox" hidden role="alert"></div>
   </section>
   <p style="text-align:center;margin:0"><a href="full.html" style="color:var(--mute);font-size:13px;display:inline-block;padding:12px 6px">النسخة الكاملة السابقة</a> <small style="color:var(--mute)">·</small> <a href="backup/before-review/" style="color:var(--mute);font-size:13px;display:inline-block;padding:12px 6px">النسخة قبل تنفيذ المراجعة</a> <small style="color:var(--mute)">·</small> <a href="backup/before-local-folders/" style="color:var(--mute);font-size:13px;display:inline-block;padding:12px 6px">النسخة قبل المجلدات المحلية</a> <small style="color:var(--mute)">· النسخ الاحتياطية للعرض فقط · الإصدار <span id="ver"></span></small></p>
@@ -630,7 +658,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     <section class="ipform" aria-label="بيانات الفاتورة">
       <div class="iph"><h3 id="ipdT"></h3><span id="ipdSt"></span></div>
       <div class="ipsum" id="ipdSum"></div>
-      <div class="ipbody" id="ipdBody"><div id="ipdD"></div><div class="iptpl"><span>القالب:</span><button type="button" id="ipdAiTpl" class="aitpl" title="تحديث قالب المورد بالذكاء السحابي">✨ ذكي</button><button type="button" id="ipdTpl" title="تحديث قالب المورد يدويًا">📐 يدوي</button><small>أو ⌖ بجانب الخانة</small></div><div class="ipf" id="ipdF"></div><div id="ipdW"></div><button type="button" class="ghost" id="ipdList">فتح الفاتورة في القائمة (حذف، إعادة قراءة، ملاحظات)</button></div>
+      <div class="ipbody" id="ipdBody"><div id="ipdD"></div><div class="iptpl"><span>القالب:</span><button type="button" id="ipdAiTpl" class="aitpl" title="تحديث قالب المورد بالذكاء السحابي">✨ ذكي</button><button type="button" id="ipdTpl" aria-pressed="false" title="تظهر ⌖ بجانب كل خانة لتحدد مكانها على الصورة وتحدّث قالب المورد">📐 تحديد الخانات على الصورة</button><button type="button" class="lnkb" id="ipdTplFull">المحرر الكامل</button></div><div class="ipf" id="ipdF"></div><div id="ipdW"></div><button type="button" class="ghost" id="ipdList">فتح الفاتورة في القائمة (حذف، إعادة قراءة، ملاحظات)</button></div>
       <div class="ipact"><button type="button" id="ipdPrev" aria-label="الفاتورة السابقة">→ السابقة</button><button type="button" id="ipdRej" class="rej" hidden>🗑 حذف</button><button type="button" id="ipdUnv" hidden>↩ إلغاء الاعتماد</button><button type="button" class="okb" id="ipdOk">✓ اعتمد البيانات؟</button></div>
     </section>
   </div>
@@ -644,7 +672,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612040741'; window.APP_VERSION = V;
+(function () { var V = '202612040806'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -652,12 +680,12 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612040741"></script>
-<script src="parse.js?v=202612040741"></script>
-<script src="export.js?v=202612040741"></script>
-<script src="digits.js?v=202612040741"></script>
-<script src="split.js?v=202612040741"></script>
-<script src="simple.js?v=202612040741"></script>
+<script src="config.js?v=202612040806"></script>
+<script src="parse.js?v=202612040806"></script>
+<script src="export.js?v=202612040806"></script>
+<script src="digits.js?v=202612040806"></script>
+<script src="split.js?v=202612040806"></script>
+<script src="simple.js?v=202612040806"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
