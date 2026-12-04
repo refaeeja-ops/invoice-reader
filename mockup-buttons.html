@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نموذج: ترتيب الأزرار</title>
+<style>
+:root{--ink:#111;--band:#1a3bb3;--line:#c9cdd6;--paper:#fff;--mute:#555;--ok:#0b6a35;--bad:#b3121f;--warn:#fff4c2}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#e9ecf2;color:var(--ink)}
+button,select,input{font:inherit}
+button{min-height:44px;padding:6px 14px;border:1.5px solid var(--ink);border-radius:8px;background:#fff;color:var(--ink);cursor:pointer}
+button.pri{background:var(--band);border-color:var(--band);color:#fff;font-weight:700}
+button.go{background:var(--ink);color:#fff;font-weight:700}
+button.del{color:var(--bad);border-color:var(--bad)}
+button.lnk{border:0;background:none;color:var(--band);text-decoration:underline;padding:4px;min-height:36px}
+.demo{background:#fff4c2;border-bottom:2px solid #111;padding:8px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px}
+.demo b{font-size:15px}
+.demo .seg{display:inline-flex;border:1.5px solid #111;border-radius:8px;overflow:hidden}.demo .seg button{border:0;border-radius:0;min-height:38px}
+.demo .seg button[aria-pressed=true]{background:#111;color:#fff}
+header.top{background:var(--band);color:#fff;padding:18px 20px 52px}
+header.top h1{margin:0;font-size:30px}
+header.top p{margin:4px 0 0;opacity:.85}
+main{max-width:980px;margin:-40px auto 40px;padding:0 12px}
+.tabs{display:flex;background:#fff;border-radius:12px;padding:6px;gap:6px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.tabs button{flex:1;border:0;font-weight:600}
+.tabs button[aria-selected=true]{background:var(--band);color:#fff}
+.slip{background:#fff;border-radius:12px;padding:16px;margin-top:14px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.drop{border:2px dashed #9aa;border-radius:10px;padding:16px;text-align:center}
+.drop .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+.drop small{color:var(--mute)}
+.menu{position:relative;display:inline-block}
+.menu .pop{position:absolute;top:calc(100% + 4px);inset-inline-end:0;background:#fff;border:1.5px solid #111;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.18);z-index:20;min-width:230px;padding:6px;display:none}
+.menu.open .pop{display:block}
+.pop button{display:block;width:100%;text-align:start;border:0;border-radius:6px;margin:2px 0}
+.pop button:hover{background:#eef1f8}
+.pop hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.lhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.lhead h2{margin:0;font-size:22px;flex:1}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.filters select{min-height:42px;border:1.5px solid var(--line);border-radius:8px;padding:4px 8px;background:#fff}
+.stuck{background:#fde2e2;border:2px solid var(--bad);border-radius:8px;padding:8px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0;font-weight:600}
+.stuck span{flex:1}
+/* صفوف مختصرة */
+.rows{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.r{display:grid;grid-template-columns:1.6fr 1fr 1fr .9fr auto;gap:8px;align-items:center;padding:10px 12px;border-top:1px solid var(--line);cursor:pointer}
+.r:first-child{border-top:0}.r:hover{background:#f3f6ff}
+.r.hd{background:#f3f3f3;font-weight:700;cursor:default;font-size:14px}
+.r small{color:var(--mute);display:block}
+.chip{font-size:13px;padding:2px 8px;border-radius:20px;border:1px solid;white-space:nowrap}
+.chip.ok{color:var(--ok)}.chip.bad{color:var(--bad);background:#fde2e2}.chip.w{color:#8a5a00;background:var(--warn)}.chip.n{color:#333}
+/* بطاقات */
+.inv{border:1.5px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}
+.inv.ed{outline:3px solid #b26a00}
+.inv header{display:flex;align-items:center;gap:10px}
+.inv header .v{flex:1}.inv header b{font-size:18px}
+.amt{color:var(--band);font-weight:800;font-size:20px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.f{display:flex;flex-direction:column;font-size:13px;color:var(--mute);min-width:0}
+.f input,.f select{width:100%;min-width:0}
+.tabs button{min-width:0}.ipven label{min-width:0}
+.f input,.f select{min-height:42px;border:1.5px solid var(--line);border-radius:8px;padding:4px 8px;color:#111;font-size:15px;background:#fff}
+.f input:disabled,.f select:disabled{background:#f3f3f3}
+.f.w2{grid-column:span 2}
+.f.bad input{border-color:var(--bad);background:#fde2e2}
+.foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.foot .sp{flex:1}
+.note{font-size:14px;padding:6px 10px;border-radius:6px;margin-top:8px}
+.note.bad{background:#fde2e2;border-inline-start:4px solid var(--bad)}
+.note.ok{color:var(--ok)}
+.edt{flex:1 1 220px;font-weight:600;color:#8a5a00}
+details.trash summary{cursor:pointer;font-weight:700;font-size:18px;min-height:44px;display:flex;align-items:center}
+.exp{display:flex;gap:10px;flex-wrap:wrap}
+/* صفحة المراجعة */
+.ipd{position:fixed;inset:0;background:#fff;z-index:50;display:none;flex-direction:column}
+.ipd.open{display:flex}
+.ipbar{background:var(--band);color:#fff;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ipbar h2{margin:0;font-size:20px;flex:1}
+.ipbar .seg{display:flex;border:1.5px solid #fff;border-radius:8px;overflow:hidden}
+.ipbar .seg button{border:0;border-radius:0;background:transparent;color:#fff;min-height:40px}
+.ipbar .seg button[aria-pressed=true]{background:#fff;color:var(--band);font-weight:700}
+.ipbar select{min-height:40px;border-radius:8px;border:1.5px solid #fff}
+.ipven{display:flex;gap:10px;padding:10px 14px;background:#f3f5fa;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ipven label{display:flex;flex-direction:column;font-size:13px;flex:1 1 200px}
+.ipven select{min-height:44px;border:2px solid var(--band);border-radius:8px;font-weight:700}
+.ipbody{flex:1;overflow:auto;display:grid;grid-template-rows:minmax(220px,40vh) auto}
+.img{background:#2a2e3a;color:#ccd;display:flex;align-items:center;justify-content:center;font-size:15px}
+.ipf{padding:12px 14px}
+.ipf .t{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.ipf .t b{flex:1;font-size:18px}
+.pk{display:none;border:1.5px solid var(--band);color:var(--band);min-height:32px;padding:0 8px;font-size:13px;margin-inline-start:6px}
+.ipd.pick .pk{display:inline-block}
+.ipd.pick .f input{outline:2px dashed var(--band)}
+.ipact{display:flex;gap:10px;padding:10px 14px;border-top:1.5px solid var(--line);background:#fafafa}
+.ipact .sp{flex:1}
+.ro{background:#eef6ee;border:1px solid var(--ok);border-radius:6px;padding:6px 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:8px;z-index:99;display:none}
+.lbl{display:inline-block;background:#111;color:#fff;font-size:12px;padding:1px 7px;border-radius:10px;margin-inline-start:6px;vertical-align:middle}
+@media (max-width:700px){.grid{grid-template-columns:1fr 1fr}.r{grid-template-columns:1.4fr 1fr auto}.r .hide-s{display:none}}
+</style>
+</head>
+<body>
+<div class="demo"><b>🧪 نموذج تفاعلي للاقتراح</b> (بيانات وهمية، لا يتصل بالإقرار).
+  <span>طريقة عرض القائمة (البند 9):</span>
+  <span class="seg"><button data-mode="rows" aria-pressed="true">صفوف مختصرة</button><button data-mode="cards" aria-pressed="false">بطاقات (كما الآن)</button></span>
+  <span>الأرقام <span class="lbl">1</span> تشير إلى بنود الاقتراح.</span>
+</div>
+<header class="top"><h1>قراءة الفواتير</h1><p>صوّر الفاتورة أو ارفعها، راجع البيانات وأكمل الناقص، ثم اعتمدها.</p></header>
+<main>
+  <nav class="tabs" role="tablist"><button data-tab="rev" aria-selected="true">📝 تحت المراجعة (<span id="nR"></span>)</button><button data-tab="ver" aria-selected="false">✓ المعتمدة (<span id="nV"></span>)</button><button data-tab="decl" aria-selected="false">📊 الإقرار</button><button data-tab="sup" aria-selected="false">🏢 الموردون والقوالب <span class="lbl">8</span></button></nav>
+
+  <section class="slip" id="up">
+    <div class="drop">
+      <div>اسحب الفواتير إلى هنا (صور أو PDF)، أو اختر: <span class="lbl">6</span></div>
+      <div class="row">
+        <button class="pri">📷 تصوير فاتورة</button>
+        <span class="menu"><button data-menu>📄 رفع ملفات أو مجلد ▾</button><span class="pop"><button>📄 اختيار ملفات</button><button>📂 اختيار مجلد كامل</button><hr><button>📋 لصق صورة من الحافظة</button></span></span>
+        <button data-toast="تفتح نافذة «رفع جديد»، وفي أسفلها رابط «⚙ إعدادات المجلدات»">☁️ رفع جديد</button>
+      </div>
+      <small>☁️ القراءة السحابية: مفعّلة</small>
+    </div>
+  </section>
+
+  <section class="slip">
+    <div class="lhead"><h2 id="lt"></h2><button class="go" data-open-ipd>📋 مراجعة حسب المورد</button></div>
+    <div id="stuck"></div>
+    <div class="filters"><select><option>بدون تجميع</option><option>المورد</option><option>المشروع</option><option>الشهر</option></select><select><option>الأحدث إضافة</option><option>تاريخ الفاتورة</option><option>المبلغ</option></select><select id="show"></select></div>
+    <div id="list"></div>
+  </section>
+
+  <section class="slip"><details class="trash"><summary>🗑 الفواتير المحذوفة (1)</summary><p>t.pdf · Vend A · 115.00 · سبب الحذف: مكررة</p><div class="foot"><button>↩ استرجاع</button><button class="del">حذف نهائي</button></div></details></section>
+
+  <section class="slip"><h2 style="margin:0 0 8px">⬇ التصدير <span class="lbl">7</span></h2><div class="exp"><button class="pri">تنزيل ملف Excel</button><button class="del">🗑 تصدير وحذف جميع الفواتير</button></div></section>
+</main>
+
+<section class="ipd" id="ipd" role="dialog" aria-modal="true">
+  <div class="ipbar"><h2>مراجعة الفواتير حسب المورد</h2><span class="seg"><button data-ipt="rev">📝 تحت المراجعة</button><button data-ipt="ver">✓ المعتمدة</button></span><select><option>كل الفواتير</option><option>⛔ ناقصة</option><option>فيها ملاحظات</option></select><button data-close-ipd style="background:#fff">✕ إغلاق</button></div>
+  <div class="ipven"><label>المورد<select><option>Vend A (1/3)</option><option>مؤسسة النور (0/2)</option></select></label><label>الفاتورة<select id="ipdIs"></select></label></div>
+  <div class="ipbody">
+    <div class="img">🖼 صورة الفاتورة</div>
+    <div class="ipf" id="ipf"></div>
+  </div>
+  <div class="ipact" id="ipact"></div>
+</section>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const inv = [
+  { id: 1, v: 'Vend A', vat: '300000000100003', no: 'A-101', d: '2026-11-03', t: 1150, x: 150, pay: 'نقدي', pj: 'مشروع 5', ok: false },
+  { id: 2, v: 'Vend A', vat: '300000000100003', no: 'A-102', d: '2026-11-09', t: 575, x: 0, pay: 'مدى', pj: '', ok: false },
+  { id: 3, v: 'مؤسسة النور', vat: '310000000200003', no: '7781', d: '2026-10-21', t: 2300, x: 300, pay: '', pj: 'مشروع 6', ok: false },
+  { id: 4, v: 'Vend A', vat: '300000000100003', no: 'A-099', d: '2026-10-02', t: 460, x: 60, pay: 'نقدي', pj: 'مشروع 5', ok: true, inv: 41, sent: true },
+  { id: 5, v: 'مؤسسة النور', vat: '310000000200003', no: '7702', d: '2026-09-14', t: 920, x: 120, pay: 'تحويل بنكي', pj: 'مشروع 6', ok: true, inv: 42, sent: false },
+  { id: 6, v: 'شركة البناء', vat: '302000000300003', no: 'B-55', d: '2026-08-30', t: 3450, x: 450, pay: 'آجل', pj: 'مشروع 7', ok: true, inv: 43, sent: true },
+];
+let tab = 'rev', mode = 'rows', show = '', ed = {}, ipdTab = 'rev', cur = null, pick = false;
+const miss = x => { const m = []; if (!(x.x > 0)) m.push('مبلغ الضريبة'); return m; };
+const money = n => (+n).toLocaleString('en-US', { minimumFractionDigits: 2 });
+const toast = t => { const e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => e.style.display = 'none', 2600); };
+const chip = x => x.ok ? (x.sent ? `<span class="chip ok">✓ في الإقرار رقم ${x.inv}</span>` : `<span class="chip w">⚠ لم تُنقل</span>`) : miss(x).length ? `<span class="chip bad">⛔ ناقصة</span>` : `<span class="chip n">جاهزة للاعتماد</span>`;
+function field(x, k, lb, dis, cls) { return `<label class="f ${cls || ''}${!dis && k === 'x' && !(x.x > 0) ? ' bad' : ''}">${lb}<input value="${x[k] ?? ''}"${dis ? ' disabled' : ''} data-k="${k}" data-id="${x.id}"></label>`; }
+function fields(x, dis) { return field(x, 'no', 'رقم الفاتورة', dis) + field(x, 'd', 'التاريخ', dis) + field(x, 't', 'المبلغ', dis) + field(x, 'x', 'الضريبة', dis) + field(x, 'v', 'اسم المورد', dis, 'w2') + field(x, 'vat', 'الرقم الضريبي', dis) + field(x, 'pay', 'طريقة الدفع', dis) + field(x, 'pj', 'المشروع', dis); }
+function more(x) { return `<span class="menu"><button data-menu>⋯ المزيد</button><span class="pop">
+  <button data-toast="يفتح الفاتورة لتحديد مكان خانات الفاتورة">🧾 تحديد خانات الفاتورة على الصورة</button><button data-toast="يفتح الفاتورة لتحديد مكان بيانات المورد">🏢 تحديد بيانات المورد على الصورة</button><button data-toast="تُعاد قراءة الفاتورة">🔄 إعادة القراءة</button>
+  ${x.ok ? '' : `<hr><button class="del" data-toast="يُطلب سبب الحذف ثم تنتقل إلى «المحذوفة»">🗑 حذف</button>`}</span></span>`; }
+function card(x) {
+  const e = ed[x.id];
+  if (!x.ok) return `<article class="inv"><header><div class="v"><b>${x.v}</b><br><small>📄 ${x.no}.pdf</small></div><span class="amt">${money(x.t)}</span><button class="go" data-approve="${x.id}">✓ اعتمد</button></header>
+    <div class="grid">${fields(x, false)}</div>${miss(x).length ? `<div class="note bad">⛔ لا يمكن اعتمادها قبل استكمال: ${miss(x).join('، ')}</div>` : '<div class="note ok">✓ البيانات الأساسية مكتملة</div>'}
+    <div class="foot"><span class="sp"></span>${more(x)} <span class="lbl">5</span></div></article>`;
+  return `<article class="inv${e ? ' ed' : ''}"><header><div class="v"><b>${x.v}</b><br><small>📄 ${x.vat}-${x.inv}.pdf · Q${Math.ceil(+x.d.slice(5, 7) / 3)}-${x.d.slice(0, 4)}</small></div><span class="amt">${money(x.t)}</span>${chip(x)}</header>
+    <div class="grid">${fields(x, !e)}</div>
+    <div class="foot">${e ? `<span class="edt">✏️ وضع التعديل: لا يُحفظ شيء قبل «حفظ التعديل»</span><button class="go" data-save="${x.id}">💾 حفظ التعديل</button><button data-cancel="${x.id}">تجاهل</button>
+      <span class="menu"><button data-menu>⋯</button><span class="pop"><button data-unver="${x.id}">↩ تراجع عن الاعتماد <span class="lbl">2</span></button><hr><button class="del" data-toast="يُطلب السبب، ثم تُحذف من الإقرار ومجلد الوجهة">🗑 حذف الفاتورة</button></span></span>`
+      : `<button data-edit="${x.id}">✏️ تعديل</button><span class="sp"></span>${more(x)}`}</div></article>`;
+}
+function rows(a) {
+  return `<div class="rows"><div class="r hd"><span>المورد · رقم الفاتورة</span><span>التاريخ</span><span class="hide-s">المبلغ</span><span class="hide-s">الضريبة</span><span>الحالة</span></div>${a.map(x => `<div class="r" data-row="${x.id}"><span><b>${x.v}</b><small>${x.no}</small></span><span>${x.d}</span><span class="hide-s">${money(x.t)}</span><span class="hide-s">${money(x.x)}</span>${chip(x)}</div>`).join('')}</div>
+    <p style="color:var(--mute);font-size:14px;margin:8px 0 0">اضغط أي صف لفتحه في صفحة المراجعة (الصورة والخانات معًا). <span class="lbl">9</span></p>`;
+}
+function draw() {
+  const R = inv.filter(x => !x.ok), V = inv.filter(x => x.ok), A = tab === 'ver' ? V : R;
+  $('#nR').textContent = R.length; $('#nV').textContent = V.length;
+  document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
+  $('#up').style.display = tab === 'rev' ? '' : 'none';
+  $('#lt').textContent = tab === 'ver' ? `الفواتير المعتمدة (${V.length})` : `تحت المراجعة (${R.length})`;
+  const st = V.filter(x => !x.sent);
+  $('#stuck').innerHTML = tab === 'ver' && st.length ? `<div class="stuck"><span>⚠ ${st.length} فاتورة معتمدة لم تُنقل للإقرار بعد <span class="lbl">1</span></span><button class="go" data-send>☁️ نقلها الآن</button></div>` : '';
+  $('#show').innerHTML = (tab === 'ver' ? [['', 'كل المعتمدة'], ['stuck', '⚠ لم تُنقل']] : [['', 'كل الفواتير'], ['must', '⛔ ناقصة'], ['iss', 'فيها ملاحظات']]).map(([k, t]) => `<option value="${k}"${k === show ? ' selected' : ''}>${t}</option>`).join('');
+  let a = A; if (show === 'must') a = a.filter(x => miss(x).length); if (show === 'stuck') a = a.filter(x => !x.sent);
+  $('#list').innerHTML = !a.length ? '<p>لا توجد فواتير هنا.</p>' : mode === 'rows' ? rows(a) : a.map(card).join('');
+}
+function ipdDraw() {
+  const A = inv.filter(x => ipdTab === 'ver' ? x.ok : !x.ok); if (!A.some(x => x.id === cur)) cur = A[0] && A[0].id;
+  document.querySelectorAll('[data-ipt]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ipt === ipdTab));
+  $('#ipdIs').innerHTML = A.map(x => `<option value="${x.id}"${x.id === cur ? ' selected' : ''}>${x.ok ? '✓' : miss(x).length ? '⛔' : '○'} ${x.no} · ${money(x.t)}</option>`).join('');
+  const x = inv.find(y => y.id === cur); if (!x) { $('#ipf').innerHTML = '<p>لا توجد فواتير.</p>'; $('#ipact').innerHTML = ''; return; }
+  $('#ipd').classList.toggle('pick', pick && !x.ok);
+  const pk = k => `<button class="pk" data-toast="ارسم مربعًا حول «${k}» على الصورة">⌖ حدّد</button>`;
+  $('#ipf').innerHTML = `<div class="t"><b>${x.v} · ${x.no}</b>${chip(x)}${x.ok ? '' : `<button data-pick aria-pressed="${pick}">${pick ? '✓ إنهاء التحديد' : '📐 تحديد الخانات على الصورة'}</button> <span class="lbl">3</span><button data-toast="✨ يعيد بناء قالب المورد بالذكاء السحابي">✨ قالب ذكي</button>`}</div>
+    ${x.ok ? `<div class="ro">🔒 معتمدة: للقراءة فقط <button data-edit-ipd="${x.id}">✏️ تعديل</button></div>` : ''}
+    <div class="grid">${fields(x, x.ok).replace(/<\/label>/g, m => m)}</div>
+    ${x.ok ? '' : `<div class="foot"><button data-toast="نُسخ المورد والرقم الضريبي وطريقة الدفع والمشروع إلى كل فواتير Vend A غير المعتمدة">⧉ نسخ المورد والدفع والمشروع لكل فواتير المورد</button> <span class="lbl">4</span></div>`}
+    ${!x.ok && miss(x).length ? `<div class="note bad">⛔ لا يمكن اعتمادها قبل استكمال: ${miss(x).join('، ')}</div>` : ''}`;
+  if (pick && !x.ok) document.querySelectorAll('#ipf .f').forEach((f, i) => f.insertAdjacentHTML('beforeend', pk(f.firstChild.textContent)));
+  $('#ipact').innerHTML = `<button data-prev>→ السابقة</button><span class="sp"></span>${x.ok ? '' : `<span class="menu"><button data-menu>⋯</button><span class="pop"><button class="del" data-toast="يُطلب السبب ثم تُنقل إلى «مرفوضة»">✕ رفض / حذف</button></span></span>`}<button class="go" data-ipd-ok>${x.ok ? 'التالية ←' : miss(x).length ? '⛔ ناقصة' : '✓ اعتمد والتالية'}</button>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button, .r[data-row]');
+  document.querySelectorAll('.menu.open').forEach(m => { if (!b || !m.contains(b) || b.dataset.menu === undefined) { if (!(b && m.contains(b) && b.dataset.menu !== undefined)) m.classList.remove('open'); } });
+  if (!b) return;
+  const id = +(b.dataset.approve || b.dataset.edit || b.dataset.save || b.dataset.cancel || b.dataset.unver || b.dataset.row || b.dataset.editIpd || 0), x = inv.find(y => y.id === id);
+  if (b.dataset.menu !== undefined) { b.parentElement.classList.toggle('open'); return; }
+  if (b.dataset.mode) { mode = b.dataset.mode; document.querySelectorAll('[data-mode]').forEach(z => z.setAttribute('aria-pressed', z === b)); draw(); return; }
+  if (b.dataset.tab) { if (b.dataset.tab === 'decl' || b.dataset.tab === 'sup') { toast(b.dataset.tab === 'sup' ? 'تبويب واحد فيه قائمتان: الموردون، وقوالب الموردين' : 'جدول الإقرار كما هو الآن'); return; } tab = b.dataset.tab; show = ''; draw(); return; }
+  if (b.dataset.toast) { toast(b.dataset.toast); return; }
+  if (b.dataset.approve) { if (miss(x).length) { toast('⛔ لا يمكن اعتمادها قبل استكمال: ' + miss(x).join('، ')); return; } x.ok = true; x.inv = 44 + id; x.sent = true; toast('✓ اعتُمدت ونُقلت إلى تبويب «المعتمدة»'); draw(); return; }
+  if (b.dataset.edit) { ed[id] = 1; draw(); return; }
+  if (b.dataset.cancel) { delete ed[id]; draw(); toast('تُجوهلت التعديلات'); return; }
+  if (b.dataset.save) { delete ed[id]; draw(); toast('✓ حُفظ التعديل في الإقرار ومجلد الوجهة'); return; }
+  if (b.dataset.unver) { delete ed[id]; x.ok = false; draw(); toast('↩ أُلغي اعتمادها ورجعت إلى «تحت المراجعة»'); return; }
+  if (b.dataset.send) { inv.forEach(y => { if (y.ok) y.sent = true; }); draw(); toast('☁️ نُقلت إلى الإقرار'); return; }
+  if (b.dataset.row) { cur = id; ipdTab = x.ok ? 'ver' : 'rev'; $('#ipd').classList.add('open'); ipdDraw(); return; }
+  if (b.dataset.openIpd !== undefined) { ipdTab = tab === 'ver' ? 'ver' : 'rev'; cur = null; $('#ipd').classList.add('open'); ipdDraw(); return; }
+  if (b.dataset.closeIpd !== undefined) { $('#ipd').classList.remove('open'); pick = false; draw(); return; }
+  if (b.dataset.ipt) { ipdTab = b.dataset.ipt; cur = null; ipdDraw(); return; }
+  if (b.dataset.pick !== undefined) { pick = !pick; ipdDraw(); return; }
+  if (b.dataset.editIpd) { $('#ipd').classList.remove('open'); tab = 'ver'; mode = 'cards'; document.querySelectorAll('[data-mode]').forEach(z => z.setAttribute('aria-pressed', z.dataset.mode === 'cards')); ed[id] = 1; draw(); toast('فُتحت الفاتورة للتعديل'); return; }
+  if (b.dataset.prev !== undefined || b.dataset.ipdOk !== undefined) {
+    const A = inv.filter(y => ipdTab === 'ver' ? y.ok : !y.ok), i = A.findIndex(y => y.id === cur), c = A[i];
+    if (b.dataset.ipdOk !== undefined && c && !c.ok) { if (miss(c).length) { toast('⛔ لا يمكن اعتمادها قبل استكمال: ' + miss(c).join('، ')); return; } c.ok = true; c.inv = 44 + c.id; c.sent = true; toast('✓ اعتُمدت'); const n = inv.filter(y => !y.ok)[0]; cur = n ? n.id : null; ipdDraw(); return; }
+    const n = A[i + (b.dataset.prev !== undefined ? -1 : 1)]; if (n) { cur = n.id; ipdDraw(); } else toast('لا توجد فواتير أخرى'); return;
+  }
+});
+document.addEventListener('change', e => { if (e.target.id === 'show') { show = e.target.value; draw(); } if (e.target.id === 'ipdIs') { cur = +e.target.value; ipdDraw(); } });
+document.addEventListener('input', e => { const i = e.target; if (!i.dataset.k) return; const x = inv.find(y => y.id === +i.dataset.id); if (!x) return; x[i.dataset.k] = i.dataset.k === 't' || i.dataset.k === 'x' ? +i.value || 0 : i.value; });
+draw();
+</script>
+</body>
+</html>
