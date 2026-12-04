@@ -437,6 +437,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 .ipbar .seg button{border:0;border-radius:0;min-height:40px;background:transparent;color:#fff;padding:4px 12px;font-size:15px}
 .ipbar .seg button+button{border-inline-start:1.5px solid #fff}
 .ipbar .seg button[aria-pressed=true]{background:#fff;color:var(--band);font-weight:700}
+#ipdSub{font:inherit;font-size:15px;min-height:40px;padding:4px 8px;border:1.5px solid #fff;border-radius:8px;max-width:100%}
 #ipdQ{font:inherit;font-size:15px;min-height:40px;padding:4px 10px;border:1.5px solid #fff;border-radius:8px;width:200px;max-width:100%}
 .ipx{background:#fff;color:var(--band);font-weight:700;border-color:#fff;min-height:40px}
 .ipapp{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 390px;grid-template-rows:auto minmax(0,1fr)}
@@ -612,7 +613,8 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 </div>
 <section class="ipd" id="ipd" hidden role="dialog" aria-modal="true" aria-labelledby="ipdH">
   <header class="ipbar"><h2 id="ipdH">مراجعة الفواتير حسب المورد</h2><span class="cnt" id="ipdCnt"></span>
-    <div class="seg" role="group" aria-label="عرض"><button type="button" data-ipf="all" aria-pressed="true">الكل</button><button type="button" data-ipf="iss" aria-pressed="false">فيها ملاحظات</button><button type="button" data-ipf="unver" aria-pressed="false">غير معتمدة</button><button type="button" data-ipf="ver" aria-pressed="false">معتمدة</button></div>
+    <div class="seg" role="tablist" aria-label="الفواتير"><button type="button" role="tab" data-ipt="rev" aria-pressed="true">📝 تحت المراجعة <span id="ipdRn"></span></button><button type="button" role="tab" data-ipt="ver" aria-pressed="false">✓ المعتمدة <span id="ipdVn"></span></button></div>
+    <select id="ipdSub" aria-label="تصفية"></select>
     <input type="search" id="ipdQ" placeholder="بحث: رقم، مبلغ، مورد" aria-label="بحث في الفواتير"><button type="button" class="ipx" id="ipdX">✕ إغلاق</button></header>
   <div class="ipapp">
     <nav class="ipven" aria-label="اختيار المورد والفاتورة" id="ipdVl"></nav>
@@ -635,7 +637,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612040715'; window.APP_VERSION = V;
+(function () { var V = '202612040718'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -643,12 +645,12 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612040715"></script>
-<script src="parse.js?v=202612040715"></script>
-<script src="export.js?v=202612040715"></script>
-<script src="digits.js?v=202612040715"></script>
-<script src="split.js?v=202612040715"></script>
-<script src="simple.js?v=202612040715"></script>
+<script src="config.js?v=202612040718"></script>
+<script src="parse.js?v=202612040718"></script>
+<script src="export.js?v=202612040718"></script>
+<script src="digits.js?v=202612040718"></script>
+<script src="split.js?v=202612040718"></script>
+<script src="simple.js?v=202612040718"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

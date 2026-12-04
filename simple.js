@@ -436,7 +436,7 @@
   // ---------- الحفظ: البيانات في localStorage، والصور والملف الأصلي في IndexedDB ----------
   const KEY = 'invoice-simple-v1';
   // حالة لوحة المراجعة (الجدول)
-  const ipd = { pend: new Set(), chain: Promise.resolve(), open: false, cur: null, filt: 'all', q: '', v: null, vid: null, k: '', armed: false, busy: false, rej: null };
+  const ipd = { pend: new Set(), chain: Promise.resolve(), open: false, cur: null, tab: 'rev', filt: '', q: '', v: null, vid: null, k: '', armed: false, busy: false, rej: null };
   let list = [];
   try { list = JSON.parse(localStorage.getItem(KEY)) || []; } catch { list = []; }
   const TK = 'invoice-simple-trash-v1';
@@ -2595,11 +2595,12 @@
     if (noSup(x) && !P.blockedVat(x.vendor_tax_number)) { b.add('vendor_tax_number'); b.add('vendor_name'); } // مورد غير موجود في جدول الموردين
     return b;
   }
+  // تبويبان كما في الصفحة الرئيسية: «تحت المراجعة» و«المعتمدة»، ولكل منهما فلاتره (ipd.filt)
+  const IPSUB = { rev: [['', 'كل الفواتير تحت المراجعة'], ['must', '⛔ بياناتها الأساسية ناقصة'], ['iss', 'فيها ملاحظات'], ['dup', 'مكررة داخل التطبيق'], ['dupsrv', '⛔ مكررة لفاتورة في الإقرار']], ver: [['', 'كل المعتمدة'], ['stuck', '⚠ لم تُنقل للإقرار'], ['nofile', 'بلا ملف في مجلد الوجهة']] };
+  const ipdTab = x => !!x.verified === (ipd.tab === 'ver');
   const ipdShown = x => {
-    const f = ipd.filt;
-    if (f === 'iss' && !(issues(x).length && !x.verified)) return false;
-    if (f === 'unver' && x.verified) return false;
-    if (f === 'ver' && !x.verified) return false;
+    if (!ipdTab(x)) return false;
+    if (ipd.filt && SHOWF[ipd.filt] && !SHOWF[ipd.filt](x)) return false;
     if (!ipd.q) return true;
     const q = P.normDigits(ipd.q).toLowerCase();
     return [x.invoice_number, x.vendor_name, x.vendor_tax_number, money(x.total), x.total, x.file, x.invoice_date, x.project, projLabel(x.project)].some(v => P.normDigits(String(v ?? '')).toLowerCase().includes(q));
@@ -2662,15 +2663,24 @@
     { const el = $('ipf-vendor_tax_number'); if (el) { let n = el.parentNode.querySelector('.ipfnote'); const on = noSup(x) && !P.blockedVat(x.vendor_tax_number); // ملاحظة قصيرة تحت خانة الرقم الضريبي
       if (on && !n) { n = document.createElement('small'); n.className = 'ipfnote'; n.textContent = '⚠ غير موجود في جدول الموردين'; el.insertAdjacentElement('afterend', n); } else if (!on && n) n.remove(); } }
   }
+  function ipdSetTab(t) { ipd.tab = t; ipd.filt = ''; const x = list.find(y => y.id === ipd.cur); if (x && !ipdShown(x)) ipd.cur = null; ipdDraw(); }
+  function ipdTabsDraw() {
+    $('ipd').querySelectorAll('[data-ipt]').forEach(z => z.setAttribute('aria-pressed', z.dataset.ipt === ipd.tab));
+    const nv = list.filter(y => y.verified).length; $('ipdRn').textContent = `(${list.length - nv})`; $('ipdVn').textContent = `(${nv})`;
+    const P0 = list.filter(ipdTab), opts = IPSUB[ipd.tab].map(([k, t]) => [k, t, k ? P0.filter(y => SHOWF[k](y)).length : P0.length]).filter(([k, , n]) => !k || n || k === ipd.filt);
+    const s = $('ipdSub'), h = opts.map(([k, t, n]) => `<option value="${k}"${k === ipd.filt ? ' selected' : ''}>${esc(t)} (${n})</option>`).join('');
+    if (s.dataset.h !== h) { s.innerHTML = h; s.dataset.h = h; }
+  }
   function ipdDraw() {
+    ipdTabsDraw();
     if (ipd.cur && !list.some(x => x.id === ipd.cur)) ipd.cur = null;
     if (!ipd.cur) { const o = ipdOrder(); const n = o.find(x => !x.verified) || o[0]; ipd.cur = n ? n.id : null; ipd.k = ''; }
     const G = ipdGroups(), x = ipd.cur && list.find(y => y.id === ipd.cur);
     const sc = $('ipdVl').scrollTop; $('ipdVl').innerHTML = ipdVendors(G, x); $('ipdVl').scrollTop = sc;
     const n = list.length, ok = list.filter(y => y.verified).length;
-    $('ipdCnt').textContent = n ? `✓ ${ok} من ${n} معتمدة` : '';
+    $('ipdCnt').textContent = ''; // العدد صار على التبويبين
     $('ipdMain').hidden = !x; $('ipdNone').hidden = !!x;
-    if (!x) { $('ipdNone').textContent = list.length ? 'لا توجد فواتير بهذا الاختيار.' : 'لا توجد فواتير بعد. ارفع فواتير ثم افتح اللوحة.'; if (ipd.v) { ipd.v.ro.disconnect(); ipd.v = null; } ipd.vid = null; return; }
+    if (!x) { $('ipdNone').textContent = list.length ? (ipd.filt ? 'لا توجد فواتير بهذا الاختيار.' : ipd.tab === 'ver' ? 'لا توجد فواتير معتمدة بعد.' : 'لا توجد فواتير تحت المراجعة. كلها معتمدة ✓') : 'لا توجد فواتير بعد. ارفع فواتير ثم افتح اللوحة.'; if (ipd.v) { ipd.v.ro.disconnect(); ipd.v = null; } ipd.vid = null; return; }
     const g = G.find(z => z.k === (vKey(x) || '?')), bad = ipdBad(x), act = document.activeElement && document.activeElement.id && document.activeElement.id.startsWith('ipf-') ? document.activeElement.id : '';
     const Fx = Object.fromEntries(F.map(f => [f[0], f])), many = g.xs.length > 1, f1 = k => ipdField(x, k === 'project' ? ['project', 'المشروع', 'proj'] : Fx[k], bad, many);
     $('ipdF').innerHTML = f1('vendor_name') + f1('vendor_tax_number') + f1('invoice_number') + f1('invoice_date') + f1('total') + f1('tax_amount') + f1('payment_method') + f1('project');
@@ -2679,11 +2689,11 @@
     if (act && $(act)) $(act).focus({ preventScroll: true });
     const cur = $('ipdVl').querySelector('[aria-current]'); if (cur) cur.scrollIntoView({ block: 'nearest' });
   }
-  function ipdOpen() { ipd.open = true; $('ipd').hidden = false; document.body.style.overflow = 'hidden'; if (location.hash !== '#review') history.replaceState(null, '', '#review'); ipdDraw(); }
+  function ipdOpen() { if (!ipd.open) { ipd.tab = isVerTab() ? 'ver' : 'rev'; ipd.filt = ''; } ipd.open = true; $('ipd').hidden = false; document.body.style.overflow = 'hidden'; if (location.hash !== '#review') history.replaceState(null, '', '#review'); ipdDraw(); }
   function ipdClose() { ipd.open = false; $('ipd').hidden = true; document.body.style.overflow = ''; if (ipd.v) { ipd.v.ro.disconnect(); ipd.v = null; } ipd.vid = null;
     if (location.hash === '#review') history.replaceState(null, '', location.pathname + location.search); const id = ipd.cur; draw();
     return id; }
-  function ipdSel(id) { ipd.cur = id; ipd.k = ''; ipdDraw(); $('ipdBody').scrollTop = 0; }
+  function ipdSel(id) { const x = list.find(y => y.id === id); if (x && !ipdShown(x)) { if (!ipdTab(x)) ipd.tab = x.verified ? 'ver' : 'rev'; ipd.filt = ''; } ipd.cur = id; ipd.k = ''; ipdDraw(); $('ipdBody').scrollTop = 0; }
   function ipdGo(d) { const o = ipdOrder(), i = o.findIndex(x => x.id === ipd.cur); const n = o[i + d]; if (n) ipdSel(n.id); }
   function ipdNext(x) { const o = ipdOrder(), i = o.indexOf(x); const todo = y => !y.verified && !ipd.pend.has(y.id); const n = o.slice(i + 1).find(todo) || o.find(y => todo(y) && y !== x); if (n) ipdSel(n.id); else if (ipd.pend.size) ipdDraw(); else if (!ipdMaybeDone()) { ipdDraw(); toast(ipdReading() ? 'بقية الملفات قيد القراءة، ستظهر هنا عند جاهزيتها' : 'تم اعتماد كل الفواتير المعروضة ✓'); } }
   // هل بقي شيء للمراجعة؟ (فاتورة غير مدققة، أو ملفات قيد القراءة)
@@ -2704,7 +2714,7 @@
   $('ipdX').onclick = ipdClose;
   $('ipd').addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b || b.closest('.rvtb')) return;
-    if (b.dataset.ipf) { ipd.filt = b.dataset.ipf; $('ipd').querySelectorAll('[data-ipf]').forEach(z => z.setAttribute('aria-pressed', z === b)); const x = list.find(y => y.id === ipd.cur); if (x && !ipdShown(x)) ipd.cur = null; ipdDraw(); return; }
+    if (b.dataset.ipt) { ipdSetTab(b.dataset.ipt); return; }
     if (b.dataset.ivi) { ipdSel(b.dataset.ivi); return; }
     if (b.dataset.ipcp) {
       const x = list.find(y => y.id === ipd.cur); if (!x) return; const k = b.dataset.ipcp, g = ipdGroups().find(z => z.k === (vKey(x) || '?'));
@@ -2778,6 +2788,7 @@
   $('ipd').addEventListener('input', e => { if (e.target.id === 'ipdRejW') { const k = $('ipdRejOk'); if (k) k.disabled = !e.target.value.trim(); } });
   $('ipd').addEventListener('change', e => { if (e.target.id === 'ipdIs') { ipdSel(e.target.value); return; } if (e.target.id !== 'ipdVs') return; const g = ipdGroups().find(z => z.k === e.target.value); if (!g) return; const a = g.shown.length ? g.shown : g.xs; ipdSel((a.find(y => !y.verified) || a[0]).id); });
   $('ipd').addEventListener('focusin', e => { const el = e.target; if (!el.closest('#ipdF')) return; const k = el.dataset.ik; if (!k || !ipd.v) return; ipd.k = k; rv.cur[ipd.cur] = k; ipd.v.focus(k); });
+  $('ipdSub').addEventListener('change', e => { ipd.filt = e.target.value; const x = list.find(y => y.id === ipd.cur); if (x && !ipdShown(x)) ipd.cur = null; ipdDraw(); });
   $('ipdQ').addEventListener('input', e => { ipd.q = e.target.value.trim(); const x = list.find(y => y.id === ipd.cur); if (x && !ipdShown(x)) ipd.cur = null; ipdDraw(); });
   document.addEventListener('keydown', e => { if (!ipd.open || e.target.closest('input,select,textarea') || !$('pj').hidden) return; if (e.key === 'Escape') ipdClose(); else if (e.key === 'ArrowDown') { e.preventDefault(); ipdGo(1); } else if (e.key === 'ArrowUp') { e.preventDefault(); ipdGo(-1); } });
   if (location.hash === '#review') setTimeout(ipdOpen, 0);
