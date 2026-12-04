@@ -514,9 +514,12 @@
     if (!(V > 0)) m.push('مبلغ الضريبة'); else if (T > 0 && V >= T) m.push('مبلغ الضريبة (أكبر من مبلغ الفاتورة أو يساويه)');
     if (!String(x.vendor_name || '').trim()) m.push('اسم المورد');
     if (P.blockedVat(x.vendor_tax_number)) m.push('الرقم الضريبي للمورد (المكتوب رقمنا كمشترٍ)'); else if (!/^3\d{13}3$/.test(vat)) m.push('الرقم الضريبي للمورد');
+    if (!x.verified && twinsOf(x).length) m.push(DUP_M); // مكررة داخل التطبيق: لا تُعتمد أبدًا حتى تُعدّل أو تُحذف
     return m;
   }
-  const mustMsg = m => '⛔ لا يمكن اعتمادها قبل استكمال: ' + m.join('، ');
+  const DUP_M = 'مكررة';
+  const mustMsg = m => { const o = m.filter(t => t !== DUP_M);
+    return m.includes(DUP_M) ? '⛔ لا يمكن اعتمادها: فاتورة أخرى بنفس المورد ونفس رقم الفاتورة. عدّل رقمها أو احذفها' + (o.length ? '، واستكمل: ' + o.join('، ') : '') : '⛔ لا يمكن اعتمادها قبل استكمال: ' + o.join('، '); };
   function issues(x) { const c = memoOf().iss; if (!c.has(x)) c.set(x, issues0(x)); return c.get(x); }
   function issues0(x) {
     const w = [];
@@ -551,11 +554,11 @@
     const m = new Map(); list.forEach(y => { const k = dupKey(y); if (k) (m.get(k) || m.set(k, []).get(k)).push(y); });
     dupIdx = { list, n: list.length, m }; queueMicrotask(() => { dupIdx = null; }); return m;
   };
-  const twinsOf = x => { const k = dupKey(x); if (!k) return []; const a = dupMap().get(k) || []; return a.length < 2 || a.every(y => y.notDup === k) ? [] : a.filter(y => y !== x); };
+  const twinsOf = x => { const k = dupKey(x); if (!k) return []; const a = dupMap().get(k) || []; return a.length < 2 ? [] : a.filter(y => y !== x); }; // المكررة لا تُستثنى أبدًا (لا «ليست مكررة»)
   // مجموعات الفواتير المكررة (نفس المورد ونفس رقم الفاتورة)
   function dupGroups() {
     const m = dupMap();
-    return [...m.entries()].filter(([k, a]) => a.length > 1 && !a.every(y => y.notDup === k)).map(e => e[1]);
+    return [...m.entries()].filter(([, a]) => a.length > 1).map(e => e[1]);
   }
   const noteOf = x => [x.note, ...issues(x)].filter(Boolean).join(' | ');
 
@@ -613,7 +616,7 @@
     return `<article class="inv${dup ? ' isdup' : ''}${ed ? ' editing' : ''}${opt && opt.odd ? ' odd' : ''}" id="c-${esc(x.id)}">
       <header><div>${hide.includes('vendor_name') ? '' : `<b>${esc(x.vendor_name || 'مورد غير معروف')}</b>`}<small class="fp">📄 ${esc(x.file || '')}</small>${dupBadge(x)}${copyBadge(x)}${hide.includes('sent') ? '' : sentBadge(x)}</div><span class="hr"><span class="amt">${esc(money(x.total))}</span>${verSeg(x)}</span></header>
       ${x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : ''}${x.verified && x.srvMiss ? '<p class="dupn">⛔ لم أجد هذه الفاتورة في الإقرار (InvoiceT) بالرقم الضريبي ورقم الفاتورة عند آخر تحقق.</p>' : ''}
-      ${dupLive(x) ? `<p class="dupn">⛔ مكررة للفاتورة رقم ${esc(dupLive(x).ids.join('، '))} في الإقرار، فلا يمكن اعتمادها. <button type="button" data-dupshow="${esc(x.id)}">عرض الأصلية</button></p>` : ''}
+      ${dupLive(x) ? `<p class="dupn">⛔ مكررة للفاتورة رقم ${esc(dupLive(x).ids.join('، '))} في الإقرار، فلا يمكن اعتمادها. <button type="button" data-dupshow="${esc(x.id)}">عرض الأصلية</button></p>` : ''}${dupAppHtml(x)}
       ${grid}${x.verified ? `<div class="edbar" id="eb-${esc(x.id)}">${edBarHtml(x)}</div>` : ''}
       <div class="nosupbox">${noSupHtml(x)}</div>${w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>'}
       ${rrHtml(x)}
@@ -652,7 +655,7 @@
     const fail = m => { edErr[x.id] = m; edBar(x); toast('⚠ لم يُحفظ التعديل: ' + m); };
     const y = Object.assign({}, x, d), mm = must(y); if (mm.length) { fail(mustMsg(mm).replace(/^⛔\s*/, '')); return; }
     const idChg = ['invoice_number', 'vendor_tax_number'].some(k => k in d); // فحص التكرار فقط إن تغيّر رقم الفاتورة أو الرقم الضريبي
-    if (idChg && twinsOf(y).some(z => z !== x && z.verified && dupKey(z) === dupKey(y))) { fail('فاتورة معتمدة أخرى في التطبيق بنفس المورد ونفس رقم الفاتورة'); return; }
+    if (idChg && list.some(z => z !== x && dupKey(z) && dupKey(z) === dupKey(y))) { fail('فاتورة أخرى في التطبيق بنفس المورد ونفس رقم الفاتورة'); return; }
     const old = {}; Object.keys(d).forEach(k => { old[k] = x[k]; });
     if (srvOn()) {
       edBusy[x.id] = 1; delete edErr[x.id]; edBar(x);
@@ -731,6 +734,8 @@
     undoBar(v ? (w.length ? '⚠ اعتُمدت وفيها ملاحظات: ' + w[0] : 'اعتُمدت الفاتورة') : 'أُلغي اعتماد الفاتورة' + (x.drvCopy ? '. نسختها في مجلد الوجهة باقية' : ''), () => { Object.assign(x, prev); save(); draw(); });
     const n = document.querySelector(`[data-ver="${CSS.escape(x.id)}"]`); if (n) n.focus({ preventScroll: true });
   }
+  // تحذير المكررة داخل التطبيق: لا تُعتمد ولا تُصدَّر، والمتاح تعديل رقمها أو حذفها فقط
+  const dupAppHtml = x => !x.verified && twinsOf(x).length ? `<p class="dupn">⛔ مكررة: ${twinsOf(x).length === 1 ? 'فاتورة أخرى' : twinsOf(x).length + ' فواتير أخرى'} في التطبيق بنفس المورد ونفس رقم الفاتورة${twinsOf(x).some(y => y.verified) ? ' (منها معتمدة)' : ''}. لا تُعتمد ولا تُصدَّر حتى تعدّل رقم الفاتورة أو الرقم الضريبي، أو تحذفها. <button type="button" class="del" data-del="${esc(x.id)}">🗑 حذف هذه الفاتورة</button></p>` : '';
   const dupBadge = x => twinsOf(x).length ? `<small class="db">⚠ مكررة: نفس المورد ونفس رقم الفاتورة</small>` : '';
   // ---------- التجميع (المورد، المشروع، طريقة الدفع، الشهر، التصدير) والترتيب ----------
   const VK = 'invoice-simple-view-v2';
@@ -758,7 +763,7 @@
   let rowOpen = null; // في عرض الصفوف: فاتورة مفتوحة كبطاقة كاملة في مكانها (من «فتح الفاتورة في القائمة»)
   // صف مختصر: المورد ورقم الفاتورة، التاريخ، المبلغ، الضريبة، الحالة. الضغط يفتحه في صفحة المراجعة مع الصورة
   const rowChip = x => x.verified ? (x.srvMiss ? '<span class="chip bad">⛔ ليست في الإقرار</span>' : stuck(x) ? '<span class="chip bad">⚠ لم تُنقل</span>' : x.drvCopy && x.drvCopy.nofile ? '<span class="chip w">✓ بلا ملف</span>' : '<span class="chip ok">✓ معتمدة</span>')
-    : dupLive(x) ? '<span class="chip bad">⛔ مكررة</span>' : must(x).length ? '<span class="chip bad">⛔ ناقصة</span>' : twinsOf(x).length ? '<span class="chip w">⚠ مكررة</span>' : issues(x).length ? '<span class="chip w">ملاحظات</span>' : '<span class="chip n">جاهزة</span>';
+    : dupLive(x) || twinsOf(x).length ? '<span class="chip bad">⛔ مكررة</span>' : must(x).length ? '<span class="chip bad">⛔ ناقصة</span>' : issues(x).length ? '<span class="chip w">ملاحظات</span>' : '<span class="chip n">جاهزة</span>';
   const rowHtml = (x, hideV) => `<button type="button" class="r" id="c-${esc(x.id)}" data-row="${esc(x.id)}"><span class="rvn">${hideV ? '' : `<b>${esc(vLabel(x))}</b>`}<small>رقم <bdi>${esc(x.invoice_number || '—')}</bdi></small></span><span class="rd">${esc(dOf(x) || '—')}</span><span class="rn">${esc(money(x.total))}</span><span class="rn rx">${esc(money(x.tax_amount))}</span>${rowChip(x)}</button>`;
   const rowsHead = '<div class="r hd" aria-hidden="true"><span>المورد · رقم الفاتورة</span><span>التاريخ</span><span class="rn">المبلغ</span><span class="rn rx">الضريبة</span><span>الحالة</span></div>';
   // يُعرض كبطاقة كاملة: في عرض البطاقات، أو أثناء تعديل فاتورة معتمدة، أو طلب حذفها، أو فتحها من صفحة المراجعة
@@ -835,7 +840,7 @@
     const n = g.reduce((s, a) => s + a.length, 0);
     el.innerHTML = `<b>⚠ تنبيه: ${g.length === 1 ? 'توجد فواتير مكررة' : g.length + ' مجموعات من الفواتير المكررة'} (${n} فاتورة لها نفس المورد ونفس رقم الفاتورة)</b>
       <ul>${g.map(a => { const same = a.every(x => x.file && x.file === a[0].file), sp = !same && a.every(x => x.sig && x.sig === a[0].sig);
-        return `<li><span><b>${esc(vLabel(a[0]))}</b> · فاتورة رقم <bdi>${esc(a[0].invoice_number)}</bdi> · ${a.length} مرات${same ? ' (نفس الملف أُضيف أكثر من مرة)' : ''}${sp ? ' (كلها من نفس الملف المقسّم: قد يكون الرقم مقروءًا خطأ في إحداها، أو تكون الصفحات من فاتورة واحدة)' : ''}:</span> ${a.map(x => `<button type="button" class="dupgo" data-go="${esc(x.id)}">📄 ${esc(x.file || 'بدون اسم')}${x.invoice_date ? ' · ' + esc(x.invoice_date) : ''}${!blank(x.total) ? ' · ' + esc(money(x.total)) : ''}</button>`).join('')}<button type="button" class="dupno" data-notdup="${esc(dupKey(a[0]))}">ليست مكررة</button></li>`; }).join('')}</ul>
+        return `<li><span><b>${esc(vLabel(a[0]))}</b> · فاتورة رقم <bdi>${esc(a[0].invoice_number)}</bdi> · ${a.length} مرات${same ? ' (نفس الملف أُضيف أكثر من مرة)' : ''}${sp ? ' (كلها من نفس الملف المقسّم: قد يكون الرقم مقروءًا خطأ في إحداها، أو تكون الصفحات من فاتورة واحدة)' : ''}:</span> ${a.map(x => `<button type="button" class="dupgo" data-go="${esc(x.id)}">📄 ${esc(x.file || 'بدون اسم')}${x.invoice_date ? ' · ' + esc(x.invoice_date) : ''}${!blank(x.total) ? ' · ' + esc(money(x.total)) : ''}</button>`).join('')}</li>`; }).join('')}</ul>
       ${nc ? (copyAsk ? `<div class="cpask" role="alert"><b>نقل ${nc} نسخة مكررة إلى «الفواتير المحذوفة»؟</b> هذه نسخ من نفس الملف بنفس البيانات تمامًا. تبقى نسخة واحدة من كل فاتورة (المرسلة إلى الإقرار أو المعدّلة إن وجدت)، ويمكن استرجاع المحذوف.<div class="zbtns"><button type="button" class="del" id="cpOk">نعم، انقلها</button><button type="button" id="cpNo">تراجع</button></div></div>`
         : `<div class="zbtns"><button type="button" class="del" id="cpDel">🗑 حذف النسخ المطابقة تمامًا (${nc})</button><small>نفس الملف ونفس البيانات، أُضيف أكثر من مرة.</small></div>`) : ''}
       <div class="zbtns">${vw.show !== 'dup' ? '<button type="button" id="dupOnly">عرض المكررة فقط</button>' : ''}<small>راجعها واحذف المكرر (مع ذكر السبب)، أو صحّح رقم الفاتورة إن كان مقروءًا خطأ.</small></div>`;
@@ -1240,10 +1245,12 @@
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
     document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
   }
+  const dupBlocked = x => !x.verified && (twinsOf(x).length > 0 || !!dupLive(x)); // مكررة غير معتمدة: لا تُصدَّر
   $('xl').onclick = () => {
-    const rows = [XL.map(c => c[1]), ...list.map(x => XL.map(([k]) => xlCell(x, k)))];
+    const ok = list.filter(x => !dupBlocked(x)), n = list.length - ok.length;
+    const rows = [XL.map(c => c[1]), ...ok.map(x => XL.map(([k]) => xlCell(x, k)))];
     download(X.xlsx([{ name: 'الفواتير', rows, widths: XL.map(c => c[2]) }]), `الفواتير-${new Date().toISOString().slice(0, 10)}.xlsx`);
-    toast('جارٍ تنزيل ملف Excel');
+    toast('جارٍ تنزيل ملف Excel' + (n ? ` · استُبعدت ${n} فاتورة مكررة (عدّلها أو احذفها)` : ''));
   };
 
   // ---------- تصدير كل الفواتير ثم حذفها (يطلب تأكيدًا ورمزًا) ----------
@@ -2731,7 +2738,7 @@
     $('ipdFn').innerHTML = `<bdi>${esc(x.file || '')}</bdi>` + (x.drv ? ` <small class="drvt">☁️ من «رفع جديد»${x.drv.parts > 1 ? ` · فاتورة ${x.drv.part} من ${x.drv.parts} في الملف` : ''}</small>` : '');
     $('ipdRej').hidden = !!x.verified; $('ipdUnv').hidden = true; // التراجع عن الاعتماد صار داخل «✏️ تعديل الفاتورة»
     $('ipdRej').closest('.ipact').classList.toggle('has-rej', !$('ipdRej').hidden || !$('ipdUnv').hidden);
-    $('ipdW').innerHTML = (w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>') + (ns ? `<p class="nosupline">⚠ مورد غير موجود في جدول الموردين</p>` : '') + (x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : '') + (dupLive(x) ? `<p class="dupn">⛔ مكررة للفاتورة رقم ${esc(dupLive(x).ids.join('، '))} في الإقرار، فلا يمكن اعتمادها. <button type="button" data-dupshow="${esc(x.id)}">عرض الأصلية</button></p>` : '') + rrHtml(x);
+    $('ipdW').innerHTML = (w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>') + (ns ? `<p class="nosupline">⚠ مورد غير موجود في جدول الموردين</p>` : '') + (x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : '') + (dupLive(x) ? `<p class="dupn">⛔ مكررة للفاتورة رقم ${esc(dupLive(x).ids.join('، '))} في الإقرار، فلا يمكن اعتمادها. <button type="button" data-dupshow="${esc(x.id)}">عرض الأصلية</button></p>` : '') + dupAppHtml(x).replace(/ <button[^]*<\/button>/, ' استخدم «🗑 حذف» في الأسفل للحذف.') + rrHtml(x);
     $('ipdD').innerHTML = delHtml(x) + drvHtml(x);
     const o = ipdOrder(); $('ipdPrev').disabled = o.indexOf(x) <= 0;
     const b = $('ipdOk'); ipd.armed = false; b.classList.remove('arm');
@@ -2740,7 +2747,7 @@
     const incomplete = !x.verified && issues(x).length > 0; b.classList.toggle('warn', incomplete); // لون أصفر من البداية إن كانت بياناتها ناقصة
     if (ipd.pend.has(x.id)) { b.disabled = true; b.classList.remove('warn'); b.textContent = '⏳ جارٍ النسخ…'; $('ipdRej').hidden = true; }
     else if (x.drv && !x.verified && ipd.pend.size) { b.disabled = true; b.classList.remove('warn'); b.textContent = '⏳ انتظر انتهاء النسخ…'; } // فاتورة واحدة فقط في الخلفية
-    else b.textContent = !x.verified ? (must(x).length ? '⛔ بياناتها الأساسية ناقصة' : incomplete ? '⚠ فيها ملاحظات: اعتمد البيانات؟' : '✓ اعتمد البيانات؟') : more ? '✓ معتمدة' : r0dup(x) ? '✓ إنهاء والعودة للقائمة' : '✓ لا توجد فواتير أخرى';
+    else b.textContent = !x.verified ? (must(x).includes(DUP_M) ? '⛔ مكررة: عدّلها أو احذفها' : must(x).length ? '⛔ بياناتها الأساسية ناقصة' : incomplete ? '⚠ فيها ملاحظات: اعتمد البيانات؟' : '✓ اعتمد البيانات؟') : more ? '✓ معتمدة' : r0dup(x) ? '✓ إنهاء والعودة للقائمة' : '✓ لا توجد فواتير أخرى';
     const bad = ipdBad(x); F.forEach(([k]) => { const el = $('ipf-' + k); if (el) el.classList.toggle('bad', bad.has(k)); });
     { const el = $('ipf-vendor_tax_number'); if (el) { let n = el.parentNode.querySelector('.ipfnote'); const on = noSup(x) && !P.blockedVat(x.vendor_tax_number); // ملاحظة قصيرة تحت خانة الرقم الضريبي
       if (on && !n) { n = document.createElement('small'); n.className = 'ipfnote'; n.textContent = '⚠ غير موجود في جدول الموردين'; el.insertAdjacentElement('afterend', n); } else if (!on && n) n.remove(); } }
@@ -2836,7 +2843,7 @@
       const x = list.find(y => y.id === ipd.cur); if (!x || ipd.busy) return;
       if (!x.verified) {
         const w = issues(x), mm = must(x);
-        if (mm.length) { toast(mustMsg(mm)); const k = { 'رقم الفاتورة': 'invoice_number', 'تاريخ الفاتورة': 'invoice_date', 'مبلغ الفاتورة': 'total', 'اسم المورد': 'vendor_name' }[mm[0]] || (/الضريبة/.test(mm[0]) ? 'tax_amount' : 'vendor_tax_number'); const f = $('ipf-' + k); if (f) f.focus(); return; }
+        if (mm.length) { toast(mustMsg(mm)); const k = { [DUP_M]: 'invoice_number', 'رقم الفاتورة': 'invoice_number', 'تاريخ الفاتورة': 'invoice_date', 'مبلغ الفاتورة': 'total', 'اسم المورد': 'vendor_name' }[mm[0]] || (/الضريبة/.test(mm[0]) ? 'tax_amount' : 'vendor_tax_number'); const f = $('ipf-' + k); if (f) f.focus(); return; }
         if (w.length && !ipd.armed) { ipd.armed = true; b.classList.add('arm'); b.textContent = '⚠ اضغط مرة أخرى لاعتمادها رغم الملاحظات'; return; }
         let msg = w.length ? '⚠ اعتُمدت وفيها ملاحظات: ' + w[0] : `اعتُمدت فاتورة ${x.invoice_number || ''}`, fresh = [];
         if (srvOn()) { // الاعتماد في الإقرار والنسخ إلى مجلد الوجهة يجريان في الخلفية (بالترتيب) ونعرض الفاتورة التالية فورًا
