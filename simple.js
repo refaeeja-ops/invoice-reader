@@ -651,12 +651,15 @@
     const d = edA[x.id]; if (!d || !Object.keys(d).length || b.disabled || edBusy[x.id]) return;
     const fail = m => { edErr[x.id] = m; edBar(x); toast('⚠ لم يُحفظ التعديل: ' + m); };
     const y = Object.assign({}, x, d), mm = must(y); if (mm.length) { fail(mustMsg(mm).replace(/^⛔\s*/, '')); return; }
-    if (twinsOf(y).some(z => z !== x && z.verified && dupKey(z) === dupKey(y))) { fail('فاتورة معتمدة أخرى في التطبيق بنفس المورد ونفس رقم الفاتورة'); return; }
+    const idChg = ['invoice_number', 'vendor_tax_number'].some(k => k in d); // فحص التكرار فقط إن تغيّر رقم الفاتورة أو الرقم الضريبي
+    if (idChg && twinsOf(y).some(z => z !== x && z.verified && dupKey(z) === dupKey(y))) { fail('فاتورة معتمدة أخرى في التطبيق بنفس المورد ونفس رقم الفاتورة'); return; }
     const old = {}; Object.keys(d).forEach(k => { old[k] = x[k]; });
     if (srvOn()) {
       edBusy[x.id] = 1; delete edErr[x.id]; edBar(x);
+      // تعديل: نفس InvID دائمًا، والإقرار يتحقق أنه صفها من رقم الفاتورة والرقم الضريبي قبل التعديل
+      const edit = { invId: x._drvInv || (x.drvCopy && x.drvCopy.serial) || x.sentInvId || x.serial || '', no: String(x.invoice_number || ''), vat: String(x.vendor_tax_number || '') };
       Object.assign(x, d);
-      try { await drvApprove(x); }
+      try { await drvApprove(x, edit); }
       catch (e) { delete edBusy[x.id]; Object.assign(x, old); delete x.dupOrig; save(); fail((e && e.message) || 'تعذّر الاتصال بالإقرار'); return; }
       delete edBusy[x.id]; delete edErr[x.id];
       drvSent(x);
@@ -2933,7 +2936,7 @@
   // الاعتماد الموحّد لكل الفواتير (ملفات، كاميرا، لصق، مجلد Drive، مجلد الكمبيوتر): الإقرار يعطي الرقم، ويحفظ الملف في مجلد الوجهة في Drive
   // باسم «الرقم الضريبي-InvID»، ويكتب السجل، في خطوة واحدة. إن فشل أي جزء لا يُعتمد شيء
   const mimeExt = m => /png/.test(m) ? '.png' : /jpe?g/.test(m) ? '.jpg' : /webp/.test(m) ? '.webp' : /gif/.test(m) ? '.gif' : /bmp/.test(m) ? '.bmp' : /hei[cf]/.test(m) ? '.heic' : '.pdf';
-  async function drvApprove(x) {
+  async function drvApprove(x, edit) {
     if (undoQ().some(u => u.id === x.id)) { await undoQRun(); if (undoQ().some(u => u.id === x.id)) throw new Error('التراجع السابق عن اعتماد هذه الفاتورة لم يصل إلى الإقرار بعد. تحقق من الاتصال ثم أعد المحاولة'); }
     const d = x.drv, had = !!x.drvCopy;
     let b64 = '', ext = '', mime = '', nofile = false;
@@ -2947,7 +2950,7 @@
       else if (!had) nofile = true; // فاتورة قديمة بلا ملف محفوظ: تُعتمد بلا نسخة
     }
     const prev = had ? x.drvCopy.serial || x.serial || '' : x.sentInvId || '';
-    const j = await fiCall({ action: 'fiApprove', id: x.id, srcId: d && !d.local ? d.src : '', part: d ? d.part : 1, parts: d ? d.parts : 1, ext, b64, mime, nofile, inv: invOf(x), sent: x.sentVals || null, serial: prev, url: had ? x.drvCopy.url || '' : '' });
+    const j = await fiCall({ action: 'fiApprove', id: x.id, srcId: d && !d.local ? d.src : '', part: d ? d.part : 1, parts: d ? d.parts : 1, ext, b64, mime, nofile, inv: invOf(x), sent: x.sentVals || null, serial: prev, url: had ? x.drvCopy.url || '' : '', edit: edit || null });
     if (!j.ok) {
       if (j.code === 'folders') fiOpen('⚠ ' + (j.error || 'حدّد مجلد الوجهة'));
       if (j.code === 'dup') { x.dupOrig = { k: dupSig(x), orig: j.orig || [], ids: j.dupOf || [] }; save(); throw Object.assign(new Error(j.error || 'مكررة'), { dup: true }); }

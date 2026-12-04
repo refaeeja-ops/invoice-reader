@@ -256,7 +256,8 @@ function commit_(ss, list, who, opt) {
     const vat = vatDigits_(d.VATID), sk = vatShort_(vat), no = str_(d.InvoiceNo);
     let sup = sk !== null ? supByVat[sk] : undefined; const key0 = sup !== undefined && sup !== '' ? str_(sup) + '|' + invKey_(no) : '';
     // اعتُمدت قبل الحفظ المباشر (لا صف لها في «تفاصيل الفواتير»): نبحث عن صفها عبر الأرشيف، ثم برقمها التسلسلي
-    if (!dr) {
+    if (opt.own && rowById[opt.own] && invId !== opt.own) { invId = opt.own; ir = rowById[opt.own]; } // تعديل: صفها نفسه (تحقق منه fiApprove_)
+    else if (!dr) {
       if (arch === null) arch = opt.arch || archLinks_(ss);
       const a = arch[id], sr = Number(d.Serial) || 0;
       if (a && mine(a, id, key0)) { invId = a; ir = rowById[a]; }
@@ -871,12 +872,23 @@ function fiApprove_(ss, b, who) {
   // InvID لا يُدخل يدويًا أبدًا: الرقم الذي يرسله التطبيق يُقبل فقط إن كان صف هذه الفاتورة نفسها في InvoiceT (اعتُمدت قبل ورقة «تفاصيل الفواتير»)
   if (!serial && Number(b.serial) > 0 && ownRow_(invV, Number(b.serial), id, vat, inv.InvoiceNo, S.bk, supV)) serial = Number(b.serial);
   if (!serial && one) { const a = arch[id]; if (a && ownRow_(invV, a, id, vat, inv.InvoiceNo, S.bk, supV)) serial = a; }
-  const own = oldInv || (serial && !isNew ? serial : 0);
+  // تعديل فاتورة معتمدة: InvID لا يتغير أبدًا ولا يُنشأ سجل جديد. صفها يُعرف من «تفاصيل الفواتير» أو من رقمها الذي يرسله التطبيق
+  // بشرط أن يكون صفها فعلًا (معرّف التطبيق في ملاحظاته، أو الأرشيف، أو المورد ورقم الفاتورة قبل التعديل)
+  let edit = null;
+  if (b.edit && typeof b.edit === 'object') {
+    const e = b.edit, en = Number(e.invId) || 0, ci = invV.length ? hIdx_(invV[0].map(str_), 'InvID') : -1;
+    const has = n => n > 0 && ci >= 0 && invV.some((x, i) => i > 0 && Number(str_(x[ci])) === n);
+    let n = oldInv && has(oldInv) ? oldInv : 0;
+    if (!n && has(en) && (ownRow_(invV, en, id, vatDigits_(e.vat), e.no, S.bk, supV) || (one && arch[id] === en))) n = en;
+    if (!n) return { ok: false, fi: 1, code: 'edit', error: 'لم أجد سجل هذه الفاتورة في InvoiceT' + (en ? ' (InvID ' + en + ')' : '') + '، فلم يُحفظ التعديل ولم يُنشأ سجل جديد. تأكد أن صفها موجود في الإقرار' };
+    serial = n; edit = { n, changed: vatDigits_(e.vat) !== vat || invKey_(e.no) !== invKey_(inv.InvoiceNo) };
+  }
+  const own = edit ? edit.n : oldInv || (serial && !isNew ? serial : 0);
   if (!serial) {
     let res = 0; if (one) dv.slice(1).forEach(r => { [DC.inv, DC.ser].forEach(c => { const n = Number(str_(r[c])); if (n > res) res = n; }); });
     serial = Math.max(serialMax_(S.bk, invV), Number(P.getProperty(FI_LAST) || 0), res) + 1; isNew = true; }
-  let dups = fiDups_(S.bk, vat, inv.InvoiceNo, invV, own, supV);
-  if (!one) dups = dups.concat(fiDups_(ss, vat, inv.InvoiceNo, null, own)).filter((v, i, a) => a.indexOf(v) === i);
+  let dups = edit && !edit.changed ? [] : fiDups_(S.bk, vat, inv.InvoiceNo, invV, own, supV); // التعديل يُفحص تكراره فقط إن تغيّر رقم الفاتورة أو الرقم الضريبي
+  if (!one && !(edit && !edit.changed)) dups = dups.concat(fiDups_(ss, vat, inv.InvoiceNo, null, own)).filter((v, i, a) => a.indexOf(v) === i);
   // مكررة (نفس المورد ونفس رقم الفاتورة): لا تُعتمد في كل الأحوال، ولا يُحجز لها رقم ولا يُنشأ لها ملف. نُرجع تفاصيل الأصلية وملفها
   if (dups.length) return { ok: false, fi: 1, code: 'dup', dupOf: dups, orig: dups.slice(0, 3).map(n => origInfo_(ss, S.bk, invV, Number(n), supV)), error: 'مكررة: نفس المورد ونفس رقم الفاتورة موجودة في الإقرار برقم ' + dups.join('، ') };
   const ext = (String(b.ext || '').match(/^\.[a-z0-9]{2,5}$/i) || ['.pdf'])[0].toLowerCase();
@@ -903,8 +915,9 @@ function fiApprove_(ss, b, who) {
   const d = Object.assign({}, inv, { id, File: name || inv.File || '', Verified: true, Deleted: false, Serial: serial, Url: file ? file.getUrl() : undefined, Folder: file && qd ? qd.f.getName() : '', Dup: dups.join('، '), Sent: b.sent || null });
   if (note && String(d.Note || '').indexOf(note) < 0) d.Note = [d.Note, note].filter(Boolean).join(' | ');
   let res;
-  try { res = commit_(ss, [d], who, one ? { serialOk: true, iv: invV, sv: supV, dv, arch } : { serialOk: true })[0] || {}; } catch (e) { undoFile(); throw e; }
+  try { res = commit_(ss, [d], who, one ? { serialOk: true, iv: invV, sv: supV, dv, arch, own: edit ? edit.n : 0 } : { serialOk: true, own: edit ? edit.n : 0 })[0] || {}; } catch (e) { undoFile(); throw e; }
   if (!res.invId) { undoFile(); return { ok: false, fi: 1, error: res.skipped || 'تعذّر تسجيل الفاتورة في الإقرار' }; }
+  if (edit && res.invId !== edit.n) { undoFile(); return { ok: false, fi: 1, error: 'لم يُحفظ التعديل: InvID لا يتغير (' + edit.n + ')' }; }
   // الرقم النهائي = InvID في InvoiceT (قد يختلف إن كان للفاتورة صف سابق برقم آخر): اسم الملف يتبعه دائمًا
   if (res.invId !== serial) {
     serial = res.invId; isNew = false;
