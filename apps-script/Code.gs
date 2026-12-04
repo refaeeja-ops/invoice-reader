@@ -991,6 +991,8 @@ function fiApprove_(ss, b, who) {
     if (!n) return { ok: false, fi: 1, code: 'edit', error: 'لم أجد سجل هذه الفاتورة في InvoiceT' + (en ? ' (InvID ' + en + ')' : '') + '، فلم يُحفظ التعديل ولم يُنشأ سجل جديد. تأكد أن صفها موجود في الإقرار' };
     serial = n; edit = { n, changed: vatDigits_(e.vat) !== vat || invKey_(e.no) !== invKey_(inv.InvoiceNo) };
   }
+  // ليست تعديلًا ورقمها السابق لم يعد في InvoiceT (حُذف صفها): تُضاف كفاتورة جديدة برقم جديد بعد أكبر رقم
+  if (!edit && serial) { const ci = invV.length ? hIdx_(invV[0].map(str_), 'InvID') : -1; if (ci >= 0 && !invV.some((x, i) => i > 0 && Number(str_(x[ci])) === serial)) serial = 0; }
   const own = edit ? edit.n : oldInv || (serial && !isNew ? serial : 0);
   if (!serial) {
     let res = 0; if (one) dv.slice(1).forEach(r => { [DC.inv, DC.ser].forEach(c => { const n = Number(str_(r[c])); if (n > res) res = n; }); });
@@ -1017,6 +1019,7 @@ function fiApprove_(ss, b, who) {
     }
     created = true;
   }
+  if (!file && !edit) return { ok: false, fi: 1, code: 'nofile', error: 'لا يوجد ملف لهذه الفاتورة، والفاتورة لا تُعتمد بلا ملف. أعد رفع ملفها ثم اعتمدها' }; // لا اعتماد بلا ملف (تعديل سجل قديم بلا ملف مسموح حتى لا تتعطل بياناته)
   const undoFile = () => { try { if (created) file.setTrashed(true); else if (file) { if (oldName && file.getName() !== oldName) file.setName(oldName); if (oldParent) file.moveTo(oldParent); } } catch (e) { }
     try { if (qd && qd.made && !qd.f.getFiles().hasNext()) qd.f.setTrashed(true); } catch (e) { } }; // مجلد ربع أُنشئ لهذه الفاتورة فقط
   const note = dups.length ? 'مشابهة للفاتورة رقم ' + dups.join('، ') : '';

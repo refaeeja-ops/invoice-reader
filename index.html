@@ -554,7 +554,6 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     <div class="lhead"><h2 id="lT"><span id="lTn">الفواتير تحت المراجعة</span> <span id="count"></span></h2><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="ipdopen" id="ipdOpen">📋 مراجعة حسب المورد</button></span><span class="note" id="sum"></span></div>
     <div id="chkBar" class="chkbar" hidden><button type="button" id="invChk">🔎 التحقق من وجود الفواتير المعتمدة في الإقرار</button><small id="invChkS" role="status">يبحث في InvoiceT بالرقم الضريبي ورقم الفاتورة معًا.</small><button type="button" class="del" id="clrBtn">🧹 إزالة المعتمدة من التطبيق</button></div>
     <div id="clrBox" class="delask" role="alert" hidden></div>
-    <div id="stuckBar" class="stuckbar" hidden><span>⚠ فواتير لم يكتمل نقلها إلى الإقرار (يتم تلقائيًا عادةً)</span><button class="gssend" id="gsSend" hidden>☁️ نقل المعتمدة التي لم تُنقل</button></div>
     <div id="gsRep" class="gsrep" hidden role="status"></div>
     <div id="dupBox" class="dupbox" hidden role="alert"></div>
     <div id="lbar" class="lbar" hidden aria-label="تجميع وترتيب الفواتير"></div>
@@ -567,18 +566,12 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     <div id="zList"></div>
   </section>
   <section class="slip" id="trSec" hidden aria-labelledby="trT">
-    <div class="lhead"><h2 id="trT">الفواتير المحذوفة <span id="trCount"></span></h2><span class="note">لا تدخل في ملف Excel. افتح أي فاتورة لمراجعة بياناتها وصورتها، أو استرجعها للقائمة.</span></div>
+    <div class="lhead"><h2 id="trT">الفواتير المحذوفة <span id="trCount"></span></h2><span class="note">افتح أي فاتورة لمراجعة بياناتها وصورتها، أو استرجعها للقائمة.</span></div>
     <ul id="trList"></ul>
-  </section>
-  <section class="slip wipe" aria-labelledby="wpT">
-    <h2 id="wpT">⬇ التصدير</h2>
-    <p class="note">«تنزيل ملف Excel» يُنزّل كل الفواتير وبياناتها. «تصدير وحذف جميع الفواتير» لبدء دفعة جديدة: يُنزّل الملف ثم تُحذف كلها من التطبيق بعد التأكيد والرمز.</p>
-    <div class="zbtns"><button class="primary" id="xl" disabled>تنزيل ملف Excel</button><button type="button" class="del" id="wpBtn">🗑 تصدير وحذف جميع الفواتير</button></div>
-    <div class="wpbox" id="wpBox" hidden role="alert"></div>
   </section>
   <p style="text-align:center;margin:0"><a href="full.html" style="color:var(--mute);font-size:13px;display:inline-block;padding:12px 6px">النسخة الكاملة السابقة</a> <small style="color:var(--mute)">·</small> <a href="backup/before-review/" style="color:var(--mute);font-size:13px;display:inline-block;padding:12px 6px">النسخة قبل تنفيذ المراجعة</a> <small style="color:var(--mute)">·</small> <a href="backup/before-local-folders/" style="color:var(--mute);font-size:13px;display:inline-block;padding:12px 6px">النسخة قبل المجلدات المحلية</a> <small style="color:var(--mute)">· النسخ الاحتياطية للعرض فقط · الإصدار <span id="ver"></span></small></p>
   <section class="slip tsec" id="uSec" aria-label="فواتير مقروءة لم تُنقل إلى الإقرار">
-    <div class="thd"><h2>فواتير مقروءة لم تُنقل إلى الإقرار <span id="uN"></span></h2><span class="tact"><input type="search" id="uQ" placeholder="بحث: رقم، مورد، مبلغ" aria-label="بحث"><button type="button" class="ipdopen" id="uRev">📋 مراجعتها</button><button type="button" id="uSend" hidden>☁️ نقل المعتمدة التي لم تُنقل</button></span></div>
+    <div class="thd"><h2>فواتير مقروءة لم تُنقل إلى الإقرار <span id="uN"></span></h2><span class="tact"><input type="search" id="uQ" placeholder="بحث: رقم، مورد، مبلغ" aria-label="بحث"><button type="button" class="ipdopen" id="uRev">📋 مراجعتها</button></span></div>
     <p class="tnote">الفاتورة تُنقل إلى الإقرار (InvoiceT) تلقائيًا عند اعتمادها، وتفاصيلها الأخرى إلى ورقة «تفاصيل الفواتير». اضغط أي صف لفتحها في لوحة المراجعة.</p><div class="twrap" id="uT"></div>
   </section>
   <section class="slip tsec" id="dSec" aria-label="الإقرار">
@@ -661,7 +654,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     <label for="fiExp"><b>ملف أرقام الفواتير</b><small>الملف الذي فيه ورقة InvoiceT (التسلسلي = أكبر InvID + 1)</small></label>
     <input id="fiExp" dir="ltr" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…"><small id="fiExpS"></small>
     <div class="fibtns"><button class="primary" id="fiSave">حفظ</button><button type="button" id="fiClose">إلغاء</button></div>
-    <div class="fiorg"><button type="button" id="fiOrg">🗂 ترتيب الملفات الموجودة في مجلد الوجهة حسب الأرباع</button><small>ينقل كل ملف خارج مجلدات الأرباع إلى ربع تاريخ فاتورته (تُعرف فاتورته من سجلها أو من اسمه «الرقم الضريبي-InvID»)، وفاتورة بلا تاريخ إلى مجلد NoDates داخل مجلد المصدر. الملف الذي لا تُعرف فاتورته يبقى مكانه. ويكتب مكان كل ملف ورابطه في InvoiceT</small><small id="fiOrgS" role="status"></small></div>
+    
   </form>
 </div>
 <section class="ipd" id="ipd" hidden role="dialog" aria-modal="true" aria-labelledby="ipdH">
@@ -691,7 +684,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612041456'; window.APP_VERSION = V;
+(function () { var V = '202612042159'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -699,12 +692,12 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612041456"></script>
-<script src="parse.js?v=202612041456"></script>
-<script src="export.js?v=202612041456"></script>
-<script src="digits.js?v=202612041456"></script>
-<script src="split.js?v=202612041456"></script>
-<script src="simple.js?v=202612041456"></script>
+<script src="config.js?v=202612042159"></script>
+<script src="parse.js?v=202612042159"></script>
+<script src="export.js?v=202612042159"></script>
+<script src="digits.js?v=202612042159"></script>
+<script src="split.js?v=202612042159"></script>
+<script src="simple.js?v=202612042159"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
