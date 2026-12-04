@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نموذج: إضافة منتج وربطه بمورد</title>
+<style>
+:root{--ink:#111;--band:#1a3bb3;--line:#c9cdd6;--paper:#fff;--mute:#555;--ok:#0b6a35;--bad:#b3121f;--warn:#fff4c2;--soft:#f1f3f9}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#e9ecf2;color:var(--ink)}
+button,select,input{font:inherit}
+button{min-height:44px;padding:6px 14px;border:1.5px solid var(--ink);border-radius:8px;background:#fff;color:var(--ink);cursor:pointer}
+button.go{background:var(--ink);color:#fff;font-weight:700}
+button.pri{background:var(--band);border-color:var(--band);color:#fff;font-weight:700}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.lnk{border:0;background:none;color:var(--band);text-decoration:underline;padding:4px 2px;min-height:36px}
+.demo{background:var(--warn);border-bottom:2px solid #111;padding:8px 14px;font-size:14px}
+header.top{background:var(--band);color:#fff;padding:18px 20px 22px}
+header.top h1{margin:0;font-size:28px}header.top p{margin:4px 0 0;opacity:.85}
+main{max-width:1100px;margin:16px auto;padding:0 12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:820px){main{grid-template-columns:1fr}}
+.box{background:#fff;border:1.5px solid var(--ink);border-radius:12px;padding:16px}
+.box h2{margin:0 0 10px;font-size:19px}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.tabs button[aria-pressed=true]{background:var(--ink);color:#fff}
+label.f{display:block;margin:12px 0}label.f>span{display:block;font-weight:600;margin-bottom:4px}
+select,input[type=text]{width:100%;min-height:46px;padding:8px 10px;border:1.5px solid #9aa3b5;border-radius:8px;background:var(--soft)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mini{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.mini button{min-height:38px;font-size:14px;padding:4px 10px}
+.inv{background:var(--soft);border-radius:8px;padding:10px 12px;font-weight:600}
+.msg{margin-top:8px;padding:8px 10px;border-radius:8px;font-size:14px}
+.msg.bad{background:#fde7e9;border:1.5px solid var(--bad);color:var(--bad)}
+.msg.ok{background:#e3f4ea;border:1.5px solid var(--ok);color:var(--ok)}
+.msg.inf{background:var(--warn);border:1.5px solid #b08900}
+.panel{border:1.5px dashed var(--ink);border-radius:10px;padding:12px;margin-top:10px;background:#fbfbfd}
+.panel h3{margin:0 0 6px;font-size:16px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border:1px solid var(--line);padding:4px 6px;text-align:right}
+th{background:var(--soft)}
+tr.new td{background:#e3f4ea;font-weight:700}tr.upd td{background:#fff2b8;font-weight:700}
+td.f{color:var(--bad)}td.t{color:var(--ok)}
+.q{font-size:13px;color:var(--mute)}
+.sup{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:8px 0}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:14px;padding:2px 10px;margin:3px 2px;font-size:14px;background:var(--soft)}
+.chip.off{text-decoration:line-through;color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="demo"><b>نموذج تجريبي</b> ببيانات وهمية. لا يتصل بالإقرار ولا يغيّر شيئًا. الجدولان على اليسار يحاكيان ProductsT و SupplierProductT ليظهر ما سيُكتب. <button class="lnk" id="reset">إعادة البيانات</button></div>
+<header class="top"><h1>قراءة الفواتير</h1><p>نموذج: إضافة منتج جديد وربط منتج بمورد</p></header>
+<main>
+<section class="box">
+  <div class="tabs">
+    <button data-v="inv" aria-pressed="true">من نافذة «تعديل بيانات الفاتورة»</button>
+    <button data-v="sup" aria-pressed="false">من تبويب «الموردون»</button>
+  </div>
+
+  <div id="vInv">
+    <h2>تعديل بيانات الفاتورة</h2>
+    <div class="inv">ELECTRIC WORLD COMPANY · فاتورة PS-<br><span style="font-weight:400">142630781 · InvID 3122</span></div>
+    <label class="f"><span>المشروع</span><select><option>الدرة 7 السيف</option></select></label>
+    <label class="f"><span>المنتج <small>(منتجات هذا المورد فقط)</small></span><select id="iPd"></select></label>
+    <div class="mini"><button id="iNew">＋ منتج جديد</button><button id="iLink">🔗 ربط منتج موجود بهذا المورد</button></div>
+    <div id="iPanel"></div>
+    <label class="f"><span>طريقة الدفع</span><select><option>نقدي</option></select></label>
+    <div class="row"><button class="go" style="flex:1">تم</button><button style="flex:1">إلغاء</button></div>
+  </div>
+
+  <div id="vSup" hidden>
+    <h2>الموردون ومنتجاتهم</h2>
+    <div class="mini"><button id="sNew">＋ منتج جديد</button><button id="sLink">🔗 ربط منتج بمورد</button></div>
+    <div id="sPanel"></div>
+    <div id="sList"></div>
+  </div>
+</section>
+
+<section class="box">
+  <h2>ما سيُكتب في الإقرار (محاكاة)</h2>
+  <h3 style="margin:6px 0">ProductsT</h3>
+  <div id="tP"></div>
+  <h3 style="margin:14px 0 6px">SupplierProductT</h3>
+  <div id="tS"></div>
+  <p class="q">الأخضر صف جديد، والأصفر صف حُدِّث. عمود الحالة في ProductsT اسمه هنا ProductStatus افتراضًا حتى تؤكد اسمه.</p>
+</section>
+</main>
+
+<script>
+const SUPS=[{id:4,name:'ELECTRIC WORLD COMPANY'},{id:7,name:'مؤسسة البناء الحديث'},{id:12,name:'شركة الأنابيب المتحدة'},{id:19,name:'مصنع الخرسانة الجاهزة'}];
+const CUR_SUP=4;
+let P,L,mark;
+function seed(){
+  P=[{id:1,name:'كابلات كهربائية',st:false},{id:2,name:'إنارة',st:false},{id:3,name:'أنابيب PVC',st:false},{id:4,name:'خرسانة',st:false},{id:5,name:'حديد تسليح',st:false},{id:6,name:'Cement',st:false},{id:9,name:'مفاتيح وأفياش',st:false}];
+  L=[{s:4,p:1,a:true},{s:4,p:2,a:true},{s:4,p:9,a:false},{s:7,p:5,a:true},{s:7,p:6,a:true},{s:12,p:3,a:true},{s:19,p:4,a:true}];
+  mark={p:{},l:{}};
+}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// توحيد الاسم للمقارنة: مسافات، حالة الأحرف، الهمزات، التاء المربوطة، الألف المقصورة، التشكيل والتطويل
+const norm=s=>String(s).trim().toLowerCase().replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ');
+const pName=id=>(P.find(p=>p.id===id)||{}).name||'';
+const sName=id=>(SUPS.find(s=>s.id===id)||{}).name||'';
+const supProds=s=>L.filter(x=>x.s===s&&x.a).map(x=>x.p);
+
+function tables(){
+  $('tP').innerHTML='<table><tr><th>ProductID</th><th>ProductName</th><th>ProductStatus</th></tr>'+P.map(p=>`<tr class="${mark.p[p.id]||''}"><td>${p.id}</td><td>${esc(p.name)}</td><td class="${p.st?'t':'f'}">${p.st?'TRUE':'FALSE'}</td></tr>`).join('')+'</table>';
+  $('tS').innerHTML='<table><tr><th>SupID</th><th>ProductID</th><th>Active</th><th class="q">(للتوضيح)</th></tr>'+L.map(x=>`<tr class="${mark.l[x.s+'|'+x.p]||''}"><td>${x.s}</td><td>${x.p}</td><td class="${x.a?'t':'f'}">${x.a?'TRUE':'FALSE'}</td><td class="q">${esc(sName(x.s))} ← ${esc(pName(x.p))}</td></tr>`).join('')+'</table>';
+}
+function invSel(sel){
+  const mine=supProds(CUR_SUP);
+  $('iPd').innerHTML='<option value="">بدون منتج</option>'+mine.map(id=>`<option value="${id}">${esc(pName(id))}</option>`).join('');
+  if(sel!=null)$('iPd').value=sel;
+}
+function supList(){
+  $('sList').innerHTML=SUPS.map(s=>{const ls=L.filter(x=>x.s===s.id);return `<div class="sup"><b>${esc(s.name)}</b> <span class="q">SupID ${s.id}</span><div>${ls.length?ls.map(x=>`<span class="chip ${x.a?'':'off'}" title="${x.a?'مفعّل':'غير مفعّل'}">${esc(pName(x.p))}</span>`).join(''):'<span class="q">لا منتجات مربوطة</span>'}</div></div>`}).join('');
+}
+function all(sel){tables();invSel(sel);supList();}
+
+// ===== نموذج «منتج جديد» =====
+function newForm(host,ctx){
+  const inv=ctx==='inv';
+  host.innerHTML=`<div class="panel"><h3>＋ منتج جديد</h3>
+  <label class="f"><span>اسم المنتج</span><input type="text" id="nName" autocomplete="off" placeholder="مثال: لوحات توزيع"></label>
+  <div id="nMsg"></div>
+  ${inv?`<label class="row" style="margin:8px 0"><input type="checkbox" id="nLink" checked style="width:22px;height:22px"> اربطه أيضًا بالمورد «${esc(sName(CUR_SUP))}» واختره لهذه الفاتورة</label>`:''}
+  <p class="q">رقم المنتج يُعطى تلقائيًا: ${Math.max(0,...P.map(p=>p.id))+1} (أكبر رقم + 1). الحالة: FALSE (مفعّل).</p>
+  <div class="row"><button class="pri" id="nOk" disabled>إضافة المنتج</button><button id="nNo">إلغاء</button></div></div>`;
+  const inp=$('nName'),ok=$('nOk'),msg=$('nMsg');
+  const check=()=>{
+    const v=inp.value.trim();msg.innerHTML='';ok.disabled=!v;
+    if(!v)return null;
+    const hit=P.find(p=>norm(p.name)===norm(v));
+    if(hit){ok.disabled=true;
+      const linked=supProds(CUR_SUP).includes(hit.id);
+      msg.innerHTML=`<div class="msg bad">الاسم مستخدم سابقًا: «${esc(hit.name)}» (رقم ${hit.id}).${inv?(linked?' وهو مربوط بهذا المورد، اختره من القائمة.':` <button class="lnk" id="nUse">اربطه بهذا المورد بدلًا من ذلك</button>`):''}</div>`;
+      const u=$('nUse');if(u)u.onclick=()=>{const r=doLink(CUR_SUP,hit.id);host.innerHTML=`<div class="msg ok">${r}</div>`;all(hit.id);};
+    } else {
+      const near=P.filter(p=>norm(p.name).includes(norm(v))||norm(v).includes(norm(p.name))).slice(0,3);
+      if(near.length&&norm(v).length>=3)msg.innerHTML=`<div class="msg inf">أسماء قريبة موجودة: ${near.map(p=>'«'+esc(p.name)+'»').join('، ')}. تأكد أنه منتج مختلف.</div>`;
+    }
+    return hit;
+  };
+  inp.oninput=check;inp.focus();
+  $('nNo').onclick=()=>host.innerHTML='';
+  ok.onclick=()=>{
+    if(check())return;
+    const id=Math.max(0,...P.map(p=>p.id))+1,name=inp.value.trim().replace(/\s+/g,' ');
+    P.push({id,name,st:false});mark.p[id]='new';
+    const lk=inv&&$('nLink').checked;
+    let t=`أُضيف المنتج «${esc(name)}» برقم ${id}.`;
+    if(lk)t+=' '+doLink(CUR_SUP,id);
+    host.innerHTML=`<div class="msg ok">${t}</div>`;
+    all(lk?id:undefined);
+  };
+}
+
+// ===== ربط منتج بمورد =====
+function doLink(s,p){
+  const k=s+'|'+p,row=L.find(x=>x.s===s&&x.p===p);
+  if(row&&row.a)return `المنتج «${esc(pName(p))}» مربوط مسبقًا بالمورد، لم يتغيّر شيء.`;
+  if(row){row.a=true;mark.l[k]='upd';return `أُعيد تفعيل ربط «${esc(pName(p))}» بالمورد «${esc(sName(s))}» (حُدِّث الصف نفسه، لا صف جديد).`;}
+  L.push({s,p,a:true});mark.l[k]='new';return `رُبط «${esc(pName(p))}» بالمورد «${esc(sName(s))}».`;
+}
+function linkForm(host,ctx){
+  const inv=ctx==='inv';
+  host.innerHTML=`<div class="panel"><h3>🔗 ربط منتج بمورد</h3>
+  <label class="f"><span>المورد</span><select id="lS"${inv?' disabled':''}><option value="">اختر المورد</option>${SUPS.map(s=>`<option value="${s.id}"${inv&&s.id===CUR_SUP?' selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
+  <label class="f"><span>المنتج</span><input type="text" id="lQ" placeholder="ابحث في المنتجات…" autocomplete="off" style="margin-bottom:6px"><select id="lP" size="6" style="min-height:150px"></select></label>
+  <div id="lMsg"></div>
+  <div class="row"><button class="pri" id="lOk" disabled>ربط</button><button id="lNo">إلغاء</button></div></div>`;
+  const S=$('lS'),Q=$('lQ'),Pp=$('lP'),ok=$('lOk'),msg=$('lMsg');
+  const fill=()=>{const s=Number(S.value),q=norm(Q.value);
+    Pp.innerHTML=P.filter(p=>!q||norm(p.name).includes(q)).map(p=>{const r=s&&L.find(x=>x.s===s&&x.p===p.id);const tag=r?(r.a?' ✓ مربوط':' (ربط غير مفعّل)'):'';return `<option value="${p.id}"${r&&r.a?' disabled':''}>${esc(p.name)}${tag}</option>`}).join('');upd();};
+  const upd=()=>{const s=Number(S.value),p=Number(Pp.value);msg.innerHTML='';ok.disabled=!(s&&p);
+    if(s&&p){const r=L.find(x=>x.s===s&&x.p===p);
+      if(r&&r.a){ok.disabled=true;msg.innerHTML='<div class="msg bad">هذا الربط موجود مسبقًا.</div>';}
+      else if(r){ok.textContent='إعادة تفعيل الربط';msg.innerHTML='<div class="msg inf">يوجد ربط سابق غير مفعّل (Active = FALSE). سيُحدَّث إلى TRUE بدل إضافة صف جديد.</div>';}
+      else ok.textContent='ربط';}};
+  S.onchange=fill;Q.oninput=fill;Pp.onchange=upd;fill();
+  $('lNo').onclick=()=>host.innerHTML='';
+  ok.onclick=()=>{const s=Number(S.value),p=Number(Pp.value);const r=doLink(s,p);host.innerHTML=`<div class="msg ok">${r}</div>`;all(inv?p:undefined);};
+}
+
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('vInv').hidden=b.dataset.v!=='inv';$('vSup').hidden=b.dataset.v!=='sup';$('iPanel').innerHTML=$('sPanel').innerHTML='';});
+$('iNew').onclick=()=>newForm($('iPanel'),'inv');
+$('iLink').onclick=()=>linkForm($('iPanel'),'inv');
+$('sNew').onclick=()=>newForm($('sPanel'),'sup');
+$('sLink').onclick=()=>linkForm($('sPanel'),'sup');
+$('reset').onclick=()=>{seed();$('iPanel').innerHTML=$('sPanel').innerHTML='';all();};
+seed();all();
+</script>
+</body>
+</html>
