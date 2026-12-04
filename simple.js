@@ -735,7 +735,7 @@
     const n = document.querySelector(`[data-ver="${CSS.escape(x.id)}"]`); if (n) n.focus({ preventScroll: true });
   }
   // تحذير المكررة داخل التطبيق: لا تُعتمد ولا تُصدَّر، والمتاح تعديل رقمها أو حذفها فقط
-  const dupAppHtml = x => !x.verified && twinsOf(x).length ? `<p class="dupn">⛔ مكررة: ${twinsOf(x).length === 1 ? 'فاتورة أخرى' : twinsOf(x).length + ' فواتير أخرى'} في التطبيق بنفس المورد ونفس رقم الفاتورة${twinsOf(x).some(y => y.verified) ? ' (منها معتمدة)' : ''}. لا تُعتمد ولا تُصدَّر حتى تعدّل رقم الفاتورة أو الرقم الضريبي، أو تحذفها. <button type="button" class="del" data-del="${esc(x.id)}">🗑 حذف هذه الفاتورة</button></p>` : '';
+  const dupAppHtml = x => !x.verified && twinsOf(x).length ? `<p class="dupn">⛔ مكررة: ${twinsOf(x).length === 1 ? 'فاتورة أخرى' : twinsOf(x).length + ' فواتير أخرى'} في التطبيق بنفس المورد ونفس رقم الفاتورة${twinsOf(x).some(y => y.verified) ? ' (منها معتمدة)' : ''}. لا تُعتمد ولا تُصدَّر حتى تعدّل رقم الفاتورة أو الرقم الضريبي، أو تحذفها.<span class="zbtns"><button type="button" data-openipd="${esc(x.id)}">✏️ تعديل مع الملف</button><button type="button" data-reread="${esc(x.id)}"${live[x.id] ? ' disabled' : ''}>🔄 إعادة قراءة الملف</button><button type="button" class="del" data-del="${esc(x.id)}">🗑 حذف هذه الفاتورة</button></span></p>` : '';
   const dupBadge = x => twinsOf(x).length ? `<small class="db">⚠ مكررة: نفس المورد ونفس رقم الفاتورة</small>` : '';
   // ---------- التجميع (المورد، المشروع، طريقة الدفع، الشهر، التصدير) والترتيب ----------
   const VK = 'invoice-simple-view-v2';
@@ -2738,7 +2738,7 @@
     $('ipdFn').innerHTML = `<bdi>${esc(x.file || '')}</bdi>` + (x.drv ? ` <small class="drvt">☁️ من «رفع جديد»${x.drv.parts > 1 ? ` · فاتورة ${x.drv.part} من ${x.drv.parts} في الملف` : ''}</small>` : '');
     $('ipdRej').hidden = !!x.verified; $('ipdUnv').hidden = true; // التراجع عن الاعتماد صار داخل «✏️ تعديل الفاتورة»
     $('ipdRej').closest('.ipact').classList.toggle('has-rej', !$('ipdRej').hidden || !$('ipdUnv').hidden);
-    $('ipdW').innerHTML = (w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>') + (ns ? `<p class="nosupline">⚠ مورد غير موجود في جدول الموردين</p>` : '') + (x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : '') + (dupLive(x) ? `<p class="dupn">⛔ مكررة للفاتورة رقم ${esc(dupLive(x).ids.join('، '))} في الإقرار، فلا يمكن اعتمادها. <button type="button" data-dupshow="${esc(x.id)}">عرض الأصلية</button></p>` : '') + dupAppHtml(x).replace(/ <button[^]*<\/button>/, ' استخدم «🗑 حذف» في الأسفل للحذف.') + rrHtml(x);
+    $('ipdW').innerHTML = (w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>') + (ns ? `<p class="nosupline">⚠ مورد غير موجود في جدول الموردين</p>` : '') + (x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : '') + (dupLive(x) ? `<p class="dupn">⛔ مكررة للفاتورة رقم ${esc(dupLive(x).ids.join('، '))} في الإقرار، فلا يمكن اعتمادها. <button type="button" data-dupshow="${esc(x.id)}">عرض الأصلية</button></p>` : '') + dupAppHtml(x).replace(/<button type="button" data-openipd[^>]*>[^<]*<\/button>/, '').replace(/<button type="button" class="del"[^>]*>[^<]*<\/button>/, '') + rrHtml(x);
     $('ipdD').innerHTML = delHtml(x) + drvHtml(x);
     const o = ipdOrder(); $('ipdPrev').disabled = o.indexOf(x) <= 0;
     const b = $('ipdOk'); ipd.armed = false; b.classList.remove('arm');
