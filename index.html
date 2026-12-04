@@ -349,6 +349,20 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 .thd{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}.thd h2{margin:0;font-size:19px}.thd small{font-weight:400;color:var(--mute);font-size:13px}
 .tact{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.tact input{font:inherit;border:1px solid var(--line);border-radius:6px;padding:7px 10px;min-height:42px;min-width:200px}.tact button{min-height:42px;width:auto}
 .tnote{color:var(--mute);font-size:13px;margin:8px 0}.tnote.bad{color:var(--stamp);font-weight:700}
+/* المنتجات: إضافة وتعديل وربط بمورد */
+.prm{margin:-4px 0 12px}.prm>button{min-height:42px;width:auto}
+.prmenu{border:2px solid #111;border-radius:10px;background:#fff;padding:6px;margin-top:6px;display:flex;flex-direction:column;gap:6px}.prmenu button{text-align:start;min-height:42px;width:100%}
+.prmsg{margin:8px 0;padding:8px 10px;border-radius:8px;font-size:14px}.prmsg.ok{background:#e3f4ea;border:1.5px solid #0b6a35;color:#0b6a35}.prmsg.bad{background:#fde7e9;border:1.5px solid #b3121f;color:#b3121f}.prmsg.inf{background:#fff4c2;border:1.5px solid #b08900;color:#111}
+.prck{display:flex;gap:8px;align-items:center;margin:8px 0}.prck input{width:22px;height:22px;flex:none}
+#prB input[type=text],#prB input[type=search],#prB select{width:100%;font:inherit;border:1px solid var(--line);border-radius:6px;padding:7px 10px;min-height:44px;margin-bottom:6px}
+#prB .prlist{min-height:170px}
+.prh{font-size:16px;margin:14px 0 4px}
+.prchips{display:flex;flex-wrap:wrap;gap:4px}
+.prchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:14px;padding:2px 10px;margin:2px;font-size:13px;background:#f1f3f9}
+.prchip.off{text-decoration:line-through;color:var(--mute)}.prchip button{min-height:30px;padding:0 8px;font-size:13px;width:auto}
+.prmsg button.lnk{border:0;background:none;color:#1a3bb3;text-decoration:underline;padding:2px;min-height:32px;width:auto;font:inherit}
+.slk{min-height:34px;font-size:13px;padding:2px 8px;width:auto;margin:2px}
+#prB .vdb{margin-top:12px}
 .twrap{overflow:auto;max-height:70vh;border:1px solid var(--cardline);border-radius:6px;-webkit-overflow-scrolling:touch}
 .tt{border-collapse:collapse;width:100%;font-size:14px;background:#fff}.tt th{position:sticky;top:0;background:var(--soft);font-weight:700;text-align:start;z-index:1}
 .tt th,.tt td{padding:7px 9px;border-bottom:1px solid var(--cardline);white-space:nowrap;text-align:start}.tt td.n{direction:ltr;text-align:end;font-variant-numeric:tabular-nums}
@@ -571,7 +585,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     <p class="tnote" id="dNote"></p><div class="debar" id="deBar" hidden><b id="deBarT"></b><span><button type="button" id="deSaveAll" class="vgo">💾 حفظ التعديلات</button><button type="button" id="deUndoAll">تراجع عن التعديلات</button></span></div><div class="twrap" id="dT"></div>
   </section>
   <section class="slip tsec" id="sSec" aria-label="قائمة الموردين">
-    <div class="thd"><h2>قائمة الموردين <small>(SuppliersT)</small> <span id="sN"></span></h2><span class="tact"><input type="search" id="sQ" placeholder="بحث: اسم أو رقم ضريبي" aria-label="بحث"><button type="button" id="sRe">🔄 تحديث</button></span></div>
+    <div class="thd"><h2>قائمة الموردين <small>(SuppliersT)</small> <span id="sN"></span></h2><span class="tact"><input type="search" id="sQ" placeholder="بحث: اسم أو رقم ضريبي" aria-label="بحث"><button type="button" id="sPrNew">＋ منتج جديد</button><button type="button" id="sPrEd">✏ تعديل منتج</button><button type="button" id="sRe">🔄 تحديث</button></span></div>
     <p class="tnote" id="sNote"></p><div class="twrap" id="sT"></div>
   </section>
 </main>
@@ -668,6 +682,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 </section>
 <dialog id="dupDlg" class="vdlg" aria-labelledby="dupDlgT"><h2 id="dupDlgT">فاتورة مكررة</h2><div id="dupDlgB"></div><div class="vdb"><button type="button" id="dupDlgEdit">✏️ تعديل الفاتورة الجديدة</button><button type="button" id="dupDlgDel" class="del">🗑 حذف الفاتورة الجديدة</button><button type="button" id="dupDlgNo">إغلاق</button></div></dialog>
 <dialog id="vDlg" class="vdlg" aria-labelledby="vDlgT"><h2 id="vDlgT"></h2><div id="vDlgB"></div><div class="vdb"><button type="button" id="vDlgOk"></button><button type="button" id="vDlgNo">إلغاء</button></div></dialog>
+<dialog id="prDlg" class="vdlg" aria-labelledby="prT"><h2 id="prT"></h2><div id="prB"></div></dialog>
 <dialog id="deDlg" class="vdlg" aria-labelledby="deT"><h2 id="deT"></h2><div id="deB"></div><div class="vdb"><button type="button" id="deOk" class="vgo"></button><button type="button" id="deNo">إلغاء</button></div></dialog>
 <dialog id="dOrd" class="vdlg" aria-labelledby="dOrdH"><h2 id="dOrdH">ترتيب أعمدة الإقرار</h2><p class="denote">حرّك العمود بالسهمين. نفس الترتيب يُستعمل في الجدول وفي ملف Excel، ويُحفظ على هذا الجهاز.</p><ol class="dord" id="dOrdL"></ol><div class="vdb"><button type="button" id="dOrdOk" class="vgo">حفظ الترتيب</button><button type="button" id="dOrdReset">الترتيب الافتراضي</button><button type="button" id="dOrdNo">إلغاء</button></div></dialog>
 <dialog id="deLv" class="vdlg" aria-labelledby="deLvH"><h2 id="deLvH">حفظ التعديلات قبل الخروج؟</h2><p id="deLvT"></p><div class="vdb"><button type="button" id="deLvSave" class="vgo">💾 احفظ ثم اخرج</button><button type="button" id="deLvDrop" class="del">اخرج دون حفظ</button><button type="button" id="deLvStay">ابقَ هنا</button></div></dialog>
@@ -675,7 +690,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612041039'; window.APP_VERSION = V;
+(function () { var V = '202612041115'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -683,12 +698,12 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612041039"></script>
-<script src="parse.js?v=202612041039"></script>
-<script src="export.js?v=202612041039"></script>
-<script src="digits.js?v=202612041039"></script>
-<script src="split.js?v=202612041039"></script>
-<script src="simple.js?v=202612041039"></script>
+<script src="config.js?v=202612041115"></script>
+<script src="parse.js?v=202612041115"></script>
+<script src="export.js?v=202612041115"></script>
+<script src="digits.js?v=202612041115"></script>
+<script src="split.js?v=202612041115"></script>
+<script src="simple.js?v=202612041115"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

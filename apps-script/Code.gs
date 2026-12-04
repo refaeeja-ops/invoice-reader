@@ -522,7 +522,7 @@ function tabData_(ss, kind) {
   const tz = Session.getScriptTimeZone(), fmt = v => v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : v;
   const nonEmpty = r => r.some(v => v !== '' && v != null);
   const s = values_(sheet_(ss, 'SuppliersT'));
-  if (kind === 'sup') return { ok: true, tab: 1, title: ss.getName(), head: s.length ? s[0].map(str_) : [], rows: s.slice(1).filter(nonEmpty).map(r => r.map(fmt)) };
+  if (kind === 'sup') return { ok: true, tab: 1, title: ss.getName(), head: s.length ? s[0].map(str_) : [], rows: s.slice(1).filter(nonEmpty).map(r => r.map(fmt)), lists: declLists_(ss) };
   const t = values_(sheet_(ss, 'InvoiceT')); if (!t.length) return { ok: true, tab: 1, title: ss.getName(), head: [], rows: [], total: 0 };
   const h = t[0].map(str_), si = h.indexOf('SupID'), ii = h.indexOf('InvID'), names = {};
   if (s.length) { const sh = s[0].map(str_), a = sh.indexOf('SupID'), n = sh.indexOf('SupfName'); if (a >= 0 && n >= 0) s.slice(1).forEach(r => { names[str_(r[a])] = r[n]; }); }
@@ -541,6 +541,73 @@ function declLists_(ss) {
   const tgt = id => { const p = byId[id]; return p && p.merge && p.merge !== id ? p.merge : id; };
   const sup = {}; rd('SupplierProductT').forEach(r => { if (no(r.active)) return; const s = int(r.supid), p = int(r.productid); if (s == null || p == null) return; const t = tgt(p); (sup[s] = sup[s] || []); if (sup[s].indexOf(t) < 0) sup[s].push(t); });
   return { projects, products: all.filter(p => !p.merge || p.merge === p.id).map(p => ({ id: p.id, name: p.name })), sup };
+}
+// ---------- المنتجات وربطها بالموردين (ProductsT و SupplierProductT) ----------
+// توحيد اسم المنتج للمقارنة: المسافات (وبعد «و»)، حالة الأحرف، الهمزات، التاء المربوطة، الألف المقصورة، التشكيل والتطويل
+const prodKey_ = s => normD_(str_(s)).toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').replace(/(^| )و /g, '$1و').trim();
+const tf_ = v => v === true || /^(true|1|نعم)$/i.test(str_(v));
+// قراءة الجداول الثلاثة: المنتجات (بلا المدمجة)، الموردون، والربط
+function prodData_(ss) {
+  const tab = n => { const sh = sheet_(ss, n), t = values_(sh); return { sh, t, h: t.length ? t[0].map(str_) : [] }; };
+  const int = v => /^\d+$/.test(str_(v)) ? Number(str_(v)) : null;
+  const P = tab('ProductsT'), S = tab('SuppliersT'), L = tab('SupplierProductT');
+  const pi = hIdx_(P.h, 'ProductID'), pn = hIdx_(P.h, 'ProductName'), pa = hIdx_(P.h, 'Active'), pm = hIdx_(P.h, 'MergTargetProductID');
+  const products = pi < 0 ? [] : P.t.slice(1).map((r, i) => ({ id: int(r[pi]), name: pn >= 0 ? str_(r[pn]) : '', active: pa >= 0 ? tf_(r[pa]) : null, merge: pm >= 0 ? int(r[pm]) : null, row: i + 2 })).filter(p => p.id != null);
+  const si = hIdx_(S.h, 'SupID'), sn = hIdx_(S.h, 'SupfName');
+  const sups = si < 0 ? [] : S.t.slice(1).map(r => ({ id: int(r[si]), name: sn >= 0 ? str_(r[sn]) : '' })).filter(x => x.id != null);
+  const ls = hIdx_(L.h, 'SupID'), lp = hIdx_(L.h, 'ProductID'), la = hIdx_(L.h, 'Active');
+  const links = ls < 0 || lp < 0 ? [] : L.t.slice(1).map((r, i) => ({ s: int(r[ls]), p: int(r[lp]), a: la >= 0 ? !(r[la] === false || /^(false|0|لا)$/i.test(str_(r[la]))) : true, row: i + 2 })).filter(x => x.s != null && x.p != null);
+  return { P, S, L, products, sups, links };
+}
+function prodLists_(ss) {
+  const d = prodData_(ss);
+  return { ok: true, prod: 1, products: d.products.filter(p => !p.merge || p.merge === p.id).map(p => ({ id: p.id, name: p.name, active: p.active })),
+    sups: d.sups.map(x => ({ id: x.id, name: x.name })), links: d.links.map(x => ({ s: x.s, p: x.p, a: x.a })), lists: declLists_(ss) };
+}
+// op: add {name, linkSup?} | edit {id, name, active} | link {sup, pid, active}  — داخل القفل
+function prodOp_(ss, b, who) {
+  const d = prodData_(ss), by = 'by application >> ' + who, msgs = [];
+  if (!d.P.sh) return { ok: false, error: 'لا توجد ورقة ProductsT في الإقرار' };
+  const dup = (name, except) => d.products.find(p => p.id !== except && prodKey_(p.name) === prodKey_(name));
+  const cleanName = v => String(v == null ? '' : v).trim().replace(/\s+/g, ' ');
+  const link = (s, p, a) => {
+    if (!d.sups.some(x => x.id === s)) throw new Error('المورد غير موجود في SuppliersT');
+    if (!d.products.some(x => x.id === p)) throw new Error('المنتج غير موجود في ProductsT');
+    if (!d.L.sh) throw new Error('لا توجد ورقة SupplierProductT في الإقرار');
+    const L = d.L; ['SupID', 'ProductID', 'Active', 'EnteredBy'].forEach(n => { if (hIdx_(L.h, n) < 0) ensureCol_(L.sh, L.h, n); });
+    const c = n => hIdx_(L.h, n) + 1, ex = d.links.find(x => x.s === s && x.p === p);
+    if (ex) { if (ex.a === a) return a ? 'مربوط مسبقًا، لم يتغيّر شيء' : 'لم يتغيّر شيء';
+      L.sh.getRange(ex.row, c('Active')).setValue(a); L.sh.getRange(ex.row, c('EnteredBy')).setValue(by); ex.a = a; return a ? 'أُعيد تفعيل الربط' : 'أُوقف الربط'; }
+    if (!a) return 'لم يتغيّر شيء';
+    const row = L.h.map(() => ''); row[c('SupID') - 1] = s; row[c('ProductID') - 1] = p; row[c('Active') - 1] = true; row[c('EnteredBy') - 1] = by;
+    L.sh.getRange(L.sh.getLastRow() + 1, 1, 1, row.length).setValues([row]); d.links.push({ s, p, a: true, row: L.sh.getLastRow() }); return 'رُبط المنتج بالمورد';
+  };
+  const P = d.P; ['ProductID', 'ProductName', 'Active', 'EnteredBy'].forEach(n => { if (hIdx_(P.h, n) < 0) ensureCol_(P.sh, P.h, n); });
+  const pc = n => hIdx_(P.h, n) + 1;
+  try {
+    if (b.op === 'add') {
+      const name = cleanName(b.name); if (!name || name.length > 120) return { ok: false, error: 'اكتب اسم المنتج' };
+      const h = dup(name); if (h) return { ok: false, code: 'dup', dupId: h.id, error: 'الاسم مستخدم سابقًا: «' + h.name + '» (رقم ' + h.id + ')' };
+      const id = d.products.reduce((m, p) => Math.max(m, p.id), 0) + 1, row = P.h.map(() => '');
+      row[pc('ProductID') - 1] = id; row[pc('ProductName') - 1] = name; row[pc('Active') - 1] = false; row[pc('EnteredBy') - 1] = by;
+      P.sh.getRange(P.sh.getLastRow() + 1, 1, 1, row.length).setValues([row]); d.products.push({ id, name, active: false });
+      msgs.push('أُضيف المنتج «' + name + '» برقم ' + id);
+      if (b.linkSup != null && b.linkSup !== '') msgs.push(link(Number(b.linkSup), id, true));
+      SpreadsheetApp.flush(); return Object.assign(prodLists_(ss), { id, msg: msgs.join('. ') });
+    }
+    if (b.op === 'edit') {
+      const id = Number(b.id), p = d.products.find(x => x.id === id); if (!p) return { ok: false, error: 'المنتج غير موجود في ProductsT' };
+      const name = cleanName(b.name); if (!name || name.length > 120) return { ok: false, error: 'اكتب اسم المنتج' };
+      const h = dup(name, id); if (h) return { ok: false, code: 'dup', dupId: h.id, error: 'الاسم مستخدم لمنتج آخر: «' + h.name + '» (رقم ' + h.id + ')' };
+      P.sh.getRange(p.row, pc('ProductName')).setValue(name); P.sh.getRange(p.row, pc('Active')).setValue(!!b.active); P.sh.getRange(p.row, pc('EnteredBy')).setValue(by);
+      SpreadsheetApp.flush(); return Object.assign(prodLists_(ss), { id, msg: 'حُفظ تعديل المنتج (رقمه لم يتغيّر)' });
+    }
+    if (b.op === 'link') {
+      const m = link(Number(b.sup), Number(b.pid), b.active !== false);
+      SpreadsheetApp.flush(); return Object.assign(prodLists_(ss), { id: Number(b.pid), msg: m });
+    }
+  } catch (er) { return { ok: false, error: String(er && er.message || er) }; }
+  return { ok: false, error: 'طلب غير معروف' };
 }
 // تعديل مشروع أو منتج فاتورة في InvoiceT (ونفس الفاتورة في VatReport إن وُجدت) — داخل القفل
 function invSet_(ss, body, who) {
@@ -604,6 +671,7 @@ function doPost(e) {
   if (body.action === 'sup') return json_(supVats_(SpreadsheetApp.getActiveSpreadsheet()));
   if (body.action === 'projects') { try { return json_({ ok: true, projects: declLists_(SpreadsheetApp.getActiveSpreadsheet()).projects }); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // قائمة المشاريع (ProjectsT) لبطاقات الفواتير
   if (body.action === 'tabData') { try { return json_(tabData_(SpreadsheetApp.getActiveSpreadsheet(), body.kind)); } catch (er) { return json_({ ok: false, tab: 1, error: String(er && er.message || er) }); } }
+  if (body.action === 'prodLists') { try { return json_(prodLists_(SpreadsheetApp.getActiveSpreadsheet())); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // المنتجات والموردون والربط (قراءة فقط)
   if (body.action === 'invCheck') { try { return json_(invCheck_(SpreadsheetApp.getActiveSpreadsheet(), body)); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // قراءة فقط
   if (/^fi(State|List|File)$/.test(body.action || '')) { // «رفع جديد»: قراءة فقط، بلا قفل
     const ss0 = SpreadsheetApp.getActiveSpreadsheet();
@@ -620,6 +688,7 @@ function doPost(e) {
       catch (er) { return json_({ ok: false, fi: 1, error: String(er && er.message || er) }); }
     }
     if (body.action === 'invSet') return json_(invSet_(ss, body, who));
+    if (body.action === 'prod') return json_(prodOp_(ss, body, who)); // إضافة منتج أو تعديله أو ربطه بمورد
     if (body.action === 'appInvoices') { // الحفظ المباشر في InvoiceT + «تفاصيل الفواتير»
       try { const results = commit_(ss, body.invoices, who); return json_({ ok: true, direct: true, results, copy: { msg: commitMsg_(results) }, ver: true }); }
       catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); }

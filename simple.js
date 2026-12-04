@@ -3309,7 +3309,11 @@
       const cl = E ? CK[i] || '' : numCell(v) ? 'n' : '';
       return `<td${cl ? ` class="${cl}"` : ''}${E ? ` data-l="${esc(DL[i] || j.head[i])}"` : ''}>${esc(v == null ? '' : v)}</td>`; };
     const hd = i => E && DL[i] ? DL[i] : j.head[i];
-    $(o.T).innerHTML = `<table class="tt${E ? ' dt' : ''}"><thead><tr>${cols.map(i => `<th>${esc(hd(i))}</th>`).join('')}</tr></thead><tbody>${rows.slice(0, 500).map(r => `<tr${E && deP[r[E.id]] ? ' class="chg"' : ''}>${cols.map(i => cell(r, i)).join('')}</tr>`).join('') || `<tr><td class="tempty" colspan="${cols.length || 1}">${q ? 'لا نتائج لهذا البحث' : 'لا توجد بيانات'}</td></tr>`}</tbody></table>`;
+    // تبويب الموردين: عمود «المنتجات» (المربوطة في SupplierProductT) وزر «ربط بمنتج» لكل مورد
+    const si = t === 's' && j.lists ? hI(j, 'SupID') : -1;
+    const spCell = r => { const sid = String(r[si] ?? ''), ps = (j.lists.sup[sid] || []).map(id => (j.lists.products.find(p => String(p.id) === String(id)) || {}).name || id);
+      return `<td class="c-sp" data-l="المنتجات">${ps.map(n => `<span class="prchip">${esc(n)}</span>`).join('')}${sid ? `<button type="button" class="slk" data-sl="${esc(sid)}">🔗 ربط بمنتج</button>` : ''}</td>`; };
+    $(o.T).innerHTML = `<table class="tt${E ? ' dt' : ''}"><thead><tr>${cols.map(i => `<th>${esc(hd(i))}</th>`).join('')}${si >= 0 ? '<th>المنتجات</th>' : ''}</tr></thead><tbody>${rows.slice(0, 500).map(r => `<tr${E && deP[r[E.id]] ? ' class="chg"' : ''}>${cols.map(i => cell(r, i)).join('')}${si >= 0 ? spCell(r) : ''}</tr>`).join('') || `<tr><td class="tempty" colspan="${cols.length + (si >= 0 ? 1 : 0) || 1}">${q ? 'لا نتائج لهذا البحث' : 'لا توجد بيانات'}</td></tr>`}</tbody></table>`;
     if (t === 'd') deBar();
   }
   // ---------- تعديل مشروع/منتج فاتورة في الإقرار (يُحفظ الرقم في InvoiceT) ----------
@@ -3339,16 +3343,147 @@
     const pe = deP[invId] || {}, cm = E.pm >= 0 ? String(('pm' in pe ? pe.pm : r[E.pm]) ?? '') : '', cp = E.pj >= 0 ? String(('pj' in pe ? pe.pj : r[E.pj]) ?? '') : '', cd = E.pd >= 0 ? String(('pd' in pe ? pe.pd : r[E.pd]) ?? '') : '';
     const opt = (p, c) => `<option value="${esc(p.id)}"${String(p.id) === c ? ' selected' : ''}>${esc(p.name)}</option>`;
     const pjs = L.projects.filter(p => (p.active && p.id >= 0 && p.id <= 99) || String(p.id) === cp).sort((a, b) => a.id - b.id); // المشاريع الفعّالة (ProjectStatus = true) ورقمها من 0 إلى 99 فقط
-    const mineP = L.products.filter(p => mine.includes(String(p.id)));
     $('deT').textContent = 'تعديل بيانات الفاتورة';
     $('deB').innerHTML = `<p class="vdv"><b>${esc(E.nm >= 0 ? r[E.nm] || 'مورد' : 'مورد')}</b> · فاتورة ${esc(E.no >= 0 ? r[E.no] : '')} · InvID ${esc(invId)}</p>
       ${E.pj >= 0 ? `<label class="f"><span>المشروع</span><select id="dePj"><option value="">بدون مشروع</option>${pjs.map(p => opt(p, cp)).join('')}</select></label>` : ''}
-      ${E.pd >= 0 ? `<label class="f"><span>المنتج <small>(منتجات هذا المورد فقط)</small></span><select id="dePd"${mineP.length || cd ? '' : ' disabled'}><option value="">بدون منتج</option>${mineP.map(p => opt(p, cd)).join('')}${cd && !mineP.some(p => String(p.id) === cd) ? `<option value="${esc(cd)}" selected>${esc(deName(j, false, cd))} (ليس من منتجات المورد)</option>` : ''}</select></label>${mineP.length ? '' : '<p class="tnote bad">لا توجد منتجات لهذا المورد في SupplierProductT. أضف منتجاته هناك ثم اضغط «🔄 تحديث».</p>'}` : ''}
+      ${E.pd >= 0 ? `<label class="f"><span>المنتج <small>(منتجات هذا المورد فقط)</small></span><select id="dePd"></select></label><p class="tnote bad" id="dePdN" hidden></p>
+        <div class="prm"><button type="button" id="dePdM" aria-expanded="false" aria-controls="dePdMenu">📦 منتج ▾</button><div id="dePdMenu" class="prmenu" hidden>
+        <button type="button" data-pm="add">＋ إضافة منتج جديد</button><button type="button" data-pm="edit">✏ تعديل المنتج المختار (الاسم، الحالة، الربط بمورد آخر)</button><button type="button" data-pm="link"${sid ? '' : ' disabled'}>🔗 ربط منتج موجود بهذا المورد</button></div></div>` : ''}
       ${E.pm >= 0 ? `<label class="f"><span>طريقة الدفع</span><select id="dePm"><option value="">بدون طريقة دفع</option>${(cm && !PAYS.includes(cm) ? [cm, ...PAYS] : PAYS).map(o => `<option value="${esc(o)}"${o === cm ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>` : ''}
       <p class="denote">لن يُحفظ في الإقرار الآن: أكمل تعديلاتك ثم اضغط «💾 حفظ التعديلات» أعلى الجدول. يُحفظ رقم المشروع ورقم المنتج وطريقة الدفع في InvoiceT (وفي VatReport إن وُجدت الفاتورة فيه).</p><p class="tnote bad" id="deErr" hidden></p>`;
-    const d = $('deDlg'); d.dataset.id = invId; $('deOk').disabled = false; $('deOk').textContent = 'تم'; d.showModal();
+    const d = $('deDlg'); d.dataset.id = invId; d.dataset.sup = sid; $('deOk').disabled = false; $('deOk').textContent = 'تم';
+    if (E.pd >= 0) deFillPd(sid, cd);
+    d.showModal();
     const f = $(k === 'pd' ? 'dePd' : k === 'pm' ? 'dePm' : 'dePj'); if (f) f.focus();
   }
+  // قائمة المنتج في نافذة تعديل الفاتورة: منتجات المورد المفعّلة في SupplierProductT فقط (+ المنتج الحالي إن لم يكن منها)
+  function deFillPd(sid, cd) {
+    const el = $('dePd'); if (!el) return; const L = tabD.data.lists, mine = (L.sup[sid] || []).map(String), mineP = L.products.filter(p => mine.includes(String(p.id)));
+    cd = cd == null ? '' : String(cd);
+    el.innerHTML = `<option value="">بدون منتج</option>${mineP.map(p => `<option value="${esc(p.id)}"${String(p.id) === cd ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}${cd && !mineP.some(p => String(p.id) === cd) ? `<option value="${esc(cd)}" selected>${esc(deName(tabD.data, false, cd))} (ليس من منتجات المورد)</option>` : ''}`;
+    el.disabled = !mineP.length && !cd;
+    const n = $('dePdN'); n.hidden = !!mineP.length; n.textContent = 'لا توجد منتجات مربوطة بهذا المورد. استخدم زر «📦 منتج» لإضافة منتج جديد أو ربط منتج موجود.';
+  }
+  function deMenu(show) { const m = $('dePdMenu'), b = $('dePdM'); if (!m) return; m.hidden = !show; b.setAttribute('aria-expanded', String(show));
+    const e = m.querySelector('[data-pm="edit"]'); if (e) e.disabled = !$('dePd').value; }
+  $('deB').addEventListener('click', e => {
+    if (e.target.closest('#dePdM')) { deMenu($('dePdMenu').hidden); return; }
+    const b = e.target.closest('[data-pm]'); if (!b) return; deMenu(false);
+    const sid = $('deDlg').dataset.sup, sup = sid ? +sid : null, pd = $('dePd').value;
+    prOpen(b.dataset.pm, { sup, pid: pd ? +pd : null, inv: 1 });
+  });
+
+  // ---------- المنتجات: إضافة منتج (ProductsT) وتعديله وربطه بمورد (SupplierProductT) ----------
+  let PR = null, prCtx = {}; // PR = { products:[{id,name,active}], sups:[{id,name}], links:[{s,p,a}] }
+  const prKey = s => String(s ?? '').replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').replace(/(^| )و /g, '$1و').trim();
+  const prN = id => (PR.products.find(p => p.id === +id) || {}).name || ('منتج ' + id);
+  const prS = id => (PR.sups.find(x => x.id === +id) || {}).name || ('SupID ' + id);
+  const prDup = (v, except) => PR.products.find(p => p.id !== except && prKey(p.name) === prKey(v));
+  const PR_OLD = 'كود الإقرار قديم: الصق Code.gs الجديد في الإقرار وانشر نسخة جديدة (New version)';
+  function prApply(k) {
+    PR = { products: k.products || [], sups: k.sups || [], links: k.links || [] };
+    if (k.lists) { if (tabD.data) tabD.data.lists = k.lists; if (tabS.data) tabS.data.lists = k.lists; }
+  }
+  async function prLoad() {
+    const k = await gsPost({ action: 'prodLists' }, { noRetry: true });
+    if (!k || !k.prod) throw new Error(k && k.error && !/غير معروف/.test(k.error) ? k.error : PR_OLD);
+    if (!k.ok) throw new Error(k.error || 'تعذّرت القراءة'); prApply(k);
+  }
+  async function prSend(body, btn) {
+    const t = btn.textContent; btn.disabled = true; btn.textContent = '⏳ جارٍ الحفظ في الإقرار…';
+    try {
+      const k = await gsPost(Object.assign({ action: 'prod' }, body), { noRetry: true });
+      if (!k || !k.prod) throw new Error(k && k.error && !/غير معروف/.test(k.error) ? k.error : PR_OLD);
+      if (!k.ok) throw new Error(k.error || 'تعذّر الحفظ');
+      prApply(k); prAfter(k); return k;
+    } catch (e) { btn.disabled = false; btn.textContent = t; throw e; }
+  }
+  // بعد كل تغيير: تحديث قائمة المنتج في نافذة الفاتورة (إن كانت مفتوحة) وعمود المنتجات في تبويب الموردين
+  function prAfter(k, pick) {
+    if ($('deDlg').open && tabD.data) { const cur = pick != null ? pick : $('dePd') && $('dePd').value; deFillPd($('deDlg').dataset.sup, cur); }
+    if (tabS.data) drawTab('s');
+  }
+  const prMsg = (t, cls) => `<p class="prmsg ${cls || 'ok'}">${esc(t)}</p>`;
+  function prOpen(mode, o) {
+    if (!GURL || !gs) { toast('اربط التطبيق بالإقرار أولًا (البريد والرمز)'); return; }
+    prCtx = Object.assign({ mode }, o || {}); const d = $('prDlg');
+    $('prT').textContent = { add: '＋ منتج جديد', edit: '✏ تعديل منتج', link: '🔗 ربط منتج بمورد' }[mode];
+    $('prB').innerHTML = '<p class="tnote">جارٍ التحميل من الإقرار…</p>'; d.showModal();
+    prLoad().then(() => prForm(mode)).catch(e => { $('prB').innerHTML = `<p class="tnote bad">⚠ ${esc((e && e.message) || 'تعذّر الاتصال بالإقرار')}</p>`; });
+  }
+  function prForm(mode, note) {
+    const o = prCtx, B = $('prB');
+    if (mode === 'add') {
+      B.innerHTML = `<label class="f"><span>اسم المنتج</span><input type="text" id="prName" autocomplete="off" maxlength="120" placeholder="مثال: لوحات توزيع"></label><div id="prM"></div>
+        ${o.sup ? `<label class="prck"><input type="checkbox" id="prLk" checked> اربطه بالمورد «${esc(prS(o.sup))}»${o.inv ? ' واختره لهذه الفاتورة' : ''}</label>` : ''}
+        <p class="tnote">رقم المنتج يُعطى تلقائيًا (أكبر رقم + 1)، وقيمة Active = FALSE.</p>
+        <div class="vdb"><button type="button" class="vgo" id="prOk" disabled>إضافة المنتج</button><button type="button" data-prx>إلغاء</button></div>`;
+      const inp = $('prName'), ok = $('prOk'), M = $('prM');
+      const chk = () => { const v = inp.value.trim(); M.innerHTML = ''; ok.disabled = !v; if (!v) return null;
+        const h = prDup(v);
+        if (h) { ok.disabled = true; const linked = o.sup && PR.links.some(x => x.s === o.sup && x.p === h.id && x.a);
+          M.innerHTML = `<p class="prmsg bad">الاسم مستخدم سابقًا: «${esc(h.name)}» (رقم ${h.id}).${o.sup ? (linked ? ' وهو مربوط بهذا المورد، اختره من القائمة.' : ` <button type="button" class="lnk" id="prUse">اربطه بهذا المورد بدلًا من ذلك</button>`) : ''}</p>`;
+          const u = $('prUse'); if (u) u.onclick = async () => { try { const k = await prSend({ op: 'link', sup: o.sup, pid: h.id, active: true }, u); prAfter(k, o.inv ? h.id : null); B.innerHTML = prMsg('✓ ' + k.msg + `: «${h.name}»`) + '<div class="vdb"><button type="button" data-prx>إغلاق</button></div>'; } catch (e) { M.innerHTML = prMsg('⚠ ' + e.message, 'bad'); } };
+        } else { const q = prKey(v), near = q.length >= 3 ? PR.products.filter(p => { const k = prKey(p.name); return k.includes(q) || q.includes(k); }).slice(0, 3) : [];
+          if (near.length) M.innerHTML = `<p class="prmsg inf">أسماء قريبة موجودة: ${near.map(p => '«' + esc(p.name) + '»').join('، ')}. تأكد أنه منتج مختلف.</p>`; }
+        return h; };
+      inp.oninput = chk; inp.onkeydown = e => { if (e.key === 'Enter' && !ok.disabled) ok.click(); }; inp.focus();
+      ok.onclick = async () => { if (chk()) return; const lk = o.sup && $('prLk') && $('prLk').checked;
+        try { const k = await prSend({ op: 'add', name: inp.value, linkSup: lk ? o.sup : '' }, ok); prAfter(k, lk && o.inv ? k.id : null);
+          B.innerHTML = prMsg('✓ ' + k.msg) + '<div class="vdb"><button type="button" data-prx>إغلاق</button></div>'; }
+        catch (e) { M.innerHTML = prMsg('⚠ ' + e.message, 'bad'); } };
+      return;
+    }
+    if (mode === 'edit') {
+      const ps = PR.products.slice().sort((a, b) => a.name.localeCompare(b.name, 'ar')), id = o.pid;
+      B.innerHTML = `${note ? prMsg('✓ ' + note) : ''}<label class="f"><span>المنتج</span><input type="search" id="prEQ" placeholder="ابحث في المنتجات…" autocomplete="off"><select id="prEP"><option value="">اختر المنتج</option>${ps.map(p => `<option value="${p.id}"${p.id === id ? ' selected' : ''}>${esc(p.name)} (${p.id})</option>`).join('')}</select></label><div id="prEB"></div>
+        <div class="vdb"><button type="button" data-prx>إغلاق</button></div>`;
+      const sel = $('prEP');
+      $('prEQ').oninput = () => { const q = prKey($('prEQ').value), cur = sel.value; sel.innerHTML = '<option value="">اختر المنتج</option>' + ps.filter(p => !q || prKey(p.name).includes(q) || String(p.id) === q).map(p => `<option value="${p.id}"${String(p.id) === cur ? ' selected' : ''}>${esc(p.name)} (${p.id})</option>`).join(''); };
+      sel.onchange = () => { prCtx.pid = sel.value ? +sel.value : null; prEdit(); }; prEdit();
+      return;
+    }
+    // link
+    B.innerHTML = `<label class="f"><span>المورد</span><select id="prLS"${o.sup ? ' disabled' : ''}><option value="">اختر المورد</option>${PR.sups.slice().sort((a, b) => a.name.localeCompare(b.name, 'ar')).map(x => `<option value="${x.id}"${x.id === o.sup ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+      <label class="f"><span>المنتج</span><input type="search" id="prLQ" placeholder="ابحث في المنتجات…" autocomplete="off"><select id="prLP" size="7" class="prlist"></select></label><div id="prM"></div>
+      <div class="vdb"><button type="button" class="vgo" id="prOk" disabled>ربط</button><button type="button" data-prx>إلغاء</button></div>`;
+    const S = $('prLS'), Q = $('prLQ'), P = $('prLP'), ok = $('prOk'), M = $('prM');
+    const fill = () => { const s = +S.value, q = prKey(Q.value), cur = P.value;
+      P.innerHTML = PR.products.slice().sort((a, b) => a.name.localeCompare(b.name, 'ar')).filter(p => !q || prKey(p.name).includes(q)).map(p => { const r = s && PR.links.find(x => x.s === s && x.p === p.id);
+        return `<option value="${p.id}"${r && r.a ? ' disabled' : ''}${String(p.id) === cur ? ' selected' : ''}>${esc(p.name)}${r ? (r.a ? ' ✓ مربوط' : ' (ربط موقوف)') : ''}</option>`; }).join(''); upd(); };
+    const upd = () => { const s = +S.value, p = +P.value; M.innerHTML = ''; ok.disabled = !(s && p); ok.textContent = 'ربط';
+      if (s && p) { const r = PR.links.find(x => x.s === s && x.p === p);
+        if (r && r.a) { ok.disabled = true; M.innerHTML = prMsg('هذا الربط موجود مسبقًا.', 'bad'); }
+        else if (r) { ok.textContent = 'إعادة تفعيل الربط'; M.innerHTML = prMsg('يوجد ربط سابق موقوف (Active = FALSE). سيُحدَّث إلى TRUE بدل إضافة صف جديد.', 'inf'); } } };
+    S.onchange = fill; Q.oninput = fill; P.onchange = upd; fill(); Q.focus();
+    ok.onclick = async () => { const s = +S.value, p = +P.value;
+      try { const k = await prSend({ op: 'link', sup: s, pid: p, active: true }, ok); prAfter(k, o.inv ? p : null);
+        $('prB').innerHTML = prMsg(`✓ ${k.msg}: «${prN(p)}» ← «${prS(s)}»`) + '<div class="vdb"><button type="button" data-prx>إغلاق</button></div>'; }
+      catch (e) { M.innerHTML = prMsg('⚠ ' + e.message, 'bad'); } };
+  }
+  function prEdit(note) {
+    const id = prCtx.pid, B = $('prEB'); if (!B) return; const p = id && PR.products.find(x => x.id === id); if (!p) { B.innerHTML = ''; return; }
+    const ls = PR.links.filter(x => x.p === id), free = PR.sups.filter(s => !ls.some(x => x.s === s.id && x.a)).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+    B.innerHTML = `${note ? prMsg(note) : ''}<label class="f"><span>الاسم</span><input type="text" id="prEN" value="${esc(p.name)}" maxlength="120" autocomplete="off"></label>
+      <label class="prck"><input type="checkbox" id="prEA"${p.active ? ' checked' : ''}> Active = TRUE <small class="tnote">(في ProductsT؛ المنتج الجديد يبدأ FALSE)</small></label><div id="prEM"></div>
+      <button type="button" class="vgo" id="prES" disabled>حفظ الاسم والحالة</button>
+      <h3 class="prh">الموردون المربوطون</h3>
+      <div class="prchips">${ls.length ? ls.map(x => `<span class="prchip${x.a ? '' : ' off'}">${esc(prS(x.s))}<button type="button" data-ps="${x.s}" data-pa="${x.a ? 0 : 1}">${x.a ? 'إيقاف' : 'تفعيل'}</button></span>`).join('') : '<span class="tnote">غير مربوط بأي مورد</span>'}</div>
+      <label class="f"><span>ربط بمورد آخر</span><select id="prEL"><option value="">اختر المورد</option>${free.map(s => `<option value="${s.id}">${esc(s.name)}${ls.some(x => x.s === s.id) ? ' (ربط موقوف)' : ''}</option>`).join('')}</select></label>
+      <button type="button" id="prELb" disabled>🔗 ربط</button>`;
+    const N = $('prEN'), A = $('prEA'), sv = $('prES'), M = $('prEM');
+    const chk = () => { const v = N.value.trim(), h = v && prDup(v, id); M.innerHTML = h ? prMsg(`الاسم مستخدم لمنتج آخر: «${h.name}» (رقم ${h.id}).`, 'bad') : ''; sv.disabled = !v || !!h || (v.replace(/\s+/g, ' ') === p.name && A.checked === !!p.active); };
+    N.oninput = chk; A.onchange = chk;
+    const run = async (body, btn) => { try { const k = await prSend(body, btn); prEdit('✓ ' + k.msg); } catch (e) { M.innerHTML = prMsg('⚠ ' + e.message, 'bad'); } };
+    sv.onclick = () => run({ op: 'edit', id, name: N.value, active: A.checked }, sv);
+    $('prEL').onchange = () => { $('prELb').disabled = !$('prEL').value; };
+    $('prELb').onclick = () => run({ op: 'link', sup: +$('prEL').value, pid: id, active: true }, $('prELb'));
+    B.querySelectorAll('[data-ps]').forEach(b => b.onclick = () => run({ op: 'link', sup: +b.dataset.ps, pid: id, active: b.dataset.pa === '1' }, b));
+  }
+  $('prDlg').addEventListener('click', e => { if (e.target.closest('[data-prx]')) $('prDlg').close(); });
+  $('sPrNew').onclick = () => prOpen('add', {});
+  $('sPrEd').onclick = () => prOpen('edit', {});
+  $('sT').addEventListener('click', e => { const b = e.target.closest('[data-sl]'); if (b) prOpen('link', { sup: +b.dataset.sl }); });
   const deP = {}; // تعديلات لم تُحفظ بعد: invId → { pj?, pd? }
   const deCount = () => Object.keys(deP).length;
   function deSave() { // من صندوق الحوار: يُسجَّل التعديل محليًا فقط
