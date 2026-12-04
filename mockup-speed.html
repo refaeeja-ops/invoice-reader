@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نموذج: سرعة رفع 100 فاتورة على الآيباد</title>
+<style>
+:root{--ink:#111;--band:#1a3bb3;--line:#c9cdd6;--mute:#4a5068;--ok:#0b6a35;--bad:#b3121f;--warn:#fff3c4}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#d9dde6;color:var(--ink)}
+button,select{font:inherit}
+button{min-height:44px;padding:6px 14px;border:1.5px solid var(--ink);border-radius:8px;background:#fff;color:var(--ink);cursor:pointer}
+button:disabled{opacity:.55;cursor:default}
+button.pri{background:var(--band);border-color:var(--band);color:#fff;font-weight:700}
+button.ok{background:#111;border-color:#111;color:#fff;font-weight:700;font-size:18px;min-height:56px}
+.demo{background:var(--warn);border-bottom:2px solid #111;padding:10px 14px;display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;font-size:14px}
+.demo label{display:grid;gap:2px;font-weight:700}
+.demo select{min-height:40px;border:1.5px solid #111;border-radius:8px;padding:2px 8px;background:#fff}
+.demo .note{flex-basis:100%;font-weight:400;color:#333;margin:0}
+.ipad{width:min(1080px,96vw);margin:18px auto 30px;background:#111;border-radius:34px;padding:22px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.screen{background:#eef1f6;border-radius:14px;overflow:hidden;min-height:640px;display:grid;grid-template-rows:auto auto 1fr}
+.bar{background:var(--band);color:#fff;padding:12px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.bar h1{margin:0;font-size:22px;flex:1}
+.clock{font-variant-numeric:tabular-nums;background:rgba(255,255,255,.15);padding:4px 12px;border-radius:20px;font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:12px 14px}
+.st{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:0}
+.st small{display:block;color:var(--mute);font-size:13px}
+.st b{font-size:24px;font-variant-numeric:tabular-nums}
+.pr{height:8px;background:#e1e5ee;border-radius:6px;overflow:hidden;margin-top:6px}.pr i{display:block;height:100%;background:var(--band);width:0}
+.st.q .pr i{background:#b26a00}.st.a .pr i{background:var(--ok)}
+.body{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;padding:0 14px 14px;min-height:0}
+.img{background:#2a2f3a;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#cfd5e2;min-height:380px;position:relative;overflow:hidden}
+.paper{background:#fff;color:#111;width:62%;aspect-ratio:1/1.35;border-radius:4px;padding:18px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.paper h3{margin:0 0 6px;font-size:16px}.paper .ln{height:7px;background:#e3e6ec;border-radius:3px;margin:7px 0}
+.paper .tot{margin-top:14px;font-weight:800;font-size:16px;direction:ltr;text-align:left}
+.form{background:#fff;border-radius:10px;border:1px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.form h2{margin:0;font-size:18px}
+.f{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px;align-items:center;font-size:14px}
+.f span{color:var(--mute)}.f b{background:#f3f5fa;border:1px solid var(--line);border-radius:6px;padding:6px 10px;min-height:38px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sp{flex:1}
+.empty{color:var(--mute);text-align:center;padding:30px 10px}
+.qline{font-size:14px;color:var(--mute);min-height:22px}
+.log{margin:0 14px 14px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;max-height:150px;overflow:auto}
+.log p{margin:2px 0}.log .w{color:var(--bad);font-weight:700}.log .g{color:var(--ok)}
+.sum{margin:0 14px 14px;background:#e6f6ec;border:2px solid var(--ok);border-radius:10px;padding:12px 14px;display:none}
+.sum.on{display:block}.sum h3{margin:0 0 6px}
+@media (max-width:760px){.body{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.img{min-height:260px}}
+</style>
+</head>
+<body>
+<div class="demo" role="region" aria-label="إعدادات النموذج">
+  <b>نموذج تجريبي ببيانات وهمية: لا يتصل بالإقرار</b>
+  <label>عدد سجلات InvoiceT<select id="rows"><option value="1000">1,000</option><option value="5000" selected>5,000</option><option value="20000">20,000</option></select></label>
+  <label>طريقة القراءة<select id="read"><option value="cloud" selected>سحابية (Gemini)</option><option value="local">محلية على الآيباد</option><option value="pdf">ملفات PDF نصية</option></select></label>
+  <label>سرعة مراجعتك للفاتورة<select id="rev"><option value="0">أضغط بنفسي</option><option value="3">3 ثوانٍ (سريعة جدًا)</option><option value="10" selected>10 ثوانٍ</option><option value="20">20 ثانية</option></select></label>
+  <label>سرعة العرض<select id="spd"><option value="1">الوقت الحقيقي</option><option value="10">أسرع ×10</option><option value="30" selected>أسرع ×30</option><option value="60">أسرع ×60</option></select></label>
+  <button class="pri" id="go">▶ ارفع 100 فاتورة</button>
+  <p class="note">الأزمنة تقديرية من طريقة عمل البرنامج: القراءة السحابية 3–8 ث، المحلية 8–15 ث، PDF النصي أقل من ثانية. الاعتماد 3–5 ث مع 5,000 سجل ويجري في الخلفية (طابور حتى 20 فاتورة).</p>
+</div>
+
+<div class="ipad"><div class="screen">
+  <div class="bar"><h1>مراجعة الفواتير حسب المورد</h1><span class="clock" id="clock">00:00</span></div>
+  <div class="stats">
+    <div class="st"><small>📤 قُرئت</small><b id="sRead">0</b> / 100<div class="pr"><i id="pRead"></i></div></div>
+    <div class="st"><small>👁 راجعتها واعتمدتها</small><b id="sRev">0</b><div class="pr"><i id="pRev"></i></div></div>
+    <div class="st q"><small>⏳ قيد الحفظ في الإقرار (الطابور)</small><b id="sQ">0</b> / 20<div class="pr"><i id="pQ"></i></div></div>
+    <div class="st a"><small>✓ حُفظت في الإقرار</small><b id="sOk">0</b><div class="pr"><i id="pOk"></i></div></div>
+  </div>
+  <div class="body">
+    <div class="img" id="img"><span>اضغط «ارفع 100 فاتورة» للبدء</span></div>
+    <div class="form">
+      <h2 id="fT">لا توجد فاتورة بعد</h2>
+      <div id="fF"></div>
+      <div class="qline" id="qline"></div>
+      <span class="sp"></span>
+      <button class="ok" id="ok" disabled>✓ اعتمد البيانات</button>
+    </div>
+  </div>
+  <div class="sum" id="sum" role="status"></div>
+  <div class="log" id="log" aria-live="polite"></div>
+</div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const V = ['مؤسسة النخبة للتجارة', 'شركة لؤلؤة الزين التجارية', 'شركة فينال', 'مؤسسة الإعمار الحديثة', 'شركة الخليج للمواد', 'مصنع الصفا', 'شركة البناء المتحد', 'مؤسسة الضوء الذهبي'];
+const rnd = (a, b) => a + Math.random() * (b - a);
+let S = null;
+function reset() {
+  if (S && S.timer) clearInterval(S.timer);
+  S = { t: 0, read: [], queueRead: 100, readBusy: 0, readLeft: 0, cur: null, reviewed: 0, pend: [], saving: null, saveLeft: 0, saved: 0, wait: 0, revLeft: 0, done: false, timer: null, inv: [] };
+  for (let i = 0; i < 100; i++) S.inv.push({ n: i + 1, v: V[i % V.length], no: String(140000 + Math.floor(Math.random() * 9000)), d: '2026-1' + (i % 2) + '-' + String(1 + i % 28).padStart(2, '0'), t: (rnd(120, 9000)).toFixed(2) });
+  $('log').innerHTML = ''; $('sum').className = 'sum'; $('sum').innerHTML = '';
+}
+const readTime = () => { const m = $('read').value; return m === 'cloud' ? rnd(3, 8) : m === 'local' ? rnd(8, 15) : rnd(0.3, 0.9); };
+const saveTime = () => { const r = +$('rows').value; return rnd(1.2, 2) + (r <= 1000 ? 0.3 : r <= 5000 ? rnd(1, 2) : rnd(4, 6)) + rnd(0.3, 0.8); };
+const fmt = s => { s = Math.round(s); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+const log = (t, c) => { const p = document.createElement('p'); p.className = c || ''; p.textContent = '[' + fmt(S.t) + '] ' + t; $('log').prepend(p); };
+function show() {
+  const x = S.cur;
+  $('img').innerHTML = x ? `<div class="paper"><h3>${x.v}</h3><div>فاتورة ضريبية رقم ${x.no}</div><div>التاريخ ${x.d}</div><div class="ln"></div><div class="ln" style="width:80%"></div><div class="ln" style="width:60%"></div><div class="ln"></div><div class="tot">${x.t} SAR</div></div>` : `<span>${S.read.length || S.queueRead < 100 ? (S.reviewed >= 100 ? 'انتهت المراجعة' : '⏳ بانتظار قراءة الفاتورة التالية…') : 'اضغط «ارفع 100 فاتورة» للبدء'}</span>`;
+  $('fT').textContent = x ? `فاتورة ${x.n} من 100` : 'لا توجد فاتورة جاهزة الآن';
+  $('fF').innerHTML = x ? [['المورد', x.v], ['رقم الفاتورة', x.no], ['التاريخ', x.d], ['المبلغ', x.t], ['الضريبة', (x.t * 0.15 / 1.15).toFixed(2)]].map(([a, b]) => `<div class="f"><span>${a}</span><b>${b}</b></div>`).join('') : '';
+  const full = S.pend.length >= 20;
+  $('ok').disabled = !x || full;
+  $('ok').textContent = !x ? '✓ اعتمد البيانات' : full ? '⏳ الطابور ممتلئ (20): انتظر قليلًا' : '✓ اعتمد البيانات';
+  $('qline').textContent = S.pend.length ? `⏳ ${S.pend.length} في الطابور تُحفظ واحدة بعد الأخرى. يمكنك المتابعة.` : '';
+  $('sRead').textContent = 100 - S.queueRead; $('pRead').style.width = (100 - S.queueRead) + '%';
+  $('sRev').textContent = S.reviewed; $('pRev').style.width = S.reviewed + '%';
+  $('sQ').textContent = S.pend.length; $('pQ').style.width = S.pend.length * 5 + '%';
+  $('sOk').textContent = S.saved; $('pOk').style.width = S.saved + '%';
+  $('clock').textContent = fmt(S.t);
+}
+function next() { if (!S.cur && S.read.length) { S.cur = S.read.shift(); S.revLeft = +$('rev').value; } }
+function approve() {
+  if (!S.cur || S.pend.length >= 20) return;
+  S.pend.push(S.cur); S.reviewed++; S.cur = null; next(); show();
+}
+function tick(dt) {
+  S.t += dt;
+  // القراءة: واحدة بعد الأخرى في الخلفية
+  if (S.queueRead > 0) { if (S.readLeft <= 0) S.readLeft = readTime(); S.readLeft -= dt; if (S.readLeft <= 0) { const x = S.inv[100 - S.queueRead]; S.queueRead--; S.read.push(x); if (S.queueRead === 0) log('اكتملت قراءة الـ 100 فاتورة', 'g'); } }
+  next();
+  // المراجعة التلقائية بالسرعة المختارة
+  const rv = +$('rev').value;
+  if (S.cur && rv) { if (S.pend.length >= 20) { S.wait += dt; } else { S.revLeft -= dt; if (S.revLeft <= 0) approve(); } }
+  if (!S.cur && S.queueRead > 0 && S.reviewed + S.pend.length + S.saved < 100 && !S.read.length) S.idle = (S.idle || 0) + dt;
+  // الحفظ في الإقرار: طابور بالترتيب
+  if (!S.saving && S.pend.length) { S.saving = S.pend[0]; S.saveLeft = saveTime(); }
+  if (S.saving) { S.saveLeft -= dt; if (S.saveLeft <= 0) { S.pend.shift(); S.saved++; if (S.saved % 10 === 0) log(`حُفظت ${S.saved} فاتورة في الإقرار (InvoiceT + الملف في مجلد الربع)`, 'g'); S.saving = null; } }
+  show();
+  if (S.saved >= 100 && !S.done) {
+    S.done = true; clearInterval(S.timer); $('go').disabled = false; $('go').textContent = '↺ أعد التجربة';
+    $('sum').className = 'sum on';
+    $('sum').innerHTML = `<h3>✓ انتهت: 100 فاتورة في ${fmt(S.t)} دقيقة</h3>
+      <div>انتظرت قراءة الملفات: <b>${fmt(S.idle || 0)}</b> · انتظرت امتلاء الطابور: <b>${fmt(S.wait)}</b> · الباقي وقت مراجعتك.</div>
+      <div>جرّب تغيير عدد السجلات أو طريقة القراءة أو سرعة مراجعتك ثم أعد التجربة.</div>`;
+    log('انتهت كل الفواتير', 'g');
+  }
+}
+$('go').onclick = () => {
+  reset(); $('go').disabled = true; $('go').textContent = '⏳ جارٍ…';
+  log(`رفعت 100 فاتورة · InvoiceT فيه ${(+$('rows').value).toLocaleString('en')} سجل · القراءة ${$('read').selectedOptions[0].text}`);
+  let last = performance.now();
+  S.timer = setInterval(() => { const now = performance.now(), dt = (now - last) / 1000 * +$('spd').value; last = now; tick(dt); }, 100);
+};
+$('ok').onclick = () => { if (S) approve(); };
+reset(); show();
+</script>
+</body>
+</html>
