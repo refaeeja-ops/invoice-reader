@@ -2826,8 +2826,8 @@
     if (!gs) { toast('اربط التطبيق بالإقرار أولًا: اكتب بريدك ورمز الدخول'); showTab('z'); const f = $('zsEmail'); if (f) { f.scrollIntoView({ block: 'center', behavior: RM ? 'auto' : 'smooth' }); setTimeout(() => f.focus({ preventScroll: true }), 300); } return false; }
     return true;
   }
-  async function fiCall(body) {
-    const j = await gsPost(body, { ms: 180000 });
+  async function fiCall(body, ms) {
+    const j = await gsPost(body, { ms: ms || 180000 });
     if (!j.fi) throw new Error(j.ok === false && j.error ? j.error : 'الإقرار لا يدعم «رفع جديد» بعد: حدّث كود Apps Script وانشر نسخة جديدة (New version)');
     if (j.state) fi.st = j.state.lite ? null : j.state;
     return j;
@@ -3032,6 +3032,12 @@
   }; });
   function fiClose() { $('fi').hidden = true; document.body.style.overflow = ipd.open ? 'hidden' : ''; }
   $('fiClose').onclick = fiClose;
+  $('fiOrg').onclick = async () => { // ترتيب الملفات الموجودة في مجلد الوجهة حسب الأرباع (مرة واحدة، أو كلما وُجدت ملفات خارجها)
+    const b = $('fiOrg'), st = $('fiOrgS'); if (b.disabled || !fiNeed()) return; b.disabled = true; st.className = ''; st.textContent = '⏳ جارٍ الترتيب… قد يستغرق دقائق إن كانت الملفات كثيرة';
+    try { const j = await fiCall({ action: 'fiOrganize' }, 330000); if (!j.ok) throw new Error(j.error || 'تعذّر الترتيب'); st.textContent = '✓ ' + j.msg; }
+    catch (e) { st.className = 'bad'; st.textContent = '⚠ ' + ((e && e.message) || 'تعذّر الاتصال'); }
+    finally { b.disabled = false; }
+  };
   $('fi').addEventListener('keydown', e => { if (e.key === 'Escape') fiClose(); });
   $('fiForm').addEventListener('submit', async e => {
     e.preventDefault(); const b = $('fiSave'); if (b.disabled) return;

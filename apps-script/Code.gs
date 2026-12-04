@@ -127,6 +127,7 @@ function onOpen() {
     .addItem('القراءة السحابية: إيقاف', 'removeAiKey')
     .addSeparator()
     .addItem('رفع جديد: عرض المجلدات والرقم التالي', 'showFolders')
+    .addItem('ترتيب مجلد الوجهة حسب الأرباع (QN-YYYY)', 'organizeFolders')
     .addSeparator()
     .addItem('طريقة الإعداد', 'showHelp')
     .addToUi();
@@ -611,8 +612,8 @@ function doPost(e) {
   if (!lock.tryLock(30000)) return json_({ ok: false, busy: true, fi: /^fi/.test(body.action || '') ? 1 : undefined, error: 'الإقرار مشغول بطلب آخر الآن. أعد المحاولة بعد لحظات' });
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    if (/^fi(Set|Approve|Reject|Done|Undo)$/.test(body.action || '')) {
-      try { const f = { fiSet: fiSet_, fiApprove: fiApprove_, fiReject: fiReject_, fiDone: fiDone_, fiUndo: fiUndo_ }[body.action]; return json_(f(ss, body, who)); }
+    if (/^fi(Set|Approve|Reject|Done|Undo|Organize)$/.test(body.action || '')) {
+      try { const f = { fiSet: fiSet_, fiApprove: fiApprove_, fiReject: fiReject_, fiDone: fiDone_, fiUndo: fiUndo_, fiOrganize: fiOrganize_ }[body.action]; return json_(f(ss, body, who)); }
       catch (er) { return json_({ ok: false, fi: 1, error: String(er && er.message || er) }); }
     }
     if (body.action === 'invSet') return json_(invSet_(ss, body, who));
@@ -879,20 +880,23 @@ function fiApprove_(ss, b, who) {
   const ext = (String(b.ext || '').match(/^\.[a-z0-9]{2,5}$/i) || ['.pdf'])[0].toLowerCase();
   const nameOf = n => (vat.length === 15 && vatShort_(vat) !== null ? vat : 'بدون') + '-' + n + ext;
   let name = b.nofile ? '' : nameOf(serial);
-  // الملف في مجلد الوجهة: نُعيد تسمية النسخة السابقة إن وُجدت، وإلا ننشئ نسخة جديدة
-  let file = null, created = false, oldName = '';
+  // الملف في مجلد ربع تاريخ الفاتورة داخل مجلد الوجهة: نُعيد تسمية النسخة السابقة (وننقلها إن تغيّر الربع)، وإلا ننشئ نسخة جديدة
+  let file = null, created = false, oldName = '', oldParent = null, qd = null;
+  const qDir = () => (qd || (qd = subFolder_(S.df, qName_(inv.Date)))).f;
   const oldId = old ? driveId_(old.r[DC.url]) : driveId_(b.url || '');
-  if (oldId) { try { file = DriveApp.getFileById(oldId); if (file.isTrashed()) file.setTrashed(false); oldName = file.getName(); if (name && oldName !== name) file.setName(name); else if (!name) name = oldName; } catch (e) { file = null; } }
+  if (oldId) { try { file = DriveApp.getFileById(oldId); if (file.isTrashed()) file.setTrashed(false); oldName = file.getName(); if (name && oldName !== name) file.setName(name); else if (!name) name = oldName;
+    const p = parentOf_(file), q = qDir(); if (!p || p.getId() !== q.getId()) { oldParent = p; file.moveTo(q); } } catch (e) { file = null; } }
   if (!file && !b.nofile) {
-    if (b.b64) file = S.df.createFile(Utilities.newBlob(Utilities.base64Decode(String(b.b64)), b.mime || 'application/pdf', name));
+    if (b.b64) file = qDir().createFile(Utilities.newBlob(Utilities.base64Decode(String(b.b64)), b.mime || 'application/pdf', name));
     else {
       if (!S.sf) return { ok: false, fi: 1, code: 'folders', state: S.st, error: 'مجلد المصدر في Drive غير موجود' };
       const src = srcFile_(b.srcId, S.sf); if (!src || src.isTrashed()) return { ok: false, fi: 1, error: 'ملف الفاتورة لم يعد في مجلد المصدر' };
-      file = src.makeCopy(name, S.df);
+      file = src.makeCopy(name, qDir());
     }
     created = true;
   }
-  const undoFile = () => { try { if (created) file.setTrashed(true); else if (file && oldName && file.getName() !== oldName) file.setName(oldName); } catch (e) { } };
+  const undoFile = () => { try { if (created) file.setTrashed(true); else if (file) { if (oldName && file.getName() !== oldName) file.setName(oldName); if (oldParent) file.moveTo(oldParent); } } catch (e) { }
+    try { if (qd && qd.made && !qd.f.getFiles().hasNext()) qd.f.setTrashed(true); } catch (e) { } }; // مجلد ربع أُنشئ لهذه الفاتورة فقط
   const note = dups.length ? 'مشابهة للفاتورة رقم ' + dups.join('، ') : '';
   const d = Object.assign({}, inv, { id, File: name || inv.File || '', Verified: true, Deleted: false, Serial: serial, Url: file ? file.getUrl() : undefined, Dup: dups.join('، '), Sent: b.sent || null });
   if (note && String(d.Note || '').indexOf(note) < 0) d.Note = [d.Note, note].filter(Boolean).join(' | ');
@@ -909,6 +913,33 @@ function fiApprove_(ss, b, who) {
   if (isNew) P.setProperty(FI_LAST, String(serial));
   return { ok: true, fi: 1, serial, name, url: file ? file.getUrl() : '', dupOf: dups, note, row: res.row, invId: res.invId };
 }
+// مجلد الربع داخل مجلد الوجهة حسب تاريخ الفاتورة: Q1-2026 … Q4-2026 (يُنشأ عند الحاجة)
+const NODATE_FOLDER = 'NoDates';
+function qName_(date) { const m = /^(\d{4})-(\d{2})-\d{2}$/.exec(str_(date)); return m && +m[2] >= 1 && +m[2] <= 12 ? 'Q' + Math.ceil(+m[2] / 3) + '-' + m[1] : ''; }
+function subFolder_(parent, name) { const it = parent.getFoldersByName(name); if (it.hasNext()) return { f: it.next(), made: false }; return { f: parent.createFolder(name), made: true }; }
+const parentOf_ = f => { try { const it = f.getParents(); return it.hasNext() ? it.next() : null; } catch (e) { return null; } };
+// ترتيب الملفات الموجودة مباشرة في مجلد الوجهة (قبل مجلدات الأرباع): كل ملف يُنقل إلى مجلد ربع تاريخ فاتورته (من InvoiceT عبر «تفاصيل الفواتير»)،
+// وما لا تاريخ له (أو لا فاتورة مرتبطة به) يُنقل إلى مجلد NoDates داخل مجلد المصدر (أو داخل مجلد الوجهة إن لم يُحدد مصدر). المجلدات الفرعية لا تُمس
+function fiOrganize_(ss) {
+  const S = fiState_(ss); if (!S.df) return { ok: false, fi: 1, code: 'folders', state: S.st, error: 'حدّد مجلد الوجهة في Drive من ⚙ إعدادات «رفع جديد»' };
+  const t0 = Date.now(), byFile = {}, dates = {};
+  values_(detSheet_(ss)).slice(1).forEach(r => { const id = driveId_(r[DC.url]), n = Number(str_(r[DC.inv])); if (id && n) byFile[id] = n; });
+  const iv = values_(sheet_(ss, 'InvoiceT')); if (iv.length) { const h = iv[0].map(str_), ci = hIdx_(h, 'InvID'), cd = hIdx_(h, 'InvDate');
+    iv.slice(1).forEach(r => { const n = Number(str_(r[ci])), d = r[cd]; if (n) dates[n] = d instanceof Date ? Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd') : str_(d); }); }
+  const qs = {}, out = { ok: true, fi: 1, moved: 0, noDates: 0, left: 0, folders: [] }; let nd = null;
+  const all = [], it = S.df.getFiles(); while (it.hasNext()) all.push(it.next()); // نجمعها أولًا: النقل أثناء التصفح قد يتخطى ملفات
+  for (const f of all) {
+    if (Date.now() - t0 > 270000) { out.left++; continue; } // حد وقت التشغيل: الباقي في مرة تالية
+    const q = qName_(dates[byFile[f.getId()]] || '');
+    if (q) { if (!qs[q]) { qs[q] = subFolder_(S.df, q).f; out.folders.push(q); } f.moveTo(qs[q]); out.moved++; }
+    else { if (!nd) nd = subFolder_(S.sf || S.df, NODATE_FOLDER).f; f.moveTo(nd); out.noDates++; }
+  }
+  out.where = S.sf ? 'مجلد المصدر' : 'مجلد الوجهة';
+  out.msg = (out.moved || out.noDates ? 'نُقل ' + out.moved + ' ملف إلى مجلدات الأرباع' + (out.folders.length ? ' (' + out.folders.sort().join('، ') + ')' : '') + (out.noDates ? '، و' + out.noDates + ' ملف بلا تاريخ إلى مجلد ' + NODATE_FOLDER + ' داخل ' + out.where : '') : 'لا توجد ملفات خارج مجلدات الأرباع في مجلد الوجهة') + (out.left ? '. بقي ' + out.left + ' ملف: أعد الترتيب مرة أخرى' : '');
+  return out;
+}
+function organizeFolders() { const ui = SpreadsheetApp.getUi(), lock = LockService.getScriptLock(); if (!lock.tryLock(30000)) { ui.alert('الإقرار مشغول الآن، أعد المحاولة بعد لحظات'); return; }
+  try { const r = fiOrganize_(SpreadsheetApp.getActiveSpreadsheet()); ui.alert('ترتيب مجلد الوجهة', r.ok ? r.msg : r.error, ui.ButtonSet.OK); } finally { lock.releaseLock(); } }
 function rejFolder_(sf) { const it = sf.getFoldersByName(REJ_FOLDER); return it.hasNext() ? it.next() : sf.createFolder(REJ_FOLDER); }
 function fiReject_(ss, b) {
   const S = fiState_(ss, true); if (!S.st.src.ok) return { ok: false, fi: 1, code: 'folders', state: S.st, error: 'مجلد المصدر غير موجود' };
