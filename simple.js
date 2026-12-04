@@ -1246,7 +1246,21 @@
     document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
   }
   const dupBlocked = x => !x.verified && (twinsOf(x).length > 0 || !!dupLive(x)); // مكررة غير معتمدة: لا تُصدَّر
-  $('xl').onclick = () => {
+  // قبل أي تصدير: تحديث بيانات الإقرار من الخادم، وكل فاتورة غير معتمدة موجودة فيه (نفس الرقم الضريبي ورقم الفاتورة) تُعلَّم مكررة وتُستبعد
+  async function srvDupRefresh() {
+    const xs = list.filter(x => !x.verified && x.invoice_number && x.vendor_tax_number); if (!xs.length) return true;
+    if (!srvOn()) { toast('⚠ التطبيق غير مربوط بالإقرار، فلم أتحقق من التكرار مع الإقرار قبل التصدير'); return true; }
+    toast('⏳ جارٍ تحديث بيانات الإقرار للتحقق من التكرار…');
+    try {
+      const j = await gsPost({ action: 'invCheck', items: xs.map(x => ({ id: x.id, no: String(x.invoice_number || ''), vat: String(x.vendor_tax_number || '') })) }, { ms: 120000 });
+      if (!j || !j.ok || !j.found) throw new Error(j && j.error ? j.error : 'الإقرار لا يدعم هذا التحقق بعد: حدّث كود Apps Script وانشر نسخة جديدة (New version)');
+      let n = 0; xs.forEach(x => { const ids = j.found[x.id]; if (ids && ids.length) { x.dupOrig = { k: dupSig(x), orig: [], ids }; n++; } else if (x.dupOrig) delete x.dupOrig; });
+      save(); draw(); return true;
+    } catch (e) { toast('⚠ لم يُصدَّر شيء: تعذّر تحديث بيانات الإقرار للتحقق من التكرار (' + ((e && e.message) || 'تعذّر الاتصال') + ')'); return false; }
+  }
+  $('xl').onclick = async () => {
+    if ($('xl').dataset.busy) return; $('xl').dataset.busy = '1';
+    try { if (!(await srvDupRefresh())) return; } finally { delete $('xl').dataset.busy; }
     const ok = list.filter(x => !dupBlocked(x)), n = list.length - ok.length;
     const rows = [XL.map(c => c[1]), ...ok.map(x => XL.map(([k]) => xlCell(x, k)))];
     download(X.xlsx([{ name: 'الفواتير', rows, widths: XL.map(c => c[2]) }]), `الفواتير-${new Date().toISOString().slice(0, 10)}.xlsx`);
@@ -1289,6 +1303,7 @@
       if (busy || queue.length) { toast('انتظر حتى تنتهي قراءة الفواتير الجارية'); return; }
       { const n = list.concat(trash).filter(syncPending).length; // لا نمسح ما لم يصل إلى الإقرار بعد
         if (n) { toast(`⚠ ${n} ${n === 1 ? 'فاتورة لم يكتمل نقلها أو حذفها' : 'فواتير لم يكتمل نقلها أو حذفها'} في الإقرار. انتظر اكتمال النقل ثم أعد المحاولة`); sendNow(false); drvPending(); return; } }
+      b.disabled = true; const okR = await srvDupRefresh(); b.disabled = false; if (!okR) return; // بيانات الإقرار محدَّثة قبل التصدير
       let blob; try { blob = wipeBook(); } catch (er) { console.error(er); toast('تعذّر إنشاء ملف Excel، لم يُحذف شيء'); return; }
       download(blob, `all-invoices-${new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-')}.xlsx`);
       const oldL = list.slice(), oldT = trash.slice(), keep = [], nd = list.filter(dupBlocked).length, gone = oldL.filter(x => !keep.includes(x)).concat(oldT); // المكررة تبقى في التطبيق
