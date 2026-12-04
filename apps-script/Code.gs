@@ -211,6 +211,20 @@ function archLinks_(ss) {
   const o = {}; a.slice(1).forEach(r => { const id = str_(r[0]), n = Number(str_(r[c])); if (id && n > 0) o[id] = n; });
   return o;
 }
+// البيانات الأساسية التي لا تُعتمد فاتورة بدونها (قاعدة المستخدم): رقم الفاتورة، التاريخ، المبلغ، الضريبة (لا فاتورة بلا ضريبة)، اسم المورد ورقمه الضريبي.
+// يمكن الاعتماد بدون: طريقة الدفع، المشروع، المنتج، الملاحظات
+function reqMiss_(d) {
+  const m = [], n = v => { const x = Number(String(v == null ? '' : v).replace(/,/g, '')); return v === '' || v == null || !isFinite(x) ? null : x; };
+  const t = n(d.Total), v = n(d.Vat), vat = vatDigits_(d.VATID);
+  if (!str_(d.InvoiceNo)) m.push('رقم الفاتورة');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(str_(d.Date)) || isNaN(new Date(str_(d.Date) + 'T00:00:00').getTime())) m.push('تاريخ الفاتورة');
+  if (!(t > 0)) m.push('مبلغ الفاتورة');
+  if (!(v > 0)) m.push('مبلغ الضريبة'); else if (t > 0 && v >= t) m.push('مبلغ الضريبة (أكبر من مبلغ الفاتورة أو يساويه)');
+  if (!str_(d.Vendor)) m.push('اسم المورد');
+  if (vat && BLOCKED_VAT_.indexOf(Number(vat.slice(0, 10))) >= 0) m.push('الرقم الضريبي للمورد (' + vat + ' رقمنا كمشترٍ وليس رقم المورد)');
+  else if (!/^3\d{13}3$/.test(vat) || vatShort_(vat) === null) m.push('الرقم الضريبي للمورد');
+  return m;
+}
 function commit_(ss, list, who, opt) {
   opt = opt || {};
   const invSh = sheet_(ss, 'InvoiceT'), supSh = sheet_(ss, 'SuppliersT');
@@ -270,7 +284,7 @@ function commit_(ss, list, who, opt) {
       else out.push({ id, wait: true, skipped: 'غير معتمدة: تُنقل عند اعتمادها' });
       return;
     }
-    if (!no) { out.push({ id, skipped: 'بلا رقم فاتورة' }); return; }
+    const miss = reqMiss_(d); if (miss.length) { out.push({ id, skipped: 'بيانات أساسية ناقصة: ' + miss.join('، ') }); return; }
     if (sk === null) { const bl = vat && BLOCKED_VAT_.indexOf(Number(vat.slice(0, 10))) >= 0; out.push({ id, skipped: bl ? 'الرقم الضريبي ' + vat + ' ليس رقم المورد (رقمنا كمشترٍ)' : 'رقم ضريبي غير صالح «' + (vat || 'فارغ') + '»' }); return; }
     if (sup === undefined || sup === '') {
       sup = ++maxSup; const row = sh.map(() => '');
@@ -842,6 +856,7 @@ function fiApprove_(ss, b, who) {
   if (!S.st.ready) return { ok: false, fi: 1, code: 'folders', state: S.st, error: 'حدّد مجلد الوجهة في Drive وملف أرقام الفواتير من ⚙ إعدادات «رفع جديد»' };
   const id = str_(b.id), inv = b.inv || {}; if (!id) return { ok: false, fi: 1, error: 'فاتورة بلا معرّف' };
   const vat = vatDigits_(inv.VATID);
+  { const miss = reqMiss_(inv); if (miss.length) return { ok: false, fi: 1, code: 'missing', missing: miss, error: 'لا تُعتمد الفاتورة قبل استكمال: ' + miss.join('، ') }; }
   if (vat && BLOCKED_VAT_.indexOf(Number(vat.slice(0, 10))) >= 0) return { ok: false, fi: 1, error: 'الرقم الضريبي ' + vat + ' ليس رقم المورد (رقمنا كمشترٍ). صحّحه ثم اعتمد الفاتورة' };
   // كل جدول يُقرأ مرة واحدة فقط في هذا الاعتماد
   const det = detSheet_(ss), old = detRow_(det, id), oldInv = old ? Number(str_(old.r[DC.inv])) : 0;

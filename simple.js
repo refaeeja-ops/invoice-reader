@@ -500,6 +500,20 @@
   const money = v => blank(v) ? '' : (isFinite(+v) ? (+v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : String(v));
 
   // ملاحظات البرنامج عن الفاتورة (تتحدث مع كل تعديل)
+  // البيانات الأساسية التي لا تُعتمد فاتورة بدونها (قاعدة المستخدم، والإقرار يفحصها أيضًا):
+  // رقم الفاتورة، التاريخ، المبلغ، الضريبة (لا فاتورة بلا ضريبة)، اسم المورد ورقمه الضريبي. يمكن الاعتماد بدون: طريقة الدفع، المشروع، المنتج، الملاحظات
+  function must(x) {
+    const m = [], num = v => { const t = n2(v); return typeof t === 'number' && isFinite(t) ? t : null; }, T = num(x.total), V = num(x.tax_amount);
+    const vat = P.normDigits(String(x.vendor_tax_number ?? '')).replace(/\.0+$/, '').replace(/\D/g, '');
+    if (blank(x.invoice_number) || !String(x.invoice_number).trim()) m.push('رقم الفاتورة');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(x.invoice_date || '') || isNaN(new Date(x.invoice_date + 'T00:00:00').getTime())) m.push('تاريخ الفاتورة');
+    if (!(T > 0)) m.push('مبلغ الفاتورة');
+    if (!(V > 0)) m.push('مبلغ الضريبة'); else if (T > 0 && V >= T) m.push('مبلغ الضريبة (أكبر من مبلغ الفاتورة أو يساويه)');
+    if (!String(x.vendor_name || '').trim()) m.push('اسم المورد');
+    if (P.blockedVat(x.vendor_tax_number)) m.push('الرقم الضريبي للمورد (المكتوب رقمنا كمشترٍ)'); else if (!/^3\d{13}3$/.test(vat)) m.push('الرقم الضريبي للمورد');
+    return m;
+  }
+  const mustMsg = m => '⛔ لا يمكن اعتمادها قبل استكمال: ' + m.join('، ');
   function issues(x) {
     const w = [];
     const miss = F.filter(([k]) => k !== 'payment_method' && blank(x[k])).map(f => f[1]);
@@ -507,7 +521,8 @@
     const vm = P.checkVat(x.vendor_tax_number); if (vm) w.push(vm);
     if (P.blockedVat(x.vendor_tax_number)) w.push('الرقم الضريبي ' + x.vendor_tax_number + ' لا يُقبل كرقم للمورد (رقمنا كمشترٍ). صحّحه إلى رقم المورد.');
     const T = +x.total, V = +x.tax_amount;
-    if (!blank(x.total) && !blank(x.tax_amount) && isFinite(T) && isFinite(V)) {
+    if (!blank(x.tax_amount) && isFinite(V) && V <= 0) w.push('لا تُعتمد فاتورة بلا ضريبة (مبلغ الضريبة صفر).');
+    if (!blank(x.total) && !blank(x.tax_amount) && isFinite(T) && isFinite(V) && V > 0) {
       if (V >= T) w.push('مبلغ الضريبة أكبر من الإجمالي أو يساويه.');
       else if (T - V > 0 && Math.abs(V - (T - V) * 0.15) > Math.max(0.05, T * 0.002)) w.push(`الضريبة لا تساوي 15% (المتوقع تقريبًا ${money(Math.round(T / 1.15 * 0.15 * 100) / 100)}).`);
     }
@@ -607,7 +622,7 @@
     : `<span class="vst"><button type="button" class="vgo" data-ver="${esc(x.id)}" data-v="1">✓ اعتمد البيانات؟</button></span>`;
   // صندوق حوار مستقل يشرح ما سيحدث قبل الاعتماد أو التراجع عنه
   function verAsk(x, v) {
-    const d = $('vDlg'), w = v ? issues(x) : [], dup = v && twinsOf(x).length;
+    const d = $('vDlg'), w = v ? issues(x) : [], dup = v && twinsOf(x).length, mm = v ? must(x) : [];
     const pts = v ? [
       'ستُعلَّم الفاتورة «معتمدة» وتُعدّ بياناتها نهائية.',
       GURL ? (x.sentInvId ? `تُحدَّث بياناتها في الإقرار (InvoiceT، رقم ${x.sentInvId}).` : 'تُكتب مباشرة في الإقرار (InvoiceT) برقم جديد (InvID)، وتفاصيلها الأخرى في ورقة «تفاصيل الفواتير».') : '',
@@ -622,12 +637,14 @@
     $('vDlgT').textContent = v ? 'اعتماد بيانات الفاتورة' : 'التراجع عن الاعتماد';
     $('vDlgB').innerHTML = `<p class="vdv"><b>${esc(x.vendor_name || 'مورد غير معروف')}</b> · فاتورة ${esc(x.invoice_number || 'بدون رقم')} · ${esc(money(x.total))}</p>
       <p>ماذا سيحدث:</p><ul>${pts.filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+      ${mm.length ? `<div class="dupn">${esc(mustMsg(mm))}.<br>صحّحها من بطاقة الفاتورة أو لوحة المراجعة ثم اعتمدها.</div>` : ''}
       ${w.length || dup ? `<div class="vdw">⚠ انتبه قبل الاعتماد:<ul>${dup ? '<li>مكررة: نفس المورد ونفس رقم الفاتورة. إن كانت الأخرى في الإقرار فلن تُعتمد هذه</li>' : ''}${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}`;
     const ok = $('vDlgOk'); ok.textContent = v ? (w.length ? 'نعم، اعتمدها رغم الملاحظات' : 'نعم، اعتمد البيانات') : 'نعم، تراجع عن الاعتماد';
-    ok.className = v ? 'vgo' : 'vun'; d.dataset.id = x.id; d.dataset.v = v ? '1' : '0';
+    ok.className = v ? 'vgo' : 'vun'; ok.hidden = mm.length > 0; d.dataset.id = x.id; d.dataset.v = v ? '1' : '0';
     d.showModal(); $('vDlgNo').focus();
   }
   async function verDo(x, v) {
+    if (v && must(x).length) { toast(mustMsg(must(x))); return; }
     if (srvOn() && v && !x.verified) { // كل الفواتير: تُعتمد في الإقرار وتُنسخ إلى مجلد الوجهة أولًا
       const b = document.querySelector(`[data-ver="${CSS.escape(x.id)}"]`); if (b) { b.disabled = true; b.textContent = '⏳ جارٍ النسخ…'; }
       const r = await drvApproveAll([x]);
@@ -2567,6 +2584,7 @@
     if (!blank(x.total) && !blank(x.tax_amount) && isFinite(T) && isFinite(V) && (V >= T || (T - V > 0 && Math.abs(V - (T - V) * 0.15) > Math.max(0.05, T * 0.002)))) { b.add('total'); b.add('tax_amount'); }
     if (x.invoice_date && !/^\d{4}-\d{2}-\d{2}$/.test(x.invoice_date)) b.add('invoice_date');
     if (twinsOf(x).length) b.add('invoice_number');
+    must(x).forEach(t => b.add({ 'رقم الفاتورة': 'invoice_number', 'تاريخ الفاتورة': 'invoice_date', 'مبلغ الفاتورة': 'total', 'اسم المورد': 'vendor_name' }[t] || (/الضريبة/.test(t) ? 'tax_amount' : 'vendor_tax_number')));
     if (noSup(x) && !P.blockedVat(x.vendor_tax_number)) { b.add('vendor_tax_number'); b.add('vendor_name'); } // مورد غير موجود في جدول الموردين
     return b;
   }
@@ -2632,7 +2650,7 @@
     const incomplete = !x.verified && issues(x).length > 0; b.classList.toggle('warn', incomplete); // لون أصفر من البداية إن كانت بياناتها ناقصة
     if (ipd.pend.has(x.id)) { b.disabled = true; b.classList.remove('warn'); b.textContent = '⏳ جارٍ النسخ…'; $('ipdRej').hidden = true; }
     else if (x.drv && !x.verified && ipd.pend.size) { b.disabled = true; b.classList.remove('warn'); b.textContent = '⏳ انتظر انتهاء النسخ…'; } // فاتورة واحدة فقط في الخلفية
-    else b.textContent = !x.verified ? (incomplete ? '⚠ بياناتها ناقصة: اعتمد البيانات؟' : '✓ اعتمد البيانات؟') : more ? '✓ معتمدة' : r0dup(x) ? '✓ إنهاء والعودة للقائمة' : '✓ لا توجد فواتير أخرى';
+    else b.textContent = !x.verified ? (must(x).length ? '⛔ بياناتها الأساسية ناقصة' : incomplete ? '⚠ فيها ملاحظات: اعتمد البيانات؟' : '✓ اعتمد البيانات؟') : more ? '✓ معتمدة' : r0dup(x) ? '✓ إنهاء والعودة للقائمة' : '✓ لا توجد فواتير أخرى';
     const bad = ipdBad(x); F.forEach(([k]) => { const el = $('ipf-' + k); if (el) el.classList.toggle('bad', bad.has(k)); });
     { const el = $('ipf-vendor_tax_number'); if (el) { let n = el.parentNode.querySelector('.ipfnote'); const on = noSup(x) && !P.blockedVat(x.vendor_tax_number); // ملاحظة قصيرة تحت خانة الرقم الضريبي
       if (on && !n) { n = document.createElement('small'); n.className = 'ipfnote'; n.textContent = '⚠ غير موجود في جدول الموردين'; el.insertAdjacentElement('afterend', n); } else if (!on && n) n.remove(); } }
@@ -2703,8 +2721,9 @@
     if (b.id === 'ipdOk') {
       const x = list.find(y => y.id === ipd.cur); if (!x || ipd.busy) return;
       if (!x.verified) {
-        const w = issues(x);
-        if (w.length && !ipd.armed) { ipd.armed = true; b.classList.add('arm'); b.textContent = '⚠ اضغط مرة أخرى لاعتمادها رغم النقص'; return; }
+        const w = issues(x), mm = must(x);
+        if (mm.length) { toast(mustMsg(mm)); const k = { 'رقم الفاتورة': 'invoice_number', 'تاريخ الفاتورة': 'invoice_date', 'مبلغ الفاتورة': 'total', 'اسم المورد': 'vendor_name' }[mm[0]] || (/الضريبة/.test(mm[0]) ? 'tax_amount' : 'vendor_tax_number'); const f = $('ipf-' + k); if (f) f.focus(); return; }
+        if (w.length && !ipd.armed) { ipd.armed = true; b.classList.add('arm'); b.textContent = '⚠ اضغط مرة أخرى لاعتمادها رغم الملاحظات'; return; }
         let msg = w.length ? '⚠ اعتُمدت وفيها ملاحظات: ' + w[0] : `اعتُمدت فاتورة ${x.invoice_number || ''}`, fresh = [];
         if (srvOn()) { // الاعتماد في الإقرار والنسخ إلى مجلد الوجهة يجريان في الخلفية (بالترتيب) ونعرض الفاتورة التالية فورًا
           if (ipd.pend.size) return; ipd.pend.add(x.id); const no = x.invoice_number || x.file || ''; // لا تُعالج في الخلفية أكثر من فاتورة واحدة const no = x.invoice_number || x.file || '';
