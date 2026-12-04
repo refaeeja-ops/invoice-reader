@@ -121,6 +121,7 @@ function onOpen() {
     .addSeparator()
     .addItem('تعبئة الرقم الضريبي (VATID) في InvoiceT', 'fillVatIds')
     .addItem('توحيد VATID في SuppliersT (رقم صحيح)', 'normSupplierVat')
+    .addItem('🔄 تحديث نسخة الموردين (بعد تعديل SuppliersT يدويًا)', 'refreshSuppliers')
     .addSeparator()
     .addItem('القراءة السحابية: وضع مفتاح Gemini المجاني', 'setAiKey')
     .addItem('القراءة السحابية: اختبار المفتاح', 'testAiKey')
@@ -487,7 +488,7 @@ function json_(o) {
 function sheet_(ss, name) {
   return ss.getSheets().filter(s => s.getName().trim().toLowerCase() === name.toLowerCase())[0] || null;
 }
-// SuppliersT نادرًا ما يتغير: نحفظه مؤقتًا (دقيقتان) بدل قراءته مع كل اعتماد. أي صف أو عمود يُضاف يُبطل النسخة فورًا
+// SuppliersT يُقرأ مرة واحدة ويُحفظ (حتى 6 ساعات، الحد الأقصى في Google). يُعاد قراءته: عند تغيّر عدد الصفوف أو الأعمدة، أو عند فاتورة لمورد غير موجود في النسخة، أو من القائمة بعد تعديل يدوي
 function supCached_(book) {
   const sh = sheet_(book, 'SuppliersT'); if (!sh) return [];
   let C = null; try { C = CacheService.getScriptCache(); } catch (e) { return values_(sh); }
@@ -495,10 +496,21 @@ function supCached_(book) {
   try { const m = C.get(key); if (m) { const o = JSON.parse(m); if (o.sig === sig) { const parts = C.getAll(Array.from({ length: o.n }, (_, i) => key + ':' + i)); const txt = Array.from({ length: o.n }, (_, i) => parts[key + ':' + i]);
     if (txt.every(t => typeof t === 'string')) return JSON.parse(txt.join('')); } } } catch (e) { }
   const v = values_(sh);
-  try { const t = JSON.stringify(v), n = Math.ceil(t.length / 90000), o = {}; if (n <= 50) { for (let i = 0; i < n; i++) o[key + ':' + i] = t.slice(i * 90000, (i + 1) * 90000); o[key] = JSON.stringify({ sig, n }); C.putAll(o, 120); } } catch (e) { }
+  try { const t = JSON.stringify(v), n = Math.ceil(t.length / 90000), o = {}; if (n <= 50) { for (let i = 0; i < n; i++) o[key + ':' + i] = t.slice(i * 90000, (i + 1) * 90000); o[key] = JSON.stringify({ sig, n }); C.putAll(o, 21600); } } catch (e) { }
   return v;
 }
 function supUncache_(book) { try { CacheService.getScriptCache().remove('supv:' + book.getId()); } catch (e) { } }
+// النسخة المحفوظة لا تعرف هذا الرقم الضريبي: نقرأ الجدول من جديد (ربما أُضيف المورد يدويًا) قبل إضافة مورد جديد
+function supFor_(book, vats) {
+  let v = supCached_(book); const want = (vats || []).map(x => vatShort_(vatDigits_(x))).filter(x => x !== null); if (!want.length || !v.length) return v;
+  const h = v[0].map(str_), cv = hIdx_(h, 'VATID'); if (cv < 0) return v; const have = {}; v.slice(1).forEach(r => { const k = vatShort_(r[cv]); if (k !== null) have[k] = 1; });
+  if (want.some(k => !have[k])) { supUncache_(book); v = supCached_(book); }
+  return v;
+}
+function refreshSuppliers() { // من قائمة الإقرار: بعد تعديل اسم مورد أو رقمه الضريبي يدويًا
+  const ss = SpreadsheetApp.getActiveSpreadsheet(), x = (cfgRead_(ss)[CFG_EXP] || {}).id, bk = (x && bookOk_(x)) || ss;
+  supUncache_(bk); if (bk.getId() !== ss.getId()) supUncache_(ss); const n = Math.max(supCached_(bk).length - 1, 0);
+  SpreadsheetApp.getUi().alert('تحديث نسخة الموردين', 'قُرئ جدول SuppliersT من جديد (' + n + ' مورد).', SpreadsheetApp.getUi().ButtonSet.OK); }
 function values_(sh) {
   if (!sh || sh.getLastRow() < 1 || sh.getLastColumn() < 1) return [];
   return sh.getRange(1, 1, sh.getLastRow(), sh.getLastColumn()).getValues();
@@ -920,7 +932,7 @@ function fiDups_(book, vat, no, invV, skip, supV) {
 function invCheck_(ss, b) {
   const items = Array.isArray(b.items) ? b.items.slice(0, 5000) : [];
   const x = (cfgRead_(ss)[CFG_EXP] || {}).id, bk = (x && bookOk_(x)) || ss; // ملف الأرقام (الإقرار)
-  const sv = supCached_(bk), iv = values_(sheet_(bk, 'InvoiceT'));
+  const sv = supFor_(bk, items.map(it => it.vat)), iv = values_(sheet_(bk, 'InvoiceT'));
   if (!iv.length) return { ok: false, error: 'لم أجد ورقة InvoiceT' };
   const sup = {}; if (sv.length) { const sh = sv[0].map(str_), cs = hIdx_(sh, 'SupID'), cv = hIdx_(sh, 'VATID'); if (cs >= 0 && cv >= 0) sv.slice(1).forEach(r => { const v = vatShort_(r[cv]); if (v !== null) sup[str_(r[cs])] = v; }); }
   const ih = iv[0].map(str_), ci = hIdx_(ih, 'InvID'), cn = hIdx_(ih, 'InvoiceNo'), cp = hIdx_(ih, 'SupID'), cu = hIdx_(ih, INV_URL_COL), have = {}, url = {};
@@ -959,7 +971,7 @@ function fiApprove_(ss, b, who) {
   if (vat && BLOCKED_VAT_.indexOf(Number(vat.slice(0, 10))) >= 0) return { ok: false, fi: 1, error: 'الرقم الضريبي ' + vat + ' ليس رقم المورد (رقمنا كمشترٍ). صحّحه ثم اعتمد الفاتورة' };
   // كل جدول يُقرأ مرة واحدة فقط في هذا الاعتماد
   const det = detSheet_(ss), dv = values_(det), old = detRow_(det, id, dv), oldInv = old ? Number(str_(old.r[DC.inv])) : 0;
-  const one = S.bk.getId() === ss.getId(), supV = supCached_(S.bk), arch = one ? archLinks_(ss) : {}; // كل جدول يُقرأ مرة واحدة ويُمرَّر
+  const one = S.bk.getId() === ss.getId(), supV = supFor_(S.bk, [inv.VATID]), arch = one ? archLinks_(ss) : {}; // كل جدول يُقرأ مرة واحدة ويُمرَّر
   const invSh = sheet_(S.bk, 'InvoiceT'); if (!invSh) return { ok: false, fi: 1, error: 'لم أجد ورقة InvoiceT في الملف «' + S.bk.getName() + '»' };
   const invV = values_(invSh);
   // اعتُمدت سابقًا: نفس رقمها. وإلا الرقم التالي بعد أكبر رقم في InvoiceT وفي الأرقام المحجوزة في «تفاصيل الفواتير»
