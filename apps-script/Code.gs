@@ -579,8 +579,8 @@ function prodData_(ss) {
   const P = tab('ProductsT'), S = tab('SuppliersT'), L = tab('SupplierProductT');
   const pi = hIdx_(P.h, 'ProductID'), pn = hIdx_(P.h, 'ProductName'), pa = hIdx_(P.h, 'Active'), pm = hIdx_(P.h, 'MergTargetProductID');
   const products = pi < 0 ? [] : P.t.slice(1).map((r, i) => ({ id: int(r[pi]), name: pn >= 0 ? str_(r[pn]) : '', active: pa >= 0 ? tf_(r[pa]) : null, merge: pm >= 0 ? int(r[pm]) : null, row: i + 2 })).filter(p => p.id != null);
-  const si = hIdx_(S.h, 'SupID'), sn = hIdx_(S.h, 'SupfName');
-  const sups = si < 0 ? [] : S.t.slice(1).map(r => ({ id: int(r[si]), name: sn >= 0 ? str_(r[sn]) : '' })).filter(x => x.id != null);
+  const si = hIdx_(S.h, 'SupID'), sn = hIdx_(S.h, 'SupfName'), sv = hIdx_(S.h, 'VATID');
+  const sups = si < 0 ? [] : S.t.slice(1).map(r => ({ id: int(r[si]), name: sn >= 0 ? str_(r[sn]) : '', vat: sv >= 0 ? vatShort_(r[sv]) : null })).filter(x => x.id != null);
   const ls = hIdx_(L.h, 'SupID'), lp = hIdx_(L.h, 'ProductID'), la = hIdx_(L.h, 'Active');
   const links = ls < 0 || lp < 0 ? [] : L.t.slice(1).map((r, i) => ({ s: int(r[ls]), p: int(r[lp]), a: la >= 0 ? !(r[la] === false || /^(false|0|لا)$/i.test(str_(r[la]))) : true, row: i + 2 })).filter(x => x.s != null && x.p != null);
   return { P, S, L, products, sups, links };
@@ -588,7 +588,7 @@ function prodData_(ss) {
 function prodLists_(ss) {
   const d = prodData_(ss);
   return { ok: true, prod: 1, products: d.products.filter(p => !p.merge || p.merge === p.id).map(p => ({ id: p.id, name: p.name, active: p.active })),
-    sups: d.sups.map(x => ({ id: x.id, name: x.name })), links: d.links.map(x => ({ s: x.s, p: x.p, a: x.a })), lists: declLists_(ss) };
+    sups: d.sups.map(x => ({ id: x.id, name: x.name, vat: x.vat == null ? null : String(x.vat) })), links: d.links.map(x => ({ s: x.s, p: x.p, a: x.a })), lists: declLists_(ss) };
 }
 // op: add {name, linkSup?} | edit {id, name, active} | link {sup, pid, active}  — داخل القفل
 function prodOp_(ss, b, who) {
@@ -967,7 +967,7 @@ function origInfo_(ss, book, invV, n, supV) {
 // b.b64: الملف من التطبيق؛ وإلا b.srcId: ملف في مجلد المصدر في Drive. b.nofile: لا ملف محفوظ لهذه الفاتورة (تُعتمد بلا نسخة)
 function fiApprove_(ss, b, who) {
   const S = fiState_(ss);
-  if (!S.st.ready) return { ok: false, fi: 1, code: 'folders', state: S.st, error: 'حدّد مجلد الوجهة في Drive وملف أرقام الفواتير من ⚙ إعدادات «رفع جديد»' };
+  if (!S.st.ready) return { ok: false, fi: 1, code: 'folders', state: S.st, error: 'حدّد مجلد الوجهة في Drive من ⚙ إعدادات «رفع جديد»' };
   const id = str_(b.id), inv = b.inv || {}; if (!id) return { ok: false, fi: 1, error: 'فاتورة بلا معرّف' };
   const vat = vatDigits_(inv.VATID);
   { const miss = reqMiss_(inv); if (miss.length) return { ok: false, fi: 1, code: 'missing', missing: miss, error: 'لا تُعتمد الفاتورة قبل استكمال: ' + miss.join('، ') }; }

@@ -521,13 +521,14 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 .vmode .seg button[aria-pressed=true]{background:#1d4ed8;color:#fff}
 @media (max-width:620px){.r{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto}.r .rx,.r .rd{display:none}}
 .ederr{flex-basis:100%;margin:4px 0;padding:8px 10px;border:2px solid #a10f0f;border-radius:6px;background:#fde2e2;color:#7a0b0b;font-weight:700}
+.upbox{border:2px solid #0b4f9c;border-radius:10px;padding:10px 12px;margin:0 0 12px;background:#eef5ff}.upbox .uph{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}.upbox .upl{display:grid;gap:4px;max-height:50vh;overflow:auto;margin:8px 0;padding:6px;background:#fff;border:1px solid #b9c8dc;border-radius:8px}.upbox .upi{display:flex;gap:8px;align-items:flex-start;padding:4px 2px;font-size:15px}.upbox .upi input{width:22px;height:22px;flex:none;margin-top:2px}.upbox .bad,.uprep .bad{color:#a10f0f;font-style:normal}.upbox small{display:block;font-size:13px;margin-top:6px}.upprog{font-weight:700;margin:8px 0 0}.uprep{margin-top:8px;padding:8px;background:#fff;border-radius:8px}.uprep p{margin:2px 0}
 .chkbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 12px}.chkbar small{font-size:14px}.chkbar .bad{color:#a10f0f}
 </style>
 </head>
 <body>
 <header class="top">
   <h1>قراءة الفواتير</h1>
-  <p>صوّر الفاتورة أو ارفعها، راجع البيانات وأكمل الناقص، ثم اعتمدها لتُنقل إلى الإقرار تلقائيًا.</p>
+  <p>صوّر الفاتورة أو ارفعها، راجع البيانات وأكمل الناقص، ثم اعتمدها، وارفع المعتمدة إلى الإقرار من تبويب «المعتمدة».</p>
 </header>
 <main>
   <nav class="tabs" role="tablist" aria-label="أقسام التطبيق"><button role="tab" id="tabInv" aria-selected="true" aria-controls="lT">📝 تحت المراجعة <span id="tRevN"></span></button><button role="tab" id="tabVer" aria-selected="false" aria-controls="lT">✓ المعتمدة <span id="tVerN"></span></button><button role="tab" id="tabU" hidden aria-selected="false" aria-controls="uSec">⏳ لم تُنقل للإقرار <span id="uCount"></span></button><button role="tab" id="tabD" aria-selected="false" aria-controls="dSec">📊 الإقرار</button><button role="tab" id="tabS" aria-selected="false" aria-controls="sSec">🏢 الموردون والقوالب</button><button role="tab" id="tabZ" hidden aria-selected="false" aria-controls="zSec">📐 قوالب الموردين <span id="zCount"></span></button></nav>
@@ -552,6 +553,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
   </section>
   <section class="slip" aria-labelledby="lT">
     <div class="lhead"><h2 id="lT"><span id="lTn">الفواتير تحت المراجعة</span> <span id="count"></span></h2><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="ipdopen" id="ipdOpen">📋 مراجعة حسب المورد</button></span><span class="note" id="sum"></span></div>
+    <div id="upBox" class="upbox" hidden aria-live="polite"></div>
     <div id="chkBar" class="chkbar" hidden><button type="button" id="invChk">🔎 التحقق من وجود الفواتير المعتمدة في الإقرار</button><small id="invChkS" role="status">يبحث في InvoiceT بالرقم الضريبي ورقم الفاتورة معًا.</small><button type="button" class="del" id="clrBtn">🧹 إزالة المعتمدة من التطبيق</button></div>
     <div id="clrBox" class="delask" role="alert" hidden></div>
     <div id="gsRep" class="gsrep" hidden role="status"></div>
@@ -684,7 +686,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612071014'; window.APP_VERSION = V;
+(function () { var V = '202612071054'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -692,12 +694,12 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612071014"></script>
-<script src="parse.js?v=202612071014"></script>
-<script src="export.js?v=202612071014"></script>
-<script src="digits.js?v=202612071014"></script>
-<script src="split.js?v=202612071014"></script>
-<script src="simple.js?v=202612071014"></script>
+<script src="config.js?v=202612071054"></script>
+<script src="parse.js?v=202612071054"></script>
+<script src="export.js?v=202612071054"></script>
+<script src="digits.js?v=202612071054"></script>
+<script src="split.js?v=202612071054"></script>
+<script src="simple.js?v=202612071054"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
