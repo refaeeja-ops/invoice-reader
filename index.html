@@ -579,7 +579,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     <p class="tnote" id="dNote"></p><div class="debar" id="deBar" hidden><b id="deBarT"></b><span><button type="button" id="deSaveAll" class="vgo">💾 حفظ التعديلات</button><button type="button" id="deUndoAll">تراجع عن التعديلات</button></span></div><div class="twrap" id="dT"></div>
   </section>
   <section class="slip tsec" id="sSec" aria-label="قائمة الموردين">
-    <div class="thd"><h2>قائمة الموردين <small>(SuppliersT)</small> <span id="sN"></span></h2><span class="tact"><input type="search" id="sQ" placeholder="بحث: اسم أو رقم ضريبي" aria-label="بحث"><button type="button" id="sPrNew">＋ منتج جديد</button><button type="button" id="sPrEd">✏ تعديل منتج</button><button type="button" id="sRe">🔄 تحديث</button></span></div>
+    <div class="thd"><h2>قائمة الموردين <small>(SuppliersT)</small> <span id="sN"></span></h2><span class="tact"><input type="search" id="sQ" placeholder="بحث: اسم أو رقم ضريبي" aria-label="بحث"><button type="button" id="sPrNew">＋ منتج جديد</button><button type="button" id="sPrEd">✏ تعديل منتج</button><button type="button" id="sRe">🔄 تحديث</button><button type="button" id="sSync" title="يستبدل SuppliersT و ProductsT و SupplierProductT في «نموذج الفواتير» بنسختها في ExpensesT">⬇ تحديث الموردين والمنتجات من ExpensesT</button></span></div>
     <p class="tnote" id="sNote"></p><div class="twrap" id="sT"></div>
   </section>
 </main>
@@ -651,7 +651,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     </div>
     <label for="fiDst"><b>مجلد الفواتير المعتمدة (الوجهة في Drive)</b><small>كل فاتورة معتمدة، مهما كان مصدرها، تُحفظ فيه باسم «الرقم الضريبي-InvID» داخل مجلد ربع تاريخها (مثل Q3-2026)، ويُنشأ مجلد الربع عند الحاجة</small></label>
     <input id="fiDst" dir="ltr" autocomplete="off" placeholder="https://drive.google.com/drive/folders/…"><small id="fiDstS"></small>
-    <label for="fiExp"><b>ملف أرقام الفواتير</b><small>الملف الذي فيه ورقة InvoiceT (التسلسلي = أكبر InvID + 1)</small></label>
+    <label for="fiExp"><b>ملف ExpensesT (قاعدة البيانات الرئيسية)</b><small>اختياري: منه تُحدَّث SuppliersT و ProductsT و SupplierProductT. رقم InvID يُؤخذ من InvoiceT في «نموذج الفواتير» (أكبر InvID + 1)</small></label>
     <input id="fiExp" dir="ltr" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…"><small id="fiExpS"></small>
     <div class="fibtns"><button class="primary" id="fiSave">حفظ</button><button type="button" id="fiClose">إلغاء</button></div>
     
@@ -684,7 +684,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612042159'; window.APP_VERSION = V;
+(function () { var V = '202612071014'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -692,12 +692,12 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612042159"></script>
-<script src="parse.js?v=202612042159"></script>
-<script src="export.js?v=202612042159"></script>
-<script src="digits.js?v=202612042159"></script>
-<script src="split.js?v=202612042159"></script>
-<script src="simple.js?v=202612042159"></script>
+<script src="config.js?v=202612071014"></script>
+<script src="parse.js?v=202612071014"></script>
+<script src="export.js?v=202612071014"></script>
+<script src="digits.js?v=202612071014"></script>
+<script src="split.js?v=202612071014"></script>
+<script src="simple.js?v=202612071014"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
