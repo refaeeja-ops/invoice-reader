@@ -4126,8 +4126,7 @@
   function setHub() {
     const d = $('setDlg');
     $('setB').innerHTML = `<div class="seth"><button type="button" data-set="fi"><b>📁 المجلدات وملف ExpensesT</b><small>مجلد الفواتير الجديدة، مجلد الفواتير المعتمدة، ورابط ExpensesT</small></button>
-      <button type="button" data-set="conn"><b>🔗 الربط بالإقرار والقراءة السحابية</b><small>البريد ورمز الدخول، ومفتاح Gemini المجاني</small></button>
-      <button type="button" data-set="wipe" class="del"><b>🧨 مسح شامل لفواتير هذا الجهاز</b><small>يحذف كل الفواتير والملفات المحمّلة في التطبيق مهما كانت حالتها</small></button></div>
+      <button type="button" data-set="conn"><b>🔗 الربط بالإقرار والقراءة السحابية</b><small>البريد ورمز الدخول، ومفتاح Gemini المجاني</small></button></div>
       <p class="hmdevn">اسم هذا الجهاز في تنبيهات الأجهزة: <b>${esc(hmDev.name)}</b> <button type="button" class="lnkb" data-set="dev">تغيير</button></p>
       <div class="vdb">${srvOn() ? '<button type="button" data-set="lock">🔒 قفل الإعدادات</button>' : ''}<button type="button" id="setX">إغلاق</button></div>`;
     if (!d.open) d.showModal();
@@ -4140,42 +4139,11 @@
     const s = b.dataset.set; if (!s) return;
     if (s === 'fi') { $('setDlg').close(); fiOpen(null, false); return; }
     if (s === 'conn') { $('setDlg').close(); showTab('s'); setTimeout(() => { const z = $('zSync'); if (z) z.scrollIntoView({ block: 'start', behavior: RM ? 'auto' : 'smooth' }); }, 80); return; }
-    if (s === 'wipe') { wipeView(); return; }
-    if (s === 'wipego') { wipeGo(); return; }
-    if (s === 'hub') { setHub(); return; }
     if (s === 'lock') { try { sessionStorage.removeItem(SETK); } catch { } $('setDlg').close(); toast('🔒 قُفلت الإعدادات'); return; }
     if (s === 'dev') { const p = b.closest('p'); p.innerHTML = `<input id="devNm" value="${esc(hmDev.name)}" maxlength="30" aria-label="اسم هذا الجهاز"> <button type="button" data-set="devok">حفظ</button>`; $('devNm').focus(); return; }
     if (s === 'devok') { const v = ($('devNm').value || '').trim().slice(0, 30); if (v) { hmDev.name = v; try { localStorage.setItem(DEVK, JSON.stringify(hmDev)); } catch { } hmDevSync(true); } setHub(); return; }
   });
   $('hmSet').onclick = () => setGate(setHub);
-  // 🧨 مسح شامل: كل الفواتير والملفات المحمّلة في هذا الجهاز مهما كانت حالتها. لا يمس الإقرار ولا ExpensesT ولا ملفات Drive ولا القوالب والمشاريع والإعدادات
-  function wipeView() {
-    const nl = list.length, nt = trash.length, nr = Object.keys(live).length, np = list.filter(pendUp).length, nv = list.filter(x => !x.verified).length;
-    $('setB').innerHTML = `<p><b>🧨 مسح شامل لفواتير هذا الجهاز</b></p>
-      <p>سيُحذف من هذا الجهاز: <b>${nl}</b> فاتورة (منها ${nv} تحت المراجعة و${np} معتمدة لم تُرفع)، و<b>${nt}</b> في «الفواتير المحذوفة»${nr ? `، و<b>${nr}</b> ملف قيد القراءة` : ''}، مع كل صورها وملفاتها.</p>
-      ${srvOn() ? '<p class="dupn"><b>ومعها كل الملفات في مجلد الوجهة</b> (الفواتير المعتمدة، ومجلدات الأرباع) تُنقل إلى سلة Google Drive، وتُسترجع منها خلال 30 يومًا. صفوف الإقرار لا تُحذف، لكن روابط ملفاتها تتعطل.</p>' : ''}
-      <ul><li>لا تُحذف صفوف الإقرار ولا ExpensesT ولا ملفات مجلد المصدر.</li><li>تبقى قوالب الموردين والمشاريع والإعدادات.</li><li>الفواتير التي لم تُرفع تضيع نهائيًا، وملفات مجلد المصدر الباقية تُجلب من جديد عند «رفع جديد».</li><li><b>لا يمكن التراجع.</b></li></ul>
-      <label for="wipeCode">اكتب رمز التأكيد (نفس رمز «حذف ما لم يُرفع»)</label>
-      <input id="wipeCode" inputmode="numeric" autocomplete="off" placeholder="الرمز" style="font:inherit;font-size:16px;min-height:44px;border:1.5px solid var(--line);border-radius:6px;padding:6px 10px;width:100%">
-      <div class="vdb"><button type="button" class="del" data-set="wipego" id="wipeGo" disabled>🧨 امسح كل شيء</button><button type="button" data-set="hub">رجوع</button></div>`;
-    setTimeout(() => { const i = $('wipeCode'); if (i) i.focus(); }, 50);
-  }
-  document.addEventListener('input', async e => { if (e.target.id !== 'wipeCode') return; const ok = await bdCodeOk(e.target.value), g = $('wipeGo'); if (g && $('wipeCode') === e.target) g.disabled = !ok || up.busy; });
-  async function wipeGo() {
-    if (!(await bdCodeOk(($('wipeCode') || {}).value))) { toast('الرمز غير صحيح'); return; }
-    if (up.busy) { toast('انتظر انتهاء الرفع إلى الإقرار أولًا'); return; }
-    const n = list.length + trash.length; let nd = 0;
-    if (srvOn()) { const g = $('wipeGo'); g.disabled = true; // أولًا ملفات مجلد الوجهة: إن تعذّر حذفها لا نمسح شيئًا من الجهاز
-      try { for (let k = 0; k < 40; k++) { g.textContent = `⏳ جارٍ نقل ملفات الوجهة إلى السلة… (${nd})`; const j = await fiCall({ action: 'fiWipe', confirm: 'WIPE' }, 120000); if (!j.ok) throw new Error(j.error); nd += j.trashed || 0; if (!j.more) break; } }
-      catch (e) { g.disabled = false; g.textContent = '🧨 امسح كل شيء'; toast('⚠ لم يُمسح شيء من الجهاز: ' + ((e && e.message) || 'تعذّر حذف ملفات مجلد الوجهة')); return; } }
-    queue.length = 0; Object.keys(live).forEach(id => { if (curJob && curJob.id === id) { curJob.cancel = true; live[id].cancel = true; } else delete live[id]; });
-    if (ipd.open) ipdClose();
-    list.length = 0; trash.length = 0; [rvPages, rrS, edA].forEach(o => Object.keys(o).forEach(k => delete o[k]));
-    up.sel.clear(); up.rep = ''; up.open = false; if (ipd.pend) ipd.pend.clear();
-    try { await IMG.clear(); } catch (e) { console.warn(e); }
-    save(); saveTrash(); draw(); $('setDlg').close(); hmDevSync(true);
-    toast(`🧨 مُسح ${n} فاتورة من هذا الجهاز${srvOn() ? ` ونُقل ${nd} ملف من مجلد الوجهة إلى سلة Drive` : ''}`);
-  }
   // أزرار الإعدادات في الواجهة التفصيلية تمر بكلمة المرور أيضًا
   document.addEventListener('click', e => {
     const b = e.target.closest('#fiCfg,#zsOff,#aiSet,#aiTog'); if (!b || !srvOn() || setOk()) return;

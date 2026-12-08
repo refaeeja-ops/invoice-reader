@@ -717,8 +717,8 @@ function doPost(e) {
   if (!lock.tryLock(30000)) return json_({ ok: false, busy: true, fi: /^fi/.test(body.action || '') ? 1 : undefined, error: 'الإقرار مشغول بطلب آخر الآن. أعد المحاولة بعد لحظات' });
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    if (/^fi(Set|Approve|Reject|Done|Undo|Organize|Wipe)$/.test(body.action || '')) {
-      try { const f = { fiSet: fiSet_, fiApprove: fiApprove_, fiReject: fiReject_, fiDone: fiDone_, fiUndo: fiUndo_, fiOrganize: fiOrganize_, fiWipe: fiWipe_ }[body.action]; return json_(f(ss, body, who)); }
+    if (/^fi(Set|Approve|Reject|Done|Undo|Organize)$/.test(body.action || '')) {
+      try { const f = { fiSet: fiSet_, fiApprove: fiApprove_, fiReject: fiReject_, fiDone: fiDone_, fiUndo: fiUndo_, fiOrganize: fiOrganize_ }[body.action]; return json_(f(ss, body, who)); }
       catch (er) { return json_({ ok: false, fi: 1, error: String(er && er.message || er) }); }
     }
     if (/^cy(Backup|Diff|Merge|Undo|Clear)$/.test(body.action || '')) { // إغلاق الدورة (داخل القفل)
@@ -1695,18 +1695,4 @@ function setSettingsPw() {
   try { MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'قارئ الفواتير: عُيّنت كلمة مرور الإعدادات', 'عُيّنت كلمة مرور جديدة لإعدادات تطبيق قارئ الفواتير. إن أُدخلت خطأ أكثر من 3 مرات تصلك على هذا البريد.'); mail = '\nأُرسل بريد تأكيد إلى ' + Session.getEffectiveUser().getEmail() + '.'; }
   catch (e) { mail = '\n⚠ تعذّر إرسال البريد: ' + (e && e.message || e); }
   ui.alert('✓ حُفظت كلمة مرور الإعدادات.' + mail);
-}
-
-
-// ---------- 🧨 المسح الشامل: كل ملفات مجلد الوجهة (ومجلدات الأرباع داخله) إلى سلة Drive (تُسترجع خلال 30 يومًا) ----------
-// صفوف InvoiceT لا تتغير. يعمل على دفعات (25 ثانية) والتطبيق يكرر الطلب حتى more=false
-function fiWipe_(ss, b, who) {
-  if (str_(b.confirm) !== 'WIPE') return { ok: false, fi: 1, error: 'تأكيد غير صحيح' };
-  const S = fiState_(ss); if (!S.df) return { ok: false, fi: 1, error: 'مجلد الوجهة غير محدد أو غير موجود' };
-  if (S.st.same) return { ok: false, fi: 1, error: 'مجلد الوجهة هو نفسه مجلد المصدر: لم يُحذف شيء' };
-  const t0 = Date.now(); let n = 0, more = false;
-  const walk = f => { const it = f.getFiles(); while (it.hasNext()) { if (Date.now() - t0 > 25000) { more = true; return; } const x = it.next(); try { x.setTrashed(true); n++; } catch (e) { } }
-    const fs = f.getFolders(); while (fs.hasNext() && !more) walk(fs.next()); };
-  walk(S.df);
-  return { ok: true, fi: 1, trashed: n, more, folder: S.df.getName() };
 }
