@@ -1372,20 +1372,25 @@ function cyPlan_(ss, xb, quarters) {
   // ---- الموردون ----
   const ES = E.SuppliersT, DS = D.SuppliersT, eById = {}, eByVat = {}; let maxSup = 0;
   ES.v.slice(1).forEach(r => { const id = cyInt_(cyG_(ES, r, 'SupID')); if (id == null) return; eById[id] = r; if (id > maxSup) maxSup = id; const v = vatShort_(cyG_(ES, r, 'VATID')); if (v !== null && eByVat[v] == null) eByVat[v] = id; });
-  const dVat = {}, dIds = {};
+  const dVat = {}, dIds = {}, eByName = {}, newVat = {}, newName = {}; // قاعدة المستخدم 8 ديسمبر: لا يُدمج سجل مكرر (لا مورد ولا منتج ولا ربط ولا فاتورة)
+  ES.v.slice(1).forEach(r => { const id = cyInt_(cyG_(ES, r, 'SupID')), k = nameKey_(cyG_(ES, r, 'SupfName')); if (id != null && k && eByName[k] == null) eByName[k] = id; });
   const cmpCols = (A, B, ra, rb) => A.h.filter(n => n && CY_SKIP_COLS.indexOf(n) < 0 && hIdx_(B.h, n) >= 0 && !/^supid$|^productid$/i.test(n.replace(/\s/g, '')))
     .filter(n => !cySame_(cyG_(A, ra, n), cyG_(B, rb, n))).map(n => ({ f: n, d: cyShow_(cyG_(A, ra, n)), e: cyShow_(cyG_(B, rb, n)) }));
   DS.v.slice(1).forEach(r => {
     const s = cyInt_(cyG_(DS, r, 'SupID')); if (s == null) return; dIds[s] = 1; const v = vatShort_(cyG_(DS, r, 'VATID')); if (v !== null) dVat[s] = v;
     const nm = str_(cyG_(DS, r, 'SupfName')), base = { key: s, name: nm, vat: v };
     let t = v !== null ? eByVat[v] : undefined;
-    if (t == null && v === null && eById[s] && nameKey_(cyG_(ES, eById[s], 'SupfName')) === nameKey_(nm)) t = s;
+    if (t == null && v === null && nameKey_(nm) && eByName[nameKey_(nm)] != null) t = eByName[nameKey_(nm)]; // مورد بلا رقم ضريبي: المطابقة بالاسم
+    const twin = v !== null ? newVat[v] : nameKey_(nm) ? newName[nameKey_(nm)] : undefined; // مكرر داخل الإقرار نفسه: يُضاف مرة واحدة
+    if (t == null && twin != null) { P.supMap[s] = twin; P.sup.push(Object.assign(base, { kind: 'map', to: twin, note: 'مكرر في الإقرار: يُربط بـ SupID ' + twin + ' ولا يُضاف مرة ثانية' })); return; }
     if (t != null) {
       if (t !== s) { P.supMap[s] = t; P.sup.push(Object.assign(base, { kind: 'map', to: t, note: 'موجود في ExpensesT برقم SupID ' + t })); return; }
       const df = cmpCols(DS, ES, r, eById[t]); if (df.length) P.sup.push(Object.assign(base, { kind: 'differ', diffs: df, note: 'تبقى قيمة ExpensesT' }));
       return;
     }
-    if (eById[s]) { const n = ++maxSup; P.supMap[s] = n; P.sup.push(Object.assign(base, { kind: 'new', to: n, note: 'SupID ' + s + ' مأخوذ في ExpensesT لمورد آخر: يُضاف برقم ' + n, r })); return; }
+    const to = eById[s] || Object.keys(newVat).some(k => newVat[k] === s) || Object.keys(newName).some(k => newName[k] === s) ? ++maxSup : s;
+    if (v !== null) newVat[v] = to; else if (nameKey_(nm)) newName[nameKey_(nm)] = to;
+    if (to !== s) { P.supMap[s] = to; P.sup.push(Object.assign(base, { kind: 'new', to, note: 'SupID ' + s + ' مأخوذ في ExpensesT لمورد آخر: يُضاف برقم ' + to, r })); return; }
     P.sup.push(Object.assign(base, { kind: 'new', to: s, r }));
   });
   ES.v.slice(1).forEach(r => { const id = cyInt_(cyG_(ES, r, 'SupID')); if (id == null || dIds[id]) return; const v = vatShort_(cyG_(ES, r, 'VATID')); if (v !== null && Object.keys(dVat).some(k => dVat[k] === v)) return;
@@ -1394,16 +1399,18 @@ function cyPlan_(ss, xb, quarters) {
   // ---- المنتجات (المطابقة بالاسم بعد التوحيد) ----
   const EP = E.ProductsT, DP = D.ProductsT, pById = {}, pByName = {}; let maxProd = 0;
   EP.v.slice(1).forEach(r => { const id = cyInt_(cyG_(EP, r, 'ProductID')); if (id == null) return; pById[id] = r; if (id > maxProd) maxProd = id; const k = prodKey_(cyG_(EP, r, 'ProductName')); if (k && pByName[k] == null) pByName[k] = id; });
-  const dPN = {}, dPI = {};
+  const dPN = {}, dPI = {}, newP = {};
   DP.v.slice(1).forEach(r => {
     const p = cyInt_(cyG_(DP, r, 'ProductID')); if (p == null) return; dPI[p] = 1; const nm = str_(cyG_(DP, r, 'ProductName')), k = prodKey_(nm); if (k) dPN[k] = 1;
     const base = { key: p, name: nm }, t = k ? pByName[k] : undefined;
+    if (t == null && k && newP[k] != null) { P.prodMap[p] = newP[k]; P.prod.push(Object.assign(base, { kind: 'map', to: newP[k], note: 'مكرر في الإقرار: يُربط بـ ProductID ' + newP[k] + ' ولا يُضاف مرة ثانية' })); return; }
     if (t != null) {
       if (t !== p) { P.prodMap[p] = t; P.prod.push(Object.assign(base, { kind: 'map', to: t, note: 'موجود في ExpensesT برقم ProductID ' + t })); return; }
       const df = cmpCols(DP, EP, r, pById[t]).filter(x => !/^mergtargetproductid$/i.test(x.f)); if (df.length) P.prod.push(Object.assign(base, { kind: 'differ', diffs: df, note: 'تبقى قيمة ExpensesT' }));
       return;
     }
-    if (pById[p]) { const n = ++maxProd; P.prodMap[p] = n; P.prod.push(Object.assign(base, { kind: 'new', to: n, note: 'ProductID ' + p + ' مأخوذ في ExpensesT لمنتج آخر: يُضاف برقم ' + n, r })); return; }
+    const to = pById[p] || Object.keys(newP).some(x => newP[x] === p) ? ++maxProd : p; if (k) newP[k] = to;
+    if (to !== p) { P.prodMap[p] = to; P.prod.push(Object.assign(base, { kind: 'new', to, note: 'ProductID ' + p + ' مأخوذ في ExpensesT لمنتج آخر: يُضاف برقم ' + to, r })); return; }
     P.prod.push(Object.assign(base, { kind: 'new', to: p, r }));
   });
   EP.v.slice(1).forEach(r => { const id = cyInt_(cyG_(EP, r, 'ProductID')); if (id == null || dPI[id]) return; const k = prodKey_(cyG_(EP, r, 'ProductName')); if (k && dPN[k]) return; P.prod.push({ kind: 'expOnly', key: id, name: str_(cyG_(EP, r, 'ProductName')) }); });
@@ -1432,7 +1439,7 @@ function cyPlan_(ss, xb, quarters) {
   const eInv = {}, eKey = {}; let maxInv = 0;
   EI.v.slice(1).forEach(r => { const n = cyInt_(cyG_(EI, r, 'InvID')); if (!(n > 0)) return; eInv[n] = r; if (n > maxInv) maxInv = n; const v = eSupVat[cyInt_(cyG_(EI, r, 'SupID'))], k = invKey_(cyG_(EI, r, 'InvoiceNo')); if (v != null && k) (eKey[v + '|' + k] = eKey[v + '|' + k] || []).push(n); });
   const dAll = {}, dKeys = {}; let maxD = 0;
-  const cm = cyC_(DI, CY_MERGED), cr = cyC_(DI, INV_VER_COL);
+  const cm = cyC_(DI, CY_MERGED), cr = cyC_(DI, INV_VER_COL), newInv = {};
   DI.v.slice(1).forEach((r, i) => {
     const n = cyInt_(cyG_(DI, r, 'InvID')); if (!(n > 0)) return; dAll[n] = 1; if (n > maxD) maxD = n;
     const s = cyInt_(cyG_(DI, r, 'SupID')), v = s != null ? (dVat[s] != null ? dVat[s] : eSupVat[supOf(s)]) : null, k = invKey_(cyG_(DI, r, 'InvoiceNo')), key = v != null && k ? v + '|' + k : '';
@@ -1440,7 +1447,11 @@ function cyPlan_(ss, xb, quarters) {
     const q = cyQ_(cyG_(DI, r, 'InvDate')); if (!Q[q] || (cm >= 0 && str_(r[cm]))) return;
     const base = Object.assign(info(DI, r, Object.assign({}, eSN, dSN), Object.assign({}, ePN, dPN2), Object.assign({}, ePJ, dPJ), dPC, () => v), { key: n, row: i + 2, q, no: str_(cyG_(DI, r, 'InvoiceNo')), date: dKey_(cyG_(DI, r, 'InvDate')), total: cyNum_(cyG_(DI, r, 'Invamount')), vat: cyNum_(cyG_(DI, r, 'InvVat')), sup: s, vatNo: v, ik: key });
     if (cr >= 0 && str_(r[cr]) === HELD_TXT_) { P.held.push(n); return; }
-    const er = eInv[n];
+    const er = eInv[n], hit0 = key ? eKey[key] : null;
+    const twin = key ? newInv[key] : null; // نفس الفاتورة مرتين في الإقرار: تُدمج الأولى فقط
+    if (twin && !(er && hit0 && hit0.indexOf(n) >= 0)) { P.inv.push(Object.assign(base, { kind: 'dup', with: [twin.key], other: { no: twin.no, supName: twin.supName, date: twin.date, total: twin.total }, note: 'مكررة في الإقرار' })); return; }
+    if (hit0 && hit0.length && hit0.indexOf(n) < 0) { const o = eInv[hit0[0]]; P.inv.push(Object.assign(base, { kind: 'dup', with: hit0, other: Object.assign(info(EI, o, eSN, ePN, ePJ, ePC, s => eSupVat[s] == null ? null : eSupVat[s]), { no: str_(cyG_(EI, o, 'InvoiceNo')), date: dKey_(cyG_(EI, o, 'InvDate')), total: cyNum_(cyG_(EI, o, 'Invamount')) }) })); return; }
+    if (key) newInv[key] = base;
     if (er) {
       const ev = eSupVat[cyInt_(cyG_(EI, er, 'SupID'))], ek = invKey_(cyG_(EI, er, 'InvoiceNo'));
       if (key && ev != null && ev + '|' + ek === key) {
@@ -1466,14 +1477,14 @@ function cyPlan_(ss, xb, quarters) {
 function cyOut_(P) {
   const strip = a => a.map(o => { const c = Object.assign({}, o); delete c.r; delete c.row; return c; });
   const cnt = (a, k) => a.filter(o => o.kind === k).length;
-  const need = P.inv.filter(o => o.kind === 'differ' || o.kind === 'dup' || o.kind === 'clash').map(o => o.key);
+  const need = P.inv.filter(o => o.kind === 'differ' || o.kind === 'clash').map(o => o.key); // المكررة لا تُدمج أبدًا (بلا قرار)
   return { quarters: P.quarters, inv: strip(P.inv), expOnly: P.expOnly, sup: strip(P.sup), prod: strip(P.prod), link: strip(P.link).filter(o => o.kind !== 'expOnly'), linkExpOnly: cnt(P.link, 'expOnly'), held: P.held, need,
     count: { inv: { new: cnt(P.inv, 'new'), equal: cnt(P.inv, 'equal'), differ: cnt(P.inv, 'differ'), dup: cnt(P.inv, 'dup'), clash: cnt(P.inv, 'clash'), expOnly: P.expOnly.length },
       sup: { new: cnt(P.sup, 'new'), map: cnt(P.sup, 'map'), differ: cnt(P.sup, 'differ'), expOnly: cnt(P.sup, 'expOnly') },
       prod: { new: cnt(P.prod, 'new'), map: cnt(P.prod, 'map'), differ: cnt(P.prod, 'differ'), expOnly: cnt(P.prod, 'expOnly') },
       link: { new: cnt(P.link, 'new'), differ: cnt(P.link, 'differ'), expOnly: cnt(P.link, 'expOnly') } } };
 }
-const CY_KIND_ = { new: 'في الإقرار فقط', equal: 'في الملفين ومتطابقة', differ: 'في الملفين مع اختلاف', dup: 'تكرار محتمل', clash: 'تعارض رقم', map: 'موجود برقم آخر', expOnly: 'في ExpensesT فقط' };
+const CY_KIND_ = { new: 'في الإقرار فقط', equal: 'في الملفين ومتطابقة', differ: 'في الملفين مع اختلاف', dup: 'مكررة (لا تُدمج)', clash: 'تعارض رقم', map: 'موجود برقم آخر', expOnly: 'في ExpensesT فقط' };
 function cyDiffSheet_(ss, P) {
   let sh = sheet_(ss, CY_DIFF); if (!sh) { sh = ss.insertSheet(CY_DIFF); if (sh.setRightToLeft) sh.setRightToLeft(true); }
   const W = 15, rows = [['الأرباع: ' + P.quarters.join('، '), 'الوقت: ' + cyStamp_()], ['النوع', 'الورقة', 'المفتاح', 'الحقل', 'في الإقرار', 'في ExpensesT', 'ملاحظة / الإجراء', 'المورد', 'الرقم الضريبي', 'التاريخ', 'المبلغ', 'الضريبة', 'المنتج', 'المشروع', 'طريقة الدفع', 'ملاحظات']];
@@ -1522,7 +1533,7 @@ function cyMerge_(ss, b, who) {
   const xb = cyExp_(ss), P = cyPlan_(ss, xb, qs);
   if (P.held.length) return { ok: false, cy: 1, error: 'في الأرباع المختارة فواتير «قيد المراجعة» في الإقرار (InvID ' + P.held.join('، ') + '): اعتمدها أو احذفها أولًا' };
   // كل فرق يحتاج قرارًا: إن ظهر فرق جديد لم يره المستخدم نتوقف ونطلب مراجعة التقرير من جديد
-  const miss = P.inv.filter(o => (o.kind === 'differ' && !/^(exp|decl)$/.test(dec[o.key] || '')) || (o.kind === 'dup' && !/^(skip|add)$/.test(dec[o.key] || '')) || (o.kind === 'clash' && !/^(renum|skip)$/.test(dec[o.key] || '')));
+  const miss = P.inv.filter(o => (o.kind === 'differ' && !/^(exp|decl)$/.test(dec[o.key] || ''))  || (o.kind === 'clash' && !/^(renum|skip)$/.test(dec[o.key] || '')));
   if (miss.length) return Object.assign({ ok: false, cy: 1, code: 'redo', error: 'تغيّرت الفروق أو ينقص قرار لـ ' + miss.length + ' فاتورة (InvID ' + miss.slice(0, 10).map(o => o.key).join('، ') + '). راجع التقرير من جديد' }, cyOut_(P));
   const batch = 'M-' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd-HHmmss'), now = new Date(), log = [], D = P.D, E = P.E;
   const L = (sheet, act, key, det, old, q, inv) => log.push([batch, now, who, sheet, act, String(key), det || '', old ? JSON.stringify(old) : '', q || '', inv || '']);
@@ -1565,11 +1576,11 @@ function cyMerge_(ss, b, who) {
       const old = {}; o.diffs.forEach(x => { const c = cyC_(EI, x.f); if (c < 0) return; const ov = EI.v[eRow[o.key] - 1][c]; old[x.f] = ov instanceof Date ? dKey_(ov) : ov; let v = x.f === ePC ? cyG_(DI, r, dPC) : cyG_(DI, r, x.f); if (x.f === 'InvDate' && !(v instanceof Date) && /^\d{4}-\d{2}-\d{2}$/.test(str_(v))) v = new Date(str_(v) + 'T00:00:00'); upd.push([eRow[o.key], c + 1, v]); });
       mark.push([o, 'حُدّثت في ExpensesT بقيم الإقرار']); L('InvoiceT', 'تحديث بقيم الإقرار', o.key, Object.keys(old).join('، '), old, o.q, o.key); return;
     }
-    if (o.kind === 'dup' && d === 'skip') { mark.push([o, 'لم تُضف: مكررة للفاتورة InvID ' + o.with.join('، ') + ' في ExpensesT']); L('InvoiceT', 'تخطٍ (مكررة)', o.key, 'مكررة لـ InvID ' + o.with.join('، '), null, o.q, o.key); return; }
+    if (o.kind === 'dup') { mark.push([o, 'لم تُضف: مكررة للفاتورة InvID ' + o.with.join('، ') + (o.note === 'مكررة في الإقرار' ? ' في الإقرار (أُضيفت مرة واحدة)' : ' في ExpensesT')]); L('InvoiceT', 'تخطٍ (مكررة)', o.key, 'مكررة لـ InvID ' + o.with.join('، '), null, o.q, o.key); return; }
     if (o.kind === 'clash' && d === 'skip') { L('InvoiceT', 'تأجيل (تعارض رقم)', o.key, 'بقيت في الإقرار دون دمج', null, o.q, o.key); return; }
     let n = o.key;
     if (o.kind === 'clash') { n = ++next; renum[o.key] = n; cyRenum_(ss, DI, o, n); L('InvoiceT', 'رقم جديد (تعارض)', o.key, 'InvID ' + o.key + ' → ' + n, null, o.q, n); }
-    invRows.push(toExp(DI.v[o.row - 1], n)); mark.push([Object.assign({}, o, { key: n }), o.kind === 'dup' ? 'أُضيفت رغم التكرار' : 'أُضيفت إلى ExpensesT']);
+    invRows.push(toExp(DI.v[o.row - 1], n)); mark.push([Object.assign({}, o, { key: n }), 'أُضيفت إلى ExpensesT']);
     L('InvoiceT', 'إضافة', n, o.no + ' · ' + o.date, null, o.q, n);
   });
   invRows.sort((a, b) => a.invid - b.invid);
@@ -1585,7 +1596,7 @@ function cyMerge_(ss, b, who) {
   // 7) التحقق: كل فاتورة عُلّمت (عدا المتخطاة) موجودة في ExpensesT بنفس الفاتورة، والمجاميع
   const V = cyVerify_(ss, xb, batch);
   st.last = { batch, at: now.toISOString(), quarters: qs, by: who, added: { inv: invRows.length, sup: supRows.length, prod: prodRows.length, link: linkRows.length }, updated: upd.length ? P.inv.filter(o => o.kind === 'differ' && dec[o.key] === 'decl').length : 0,
-    skipped: P.inv.filter(o => (o.kind === 'dup' || o.kind === 'clash') && dec[o.key] === 'skip').length, renum, verified: V.ok, verify: V };
+    skipped: P.inv.filter(o => o.kind === 'dup' || (o.kind === 'clash' && dec[o.key] === 'skip')).length, renum, verified: V.ok, verify: V };
   cySave_(st);
   return { ok: true, cy: 1, last: st.last };
 }

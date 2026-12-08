@@ -3338,7 +3338,7 @@
       const D = cy.diff, C = D.count, need = D.need || [], left = need.filter(k => !cy.dec[k]).length;
       h += `<p>الأرباع: <b>${esc(D.quarters.join('، '))}</b>${cy.bk ? ` · ✓ نسخة احتياطية: <a href="${esc(cy.bk.folder.url)}" target="_blank" rel="noopener">فتح المجلد</a>` : ''}. التقرير نفسه في ورقة «فروق الدمج» في الإقرار.</p>`;
       h += cyT(['الورقة', 'في الإقرار فقط (تُضاف)', 'في الملفين مع اختلاف', 'في ExpensesT فقط (للمراجعة)', 'أخرى'], [
-        ['InvoiceT', C.inv.new, C.inv.differ, C.inv.expOnly, [C.inv.equal ? C.inv.equal + ' متطابقة' : '', C.inv.dup ? C.inv.dup + ' تكرار محتمل' : '', C.inv.clash ? C.inv.clash + ' تعارض رقم' : ''].filter(Boolean).join('، ')],
+        ['InvoiceT', C.inv.new, C.inv.differ, C.inv.expOnly, [C.inv.equal ? C.inv.equal + ' متطابقة' : '', C.inv.dup ? C.inv.dup + ' مكررة لا تُدمج' : '', C.inv.clash ? C.inv.clash + ' تعارض رقم' : ''].filter(Boolean).join('، ')],
         ['SuppliersT', C.sup.new, C.sup.differ, C.sup.expOnly, C.sup.map ? C.sup.map + ' موجود برقم آخر' : ''], ['ProductsT', C.prod.new, C.prod.differ, C.prod.expOnly, C.prod.map ? C.prod.map + ' موجود برقم آخر' : ''],
         ['SupplierProductT', C.link.new, C.link.differ, C.link.expOnly, '']]);
       const inv = k => D.inv.filter(o => o.kind === k), radio = (o, opts) => `<span class="cyr">${opts.map(([v, t]) => `<label><input type="radio" name="cyd${o.key}" data-cydec="${o.key}" value="${v}"${cy.dec[o.key] === v ? ' checked' : ''}> ${esc(t)}</label>`).join('')}</span>`;
@@ -3348,12 +3348,12 @@
       const oth = o => `${o.with ? 'InvID ' + esc(o.with.join('، ')) + ' · ' : ''}فاتورة ${esc(o.other.no)} · ${esc(o.other.supName || '')} · ${esc(o.other.date)} · ${cyN(o.other.total)}`;
       if (need.length) h += `<h3>قرارات مطلوبة (${need.length - left} من ${need.length})</h3>`;
       h += cyDet('في الملفين مع اختلاف', inv('differ').length, cyT(['القرار', 'InvID', 'رقم الفاتورة', 'المورد', 'الفروق'], inv('differ').map(o => [radio(o, [['exp', 'تبقى قيم ExpensesT'], ['decl', 'تُحدَّث بقيم الإقرار']]), esc(o.key), esc(o.no), esc(o.supName || ''), cyDiffs(o)])), true);
-      h += cyDet('تكرار محتمل: نفس المورد ورقم الفاتورة في ExpensesT برقم آخر', inv('dup').length, cyT(['القرار'].concat(IH, ['في ExpensesT']), inv('dup').map(o => [radio(o, [['skip', 'لا تُضاف (مكررة)'], ['add', 'تُضاف رغم ذلك']])].concat(full(o), [oth(o)]))), true);
+      h += cyDet('⛔ مكررة: لا تُدمج (نفس المورد ورقم الفاتورة موجودة في ExpensesT، أو مكررة في الإقرار)', inv('dup').length, cyT(IH.concat(['الأصلية']), inv('dup').map(o => full(o).concat([(o.note ? esc(o.note) + ': ' : 'في ExpensesT: ') + oth(o)]))), true);
       h += cyDet('تعارض رقم: نفس InvID لفاتورة أخرى في ExpensesT', inv('clash').length, cyT(['القرار'].concat(IH, ['في ExpensesT بنفس الرقم']), inv('clash').map(o => [radio(o, [['renum', 'رقم جديد ثم تُضاف (ويتغير اسم ملفها)'], ['skip', 'تبقى في الإقرار الآن']])].concat(full(o), [oth(o)]))), true);
       h += cyDet('فواتير في الإقرار فقط (تُضاف إلى ExpensesT)', inv('new').length, cyT(IH, inv('new').map(full)));
       h += cyDet('فواتير متطابقة في الملفين', inv('equal').length, cyT(IH, inv('equal').map(full)));
       h += cyDet('فواتير في ExpensesT فقط في هذه الأرباع (للمراجعة، لا يتغير شيء)', D.expOnly.length, cyT(IH, D.expOnly.map(full)));
-      const ref = (t, a) => cyDet(t, a.length, cyT(['الرقم', 'الاسم', 'الحالة', 'التفاصيل'], a.map(o => [esc(o.key), esc(o.name || ''), esc({ new: 'يُضاف', map: 'موجود برقم آخر', differ: 'تبقى قيمة ExpensesT', expOnly: 'في ExpensesT فقط' }[o.kind] || o.kind) + (o.to != null && o.kind === 'new' && o.to !== o.key ? ' برقم ' + esc(o.to) : ''), o.diffs ? cyDiffs(o) : esc(o.note || '')])));
+      const ref = (t, a) => cyDet(t, a.length, cyT(['الرقم', 'الاسم', 'الحالة', 'التفاصيل'], a.map(o => [esc(o.key), esc(o.name || ''), esc({ new: 'يُضاف', map: '⛔ مكرر: لا يُضاف، يُربط بالموجود', differ: 'تبقى قيمة ExpensesT', expOnly: 'في ExpensesT فقط' }[o.kind] || o.kind) + (o.to != null && o.kind === 'new' && o.to !== o.key ? ' برقم ' + esc(o.to) : ''), o.diffs ? cyDiffs(o) : esc(o.note || '')])));
       h += ref('SuppliersT', D.sup) + ref('ProductsT', D.prod) + cyDet('SupplierProductT', D.link.length, cyT(['SupID|ProductID', 'المورد ← المنتج', 'الحالة', 'التفاصيل'], D.link.map(o => [esc(o.key), esc(o.name || ''), o.kind === 'new' ? 'يُضاف' : 'تبقى قيمة ExpensesT', cyDiffs(o)])));
       if (D.linkExpOnly) h += `<small>${D.linkExpOnly} ربط في ExpensesT فقط (لا يتغير شيء).</small>`;
       const n = C.inv.new + C.inv.clash + C.inv.dup + C.inv.differ;
