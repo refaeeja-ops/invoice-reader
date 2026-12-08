@@ -240,7 +240,7 @@ function commit_(ss, list, who, opt) {
   sv.slice(1).forEach(r => { const id = Number(r[S('SupID')]); if (id > maxSup) maxSup = id; const n = vatShort_(r[S('VATID')]); if (n !== null && supByVat[n] === undefined) supByVat[n] = r[S('SupID')]; });
   // InvoiceT
   const iv = opt.iv && opt.iv.length ? opt.iv : values_(invSh), ih = iv[0].map(str_);
-  ['InvID', 'InvoiceNo', 'SupID', 'InvDate', 'Invamount', 'InvVat', 'Paymethod', 'EnteredBy', 'InvNote', 'RevDate', 'VATID', 'ProjectID', INV_VER_COL, INV_FILE_COL, INV_URL_COL].forEach(n => { if (hIdx_(ih, n) < 0) ensureCol_(invSh, ih, n); });
+  ['InvID', 'InvoiceNo', 'SupID', 'InvDate', 'Invamount', 'InvVat', 'Paymethod', 'EnteredBy', 'InvNote', 'RevDate', 'VATID', 'ProjectID', INV_VER_COL, INV_FILE_COL, INV_URL_COL, INV_UP_COL].forEach(n => { if (hIdx_(ih, n) < 0) ensureCol_(invSh, ih, n); });
   const I = n => hIdx_(ih, n), PD = hIdx_(ih, 'Product') >= 0 ? hIdx_(ih, 'Product') : hIdx_(ih, 'ProductID');
   const rowById = {}, existing = {}, used = {}; let maxInv = 0;
   iv.slice(1).forEach((r, k) => { const id = Number(r[I('InvID')]); if (id > maxInv) maxInv = id; if (id > 0) { used[id] = 1; rowById[id] = k + 2; } if (str_(r[I('InvoiceNo')])) existing[str_(r[I('SupID')]) + '|' + invKey_(r[I('InvoiceNo')])] = id; });
@@ -325,7 +325,8 @@ function commit_(ss, list, who, opt) {
       const ser = opt.serialOk ? Number(d.Serial) || 0 : 0; nid = ser > 0 && !used[ser] ? ser : nextId(); // الرقم الذي حسبه الخادم فقط، لا رقم من التطبيق
       if (nid > maxInv) maxInv = nid; used[nid] = 1;
       const row = ih.map(() => ''); row[I('InvID')] = nid; row[I('EnteredBy')] = 'application >> ' + who; put(row, false);
-      rowNo = invSh.getLastRow() + 1; fmt(rowNo); invSh.getRange(rowNo, 1, 1, ih.length).setValues([row]); iv.push(row); rowById[nid] = rowNo; existing[key] = nid;
+      if (I(INV_UP_COL) >= 0) row[I(INV_UP_COL)] = now; // وقت الرفع إلى الإقرار: يُكتب مرة واحدة عند إنشاء السجل
+      rowNo = invSh.getLastRow() + 1; fmt(rowNo); if (I(INV_UP_COL) >= 0) invSh.getRange(rowNo, I(INV_UP_COL) + 1).setNumberFormat('yyyy-mm-dd hh:mm'); invSh.getRange(rowNo, 1, 1, ih.length).setValues([row]); iv.push(row); rowById[nid] = rowNo; existing[key] = nid;
     }
     invId = nid; const detNo = detPut('نشطة');
     out.push({ id, invId: nid, row: detNo, invRow: rowNo, updated: !!ir });
@@ -545,7 +546,7 @@ function doGet(e) {
 
 // تبويبات التطبيق (قراءة فقط): kind = 'decl' (InvoiceT، الأحدث أولًا، حتى 500 صف) أو 'sup' (SuppliersT)
 function tabData_(ss, kind) {
-  const tz = Session.getScriptTimeZone(), fmt = v => v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : v;
+  const tz = Session.getScriptTimeZone(), fmt = v => v instanceof Date ? Utilities.formatDate(v, tz, Utilities.formatDate(v, tz, 'HH:mm') === '00:00' ? 'yyyy-MM-dd' : 'yyyy-MM-dd HH:mm') : v; // وقت الرفع يظهر بالساعة
   const nonEmpty = r => r.some(v => v !== '' && v != null);
   const s = values_(sheet_(ss, 'SuppliersT'));
   if (kind === 'sup') return { ok: true, tab: 1, title: ss.getName(), head: s.length ? s[0].map(str_) : [], rows: s.slice(1).filter(nonEmpty).map(r => r.map(fmt)), lists: declLists_(ss) };
@@ -1111,6 +1112,7 @@ function refSyncMenu() {
 // مجلد الربع داخل مجلد الوجهة حسب تاريخ الفاتورة: Q1-2026 … Q4-2026 (يُنشأ عند الحاجة)
 const NODATE_FOLDER = 'NoDates';
 // عمودا InvoiceT لملف الفاتورة: «المجلد/اسم الملف» ورابط الملف في Drive
+const INV_UP_COL = 'UploadedAt'; // وقت الرفع إلى الإقرار (طلب المستخدم 8 ديسمبر)
 const INV_FILE_COL = 'InvFile', INV_URL_COL = 'InvFileDoc'; // رابط الملف في InvFileDoc (قاعدة المستخدم 7 ديسمبر)؛ InvFileUrl القديم يُقرأ فقط
 function invFileSet_(ss, invRow, path, url, cache) { // cache: يُعاد استخدامه لعدة صفوف (يقرأ صف العناوين مرة واحدة فقط)
   if (!invRow) return; const c = cache || {};

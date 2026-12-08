@@ -392,7 +392,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 .tt.dt td::before{content:attr(data-l);font-size:11px;color:var(--mute);font-weight:500}
 .tt.dt .c-id{order:1}.tt.dt .c-no{order:2;direction:rtl}.tt.dt .c-am{order:3;font-size:16px}.tt.dt .c-vt{order:4}
 .tt.dt .c-sup{order:5}.tt.dt .c-sup span{max-width:none;white-space:normal}.tt.dt .c-dt{order:6}
-.tt.dt .c-pd{order:7}.tt.dt .c-pj{order:8}.tt.dt .c-pm{order:9}.tt.dt .c-nt{order:10;grid-column:1/-1;max-width:none}
+.tt.dt .c-pd{order:7}.tt.dt .c-pj{order:8}.tt.dt .c-pm{order:9}.tt.dt .c-up{order:9}.tt.dt .c-nt{order:10;grid-column:1/-1;max-width:none}
 .tt.dt .c-dt::after{content:''}.tt.dt td.n{text-align:start}.tt.dt .deb{width:100%;max-width:none;text-align:start}}
 .tt .tempty{text-align:center;color:var(--mute);padding:24px;white-space:normal}
 /* بطاقة الفاتورة: رقم الفاتورة أعرض، التاريخ والمبالغ أصغر، اسم المورد أعرض */
@@ -715,7 +715,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612080645'; window.APP_VERSION = V;
+(function () { var V = '202612080659'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -723,12 +723,12 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612080645"></script>
-<script src="parse.js?v=202612080645"></script>
-<script src="export.js?v=202612080645"></script>
-<script src="digits.js?v=202612080645"></script>
-<script src="split.js?v=202612080645"></script>
-<script src="simple.js?v=202612080645"></script>
+<script src="config.js?v=202612080659"></script>
+<script src="parse.js?v=202612080659"></script>
+<script src="export.js?v=202612080659"></script>
+<script src="digits.js?v=202612080659"></script>
+<script src="split.js?v=202612080659"></script>
+<script src="simple.js?v=202612080659"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
