@@ -444,7 +444,9 @@
   const saveTrash = () => { try { localStorage.setItem(TK, JSON.stringify(trash)); } catch { toast('مساحة المتصفح ممتلئة'); } };
   const trOpen = {}; let trAsk = null, delAsk = null;
   let saveT = 0, dupIdx = null;
-  const save = () => { clearTimeout(saveT); saveT = 0; dupIdx = null; memoReset(); try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { toast('مساحة المتصفح ممتلئة: أزل الفواتير المعتمدة من تبويب «المعتمدة» (🧹)'); } };
+  const save = () => { clearTimeout(saveT); saveT = 0; dupIdx = null; memoReset(); try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { toast('مساحة المتصفح ممتلئة: أزل الفواتير المعتمدة من تبويب «المعتمدة» (🧹)'); } devSoon(); };
+  // بعد كل تغيير يخبر الجهاز الإقرار بعدد فواتيره غير المرفوعة (بعد 5 ثوانٍ، ولا يُرسل إن لم يتغير شيء)، أيًّا كان التبويب المفتوح
+  function devSoon() { clearTimeout(devSoon.t); devSoon.t = setTimeout(() => { try { hmDevSync(false); } catch { } }, 5000); }
   // أثناء الكتابة في الخانات: الحفظ بعد توقف الكتابة بثلث ثانية (وفورًا عند إغلاق الصفحة أو الانتقال لتطبيق آخر)
   const saveSoon = () => { dupIdx = null; memoReset(); clearTimeout(saveT); saveT = setTimeout(save, 300); };
   const flushSave = () => { if (saveT) save(); };
@@ -828,7 +830,7 @@
   let rowOpen = null; // في عرض الصفوف: فاتورة مفتوحة كبطاقة كاملة في مكانها (من «فتح الفاتورة في القائمة»)
   // صف مختصر: المورد ورقم الفاتورة، التاريخ، المبلغ، الضريبة، الحالة. الضغط يفتحه في صفحة المراجعة مع الصورة
   const rowChip = x => x.verified ? (!upl(x) ? (upWarnLive(x) ? '<span class="chip bad">⚠ مكررة في الإقرار؟</span>' : x.upErr ? '<span class="chip bad">⚠ تعذّر الرفع</span>' : '<span class="chip w">⏳ بانتظار الرفع</span>')
-      : x.srvMiss ? '<span class="chip bad">⛔ ليست في الإقرار</span>' : x.drvCopy && x.drvCopy.nofile ? '<span class="chip w">☁ بلا ملف</span>' : `<span class="chip ok">☁ في الإقرار${upId(x) ? ' ' + esc(upId(x)) : ''}</span>`)
+      : x.srvMerged ? '<span class="chip ok">🏁 مدموجة في ExpensesT</span>' : x.srvMiss ? '<span class="chip bad">⛔ ليست في الإقرار</span>' : x.drvCopy && x.drvCopy.nofile ? '<span class="chip w">☁ بلا ملف</span>' : `<span class="chip ok">☁ في الإقرار${upId(x) ? ' ' + esc(upId(x)) : ''}</span>`)
     : upl(x) ? `<span class="chip w">☁ في الإقرار${upId(x) ? ' ' + esc(upId(x)) : ''} · عُدّلت</span>` // مرفوعة ثم أُلغي اعتمادها: سجلها باقٍ في الإقرار حتى تُعتمد من جديد
     : dupLive(x) || twinsOf(x).length ? '<span class="chip bad">⛔ مكررة</span>' : must(x).length ? '<span class="chip bad">⛔ ناقصة</span>' : issues(x).length ? '<span class="chip w">ملاحظات</span>' : '<span class="chip n">جاهزة</span>';
   const rowHtml = (x, hideV) => `<button type="button" class="r" id="c-${esc(x.id)}" data-row="${esc(x.id)}"><span class="rvn">${hideV ? '' : `<b>${esc(vLabel(x))}</b>`}<small>رقم <bdi>${esc(x.invoice_number || '—')}</bdi></small></span><span class="rd">${esc(dOf(x) || '—')}</span><span class="rn">${esc(money(x.total))}</span><span class="rn rx">${esc(money(x.tax_amount))}</span>${rowChip(x)}</button>`;
@@ -947,7 +949,7 @@
     const nIss = isVerTab() ? 0 : partList().filter(x => issues(x).length).length;
     $('sum').textContent = isVerTab() || !partList().length ? '' : nIss ? `${nIss} فاتورة فيها ملاحظات أو بيانات ناقصة` : 'كل الفواتير تحت المراجعة مكتملة البيانات';
     const pb = v => v.status === 'split' || v.cancel || v.status === 'working' ? '' : `<span class="pbtn">${v.status === 'working' ? '' : `<button type="button" data-skip="${esc(v.id)}" data-how="del">✕ حذف</button>`}</span>`;
-    $('list').innerHTML = pend.map(v => `<article class="inv pend"><b>📄 ${esc(v.file)}</b> <span>${v.status === 'working' ? (v.cancel ? 'سيُنقل أو يُحذف بعد انتهاء قراءته' : 'جارٍ القراءة…') : v.status === 'split' ? 'بانتظار اختيار طريقة قراءة الملف' : v.later ? 'مؤجل إلى الآخر' : 'بالانتظار'}</span>${pb(v)}</article>`).join('')
+    if (curTab === 'i' || curTab === 'v') $('list').innerHTML = pend.map(v => `<article class="inv pend"><b>📄 ${esc(v.file)}</b> <span>${v.status === 'working' ? (v.cancel ? 'سيُنقل أو يُحذف بعد انتهاء قراءته' : 'جارٍ القراءة…') : v.status === 'split' ? 'بانتظار اختيار طريقة قراءة الملف' : v.later ? 'مؤجل إلى الآخر' : 'بالانتظار'}</span>${pb(v)}</article>`).join('')
       + (listHtml() || (pend.length ? '' : '<p class="empty">لا توجد فواتير بعد. ارفع فاتورة أو صوّرها للبدء.</p>'));
     upDraw(); cyBarDraw(); { const cb = $('chkBar'); if (cb) cb.hidden = !isVerTab() || !srvOn() || !list.some(x => x.verified && upl(x)); const cx = $('clrBox'); if (cx && !isVerTab() && clr) { clr = null; cx.hidden = true; } }
     drawBar(); drawDups(); drawZones(); drawTrash(); rvAllLabel(); mountViewers(); hmDraw(); if (typeof drawU === 'function') try { drawU(); } catch (e) { }
@@ -2473,7 +2475,7 @@
     try {
       const sent = { ...zpend };
       let j = await gsCall(gs);
-      cyCycle(j.cycle);
+      srvVer(j.ver); cyCycle(j.cycle);
       if (j.ai === false) ai.state = 'nokey'; else if (j.ai === undefined) ai.state = 'old'; else if (ai.state === 'nokey' || ai.state === 'old') ai.state = '';
       const put = zMerge(j);
       if (Object.keys(put).length) j = await gsCall(gs, { action: 'zones', put });
@@ -2716,7 +2718,7 @@
   function ipdInfo(x, g) {
     const w = issues(x), ns = noSup(x) && !P.blockedVat(x.vendor_tax_number), i = g.xs.indexOf(x);
     $('ipdT').textContent = `فاتورة ${i + 1} من ${g.xs.length}`;
-    $('ipdSt').innerHTML = x.srvMiss && upl(x) ? '<span class="ipill bad">⛔ ليست في الإقرار</span>' : x.verified ? (upl(x) ? '<span class="ipill ok">☁ في الإقرار</span>' : '<span class="ipill ok">✓ معتمدة · بانتظار الرفع</span>') : upl(x) ? `<span class="ipill w">☁ في الإقرار${upId(x) ? ' ' + esc(upId(x)) : ''} · عُدّلت</span>` : w.length ? `<span class="ipill bad">${w.length} ملاحظة</span>` : '<span class="ipill">جاهزة للاعتماد</span>';
+    $('ipdSt').innerHTML = x.srvMerged && upl(x) ? '<span class="ipill ok">🏁 مدموجة في ExpensesT</span>' : x.srvMiss && upl(x) ? '<span class="ipill bad">⛔ ليست في الإقرار</span>' : x.verified ? (upl(x) ? '<span class="ipill ok">☁ في الإقرار</span>' : '<span class="ipill ok">✓ معتمدة · بانتظار الرفع</span>') : upl(x) ? `<span class="ipill w">☁ في الإقرار${upId(x) ? ' ' + esc(upId(x)) : ''} · عُدّلت</span>` : w.length ? `<span class="ipill bad">${w.length} ملاحظة</span>` : '<span class="ipill">جاهزة للاعتماد</span>';
     $('ipdSum').innerHTML = `<span>${esc(g.name)}</span><b>مجموع المورد: ${esc(money(g.t))}</b>`;
     $('ipdFn').innerHTML = `<bdi>${esc(x.file || '')}</bdi>` + (x.drv ? ` <small class="drvt">☁️ من «رفع جديد»${x.drv.parts > 1 ? ` · فاتورة ${x.drv.part} من ${x.drv.parts} في الملف` : ''}</small>` : '');
     $('ipdRej').hidden = !!x.verified; $('ipdUnv').hidden = true; // التراجع عن الاعتماد صار داخل «✏️ تعديل الفاتورة»
@@ -2924,7 +2926,19 @@
   const r0dup = x => !!(x.drvCopy && x.drvCopy.dupOf && x.drvCopy.dupOf.length && x.drvCopy.fresh);
   function drvTag(x, job) { if (job.drv) { x.drv = { src: job.drv.src, name: job.drv.name, part: job.drv.part || 1, parts: job.drv.parts || 1 }; if (job.drv.local) x.drv.local = true; } }
   const drvAll = () => list.concat(trash);
-  const srvOn = () => !!(gs && GURL); // مربوط بالإقرار: الاعتماد يمر عبره (رقم + ملف + سجل)
+  const srvOn = () => !!(gs && GURL);
+  // نسخة Code.gs المنشورة: إن كانت أقدم مما يحتاجه التطبيق يتوقف الرفع والدمج (حتى لا تُرقَّم الفواتير بالطريقة القديمة)
+  const SRV_REQ = 20261208, srv = { ver: null };
+  const SRV_MSG = '⛔ كود الإقرار (Code.gs) أقدم من هذه النسخة من التطبيق، فأوقفت الرفع والدمج حتى لا تُرقَّم الفواتير بالطريقة القديمة. الصق Code.gs الجديد في Apps Script، ثم Deploy ← Manage deployments ← Edit ← Version: New version ← Deploy، ثم حدّث هذه الصفحة.';
+  function srvVer(v) { srv.ver = Number(v) || 0; if (curTab === 'h') hmDraw(); }
+  const srvOld = () => srv.ver != null && srv.ver < SRV_REQ;
+  async function srvVerOk() {
+    if (!srvOn()) return true;
+    if (srv.ver == null) { try { const j = await gsPost({ action: 'zonesGet' }, { ms: 30000, noRetry: true }); if (j && j.ok) srvVer(j.ver); } catch (e) { console.warn(e); } }
+    if (srvOld()) { toast('⛔ كود الإقرار قديم: الصق Code.gs الجديد وانشر New version'); if (curTab !== 'h') alertBox(SRV_MSG); return false; }
+    return true;
+  }
+  function alertBox(m) { const d = $('srvDlg'); if (!d) return; $('srvMsg').textContent = m; if (!d.open) d.showModal(); } // مربوط بالإقرار: الاعتماد يمر عبره (رقم + ملف + سجل)
   const blob64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(new Error('تعذّرت قراءة الملف')); r.readAsDataURL(b); });
   function fiNeed() {
     if (!GURL) { toast('رابط الإقرار غير مضبوط في التطبيق'); return false; }
@@ -2985,16 +2999,32 @@
     delete x.dupOrig;
     return drvDone(x, j, had, j.url || '');
   }
+  // التحقق من الإقرار: نرسل رقم InvID الذي يحفظه الجهاز أيضًا، فيُعرف إن كان رقمها هناك مختلفًا، أو دُمجت في ExpensesT وحُذفت مع «بدء دورة جديدة»
+  const chkItems = xs => xs.map(x => ({ id: x.id, no: String(x.invoice_number || ''), vat: String(x.vendor_tax_number || ''), inv: String(upId(x) || '') }));
+  function setInvId(x, n) { n = Number(n); if (x.srvKey) x.srvKey.inv = n; else x.srvKey = { inv: n, no: String(x.invoice_number || ''), vat: String(x.vendor_tax_number || '') };
+    if (x.sentInvId) x.sentInvId = n; if (x._drvInv) x._drvInv = n; if (x.serial) x.serial = n; if (x.drvCopy && x.drvCopy.serial) x.drvCopy.serial = n; }
+  // نتيجة التحقق لكل فاتورة: موجودة (ونصحّح رقمها إن اختلف)، أو مدموجة في ExpensesT، أو ليست في الإقرار
+  function chkApply(xs, j) {
+    const mg = j.merged || {}; let fixed = 0;
+    xs.forEach(x => { const h = (j.found && j.found[x.id] || []).map(String);
+      if (h.length) { delete x.srvMiss; delete x.srvMerged; const mine = String(upId(x) || '');
+        if (h.length === 1 && mine && h[0] !== mine) { x.vNote = `صُحّح رقم InvID من ${mine} إلى ${h[0]} حسب الإقرار (الرقم القديم كان محفوظًا في هذا الجهاز فقط).`; setInvId(x, h[0]); fixed++; }
+        return; }
+      if (mg[x.id]) { x.srvMerged = String(mg[x.id]); delete x.srvMiss; return; }
+      x.srvMiss = true; delete x.srvMerged; });
+    return fixed;
+  }
   // التحقق من وجود المعتمدة في الإقرار (InvoiceT) بالرقم الضريبي ورقم الفاتورة معًا
   async function invCheck(btn) {
     const xs = list.filter(x => x.verified && upl(x)), st = $('invChkS'); if (!fiNeed()) return; if (!xs.length) { st.textContent = 'لا توجد فواتير مرفوعة في الإقرار بعد'; return; }
     btn.disabled = true; st.textContent = `⏳ جارٍ التحقق من ${xs.length} فاتورة…`;
     try {
-      const j = await gsPost({ action: 'invCheck', items: xs.map(x => ({ id: x.id, no: String(x.invoice_number || ''), vat: String(x.vendor_tax_number || '') })) }, { ms: 120000 });
+      const j = await gsPost({ action: 'invCheck', items: chkItems(xs) }, { ms: 120000 });
       if (!j || !j.ok || !Array.isArray(j.missing)) throw new Error(j && j.error ? j.error : 'الإقرار لا يدعم هذا التحقق بعد: حدّث كود Apps Script وانشر نسخة جديدة (New version)');
-      const miss = new Set(j.missing); xs.forEach(x => { if (miss.has(x.id)) x.srvMiss = true; else delete x.srvMiss; }); save();
+      const fixed = chkApply(xs, j), miss = new Set(xs.filter(x => x.srvMiss).map(x => x.id)), mg = xs.filter(x => x.srvMerged).length; save();
       const t = new Date().toLocaleTimeString('ar-SA-u-nu-latn', { hour: '2-digit', minute: '2-digit' });
-      st.innerHTML = miss.size ? `<b class="bad">⛔ ${miss.size} من ${xs.length} فاتورة معتمدة غير موجودة في الإقرار</b> <button type="button" class="lnkb" id="invChkShow">عرضها</button> <small>(${esc(t)})</small>` : `✓ كل الفواتير المعتمدة (${xs.length}) موجودة في الإقرار <small>(${esc(t)})</small>`;
+      st.innerHTML = (miss.size ? `<b class="bad">⛔ ${miss.size} من ${xs.length} فاتورة معتمدة غير موجودة في الإقرار</b> <button type="button" class="lnkb" id="invChkShow">عرضها</button>` : `✓ كل الفواتير المعتمدة (${xs.length - mg}) موجودة في الإقرار`)
+        + (mg ? ` · 🏁 ${mg} مدموجة في ExpensesT` : '') + (fixed ? ` · صُحّح رقم InvID لـ ${fixed}` : '') + ` <small>(${esc(t)})</small>`;
       if (miss.size) { vw.show = 'srvmiss'; saveVw(); }
       draw(); toast(miss.size ? `⛔ ${miss.size} فاتورة معتمدة غير موجودة في الإقرار` : '✓ كل الفواتير المعتمدة موجودة في الإقرار');
     } catch (e) { st.textContent = '⚠ تعذّر التحقق: ' + ((e && e.message) || 'تعذّر الاتصال'); }
@@ -3024,10 +3054,12 @@
     if (!fiNeed()) return; const xs = list.filter(x => x.verified && upl(x)); if (!xs.length) { toast('لا توجد فواتير مرفوعة في الإقرار'); return; }
     clr = { busy: true, ids: [], why: {} }; clrDraw();
     try {
-      const j = await gsPost({ action: 'invCheck', items: xs.map(x => ({ id: x.id, no: String(x.invoice_number || ''), vat: String(x.vendor_tax_number || '') })) }, { ms: 120000 });
+      const j = await gsPost({ action: 'invCheck', items: chkItems(xs) }, { ms: 120000 });
       if (!j || !j.ok || !j.found) throw new Error(j && j.error ? j.error : 'الإقرار لا يدعم هذا بعد: حدّث كود Apps Script وانشر نسخة جديدة (New version)');
       const miss = [], why = { 'غير موجودة في الإقرار': 0, 'بلا ملف في مجلد الوجهة': 0, 'لم يكتمل نقلها أو تحديثها في الإقرار': 0, 'قيد التعديل': 0 }, ids = [], files = j.files || {};
-      xs.forEach(x => { if (!j.found[x.id]) { x.srvMiss = true; if (edA[x.id] || syncPending(x)) why['غير موجودة في الإقرار']++; else miss.push(x.id); return; } delete x.srvMiss;
+      chkApply(xs, j);
+      xs.forEach(x => { if (x.srvMerged) { if (edA[x.id] || syncPending(x)) why['قيد التعديل']++; else ids.push(x.id); return; } // مدموجة في ExpensesT: تُزال مع المعتمدة
+        if (x.srvMiss) { if (edA[x.id] || syncPending(x)) why['غير موجودة في الإقرار']++; else miss.push(x.id); return; }
         if (edA[x.id]) { why['قيد التعديل']++; return; }
         if (syncPending(x)) { why['لم يكتمل نقلها أو تحديثها في الإقرار']++; return; }
         if (!files[x.id]) { why['بلا ملف في مجلد الوجهة']++; return; }
@@ -3091,22 +3123,24 @@
   async function clrAuto() {
     if (!srvOn() || clr) return; const today = new Date().toISOString().slice(0, 10);
     try { if (localStorage.getItem(CLR_AK) === today) return; } catch { }
-    const lim = Date.now() - CLR_DAYS * 864e5, xs = list.filter(x => x.verified && upl(x) && x.sentAt && Date.parse(x.sentAt) <= lim && !edA[x.id] && !syncPending(x));
+    // مرة يوميًا: تحقق صامت من كل الفواتير المرفوعة (موجودة؟ رقمها؟ مدموجة؟)، ثم تُزال المرفوعة منذ ${CLR_DAYS} أيام والمدموجة في ExpensesT
+    const lim = Date.now() - CLR_DAYS * 864e5, xs = list.filter(x => x.verified && upl(x) && !edA[x.id] && !syncPending(x));
     if (!xs.length) { try { localStorage.setItem(CLR_AK, today); } catch { } return; }
-    let j; try { j = await gsPost({ action: 'invCheck', items: xs.map(x => ({ id: x.id, no: String(x.invoice_number || ''), vat: String(x.vendor_tax_number || '') })) }, { ms: 120000 }); } catch (e) { console.warn(e); return; }
+    let j; try { j = await gsPost({ action: 'invCheck', items: chkItems(xs) }, { ms: 120000 }); } catch (e) { console.warn(e); return; }
     if (!j || !j.ok || !j.found) return;
-    const files = j.files || {}, gone = xs.filter(x => j.found[x.id] && files[x.id] && list.includes(x) && x.verified && !edA[x.id] && !syncPending(x));
-    xs.forEach(x => { if (!j.found[x.id]) x.srvMiss = true; });
+    const files = j.files || {}; chkApply(xs, j);
+    const gone = xs.filter(x => list.includes(x) && x.verified && !edA[x.id] && !syncPending(x) && (x.srvMerged || (j.found[x.id] && files[x.id] && x.sentAt && Date.parse(x.sentAt) <= lim)));
     try { localStorage.setItem(CLR_AK, today); } catch { }
     if (!gone.length) { save(); draw(); return; }
     const old = list.slice(); for (let i = list.length - 1; i >= 0; i--) if (gone.includes(list[i])) list.splice(i, 1);
     save(); draw();
-    undoBar(`أُزيلت ${gone.length} فاتورة معتمدة منذ ${CLR_DAYS} أيام أو أكثر من التطبيق (باقية في الإقرار ومجلد الوجهة)`, () => { list.length = 0; list.push(...old); save(); draw(); },
+    const ng = gone.filter(x => x.srvMerged).length;
+    undoBar(`أُزيلت ${gone.length} فاتورة من التطبيق: ${ng ? ng + ' مدموجة في ExpensesT' + (gone.length > ng ? ' و' : '') : ''}${gone.length > ng ? (gone.length - ng) + ` مرفوعة منذ ${CLR_DAYS} أيام أو أكثر (باقية في الإقرار ومجلد الوجهة)` : ''}`, () => { list.length = 0; list.push(...old); save(); draw(); },
       () => { gone.forEach(x => { delete rvPages[x.id]; delete rrS[x.id]; IMG.del(x.id); }); });
   }
   function drvDone(x, j, had, url) {
     if (!had) { x.orig_file = x.file; x.orig_file_name = x.file_name; }
-    delete x.srvMiss; delete x.srvGone; x.srvKey = { inv: j.invId || j.serial, no: String(x.invoice_number || ''), vat: String(x.vendor_tax_number || '') }; // صفها في الإقرار وقيمها كما أُرسلت
+    delete x.srvMiss; delete x.srvMerged; delete x.srvGone; x.srvKey = { inv: j.invId || j.serial, no: String(x.invoice_number || ''), vat: String(x.vendor_tax_number || '') }; // صفها في الإقرار وقيمها كما أُرسلت
     x.drvCopy = { serial: j.serial, name: j.name || '', url, dupOf: j.dupOf || [], fresh: true }; if (!j.name) x.drvCopy.nofile = true;
     if (j.name) x.file = x.file_name = j.name; x.serial = j.serial; x._drvSent = j.row || 1; if (j.invId) x._drvInv = j.invId;
     if (j.note && !String(x.note || '').includes(j.note)) x.note = [x.note, j.note].filter(Boolean).join(' | ');
@@ -3193,7 +3227,7 @@
       ${up.rep ? `<div class="uprep" role="status">${up.rep}<button type="button" class="lnkb" id="upRepX">إغلاق</button></div>` : ''}`;
   }
   async function upRun() {
-    if (up.busy || !fiNeed()) return;
+    if (up.busy || !fiNeed()) return; if (!(await srvVerOk())) return;
     const xs = list.filter(x => up.sel.has(x.id) && pendUp(x)).sort(upOrder); if (!xs.length) return;
     up.busy = true; up.ask = false; up.rep = ''; const ok = [], dups = [], bad = [], skip = []; let stop = '';
     drvAll().forEach(y => { if (y.drvCopy) y.drvCopy.fresh = false; });
@@ -3316,7 +3350,8 @@
   }
   async function cyStep(fn, msg) { cy.busy = msg; cy.err = ''; cy.ask = ''; cyDraw(); try { await fn(); } catch (e) { console.warn(e); cy.err = (e && e.message) || 'تعذّر الاتصال بالإقرار'; } cy.busy = ''; cyDraw(); }
   async function cyOpen() {
-    if (!fiNeed()) return; const d = $('cyDlg'); if (!d) return;
+    if (!fiNeed()) return; const d = $('cyDlg'); if (!d) return; if (!(await srvVerOk())) return;
+    hmDevSync(true); // أعداد الأجهزة الأخرى محدَّثة قبل اختيار الربع
     Object.assign(cy, { step: 'q', info: null, diff: null, dec: {}, err: '', res: null, ask: '', code: '' }); cy.sel.clear(); if (!d.open) d.showModal();
     await cyStep(async () => { const j = await cyCall({ action: 'cyInfo' }, 90000); if (!j.ok) throw new Error(j.error); cy.info = j; }, 'جارٍ قراءة الأرباع من الإقرار…');
   }
@@ -4015,7 +4050,7 @@
     if (i === 0) return D.reading ? chip(`⏳ ${hmPl(D.reading, 'ملف قيد القراءة', 'ملفات قيد القراءة')}`, 'w') : chip('لا ملفات قيد القراءة', 'ok');
     if (i === 1) return D.rev.length ? chip(`${D.rev.length} تحت المراجعة`, 'w') + (D.miss.length ? chip(`${D.miss.length} ناقصة`, 'bad') : '') + (D.dup.length ? chip(`${D.dup.length} مكررة`, 'bad') : '') + (D.notes ? chip(`${D.notes} فيها ملاحظات`, 'w') : '') : chip('لا فواتير تحت المراجعة', 'ok');
     if (i === 2) return D.ready.length ? chip(`${D.ready.length} جاهزة للاعتماد`, 'w') + (D.clean.length ? chip(`${D.clean.length} سليمة`, 'n') : '') : chip('لا فواتير جاهزة للاعتماد', 'ok');
-    if (i === 3) return (D.pend.length ? chip(`${D.pend.length} معتمدة بانتظار الرفع`, 'w') : chip('لا فواتير بانتظار الرفع', 'ok')) + (D.err.length ? chip(`${D.err.length} تعذّر رفعها`, 'bad') : '') + (D.inDecl ? chip(`${D.inDecl} مرفوعة في هذا الجهاز`, 'n') : '') + (D.gone ? chip(`${D.gone} ليست في الإقرار`, 'bad') : '');
+    if (i === 3) return (D.pend.length ? chip(`${D.pend.length} معتمدة بانتظار الرفع`, 'w') + (() => { const d = Math.floor(Math.max(...D.pend.map(upDays))); return d >= 1 ? chip(`أقدمها منذ ${d} ${d === 1 ? 'يوم' : d === 2 ? 'يومين' : 'أيام'}`, d > 2 ? 'bad' : 'n') : ''; })() : chip('لا فواتير بانتظار الرفع', 'ok')) + (D.err.length ? chip(`${D.err.length} تعذّر رفعها`, 'bad') : '') + (D.inDecl ? chip(`${D.inDecl} مرفوعة في هذا الجهاز`, 'n') : '') + (D.gone ? chip(`${D.gone} ليست في الإقرار`, 'bad') : '');
     if (i === 4) { const q = Object.keys(D.qs).filter(k => k !== '?').concat(Object.keys(D.oq)).filter((v, j, a) => a.indexOf(v) === j).sort();
       return q.length ? q.map(k => chip(`${k}: لم يكتمل`, 'w')).join('') : chip('لا فواتير معلّقة في أي ربع', 'ok'); }
     return hm.last ? chip(`${esc(hm.last.quarters.join('، '))} مدموج وينتظر التفريغ`, 'w') : chip('لا دمج ينتظر التفريغ', 'n');
@@ -4059,7 +4094,11 @@
     const us = $('upSec'), slot = $('hmUp'); if (us && slot && us.parentNode !== slot) slot.appendChild(us);
     const dv = $('hmDev'), others = (hm.devs || []).filter(d => d.rev + d.pend > 0);
     const dh = others.map(d => `<p class="dupn">⚠ في جهاز آخر «${esc(d.name)}» (آخر تحديث ${esc(hmAgo(d.at))}): ${[d.rev ? d.rev + ' تحت المراجعة' : '', d.pend ? d.pend + ' معتمدة بانتظار الرفع' : ''].filter(Boolean).join(' و')}. أكملها وارفعها من ذلك الجهاز. <button type="button" class="lnkb" data-hmforget="${esc(d.id)}">إخفاء هذا الجهاز</button></p>`).join('');
-    if (dv.innerHTML !== dh) dv.innerHTML = dh;
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    const standalone = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    const top = (srvOld() ? `<p class="dupn bad" role="alert">${esc(SRV_MSG)}</p>` : '')
+      + (ios && !standalone && list.some(x => !upl(x)) ? `<p class="dupn">⚠ على الآيباد والآيفون: الفواتير التي لم تُرفع محفوظة في هذا المتصفح فقط، وقد يمسحها النظام إن لم يُفتح التطبيق 7 أيام. ارفعها أولًا، ثم أضف التطبيق إلى الشاشة الرئيسية (زر المشاركة ← «إضافة إلى الشاشة الرئيسية») واستخدمه من هناك دائمًا. التطبيق من الشاشة الرئيسية يبدأ ببيانات منفصلة عن المتصفح.</p>` : '');
+    if (dv.innerHTML !== top + dh) dv.innerHTML = top + dh;
     hmDevSoon();
   }
   const hmAgo = t => { const m = Math.round((Date.now() - Date.parse(t || '')) / 60000); return !(m >= 0) ? '' : m < 2 ? 'الآن' : m < 60 ? `قبل ${m} دقيقة` : m < 1440 ? `قبل ${Math.round(m / 60)} ساعة` : `قبل ${Math.round(m / 1440)} يوم`; };

@@ -1,0 +1,11 @@
+{
+  "name": "قارئ الفواتير",
+  "short_name": "الفواتير",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "dir": "rtl",
+  "lang": "ar",
+  "background_color": "#ffffff",
+  "theme_color": "#1d3fbf"
+}
