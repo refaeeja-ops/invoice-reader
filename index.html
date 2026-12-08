@@ -653,7 +653,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     </div>
     <label for="fiDst"><b>مجلد الفواتير المعتمدة (الوجهة في Drive)</b><small>كل فاتورة معتمدة، مهما كان مصدرها، تُحفظ فيه باسم «الرقم الضريبي-InvID» داخل مجلد ربع تاريخها (مثل Q3-2026)، ويُنشأ مجلد الربع عند الحاجة</small></label>
     <input id="fiDst" dir="ltr" autocomplete="off" placeholder="https://drive.google.com/drive/folders/…"><small id="fiDstS"></small>
-    <label for="fiExp"><b>ملف ExpensesT (قاعدة البيانات الرئيسية)</b><small>اختياري: منه تُحدَّث SuppliersT و ProductsT و SupplierProductT. رقم InvID يُؤخذ من InvoiceT في «نموذج الفواتير» (أكبر InvID + 1)</small></label>
+    <label for="fiExp"><b>ملف ExpensesT (قاعدة البيانات الرئيسية)</b><small>لازم للرفع: رقم InvID = أكبر رقم في InvoiceT في الملفين («نموذج الفواتير» و ExpensesT) + 1، وإن تعذّرت قراءته يتوقف الرفع. ومنه أيضًا تُحدَّث SuppliersT و ProductsT و SupplierProductT. لا يُفحص فيه التكرار</small></label>
     <input id="fiExp" dir="ltr" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…"><small id="fiExpS"></small>
     <div class="fibtns"><button class="primary" id="fiSave">حفظ</button><button type="button" id="fiClose">إلغاء</button></div>
     
@@ -686,7 +686,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612071054'; window.APP_VERSION = V;
+(function () { var V = '202612080403'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -694,12 +694,12 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612071054"></script>
-<script src="parse.js?v=202612071054"></script>
-<script src="export.js?v=202612071054"></script>
-<script src="digits.js?v=202612071054"></script>
-<script src="split.js?v=202612071054"></script>
-<script src="simple.js?v=202612071054"></script>
+<script src="config.js?v=202612080403"></script>
+<script src="parse.js?v=202612080403"></script>
+<script src="export.js?v=202612080403"></script>
+<script src="digits.js?v=202612080403"></script>
+<script src="split.js?v=202612080403"></script>
+<script src="simple.js?v=202612080403"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

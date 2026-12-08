@@ -3127,7 +3127,7 @@
       try { await drvApprove(x); drvSent(x); delete x.upErr; delete x.upWarn; delete x.vNote; ok.push(x); up.sel.delete(x.id); }
       catch (e) { console.warn(e);
         if (e && e.dup) { const o = dupLive(Object.assign({}, x, { verified: false })); x.verified = false; delete x.upWarn; x.vNote = `⛔ لم تُرفع: مكررة للفاتورة رقم ${o ? o.ids.join('، ') : ''} في الإقرار. عدّل رقمها أو احذفها`; dups.push(x); up.sel.delete(x.id); }
-        else { x.upErr = (e && e.message) || 'تعذّر الاتصال بالإقرار'; bad.push(x); if (e && e.code === 'folders' || !navigator.onLine) stop = x.upErr; } }
+        else { x.upErr = (e && e.message) || 'تعذّر الاتصال بالإقرار'; bad.push(x); if (e && (e.code === 'folders' || e.code === 'exp') || !navigator.onLine) stop = x.upErr; } }
       save();
     }
     const srcs = [...new Set(ok.filter(x => x.drv).map(x => x.drv.src))]; srcs.forEach(s => drvSettle(s)); // يُحذف ملف المصدر بعد رفع كل فواتيره
@@ -3140,6 +3140,7 @@
     save(); draw(); if (ipd.open) ipdDraw();
     toast(ok.length ? `☁ رُفعت ${ok.length} فاتورة إلى الإقرار${dups.length + bad.length + skip.length ? ` · لم تُرفع ${dups.length + bad.length + skip.length}` : ''}` : '⚠ لم تُرفع أي فاتورة');
     if (dups.length === 1 && !ok.length) dupShow(dups[0]);
+    if (stop) toast('⛔ توقف الرفع: ' + stop);
   }
   document.addEventListener('click', e => {
     const b = e.target.closest('#upTog,#upAll,#upNone,#upGo,#upRepX'); if (!b || up.busy) return;
@@ -3237,6 +3238,7 @@
     if (!st.src.ok && st.src.set) w.push(`لم أجد مجلد الفواتير الجديدة${st.src.name ? ' «' + st.src.name + '»' : ''}`);
     if (!st.dst.ok) w.push(st.dst.set ? `لم أجد مجلد الفواتير المقروءة${st.dst.name ? ' «' + st.dst.name + '»' : ''}` : 'لم يُحدد مجلد الفواتير المقروءة');
     if (st.master && st.master.set && !st.master.ok) w.push(`لم أستطع فتح ملف ExpensesT${st.master.name ? ' «' + st.master.name + '»' : ''}`);
+    if (st.master && !st.master.set) w.push('لم يُحدد ملف ExpensesT (لازم لحساب رقم InvID عند الرفع)');
     if (st.same) w.push('مجلد المصدر والوجهة نفس المجلد');
     return w.length ? '⚠ ' + w.join('، ') + '. حدّث بيانات المجلدات ثم احفظ.' : '';
   }

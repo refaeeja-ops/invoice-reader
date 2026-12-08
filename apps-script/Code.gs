@@ -921,6 +921,21 @@ function serialMax_(book, v) {
   let max = 0; v.slice(1).forEach(r => { const n = Number(str_(r[c])); if (isFinite(n) && n > max) max = n; });
   return max;
 }
+// أكبر InvID في InvoiceT في ExpensesT (قراءة فقط، عمود InvID وحده). يُحفظ دقيقتين في الذاكرة المؤقتة فلا يُفتح الملف مع كل فاتورة في دفعة الرفع.
+// إن تعذّرت القراءة يتوقف الرفع (قاعدة المستخدم 8 ديسمبر): الرقم يُستخدم في اسم الملف في مجلد الوجهة فيجب ألا يتكرر
+function expMax_(ss, fresh) {
+  const C = CacheService.getScriptCache(), K = 'EXP_INV_MAX';
+  if (!fresh) { const v = C.get(K); if (v !== null && v !== '' && isFinite(Number(v))) return Number(v); }
+  const x = (cfgRead_(ss)[CFG_EXP] || {}).id;
+  if (!x) throw Object.assign(new Error('لم يُحدَّد ملف ExpensesT في ⚙ إعدادات «رفع جديد»، وهو لازم لحساب رقم InvID (أكبر رقم في الملفين). توقف الرفع'), { code: 'exp' });
+  const bk = bookOk_(x); if (!bk) throw Object.assign(new Error('تعذّر فتح ملف ExpensesT لقراءة أكبر رقم InvID. توقف الرفع'), { code: 'exp' });
+  const sh = sheet_(bk, 'InvoiceT'); if (!sh) throw Object.assign(new Error('لم أجد ورقة InvoiceT في ملف ExpensesT. توقف الرفع'), { code: 'exp' });
+  const lc = sh.getLastColumn(), lr = sh.getLastRow(); if (lc < 1) throw Object.assign(new Error('ورقة InvoiceT في ExpensesT فارغة. توقف الرفع'), { code: 'exp' });
+  const c = sh.getRange(1, 1, 1, lc).getValues()[0].map(v => str_(v).toLowerCase()).indexOf('invid');
+  if (c < 0) throw Object.assign(new Error('لم أجد عمود InvID في ورقة InvoiceT في ExpensesT. توقف الرفع'), { code: 'exp' });
+  let max = 0; if (lr > 1) sh.getRange(2, c + 1, lr - 1, 1).getValues().forEach(r => { const n = Number(str_(r[0])); if (isFinite(n) && n > max) max = n; });
+  C.put(K, String(max), 120); return max;
+}
 // الفواتير المشابهة: نفس المورد (الرقم الضريبي المختصر) ونفس رقم الفاتورة في InvoiceT (skip: رقم الفاتورة نفسها)
 function fiDups_(book, vat, no, invV, skip, supV) {
   const out = [], k = invKey_(no), short = vatShort_(vat); if (!k || short === null) return out;
@@ -1001,19 +1016,20 @@ function fiApprove_(ss, b, who) {
   { const ln = edit ? edit.n : serial && !isNew ? serial : 0, ch = ln ? lockedCh_(invV, ln, inv, vat, supV) : [];
     if (ch.length) return { ok: false, fi: 1, code: 'locked', locked: ch, error: 'الفاتورة مرفوعة في الإقرار (InvID ' + ln + '): لا يُسمح بتغيير ' + ch.join(' ولا ') + '. أعد القيمة السابقة، أو احذف الفاتورة من الإقرار ثم ارفعها من جديد' }; }
   if (!serial) {
-    serial = serialMax_(S.bk, invV) + 1; isNew = true; } // أكبر InvID في InvoiceT (نموذج الفواتير) + 1
+    let em; try { em = expMax_(ss); } catch (e) { return { ok: false, fi: 1, code: e.code || 'exp', error: e.message || String(e) }; }
+    serial = Math.max(serialMax_(S.bk, invV), em) + 1; isNew = true; } // أكبر InvID في الملفين (نموذج الفواتير و ExpensesT) + 1، حتى لا يتكرر اسم الملف في مجلد الوجهة
   let dups = edit && !edit.changed ? [] : fiDups_(S.bk, vat, inv.InvoiceNo, invV, own, supV); // التعديل يُفحص تكراره فقط إن تغيّر رقم الفاتورة أو الرقم الضريبي
   if (!one && !(edit && !edit.changed)) dups = dups.concat(fiDups_(ss, vat, inv.InvoiceNo, null, own)).filter((v, i, a) => a.indexOf(v) === i);
   // مكررة (نفس المورد ونفس رقم الفاتورة): لا تُعتمد في كل الأحوال، ولا يُحجز لها رقم ولا يُنشأ لها ملف. نُرجع تفاصيل الأصلية وملفها
   if (dups.length) return { ok: false, fi: 1, code: 'dup', dupOf: dups, orig: dups.slice(0, 3).map(n => origInfo_(ss, S.bk, invV, Number(n), supV)), error: 'مكررة: نفس المورد ونفس رقم الفاتورة موجودة في الإقرار برقم ' + dups.join('، ') };
   const ext = (String(b.ext || '').match(/^\.[a-z0-9]{2,5}$/i) || ['.pdf'])[0].toLowerCase();
-  const nameOf = n => (vat.length === 15 && vatShort_(vat) !== null ? vat : 'بدون') + '-' + n + ext;
+  const nameOf = n => (vat.length === 15 && vatShort_(vat) !== null ? String(vatShort_(vat)) : 'بدون') + '-' + n + ext; // الرقم الضريبي المختصر (10 أرقام) - InvID
   let name = b.nofile ? '' : nameOf(serial);
   // الملف في مجلد ربع تاريخ الفاتورة داخل مجلد الوجهة: نُعيد تسمية النسخة السابقة (وننقلها إن تغيّر الربع)، وإلا ننشئ نسخة جديدة
   let file = null, created = false, oldName = '', oldParent = null, qd = null;
   const qDir = () => (qd || (qd = subFolder_(S.df, qName_(inv.Date)))).f;
   const oldId = old ? driveId_(old.r[DC.url]) : driveId_(b.url || '');
-  if (oldId) { try { file = DriveApp.getFileById(oldId); if (file.isTrashed()) file.setTrashed(false); oldName = file.getName(); if (name && oldName !== name) file.setName(name); else if (!name) name = oldName;
+  if (oldId) { try { file = DriveApp.getFileById(oldId); if (file.isTrashed()) file.setTrashed(false); oldName = file.getName(); name = oldName; // الملفات الموجودة لا يُعاد تسميتها (قاعدة 8 ديسمبر)
     const p = parentOf_(file), q = qDir(); if (!p || p.getId() !== q.getId()) { oldParent = p; file.moveTo(q); } } catch (e) { file = null; } }
   if (!file && !b.nofile) {
     if (b.b64) file = qDir().createFile(Utilities.newBlob(Utilities.base64Decode(String(b.b64)), b.mime || 'application/pdf', name));
@@ -1037,7 +1053,7 @@ function fiApprove_(ss, b, who) {
   // الرقم النهائي = InvID في InvoiceT (قد يختلف إن كان للفاتورة صف سابق برقم آخر): اسم الملف يتبعه دائمًا
   if (res.invId !== serial) {
     serial = res.invId; isNew = false;
-    if (file && name) { name = nameOf(serial); try { file.setName(name); } catch (e) { } invFileSet_(ss, res.invRow, (qd ? qd.f.getName() + '/' : '') + name, file.getUrl()); }
+    if (file && name && created) { name = nameOf(serial); try { file.setName(name); } catch (e) { } invFileSet_(ss, res.invRow, (qd ? qd.f.getName() + '/' : '') + name, file.getUrl()); }
     det.getRange(res.row, DC.file + 1, 1, 2).setValues([[name, serial]]);
   }
   det.getRange(res.row, 1, 1, DET_HEAD.length).setBackground(dups.length ? FI_RED : null);
@@ -1200,6 +1216,6 @@ function showFolders() {
   const ui = SpreadsheetApp.getUi(), S = fiState_(SpreadsheetApp.getActiveSpreadsheet()).st;
   const line = (t, x) => t + ': ' + (x.set ? (x.ok ? x.name + ' ✓' : (x.name || '') + ' ✗ غير موجود أو لا يمكن الوصول إليه') : 'لم يُحدد بعد');
   let next = '';
-  try { const bk = fiState_(SpreadsheetApp.getActiveSpreadsheet()).bk; if (bk) next = '\nالرقم التالي (InvID): ' + (serialMax_(bk) + 1); } catch (e) { next = '\n' + (e && e.message || e); }
+  try { const bk = fiState_(SpreadsheetApp.getActiveSpreadsheet()).bk; if (bk) next = '\nالرقم التالي (InvID): ' + (Math.max(serialMax_(bk), expMax_(bk, true)) + 1); } catch (e) { next = '\n' + (e && e.message || e); }
   ui.alert('رفع جديد', [line(CFG_SRC, S.src), line(CFG_DST, S.dst), line(CFG_EXP, S.exp)].join('\n') + next + '\n\nتعديل المجلدات يكون من زر «⚙️» بجانب «رفع جديد» في التطبيق.', ui.ButtonSet.OK);
 }
