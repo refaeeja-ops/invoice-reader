@@ -1669,7 +1669,8 @@ function devSync_(b, who) {
 function setPw_(b, who) {
   const P = PropertiesService.getScriptProperties(), pw = P.getProperty('SET_PW');
   if (!pw) return { ok: true, setpw: 1, none: true };
-  if (String(b.pw || '').trim() === pw) { P.deleteProperty('SET_PW_FAIL'); return { ok: true, setpw: 1 }; }
+  const dg = v => String(v || '').replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, c => String(c.charCodeAt(0) - 0x6F0)).trim(); // الأرقام العربية = الإنجليزية
+  if (dg(b.pw) === dg(pw)) { P.deleteProperty('SET_PW_FAIL'); return { ok: true, setpw: 1 }; }
   const n = (+P.getProperty('SET_PW_FAIL') || 0) + 1; let mailed = false, mailErr = '';
   if (n > 3) {
     const last = +P.getProperty('SET_PW_MAIL') || 0;
@@ -1686,7 +1687,7 @@ function setSettingsPw() {
   const ui = SpreadsheetApp.getUi(), P = PropertiesService.getScriptProperties();
   const r = ui.prompt('كلمة مرور إعدادات التطبيق', (P.getProperty('SET_PW') ? 'توجد كلمة مرور حالية. ' : '') + 'اكتب كلمة المرور الجديدة (4 إلى 20 حرفًا أو رقمًا). اتركها فارغة واضغط OK لإلغاء الحماية.', ui.ButtonSet.OK_CANCEL);
   if (r.getSelectedButton() !== ui.Button.OK) return;
-  const v = r.getResponseText().trim();
+  const v = r.getResponseText().replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, c => String(c.charCodeAt(0) - 0x6F0)).trim();
   if (!v) { P.deleteProperty('SET_PW'); ui.alert('أُلغيت حماية الإعدادات بكلمة مرور.'); return; }
   if (!/^\S{4,20}$/.test(v)) { ui.alert('كلمة المرور يجب أن تكون من 4 إلى 20 حرفًا أو رقمًا بلا مسافات.'); return; }
   P.setProperty('SET_PW', v); P.deleteProperty('SET_PW_FAIL');

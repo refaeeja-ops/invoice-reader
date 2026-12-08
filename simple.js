@@ -4112,8 +4112,11 @@
   async function setTry(pw) {
     const m = $('setMsg'), g = $('setGo'); g.disabled = true; m.className = ''; m.textContent = 'جارٍ التحقق…';
     try { const j = await gsPost({ action: 'setPw', pw }, { ms: 60000, noRetry: true });
-      if (!j || !j.setpw) { setOkSave(); toast('الإقرار لا يدعم كلمة مرور الإعدادات بعد: الصق Code.gs الجديد وانشر نسخة جديدة'); setDone(); return; }
-      if (j.ok) { setOkSave(); if (j.none) toast('لم تُعيَّن كلمة مرور بعد: عيّنها من قائمة «قارئ الفواتير» في الإقرار'); setDone(); return; }
+      if (!j || !j.setpw || (j.ok && j.none)) { // لم تُفعّل الحماية بعد: نقول السبب بوضوح بدل الفتح بصمت
+        m.className = 'bad'; m.innerHTML = !j || !j.setpw ? '⚠ كلمة المرور لا تعمل بعد لأن الإقرار يعمل بالكود القديم: الصق Code.gs الجديد في Apps Script ثم Deploy ← Manage deployments ← Edit ← Version: <b>New version</b> ← Deploy.'
+          : '⚠ لم تُعيَّن كلمة مرور بعد: افتح الإقرار ← قائمة «قارئ الفواتير» ← «🔒 كلمة مرور إعدادات التطبيق» واكتبها هناك. (إن لم تظهر القائمة، حدّث صفحة الإقرار.)';
+        m.insertAdjacentHTML('beforeend', ' <button type="button" id="setAnyway">فتح الإعدادات الآن بدون حماية</button>'); return; }
+      if (j.ok) { setOkSave(); setDone(); return; }
       m.className = 'bad'; m.textContent = '⚠ ' + (j.error || 'كلمة المرور غير صحيحة') + (j.mailed ? '. أُرسلت كلمة المرور إلى بريد مالك الإقرار.' : j.left > 0 ? `. بقيت ${j.left} ${j.left === 1 ? 'محاولة' : 'محاولات'}، ثم تُرسل كلمة المرور إلى بريد مالك الإقرار.` : j.mailErr ? '. تعذّر إرسال البريد: ' + j.mailErr : '');
       const i = $('setPw'); if (i) { i.value = ''; i.focus(); } }
     catch (e) { m.className = 'bad'; m.textContent = '⚠ ' + ((e && e.message) || 'تعذّر الاتصال بالإقرار'); }
@@ -4128,10 +4131,11 @@
       <div class="vdb">${srvOn() ? '<button type="button" data-set="lock">🔒 قفل الإعدادات</button>' : ''}<button type="button" id="setX">إغلاق</button></div>`;
     if (!d.open) d.showModal();
   }
-  $('setDlg').addEventListener('submit', e => { if (e.target.id !== 'setForm') return; e.preventDefault(); const v = ($('setPw').value || '').trim(); if (v) setTry(v); });
+  $('setDlg').addEventListener('submit', e => { if (e.target.id !== 'setForm') return; e.preventDefault(); const v = P.normDigits($('setPw').value || '').trim(); if (v) setTry(v); });
   $('setDlg').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'setX') { setAfter = null; $('setDlg').close(); return; }
+    if (b.id === 'setAnyway') { setDone(); return; }
     const s = b.dataset.set; if (!s) return;
     if (s === 'fi') { $('setDlg').close(); fiOpen(null, false); return; }
     if (s === 'conn') { $('setDlg').close(); showTab('s'); setTimeout(() => { const z = $('zSync'); if (z) z.scrollIntoView({ block: 'start', behavior: RM ? 'auto' : 'smooth' }); }, 80); return; }
