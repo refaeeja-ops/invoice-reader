@@ -1293,11 +1293,11 @@
   }
 
   // ---------- شريط التراجع ----------
-  function undoBar(msg, undo, commit) {
+  function undoBar(msg, undo, commit, sticky) { // sticky: يبقى ظاهرًا حتى يُستبدل بإشعار آخر (مثل اعتماد الفاتورة التالية)
     const u = $('undo'); clearTimeout(undoBar.t); if (undoBar.c) undoBar.c();
     u.querySelector('span').textContent = msg; u.hidden = false; undoBar.c = commit;
     u.querySelector('button').onclick = () => { clearTimeout(undoBar.t); undoBar.c = null; u.hidden = true; undo(); };
-    undoBar.t = setTimeout(() => { u.hidden = true; if (undoBar.c) { undoBar.c(); undoBar.c = null; } }, 7000);
+    undoBar.s = !!sticky; if (!sticky) undoBar.t = setTimeout(() => { u.hidden = true; if (undoBar.c) { undoBar.c(); undoBar.c = null; } }, 7000);
   }
 
 
@@ -2756,7 +2756,7 @@
     $('ipd').querySelectorAll('[data-ipp]').forEach(b => b.setAttribute('aria-selected', b.dataset.ipp === c)); $('ipd').querySelectorAll('[data-ippane]').forEach(d => { d.hidden = d.dataset.ippane !== c; }); }
   function ipdPickUi() { $('ipd').classList.toggle('pick', !!ipd.pick); const b = $('ipdTpl'); if (b) b.setAttribute('aria-pressed', !!ipd.pick); ipdMarks(); }
   function ipdOpen() { if (!ipd.open) { ipd.tab = isVerTab() ? 'ver' : 'rev'; ipd.filt = ''; ipd.pane = 'd'; } ipd.open = true; ipd.pick = false; ipdPickUi(); $('ipd').hidden = false; document.body.style.overflow = 'hidden'; if (location.hash !== '#review') history.replaceState(null, '', '#review'); ipdDraw(); }
-  function ipdClose() { ipd.open = false; $('ipd').hidden = true; document.body.style.overflow = ''; if (ipd.v) { ipd.v.ro.disconnect(); ipd.v = null; } ipd.vid = null;
+  function ipdClose() { ipd.open = false; $('ipd').hidden = true; if (undoBar.s) { undoBar.s = false; undoBar.t = setTimeout(() => { $('undo').hidden = true; if (undoBar.c) { undoBar.c(); undoBar.c = null; } }, 7000); } /* إشعار الاعتماد الثابت: بعد إغلاق صفحة المراجعة يختفي بعد 7 ثوانٍ */ document.body.style.overflow = ''; if (ipd.v) { ipd.v.ro.disconnect(); ipd.v = null; } ipd.vid = null;
     if (location.hash === '#review') history.replaceState(null, '', location.pathname + location.search); const id = ipd.cur; draw();
     return id; }
   function ipdSel(id) { const x = list.find(y => y.id === id); if (x && !ipdShown(x)) { if (!ipdTab(x)) ipd.tab = x.verified ? 'ver' : 'rev'; ipd.filt = ''; } ipd.cur = id; ipd.k = ''; ipdDraw(); $('ipdBody').scrollTop = 0; }
@@ -2774,7 +2774,7 @@
   function ipdVerify(xs, msg, fresh) {
     const prev = xs.map(x => [x, !!x.verified, x.vNote || '']);
     xs.forEach(x => { x.verified = true; x.vNote = ''; drvSent(x); }); save();
-    undoBar(msg, () => { prev.forEach(([x, v, n]) => { x.verified = v; x.vNote = n; }); (fresh || []).forEach(drvUndo); save(); draw(); if (ipd.open) ipdDraw(); });
+    undoBar(msg, () => { prev.forEach(([x, v, n]) => { x.verified = v; x.vNote = n; }); (fresh || []).forEach(drvUndo); save(); draw(); if (ipd.open) ipdDraw(); }, null, ipd.open);
   }
   $('ipdOpen').onclick = ipdOpen;
   $('ipdX').onclick = ipdClose;
