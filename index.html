@@ -357,6 +357,29 @@ body:not(.tab-h) #hmSec{display:none!important}
 .s-done .hmn{background:var(--ok);border-color:var(--ok);color:#fff}
 .s-now .hmn{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 0 0 5px #1838b833}
 .s-wait .hmn{border-color:#c98a00;color:#7a4f00}
+button.hmn{all:unset;box-sizing:border-box;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;font-weight:700;background:#fff;border:2px solid var(--line);color:var(--mute);font-family:"Readex Pro",sans-serif;cursor:pointer;position:relative}
+.s-done button.hmn{background:var(--ok);border-color:var(--ok);color:#fff}
+.s-now button.hmn{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 0 0 5px #1838b833}
+.s-wait button.hmn{border-color:#c98a00;color:#7a4f00}
+.s-bg button.hmn{border-color:var(--blue);color:var(--blue)}
+.s-empty button.hmn,.s-lock button.hmn{border-style:dashed;color:#888}
+.s-empty .hmst,.s-lock .hmst{color:#888}.s-bg .hmst{color:var(--blue)}
+button.hmn:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.hmnb{position:absolute;top:-7px;inset-inline-end:-9px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--stamp,#c00);color:#fff;font-size:12px;font-style:normal;line-height:20px;text-align:center;box-sizing:border-box}
+.hmnb:empty{display:none}
+.hmpill{justify-self:start;font-size:14px;padding:4px 12px;min-height:34px;border-radius:999px;background:#eef2ff;border:1.5px solid var(--blue);color:var(--blue);font-weight:700}
+.hmpill:empty{display:none}
+.hmread{margin:0 0 10px;padding:8px 12px;border-radius:6px;background:#eef2ff;border:1px solid #c7d2fe;font-size:14.5px}
+.hml2{margin-top:10px;border-top:1px solid var(--cardline);padding-top:8px;display:grid;gap:6px}
+.hmlh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.hmlh button{font-size:14px}
+.hmli{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;justify-content:space-between;text-align:start;width:100%;box-sizing:border-box;background:#fff;border:1px solid var(--cardline);border-radius:6px;padding:8px 10px;font:inherit;font-size:14.5px;color:inherit;font-weight:400}
+button.hmli{cursor:pointer}button.hmli:hover{border-color:var(--blue)}
+.hmln{color:var(--mute)}
+.hmnav{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;border-top:1px solid var(--cardline);padding-top:10px;margin-top:10px}
+.hmnav button{font-size:14px}
+.okt{color:var(--ok)}
+.iprr{margin:8px 0 0}
 .hmh{all:unset;cursor:pointer;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;min-height:38px;padding-top:4px}
 .hmh:focus-visible{outline:3px solid var(--blue);outline-offset:2px;border-radius:4px}
 .hmh b{font-family:"Readex Pro","IBM Plex Sans Arabic",sans-serif;font-size:19px}
@@ -377,7 +400,7 @@ body:not(.tab-h) #hmSec{display:none!important}
 .seth{display:grid;gap:8px}.seth button{display:grid;justify-items:start;text-align:start;gap:2px;padding:10px 14px}.seth small{color:var(--mute);font-weight:400}
 .hmdevn{font-size:14px;color:var(--mute)}.hmdevn input{font:inherit;font-size:16px;min-height:40px;border:1.5px solid var(--line);border-radius:6px;padding:4px 8px}
 #setMsg.bad{color:var(--stamp);font-weight:700}
-@media(max-width:600px){.hmi{grid-template-columns:32px minmax(0,1fr);gap:0 10px}.hmn{width:32px;height:32px}.hmi:not(:last-child)::before{inset-inline-start:15px;top:34px}.hmh b{font-size:17px}.hmbd{padding:10px}.hmtools button{font-size:14px}}
+@media(max-width:600px){.hmi{grid-template-columns:32px minmax(0,1fr);gap:0 10px}button.hmn,.hmn{width:32px;height:32px}.hmi:not(:last-child)::before{inset-inline-start:15px;top:34px}.hmh b{font-size:17px}.hmbd{padding:10px}.hmtools button{font-size:14px}}
 body.tab-u main,body.tab-d main,body.tab-s main{max-width:min(1600px,100%);padding:0 10px}
 body.tab-d #dT,body.tab-u #uT,body.tab-s #sT{max-height:78vh}
 body.tab-z main>section:not(#zSec),body.tab-z main>p{display:none!important}
@@ -601,8 +624,9 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 </header>
 <main>
   <section class="slip hm" id="hmSec" aria-labelledby="hmT">
-    <div class="hmtop"><h2 id="hmT">خطوات العمل</h2><span class="note">اتبع الخطوات بالترتيب. الخطوة المطلوبة الآن مفتوحة، واضغط أي خطوة لفتحها.</span></div>
+    <div class="hmtop"><h2 id="hmT">خطوات العمل</h2><span class="note">اتبع الخطوات بالترتيب. اضغط رقم الخطوة لعرض فواتيرها، واضغط الفاتورة لمراجعتها.</span><button type="button" id="hmPill" class="hmpill" data-hm="cur" title="العودة إلى الخطوة المطلوبة الآن"></button></div>
     <div id="hmDev" aria-live="polite"></div>
+    <p id="hmRead" class="hmread" role="status" hidden></p>
     <ol class="hml" id="hmL"></ol>
     <div class="hmtools"><button type="button" data-hmgo="i">☰ الواجهة التفصيلية</button><button type="button" data-hmgo="d">📊 الإقرار</button><button type="button" data-hmgo="s">🏢 الموردون والقوالب</button><button type="button" id="hmSet">⚙️ الإعدادات</button></div>
   </section>
@@ -773,7 +797,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612081640'; window.APP_VERSION = V;
+(function () { var V = '202612081736'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -786,12 +810,12 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612081640"></script>
-<script src="parse.js?v=202612081640"></script>
-<script src="export.js?v=202612081640"></script>
-<script src="digits.js?v=202612081640"></script>
-<script src="split.js?v=202612081640"></script>
-<script src="simple.js?v=202612081640"></script>
+<script src="config.js?v=202612081736"></script>
+<script src="parse.js?v=202612081736"></script>
+<script src="export.js?v=202612081736"></script>
+<script src="digits.js?v=202612081736"></script>
+<script src="split.js?v=202612081736"></script>
+<script src="simple.js?v=202612081736"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
