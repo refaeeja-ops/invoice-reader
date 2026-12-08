@@ -498,7 +498,12 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 .src{font-size:11px;font-weight:600;border-radius:999px;padding:0 7px;border:1px solid;white-space:nowrap}.src.s-doc{background:#e6f6ec;border-color:#0b6a35;color:#0b6a35}.src.s-tpl{background:#fff4b8;border-color:#a07c00;color:#5c4700}.src.s-man{background:#dbe8ff;border-color:var(--blue);color:var(--blue)}
 .ipf .f.s-tpl input:not(.bad){background:#fffbe0}.ipf .f.s-man input:not(.bad),.ipf .f.s-man select:not(.bad){background:#f0f5ff}
 .pkw{display:none;width:100%;min-height:40px;margin-top:4px;font-size:14px;white-space:nowrap;padding:4px 8px;border-style:dashed;border-color:var(--blue);color:var(--blue);background:#fff;justify-content:center}.pkw small{font-size:12px;opacity:.85}
-#ipd.pick .pkw{display:inline-flex}#ipd.pick .iptc,#ipd.pick .iplg,#ipd.pick .cpline{display:none}.ippm{display:none;background:#fff8d1;border:2px solid #ffd400;border-radius:10px;padding:8px 12px;font-size:14px;margin:0 0 10px}#ipd.pick .ippm{display:block}
+#ipd.pick .pkw{display:inline-flex}#ipd.pick .iplg,#ipd.pick .cpline{display:none}
+.iptabs{display:flex;border-bottom:1px solid var(--cardline);background:#fff;flex:none}.iptabs button{flex:1;border:0;border-radius:0;border-bottom:3px solid transparent;min-height:44px;font-weight:700;background:#fff}.iptabs button[aria-selected=true]{border-bottom-color:var(--blue);color:var(--blue)}.iptabs span{font-weight:500;font-size:13px}
+.iptst{font-size:14px;background:#eef7f1;border:1px solid #b9dcc6;border-radius:8px;padding:6px 10px;margin:0 0 10px}.iptst.no{background:#f3f5fa;border-color:var(--cardline)}
+.iptb{display:grid;gap:8px}.iptb button{width:100%;justify-content:flex-start;min-height:52px;font-size:15px}.iptb small{font-weight:400;color:var(--mute);font-size:12px;margin-inline-start:auto}.iptb .pri{background:var(--blue);color:#fff;border-color:var(--blue)}.iptb .pri small{color:#dfe6ff}
+.iptchips{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}.iptchips span{font-size:12px;border:1px solid var(--cardline);border-radius:999px;padding:0 8px}.iptchips .y{border-color:var(--ok);color:var(--ok)}
+.ipf .f.s-doc input:not(.bad),.ipf .f.s-doc select:not(.bad){border-right:5px solid #0b6a35}.ipf .f.s-tpl input:not(.bad){border-right:5px solid #a07c00}.ipf .f.s-man input:not(.bad),.ipf .f.s-man select:not(.bad){border-right:5px solid var(--blue)}.ipf .sic{font-size:12px;font-style:normal}.ippm{display:none;background:#fff8d1;border:2px solid #ffd400;border-radius:10px;padding:8px 12px;font-size:14px;margin:0 0 10px}#ipd.pick .ippm{display:block}
 .ipsteps{display:none;background:#fff8d1;border-bottom:3px solid #ffd400;padding:8px 12px;gap:8px;align-items:center;flex-wrap:wrap}#ipd.pick .ipsteps{display:flex}
 .ipsteps ol{list-style:none;margin:0;padding:0;display:flex;gap:6px;flex-wrap:wrap;flex:1}.ipsteps li{padding:3px 10px;border-radius:999px;background:#fff;border:1px solid #d9c46a;font-size:13px;color:#6b5a00}.ipsteps li.on{background:#111;color:#ffd400;border-color:#111;font-weight:700}.ipsteps button{min-height:38px}
 .pkdone{display:none;background:var(--ok);color:#fff;border-color:var(--ok);font-weight:700}#ipd.pick .pkdone{display:inline-flex}#ipd.pick #ipdOk,#ipd.pick #ipdRej{display:none}
@@ -685,12 +690,13 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     <section class="ipform" aria-label="بيانات الفاتورة">
       <div class="iph"><h3 id="ipdT"></h3><span id="ipdSt"></span></div>
       <div class="ipsum" id="ipdSum"></div>
-      <div class="ipbody" id="ipdBody"><div id="ipdD"></div><div class="iptc" id="ipdTc"><div class="iptch"><b>📐 قالب المورد</b><span id="ipdTcS"></span></div>
-        <p class="iptcp">القالب يحفظ <b>مكان</b> كل خانة في فواتير هذا المورد، فتُقرأ فواتيره القادمة تلقائيًا. لا يغيّر الفواتير المعتمدة.</p>
-        <div class="iptcb"><button type="button" id="ipdTpl" class="pri" aria-pressed="false"><b>📐 تصحيح مكان خانة على الصورة</b><small>إذا قُرئت قيمة خطأ: اختر الخانة ثم ارسم مستطيلًا حول قيمتها الصحيحة. يتعلّمه القالب.</small></button><button type="button" id="ipdAiTpl"><b>✨ اقتراح القالب بالذكاء السحابي</b><small>يقرأ الصورة ويقترح أماكن كل الخانات. تراجع الاقتراح قبل حفظه.</small></button></div>
-        <button type="button" class="lnkb" id="ipdTplFull">🔍 فتح الصورة في شاشة كاملة لتحديد الخانات</button></div>
-      <p class="ippm">📐 <b>وضع تصحيح المكان:</b> اختر الخانة التي قُرئت خطأ واضغط «⌖ حدّد على الصورة» تحتها، ثم ارسم مستطيلًا حول قيمتها. الإطارات المنقطة على الصورة = الأماكن المعروفة لكل خانة. ✓ في الزر = مكانها محفوظ في القالب، ○ = غير محفوظ.</p>
-      <div class="iplg" aria-label="مصدر القيمة"><span><i class="sw s-doc"></i>📄 من الفاتورة (رمز QR أو النص)</span><span><i class="sw s-tpl"></i>📐 من قالب المورد</span><span><i class="sw s-man"></i>✍️ عدّلتها أنت</span></div><div class="ipf" id="ipdF"></div><div id="ipdW"></div><button type="button" class="ghost" id="ipdList">فتح الفاتورة في القائمة (حذف، إعادة قراءة، ملاحظات)</button></div>
+      <div class="iptabs" role="tablist" aria-label="أقسام اللوحة"><button type="button" role="tab" data-ipp="d" aria-selected="true">🧾 البيانات</button><button type="button" role="tab" data-ipp="t" aria-selected="false">📐 تصحيح القراءة <span id="ipdTcN"></span></button></div>
+      <div class="ipbody" id="ipdBody"><div data-ippane="d">
+      <p class="ippm">📐 <b>تصحيح:</b> اضغط «⌖ حدّد على الصورة» تحت الخانة الخطأ، ثم ارسم مستطيلًا حول قيمتها. ✓ = مكانها محفوظ، ○ = غير محفوظ.</p>
+      <div class="ipf" id="ipdF"></div><div class="iplg" aria-label="مصدر القيمة"><span><i class="sw s-doc"></i>من الفاتورة</span><span><i class="sw s-tpl"></i>من القالب</span><span><i class="sw s-man"></i>عدّلتها أنت</span></div><div id="ipdW"></div><div id="ipdD"></div><button type="button" class="ghost" id="ipdList">فتح الفاتورة في القائمة (حذف، إعادة قراءة، ملاحظات)</button></div>
+      <div data-ippane="t" hidden><p class="iptst" id="ipdTcS"></p>
+        <div class="iptb"><button type="button" id="ipdTpl" class="pri" aria-pressed="false"><b>📐 تصحيح</b><small>ارسم حول القيمة الخطأ</small></button><button type="button" id="ipdAiTpl"><b>✨ اقتراح ذكي</b><small>الذكاء يحدد كل الخانات</small></button><button type="button" id="ipdTplFull"><b>🔍 فتح الصورة</b><small>شاشة كاملة</small></button></div>
+        <div class="iptchips" id="ipdTcC"></div></div></div>
       <div class="ipact"><button type="button" id="ipdPrev" aria-label="الفاتورة السابقة">→ السابقة</button><button type="button" id="ipdRej" class="rej" hidden>🗑 حذف</button><button type="button" id="ipdUnv" hidden>↩ إلغاء الاعتماد</button><button type="button" class="okb" id="ipdOk">✓ اعتمد البيانات؟</button><button type="button" class="pkdone" id="ipdPickDone">✓ انتهيت من التصحيح</button></div>
     </section>
   </div>
@@ -706,7 +712,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612080504'; window.APP_VERSION = V;
+(function () { var V = '202612080531'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -714,12 +720,12 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612080504"></script>
-<script src="parse.js?v=202612080504"></script>
-<script src="export.js?v=202612080504"></script>
-<script src="digits.js?v=202612080504"></script>
-<script src="split.js?v=202612080504"></script>
-<script src="simple.js?v=202612080504"></script>
+<script src="config.js?v=202612080531"></script>
+<script src="parse.js?v=202612080531"></script>
+<script src="export.js?v=202612080531"></script>
+<script src="digits.js?v=202612080531"></script>
+<script src="split.js?v=202612080531"></script>
+<script src="simple.js?v=202612080531"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
