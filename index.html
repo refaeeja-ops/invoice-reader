@@ -218,6 +218,7 @@ button,.btn{touch-action:manipulation}
 .rvtb button{min-width:44px;padding:4px 10px}
 .rvtb .grp{display:inline-flex;align-items:center;gap:4px}
 .rvtb [data-auto][aria-pressed=true],.rvtb [data-full][aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.ipsib{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:8px 12px;background:#fff7d6;border-bottom:1px solid #e6c85a;font-size:14px}.ipsib .sibb{display:flex;flex-wrap:wrap;gap:6px}.ipsib button{font-size:13.5px;min-height:36px;padding:4px 10px}.ipsib .sibm{background:var(--blue);border-color:var(--blue);color:#fff}.ipsib .arm{background:#ffe600;border-color:#111;color:#111;font-weight:700}
 .rvthumbs{display:flex;gap:6px;overflow-x:auto;padding:6px 8px;background:#1d2029;direction:rtl;flex:none}
 .rvthumbs button{flex:none;min-height:0;width:58px;height:76px;padding:2px;background:#fff;border:2px solid transparent;border-radius:4px;overflow:hidden;position:relative}
 .rvthumbs button[aria-current]{border-color:var(--ld3);box-shadow:0 0 0 2px #111}
@@ -769,7 +770,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
   <div class="ipapp">
     <nav class="ipven" aria-label="اختيار المورد والفاتورة" id="ipdVl"></nav>
     <p class="iempty" id="ipdNone" hidden></p>
-    <section class="ipmid" aria-label="صورة الفاتورة" id="ipdMain"><div class="ipsteps" role="status"><b>📐 وضع التصحيح</b><span>اضغط «⌖ حدّد على الصورة» تحت الخانة الخطأ، ثم ارسم حول قيمتها الصحيحة واضغط «حفظ التعديلات».</span></div><div class="iphd"><span id="ipdFn"></span><span>اضغط أي خانة لتظليل مكانها في الفاتورة</span></div><div class="rvh ipv" id="ipdV"></div></section>
+    <section class="ipmid" aria-label="صورة الفاتورة" id="ipdMain"><div class="ipsteps" role="status"><b>📐 وضع التصحيح</b><span>اضغط «⌖ حدّد على الصورة» تحت الخانة الخطأ، ثم ارسم حول قيمتها الصحيحة واضغط «حفظ التعديلات».</span></div><div class="iphd"><span id="ipdFn"></span><span>اضغط أي خانة لتظليل مكانها في الفاتورة</span></div><div class="ipsib" id="ipdSib" hidden></div><div class="rvh ipv" id="ipdV"></div></section>
     <section class="ipform" aria-label="بيانات الفاتورة">
       <div class="iph"><h3 id="ipdT"></h3><span id="ipdSt"></span></div>
       <div class="ipsum" id="ipdSum"></div>
@@ -797,7 +798,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612081804'; window.APP_VERSION = V;
+(function () { var V = '202612081824'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -810,12 +811,12 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612081804"></script>
-<script src="parse.js?v=202612081804"></script>
-<script src="export.js?v=202612081804"></script>
-<script src="digits.js?v=202612081804"></script>
-<script src="split.js?v=202612081804"></script>
-<script src="simple.js?v=202612081804"></script>
+<script src="config.js?v=202612081824"></script>
+<script src="parse.js?v=202612081824"></script>
+<script src="export.js?v=202612081824"></script>
+<script src="digits.js?v=202612081824"></script>
+<script src="split.js?v=202612081824"></script>
+<script src="simple.js?v=202612081824"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

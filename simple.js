@@ -2734,6 +2734,7 @@
     $('ipdSt').innerHTML = x.srvMerged && upl(x) ? '<span class="ipill ok">🏁 مدموجة في ExpensesT</span>' : x.srvMiss && upl(x) ? '<span class="ipill bad">⛔ ليست في الإقرار</span>' : x.verified ? (upl(x) ? '<span class="ipill ok">☁ في الإقرار</span>' : '<span class="ipill ok">✓ معتمدة · بانتظار الرفع</span>') : upl(x) ? `<span class="ipill w">☁ في الإقرار${upId(x) ? ' ' + esc(upId(x)) : ''} · عُدّلت</span>` : w.length ? `<span class="ipill bad">${w.length} ملاحظة</span>` : '<span class="ipill">جاهزة للاعتماد</span>';
     $('ipdSum').innerHTML = `<span>${esc(g.name)}</span><b>مجموع المورد: ${esc(money(g.t))}</b>`;
     $('ipdFn').innerHTML = `<bdi>${esc(x.file || '')}</bdi>` + (x.drv ? ` <small class="drvt">☁️ من «رفع جديد»${x.drv.parts > 1 ? ` · فاتورة ${x.drv.part} من ${x.drv.parts} في الملف` : ''}</small>` : '');
+    $('ipdSib').innerHTML = sibHtml(x); $('ipdSib').hidden = !$('ipdSib').innerHTML;
     $('ipdRej').hidden = !!x.verified; $('ipdUnv').hidden = true; // التراجع عن الاعتماد صار داخل «✏️ تعديل الفاتورة»
     $('ipdRej').closest('.ipact').classList.toggle('has-rej', !$('ipdRej').hidden || !$('ipdUnv').hidden);
     $('ipdW').innerHTML = (w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>') + (ns ? `<p class="nosupline">⚠ مورد غير موجود في جدول الموردين</p>` : '') + (x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : '') + (dupLive(x) ? `<p class="dupn">⛔ مكررة للفاتورة رقم ${esc(dupLive(x).ids.join('، '))} في الإقرار، فلا يمكن اعتمادها. <button type="button" data-dupshow="${esc(x.id)}">عرض الأصلية</button></p>` : '') + dupAppHtml(x).replace(/<button type="button" data-openipd[^>]*>[^<]*<\/button>/, '').replace(/<button type="button" class="del"[^>]*>[^<]*<\/button>/, '') + rrHtml(x);
@@ -3525,11 +3526,59 @@
       x.drvRej = true; delete x.drvErr; saveTrash(); await drvSettle(d.src);
     } catch (e) { x.drvErr = (e && e.message) || 'تعذّر الاتصال'; saveTrash(); toast('⚠ لم يُنقل ملف الفاتورة المرفوضة إلى «مرفوضة»: ' + x.drvErr + '. سأحاول مرة أخرى عند «رفع جديد»'); }
   }
+  // ---------- أجزاء ملف PDF واحد قُسّم إلى عدة فواتير: التنقل بينها وضمّ جزء إلى الذي قبله ----------
+  // الأجزاء معرّفاتها «أصل-1»، «أصل-2»… ولها نفس بصمة الملف الأصلي (sig)
+  const sibNo = x => { const m = /^(.*)-(\d+)$/.exec(x.id || ''); return m ? { base: m[1], n: +m[2] } : null; };
+  const sibsOf = x => { const a = sibNo(x); if (!a || !x.sig) return []; return list.filter(y => { const b = sibNo(y); return b && b.base === a.base && y.sig === x.sig; }).sort((p, q) => sibNo(p).n - sibNo(q).n); };
+  const sibFree = y => !y.verified && !upl(y) && !y.drvCopy && !live[y.id] && !(ipd.pend && ipd.pend.has(y.id)) && !edA[y.id];
+  const pgsOf = x => { const m = /ص([\d,\-–]+)(?:\.pdf)?$/i.exec(x.file || ''); return m ? m[1] : ''; };
+  let sibArm = '';
+  function sibHtml(x) {
+    const ss = sibsOf(x); if (ss.length < 2) return '';
+    const i = ss.indexOf(x), nx = ss[i + 1], pv = ss[i - 1], lbl = y => `الفاتورة ${ss.indexOf(y) + 1}${pgsOf(y) ? ` (ص${esc(pgsOf(y))})` : ''}`;
+    const can = nx && sibFree(x) && sibFree(nx);
+    return `<span>📑 هذا الملف قُسّم إلى ${ss.length} فواتير، وهذه ${lbl(x)}. إن كانت الفاتورة ممتدة على أكثر من صفحة فضُمّ الجزء التالي إليها لتتنقّل بين صفحاتها.</span>
+      <span class="sibb">${pv ? `<button type="button" data-sibgo="${esc(pv.id)}">→ ${lbl(pv)}</button>` : ''}${nx ? `<button type="button" data-sibgo="${esc(nx.id)}">${lbl(nx)} ←</button>` : ''}${can ? `<button type="button" class="${sibArm === x.id ? 'arm' : 'sibm'}" data-sibm="${esc(x.id)}">${sibArm === x.id ? `اضغط مرة ثانية للتأكيد: ضمّ ${lbl(nx)} إلى هذه` : `⊕ ضمّ ${lbl(nx)} إلى هذه الفاتورة`}</button>` : nx ? '<small>لا يمكن الضمّ لأن إحداهما معتمدة أو مرفوعة أو قيد المعالجة.</small>' : ''}</span>`;
+  }
+  const pdfLib = () => window.PDFLib ? Promise.resolve(window.PDFLib) : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = abs('vendor/pdf-lib.min.js'); sc.onload = () => window.PDFLib ? ok(window.PDFLib) : no(new Error('pdf-lib')); sc.onerror = () => no(new Error('تعذّر تحميل مكتبة PDF')); document.head.appendChild(sc); });
+  async function sibMerge(id) {
+    const x = list.find(y => y.id === id); if (!x) return; const ss = sibsOf(x), y = ss[ss.indexOf(x) + 1];
+    if (!y || !sibFree(x) || !sibFree(y)) { toast('لا يمكن الضمّ الآن'); return; }
+    try {
+      const [ra, rb] = await Promise.all([IMG.get(x.id), IMG.get(y.id)]);
+      const pa = (ra && ra.pages) || [], pb = (rb && rb.pages) || [];
+      let blob = null;
+      if (ra && ra.blob && rb && rb.blob) {
+        const L = await pdfLib(), out = await L.PDFDocument.create();
+        for (const b of [ra.blob, rb.blob]) { const d = await L.PDFDocument.load(await b.arrayBuffer(), { ignoreEncryption: true }); (await out.copyPages(d, d.getPageIndices())).forEach(pg => out.addPage(pg)); }
+        const ga = pgsOf(x), gb = pgsOf(y), rg = ga && gb ? (ga.split(/[-–,]/)[0] + '-' + gb.split(/[-–,]/).pop()) : '';
+        const nm = rg ? String(x.file || '').replace(/ص[\d,\-–]+(\.pdf)?$/i, 'ص' + rg + '.pdf') : (x.file || 'فاتورة.pdf');
+        blob = new File([await out.save()], nm, { type: 'application/pdf' }); x.file = nm;
+      } else if ((ra && ra.blob) || (rb && rb.blob)) { toast('⚠ لم يُضمّ: ملف أحد الجزأين غير محفوظ في المتصفح'); return; }
+      // الخانات الفارغة في هذه الفاتورة تُكمَّل من الجزء التالي، وأماكنها تنتقل إلى صفحاته الجديدة
+      const KS = ['invoice_number', 'invoice_date', 'total', 'tax_amount', 'vendor_name', 'vendor_tax_number', 'payment_method'];
+      const sh = r => r ? Object.assign({}, r, { pg: r.pg === 'last' ? 'last' : (+r.pg || 0) + pa.length }) : r;
+      KS.forEach(k => { if (blank(x[k]) && !blank(y[k])) { x[k] = y[k]; if (y.loc && y.loc[k]) { x.loc = x.loc || {}; x.loc[k] = sh(y.loc[k]); } } });
+      if (x.drv && y.drv) x.drv.also = (x.drv.also || []).concat([y.drv.part || 1], y.drv.also || []);
+      x.merged = (x.merged || 0) + 1;
+      if (!await IMG.put(x.id, { pages: pa.concat(pb), blob })) { toast('⚠ تعذّر حفظ الملف المضموم'); return; }
+      delete rvPages[x.id]; delete rvPages[y.id]; if (rv.st[x.id]) rv.st[x.id].pg = 0;
+      const k = list.indexOf(y); if (k >= 0) list.splice(k, 1); IMG.del(y.id).catch(() => { });
+      sibArm = ''; save(); ipd.vid = null; if (ipd.cur === y.id) ipd.cur = x.id; draw(); if ($('ipd') && !$('ipd').hidden) ipdDraw();
+      toast(`✓ ضُمّت الصفحات: الفاتورة الآن ${pa.length + pb.length} صفحات. تنقّل بينها من أسفل الصورة. إن نقصت بيانات فاضغط «🔄 إعادة القراءة من الملف»`);
+    } catch (e) { console.error(e); toast('⚠ تعذّر الضمّ: ' + ((e && e.message) || e)); }
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-sibgo],[data-sibm]'); if (!b) return;
+    if (b.dataset.sibgo) { sibArm = ''; ipdSel(b.dataset.sibgo); return; }
+    const id = b.dataset.sibm; if (sibArm !== id) { sibArm = id; ipdDraw(); setTimeout(() => { if (sibArm === id) { sibArm = ''; if (!$('ipd').hidden) ipdDraw(); } }, 6000); return; }
+    sibMerge(id);
+  });
   // الملف المصدر يُنقل لسلة Drive بعد اعتماد أو رفض كل فواتيره
   async function drvSettle(src) {
     const xs = drvAll().filter(y => y.drv && y.drv.src === src); if (!xs.length || xs.every(y => y.drvGone)) return;
     const parts = xs[0].drv.parts || 1, ap = xs.filter(y => y.drvCopy && !y.deletedAt && y.verified), rj = xs.filter(y => y.drvRej);
-    const done = new Set(ap.concat(rj).map(y => y.drv.part || 1)); if (done.size < parts) return;
+    const done = new Set(ap.concat(rj).flatMap(y => [y.drv.part || 1].concat(y.drv.also || []))); if (done.size < parts) return;
     if (parts === 1 && !ap.length) { xs.forEach(y => { y.drvGone = true; }); save(); saveTrash(); return; } // نُقل كما هو إلى «مرفوضة»
     if (xs[0].drv.local) { try { const h = await locDir('src', false); await h.removeEntry(xs[0].drv.name).catch(e => { if (e.name !== 'NotFoundError') throw e; }); xs.forEach(y => { y.drvGone = true; }); save(); saveTrash(); } catch (e) { console.warn(e); } return; }
     try { const j = await fiCall({ action: 'fiDone', srcId: src }); if (j.ok) { xs.forEach(y => { y.drvGone = true; }); save(); saveTrash(); } } catch (e) { console.warn(e); }
