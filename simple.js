@@ -1867,7 +1867,7 @@
     $('pkT').textContent = MR[m].t;
     $('pk').classList.add('multi'); pkTile.hidden = false; pkTile.classList.remove('min');
     $('pk').hidden = false; document.body.style.overflow = 'hidden';
-    setMode('move'); drawTile(); tilePlace();
+    setMode(pk.k && pk.k === k0 ? 'draw' : 'move'); drawTile(); tilePlace(); // من «⌖ حدّد على الصورة»: الرسم جاهز مباشرة
     const d = pk.k && pk.d[pk.k], first = MR[m].ks.map(k => pk.d[k].pi).find(i => i >= 0);
     await showPg(d && d.pi >= 0 ? d.pi : first >= 0 ? first : 0);
     if (d && d.r) mrShow(pk.k);
@@ -1904,7 +1904,7 @@
         <button type="button" class="pick" data-mpick="${k}" aria-pressed="${cur === k}">${cur === k ? (pk.mode === 'draw' ? '✕ إيقاف' : '▭ ارسم') : d.r && d.pi >= 0 ? '↻ أعد التحديد' : '▭ حدّد'}</button>
         <input id="mr-${k}" data-min="${k}" value="${esc(d.v)}" dir="${k === 'vendor_name' ? 'rtl' : 'ltr'}" inputmode="${k === 'total' || k === 'tax_amount' ? 'decimal' : k === 'vendor_tax_number' ? 'numeric' : 'text'}" autocomplete="off">
         ${lk ? `<span class="lk">${esc(lk)} ${lb}</span>` : ''}</div>`; }).join('');
-    const chips = `<div class="mr-ch">خانة أخرى: ${ks.filter(k => k !== cur).map(k => `<button type="button" data-mpick="${k}" style="--c:${MRC[k]}">${MRL[k]}${mrStat(k)[0] === 'bad' ? ' ⚠' : ''}</button>`).join('')}<button type="button" class="primary" data-mdone="1">✓ تم</button></div>`;
+    const chips = `<div class="mr-ch">خانة أخرى: ${ks.filter(k => k !== cur).map(k => `<button type="button" data-mpick="${k}" style="--c:${MRC[k]}">${MRL[k]}${mrStat(k)[0] === 'bad' ? ' ⚠' : ''}</button>`).join('')}<button type="button" data-mdone="1">☰ كل الخانات</button></div>`;
     let ck = '', bad = false;
     if (m === 'inv') { const t = n2(pk.d.total.v), v = n2(pk.d.tax_amount.v);
       if (typeof t === 'number' && typeof v === 'number' && t > 0 && v > 0) {
@@ -2160,7 +2160,7 @@
     let mks = null; // [k...]: إطارات منقطة لأماكن الخانات (وضع تصحيح المكان)
     function drawBox() {
       paper.querySelectorAll('.rvbox,.rvmb').forEach(e => e.remove());
-      if (mks) mks.forEach(k => { const b0 = boxFor(x, k, pages.length); if (!b0 || b0.pg !== st.pg) return; const b = rotBox(b0, st.rot), d = document.createElement('div'); d.className = 'rvmb';
+      if (mks) mks.forEach(k => { const b0 = boxFor(x, k, pages.length); if (!b0 || b0.pg !== st.pg || (box && box.tag === b0.tag)) return; /* الخانة المظللة لا تتكرر */ const b = rotBox(b0, st.rot), d = document.createElement('div'); d.className = 'rvmb';
         Object.assign(d.style, { left: b.x * 100 + '%', top: b.y * 100 + '%', width: b.w * 100 + '%', height: b.h * 100 + '%' }); d.innerHTML = `<span>${esc(label(k))}</span>`; paper.insertBefore(d, pad); });
       const b = vbox(); if (b) { const d = document.createElement('div'); d.className = 'rvbox';
         Object.assign(d.style, { left: (b.x - .006) * 100 + '%', top: (b.y - .004) * 100 + '%', width: (b.w + .012) * 100 + '%', height: (b.h + .008) * 100 + '%' });
@@ -2680,7 +2680,7 @@
     else inp = `<input ${a} value="${esc(type === 'num' && !blank(v) && isFinite(+v) ? money(v) : v)}"${type !== 'text' ? ' inputmode="decimal" dir="ltr"' : ''} autocomplete="off" placeholder="${blank(v) && k !== 'payment_method' ? 'لم يُقرأ — أدخله' : ''}">`;
     const cp = '';
     const sc = ipdSrc(x, k), zb = sc ? `<em class="sic" title="${{ 's-doc': 'من الفاتورة', 's-tpl': 'من قالب المورد', 's-man': 'عدّلتها أنت' }[sc]}">${{ 's-doc': '📄', 's-tpl': '📐', 's-man': '✍️' }[sc]}</em>` : '';
-    const has = tplHas(x, k), pk = k === 'project' || locked(x, k) ? '' : `<button type="button" class="pkw" data-pick="${esc(x.id)}" data-pk="${k}" aria-label="حدّد مكان ${esc(lb)} على صورة الفاتورة وحدّث قالب المورد">⌖ حدّد على الصورة <small title="${has ? 'مكانها محفوظ في قالب المورد' : 'مكانها غير محفوظ في القالب'}">${has ? '✓' : '○'}</small></button>`;
+    const has = tplHas(x, k), pk = k === 'project' ? '' : locked(x, k) ? '<span class="pkw lk">🔒 مرفوعة في الإقرار: لا تُصحَّح</span>' : `<button type="button" class="pkw" data-pick="${esc(x.id)}" data-pk="${k}" aria-label="حدّد مكان ${esc(lb)} على صورة الفاتورة وحدّث قالب المورد">⌖ حدّد على الصورة <small title="${has ? 'مكانها محفوظ في قالب المورد' : 'مكانها غير محفوظ في القالب'}">${has ? '✓' : '○'}</small></button>`;
     return `<div class="f${k === 'vendor_name' || k === 'vendor_tax_number' ? ' w' : ''} ${sc}"><span class="fl"><label for="ipf-${k}">${esc(lb)}</label>${zb}<span class="fsp"></span>${cp}</span>${inp}${pk}</div>`;
   }
   function ipdVendors(G, x) { // شريط علوي: قائمة منسدلة للموردين وبجانبها قائمة منسدلة لفواتير المورد المختار
