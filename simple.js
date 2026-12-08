@@ -934,7 +934,7 @@
     const pb = v => v.status === 'split' || v.cancel || v.status === 'working' ? '' : `<span class="pbtn">${v.status === 'working' ? '' : `<button type="button" data-skip="${esc(v.id)}" data-how="del">✕ حذف</button>`}</span>`;
     $('list').innerHTML = pend.map(v => `<article class="inv pend"><b>📄 ${esc(v.file)}</b> <span>${v.status === 'working' ? (v.cancel ? 'سيُنقل أو يُحذف بعد انتهاء قراءته' : 'جارٍ القراءة…') : v.status === 'split' ? 'بانتظار اختيار طريقة قراءة الملف' : v.later ? 'مؤجل إلى الآخر' : 'بالانتظار'}</span>${pb(v)}</article>`).join('')
       + (listHtml() || (pend.length ? '' : '<p class="empty">لا توجد فواتير بعد. ارفع فاتورة أو صوّرها للبدء.</p>'));
-    upDraw(); { const cb = $('chkBar'); if (cb) cb.hidden = !isVerTab() || !srvOn() || !list.some(x => x.verified && upl(x)); const cx = $('clrBox'); if (cx && !isVerTab() && clr) { clr = null; cx.hidden = true; } }
+    upDraw(); cyBarDraw(); { const cb = $('chkBar'); if (cb) cb.hidden = !isVerTab() || !srvOn() || !list.some(x => x.verified && upl(x)); const cx = $('clrBox'); if (cx && !isVerTab() && clr) { clr = null; cx.hidden = true; } }
     drawBar(); drawDups(); drawZones(); drawTrash(); rvAllLabel(); mountViewers(); if (typeof drawU === 'function') try { drawU(); } catch (e) { }
     if (ipd.open) ipdDraw();
     if (keepWhy) { const t = $('dr-' + delAsk), ok = document.querySelector(`[data-delok="${CSS.escape(delAsk)}"]`); if (t) t.value = keepWhy; if (ok) ok.disabled = !keepWhy.trim(); }
@@ -2458,6 +2458,7 @@
     try {
       const sent = { ...zpend };
       let j = await gsCall(gs);
+      cyCycle(j.cycle);
       if (j.ai === false) ai.state = 'nokey'; else if (j.ai === undefined) ai.state = 'old'; else if (ai.state === 'nokey' || ai.state === 'old') ai.state = '';
       const put = zMerge(j);
       if (Object.keys(put).length) j = await gsCall(gs, { action: 'zones', put });
@@ -3210,6 +3211,145 @@
     upRun();
   });
   document.addEventListener('change', e => { const c = e.target.closest && e.target.closest('[data-upsel]'); if (!c) return; if (c.checked) up.sel.add(c.dataset.upsel); else up.sel.delete(c.dataset.upsel); up.ask = false; upDraw(); });
+  // ---------- 🏁 إغلاق الدورة: دمج الإقرار في ExpensesT ثم بدء دورة جديدة ----------
+  // يعمل فقط عند الضغط عليه (لا طلبات في الخلفية)، ما عدا مقارنة رقم الدورة الذي يصل مع مزامنة القوالب المعتادة
+  const CYK = 'invoice-simple-cycle-v1';
+  var cy = { step: '', info: null, sel: new Set(), diff: null, dec: {}, busy: '', err: '', res: null, ask: '', other: null, code: '' };
+  const cyQ = d => /^(\d{4})-(\d{2})-\d{2}$/.test(d || '') ? 'Q' + Math.ceil(+d.slice(5, 7) / 3) + '-' + d.slice(0, 4) : '';
+  // فواتير هذا الجهاز في الربع التي لم تُرفع أو عليها عمل غير منتهٍ: تمنع اختيار الربع
+  const cyLocalBlock = q => list.filter(x => cyQ(dOf(x)) === q && (!upl(x) || x.upErr || edA[x.id] || syncPending(x) || (ipd.pend && ipd.pend.has(x.id))));
+  const cyApp = qs => JSON.stringify(list.filter(x => upl(x) && qs.includes(cyQ(dOf(x)))));
+  function cyBarDraw() {
+    const el = $('cyBar'); if (!el) return; const on = isVerTab() && srvOn();
+    el.hidden = !on; if (!on) return;
+    const h = (cy.other && cy.other.length ? `<p class="dupn">بدأت دورة جديدة في الإقرار، وفي هذا الجهاز ${cy.other.length} فاتورة دُمجت في ExpensesT وحُذفت من الإقرار. <button type="button" class="del" id="cyOther">إزالتها من التطبيق</button> <button type="button" class="lnkb" id="cyOtherNo">لاحقًا</button></p>` : '')
+      + `<button type="button" id="cyOpen">🏁 إغلاق الدورة: دمج الإقرار في ExpensesT…</button>`;
+    if (el.innerHTML !== h) el.innerHTML = h; // لا يُعاد الرسم إن لم يتغير شيء
+  }
+  const cyN = v => v == null || v === '' ? '' : money(v);
+  const cyT = (head, rows) => rows.length ? `<div class="cyt"><table><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
+  const cyDet = (t, n, body, open) => n ? `<details class="cyd"${open ? ' open' : ''}><summary>${esc(t)} (${n})</summary>${body}</details>` : '';
+  const cyDiffs = o => (o.diffs || []).map(d => `${esc(d.f)}: الإقرار «${esc(d.d)}» / ExpensesT «${esc(d.e)}»`).join('<br>');
+  function cyDraw() {
+    const B = $('cyB'); if (!B) return; const I = cy.info, busy = cy.busy ? `<p class="upprog" role="status">⏳ ${esc(cy.busy)}</p>` : '', err = cy.err ? `<p class="dupn bad" role="alert">⚠ ${esc(cy.err)}</p>` : '';
+    let h = '';
+    if (cy.step === 'q') {
+      if (!I) { B.innerHTML = busy + err + '<div class="vdb"><button type="button" id="cyClose">إغلاق</button></div>'; return; }
+      const L = I.last;
+      h += L ? `<div class="cylast"><b>آخر دمج: ${esc(L.quarters.join('، '))}</b> · ${esc(String(L.at || '').slice(0, 16).replace('T', ' '))}<br>أُضيف ${L.added.inv} فاتورة و${L.added.sup} مورد و${L.added.prod} منتج و${L.added.link} ربط${L.verified ? ' · ✓ تحقق' : ' · ⚠ لم ينجح التحقق'}
+        <div class="zbtns"><button type="button" class="vgo" id="cyClrGo">🧹 بدء دورة جديدة…</button><button type="button" class="del${cy.ask === 'undo' ? ' arm' : ''}" id="cyUndo">${cy.ask === 'undo' ? '⚠ اضغط مرة أخرى: حذف صفوف هذا الدمج من ExpensesT' : '↩ تراجع عن هذا الدمج'}</button></div></div>` : '';
+      const qs = I.quarters || [];
+      h += `<p>اختر الربع أو الأرباع التي اكتمل رفع فواتيرها. يُعمل أولًا نسخة احتياطية من الملفين ثم تقرير بالفروق، ولا يُكتب شيء في ExpensesT قبل موافقتك.</p>`;
+      h += qs.length ? `<div class="upl cyq">${qs.map(q => { const lb = cyLocalBlock(q.q).length, why = q.held ? `${q.held} قيد المراجعة في الإقرار` : lb ? `${lb} في هذا الجهاز لم تُرفع أو لم يُحفظ تعديلها` : !q.n ? 'كلها مدموجة' : '';
+        return `<label class="upi"><input type="checkbox" data-cyq="${esc(q.q)}"${cy.sel.has(q.q) ? ' checked' : ''}${why || cy.busy ? ' disabled' : ''}><span><b>${esc(q.q)}</b> · ${q.n} فاتورة · المجموع ${cyN(q.total)} · الضريبة ${cyN(q.vat)}${q.merged ? ` · ${q.merged} مدموجة سابقًا` : ''}${why ? `<br><small class="bad">لا يمكن اختياره الآن: ${esc(why)}</small>` : ''}</span></label>`; }).join('')}</div>` : '<p>لا توجد فواتير في الإقرار.</p>';
+      if (I.noDate) h += `<small>${I.noDate} فاتورة في الإقرار بلا تاريخ لا تظهر هنا.</small>`;
+      if (I.backup) h += `<small>آخر نسخة احتياطية: ${esc(I.backup.at.slice(0, 16).replace('T', ' '))} · <a href="${esc(I.backup.folder.url)}" target="_blank" rel="noopener">فتح مجلد النسخ</a></small>`;
+      h += busy + err + `<div class="vdb"><button type="button" class="vgo" id="cyGo"${cy.sel.size && !cy.busy ? '' : ' disabled'}>التالي: نسخة احتياطية وتقرير الفروق</button><button type="button" id="cyClose">إغلاق</button></div>`;
+    } else if (cy.step === 'diff' && cy.diff) {
+      const D = cy.diff, C = D.count, need = D.need || [], left = need.filter(k => !cy.dec[k]).length;
+      h += `<p>الأرباع: <b>${esc(D.quarters.join('، '))}</b>${cy.bk ? ` · ✓ نسخة احتياطية: <a href="${esc(cy.bk.folder.url)}" target="_blank" rel="noopener">فتح المجلد</a>` : ''}. التقرير نفسه في ورقة «فروق الدمج» في الإقرار.</p>`;
+      h += cyT(['الورقة', 'في الإقرار فقط (تُضاف)', 'في الملفين مع اختلاف', 'في ExpensesT فقط (للمراجعة)', 'أخرى'], [
+        ['InvoiceT', C.inv.new, C.inv.differ, C.inv.expOnly, [C.inv.equal ? C.inv.equal + ' متطابقة' : '', C.inv.dup ? C.inv.dup + ' تكرار محتمل' : '', C.inv.clash ? C.inv.clash + ' تعارض رقم' : ''].filter(Boolean).join('، ')],
+        ['SuppliersT', C.sup.new, C.sup.differ, C.sup.expOnly, C.sup.map ? C.sup.map + ' موجود برقم آخر' : ''], ['ProductsT', C.prod.new, C.prod.differ, C.prod.expOnly, C.prod.map ? C.prod.map + ' موجود برقم آخر' : ''],
+        ['SupplierProductT', C.link.new, C.link.differ, C.link.expOnly, '']]);
+      const inv = k => D.inv.filter(o => o.kind === k), radio = (o, opts) => `<span class="cyr">${opts.map(([v, t]) => `<label><input type="radio" name="cyd${o.key}" data-cydec="${o.key}" value="${v}"${cy.dec[o.key] === v ? ' checked' : ''}> ${esc(t)}</label>`).join('')}</span>`;
+      const row = o => [esc(o.key), esc(o.no), esc(o.date), cyN(o.total)];
+      if (need.length) h += `<h3>قرارات مطلوبة (${need.length - left} من ${need.length})</h3>`;
+      h += cyDet('في الملفين مع اختلاف', inv('differ').length, cyT(['InvID', 'رقم الفاتورة', 'الفروق', 'القرار'], inv('differ').map(o => [esc(o.key), esc(o.no), cyDiffs(o), radio(o, [['exp', 'تبقى قيم ExpensesT'], ['decl', 'تُحدَّث بقيم الإقرار']])])), true);
+      h += cyDet('تكرار محتمل: نفس المورد ورقم الفاتورة في ExpensesT برقم آخر', inv('dup').length, cyT(['InvID', 'رقم الفاتورة', 'التاريخ', 'المبلغ', 'في ExpensesT', 'القرار'], inv('dup').map(o => row(o).concat([`InvID ${esc(o.with.join('، '))} · ${esc(o.other.date)} · ${cyN(o.other.total)}`, radio(o, [['skip', 'لا تُضاف (مكررة)'], ['add', 'تُضاف رغم ذلك']])]))), true);
+      h += cyDet('تعارض رقم: نفس InvID لفاتورة أخرى في ExpensesT', inv('clash').length, cyT(['InvID', 'رقم الفاتورة', 'التاريخ', 'المبلغ', 'في ExpensesT بنفس الرقم', 'القرار'], inv('clash').map(o => row(o).concat([`فاتورة ${esc(o.other.no)} · ${esc(o.other.date)} · ${cyN(o.other.total)}`, radio(o, [['renum', 'رقم جديد ثم تُضاف (ويتغير اسم ملفها)'], ['skip', 'تبقى في الإقرار الآن']])]))), true);
+      h += cyDet('فواتير في الإقرار فقط (تُضاف إلى ExpensesT)', inv('new').length, cyT(['InvID', 'رقم الفاتورة', 'التاريخ', 'المبلغ'], inv('new').map(row)));
+      h += cyDet('فواتير متطابقة في الملفين', inv('equal').length, cyT(['InvID', 'رقم الفاتورة', 'التاريخ', 'المبلغ'], inv('equal').map(row)));
+      h += cyDet('فواتير في ExpensesT فقط في هذه الأرباع (للمراجعة، لا يتغير شيء)', D.expOnly.length, cyT(['InvID', 'رقم الفاتورة', 'التاريخ', 'المبلغ', 'SupID'], D.expOnly.map(o => row(o).concat([esc(o.sup)]))));
+      const ref = (t, a) => cyDet(t, a.length, cyT(['الرقم', 'الاسم', 'الحالة', 'التفاصيل'], a.map(o => [esc(o.key), esc(o.name || ''), esc({ new: 'يُضاف', map: 'موجود برقم آخر', differ: 'تبقى قيمة ExpensesT', expOnly: 'في ExpensesT فقط' }[o.kind] || o.kind) + (o.to != null && o.kind === 'new' && o.to !== o.key ? ' برقم ' + esc(o.to) : ''), o.diffs ? cyDiffs(o) : esc(o.note || '')])));
+      h += ref('SuppliersT', D.sup) + ref('ProductsT', D.prod) + cyDet('SupplierProductT', D.link.length, cyT(['SupID|ProductID', 'الحالة', 'التفاصيل'], D.link.map(o => [esc(o.key), o.kind === 'new' ? 'يُضاف' : 'تبقى قيمة ExpensesT', cyDiffs(o)])));
+      if (D.linkExpOnly) h += `<small>${D.linkExpOnly} ربط في ExpensesT فقط (لا يتغير شيء).</small>`;
+      const n = C.inv.new + C.inv.clash + C.inv.dup + C.inv.differ;
+      h += busy + err + `<div class="vdb"><button type="button" class="vgo${cy.ask === 'merge' ? ' arm' : ''}" id="cyMerge"${left || cy.busy ? ' disabled' : ''}>${left ? `بقي ${left} قرار` : cy.ask === 'merge' ? '⚠ اضغط مرة أخرى للتأكيد: الكتابة في ExpensesT' : `دمج في ExpensesT${n ? '' : ' (تعليم فقط)'}`}</button><button type="button" id="cyBack">رجوع</button><button type="button" id="cyClose">إغلاق</button></div>`;
+    } else if (cy.step === 'done' && cy.res) {
+      const L = cy.res, V = L.verify || {};
+      h += `<p class="${L.verified ? '' : 'bad'}"><b>${L.verified ? '✓ تم الدمج والتحقق' : '⚠ تم الدمج لكن التحقق وجد مشكلات'}</b> · الدفعة <bdi dir="ltr">${esc(L.batch)}</bdi></p>
+        <p>أُضيف إلى ExpensesT: ${L.added.inv} فاتورة، ${L.added.sup} مورد، ${L.added.prod} منتج، ${L.added.link} ربط.${L.updated ? ` حُدّثت ${L.updated} فاتورة بقيم الإقرار.` : ''}${L.skipped ? ` لم تُضف ${L.skipped}.` : ''}${Object.keys(L.renum || {}).length ? ` أرقام جديدة: ${Object.keys(L.renum).map(k => k + '→' + L.renum[k]).join('، ')}.` : ''}</p>`;
+      h += cyT(['الربع', 'الفواتير', 'المجموع في الإقرار', 'في ExpensesT', 'الضريبة في الإقرار', 'في ExpensesT'], (V.quarters || []).map(q => [esc(q.q), q.n, cyN(q.decl), cyN(q.exp), cyN(q.declVat), cyN(q.expVat)]));
+      if (V.bad && V.bad.length) h += `<p class="bad">${V.bad.map(esc).join('<br>')}</p>`;
+      h += `<small>التفاصيل في ورقة «سجل الدمج». يمكن التراجع عن هذا الدمج حتى تبدأ دورة جديدة.</small>` + busy + err;
+      h += `<div class="vdb">${L.verified ? '<button type="button" class="vgo" id="cyClrGo">🧹 بدء دورة جديدة…</button>' : ''}<button type="button" class="del${cy.ask === 'undo' ? ' arm' : ''}" id="cyUndo">${cy.ask === 'undo' ? '⚠ اضغط مرة أخرى: حذف صفوف هذا الدمج من ExpensesT' : '↩ تراجع عن هذا الدمج'}</button><button type="button" id="cyClose">إغلاق</button></div>`;
+    } else if (cy.step === 'clear') {
+      const L = (cy.info && cy.info.last) || cy.res || {};
+      h += `<p><b>بدء دورة جديدة بعد دمج ${esc((L.quarters || []).join('، '))}</b></p><ul><li>نسخة احتياطية ثانية من الملفين أولًا.</li><li>تُحذف من InvoiceT في الإقرار الفواتير المدموجة فقط، بعد التأكد أنها في ExpensesT.</li><li>تُحدَّث SuppliersT و ProductsT و SupplierProductT من ExpensesT.</li><li>تُزال هذه الفواتير من التطبيق في هذا الجهاز، وتُعرض إزالتها في الأجهزة الأخرى.</li><li>لا تُمس القوالب والمشاريع والإعدادات وملفات مجلد الوجهة.</li></ul>
+        <label for="cyCode">اكتب رمز التأكيد (نفس رمز «حذف ما لم يُرفع»)</label><input id="cyCode" inputmode="numeric" autocomplete="off" placeholder="الرمز" value="${esc(cy.code)}">` + busy + err
+        + `<div class="vdb"><button type="button" class="del" id="cyClr" disabled>🧹 ابدأ دورة جديدة</button><button type="button" id="cyClose">إلغاء</button></div>`;
+    } else if (cy.step === 'cleared' && cy.res) {
+      const R = cy.res;
+      h += `<p><b>✓ بدأت دورة جديدة</b></p><p>حُذفت ${R.removed.length} فاتورة مدموجة من الإقرار، وأُزيلت ${R.local || 0} من هذا الجهاز.${R.kept.length ? ` بقيت ${R.kept.length} لم أجدها في ExpensesT (InvID ${R.kept.join('، ')}).` : ''}</p><p>${R.refOk ? '✓' : '⚠'} تحديث الموردين والمنتجات: ${esc(R.ref || '')}</p><small>نسخة احتياطية: <a href="${esc(R.backup.folder.url)}" target="_blank" rel="noopener">فتح المجلد</a></small><div class="vdb"><button type="button" id="cyClose">إغلاق</button></div>`;
+    }
+    B.innerHTML = h;
+    if (cy.step === 'clear') cyCodeChk();
+  }
+  async function cyCodeChk() { const i = $('cyCode'), g = $('cyClr'); if (!i || !g) return; cy.code = i.value; g.disabled = !!cy.busy || !(await bdCodeOk(i.value)); }
+  async function cyCall(body, ms) {
+    const j = await gsPost(body, { ms: ms || 330000, noRetry: true });
+    if (!j || !j.cy) throw new Error(j && j.ok === false && j.error ? j.error : 'الإقرار لا يدعم «إغلاق الدورة» بعد: الصق Code.gs الجديد وانشر نسخة جديدة (New version)');
+    return j;
+  }
+  async function cyStep(fn, msg) { cy.busy = msg; cy.err = ''; cy.ask = ''; cyDraw(); try { await fn(); } catch (e) { console.warn(e); cy.err = (e && e.message) || 'تعذّر الاتصال بالإقرار'; } cy.busy = ''; cyDraw(); }
+  async function cyOpen() {
+    if (!fiNeed()) return; const d = $('cyDlg'); if (!d) return;
+    Object.assign(cy, { step: 'q', info: null, diff: null, dec: {}, err: '', res: null, ask: '', code: '' }); cy.sel.clear(); if (!d.open) d.showModal();
+    await cyStep(async () => { const j = await cyCall({ action: 'cyInfo' }, 90000); if (!j.ok) throw new Error(j.error); cy.info = j; }, 'جارٍ قراءة الأرباع من الإقرار…');
+  }
+  // أرقام جديدة بعد تعارض: تُحدَّث في سجلات هذا الجهاز
+  function cyRenumLocal(map) { const ks = Object.keys(map || {}); if (!ks.length) return; list.concat(trash).forEach(x => { const o = String(upId(x)); if (!ks.includes(o)) return; const n = map[o];
+    if (x.srvKey) x.srvKey.inv = n; if (x.sentInvId) x.sentInvId = n; if (x._drvInv) x._drvInv = n; if (x.serial) x.serial = n;
+    if (x.drvCopy) { x.drvCopy.serial = n; if (x.drvCopy.name) x.drvCopy.name = x.drvCopy.name.replace(new RegExp('-' + o + '(\\.[A-Za-z0-9]+)?$'), '-' + n + '$1'); x.file = x.file_name = x.drvCopy.name || x.file; } }); save(); saveTrash(); }
+  // إزالة فواتير مدموجة من هذا الجهاز (مع صورها)
+  function cyDropLocal(ids) { const s = new Set(ids.map(String)), gone = list.filter(x => upl(x) && s.has(String(upId(x))) && !edA[x.id] && !syncPending(x));
+    for (let i = list.length - 1; i >= 0; i--) if (gone.includes(list[i])) list.splice(i, 1);
+    gone.forEach(x => { delete rvPages[x.id]; delete rrS[x.id]; IMG.del(x.id); }); save(); draw(); if (ipd.open) ipdDraw(); return gone.length; }
+  // رقم الدورة يصل مع مزامنة القوالب: إن تغيّر نسأل الإقرار أي فواتير هذا الجهاز حُذفت لأنها دُمجت
+  async function cyCycle(c) {
+    let mine = ''; try { mine = localStorage.getItem(CYK) || ''; } catch { }
+    if (!c || c === mine) return;
+    const ids = list.filter(upl).map(upId).map(Number).filter(n => n > 0);
+    if (!ids.length) { try { localStorage.setItem(CYK, c); } catch { } return; }
+    try { const j = await cyCall({ action: 'cyMine', ids }, 60000); if (!j.ok) return; const m = new Set(j.merged.map(String)); cy.other = ids.filter(n => m.has(String(n))); cy.otherCycle = c;
+      if (!cy.other.length) { try { localStorage.setItem(CYK, c); } catch { } } cyBarDraw(); } catch (e) { console.warn(e); }
+  }
+  document.addEventListener('change', e => {
+    const q = e.target.closest && e.target.closest('[data-cyq]'); if (q) { if (q.checked) cy.sel.add(q.dataset.cyq); else cy.sel.delete(q.dataset.cyq); cyDraw(); return; }
+    const r = e.target.closest && e.target.closest('[data-cydec]'); if (r) { cy.dec[r.dataset.cydec] = r.value; cy.ask = ''; const sc = $('cyB').scrollTop; cyDraw(); $('cyB').scrollTop = sc; }
+  });
+  document.addEventListener('input', e => { if (e.target.id === 'cyCode') cyCodeChk(); });
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('#cyOpen,#cyClose,#cyGo,#cyBack,#cyMerge,#cyUndo,#cyClrGo,#cyClr,#cyOther,#cyOtherNo'); if (!b) return;
+    if (b.id === 'cyOpen') { cyOpen(); return; }
+    if (b.id === 'cyOther') { const n = cyDropLocal(cy.other || []); try { localStorage.setItem(CYK, cy.otherCycle || ''); } catch { } cy.other = null; cyBarDraw(); toast(`أُزيلت ${n} فاتورة مدموجة من التطبيق`); return; }
+    if (b.id === 'cyOtherNo') { cy.other = null; cyBarDraw(); return; }
+    if (cy.busy) return;
+    if (b.id === 'cyClose') { $('cyDlg').close(); return; }
+    if (b.id === 'cyBack') { cy.step = 'q'; cy.ask = ''; cyDraw(); return; }
+    if (b.id === 'cyGo') { const qs = [...cy.sel];
+      await cyStep(async () => {
+        const k = await cyCall({ action: 'cyBackup', quarters: qs, app: cyApp(qs) }); if (!k.ok) throw new Error(k.error); cy.bk = k.backup;
+        cy.busy = 'جارٍ حساب الفروق بين الملفين…'; cyDraw();
+        const j = await cyCall({ action: 'cyDiff', quarters: qs }); if (!j.ok) throw new Error(j.error); cy.diff = j; cy.dec = {}; cy.step = 'diff';
+      }, 'جارٍ عمل نسخة احتياطية من ExpensesT ومن «نموذج الفواتير» والتحقق منها…'); return; }
+    if (b.id === 'cyMerge') {
+      if (cy.ask !== 'merge') { cy.ask = 'merge'; cyDraw(); setTimeout(() => { if (cy.ask === 'merge' && !cy.busy) { cy.ask = ''; cyDraw(); } }, 6000); return; }
+      await cyStep(async () => { const j = await cyCall({ action: 'cyMerge', quarters: cy.diff.quarters, dec: cy.dec });
+        if (!j.ok) { if (j.code === 'redo' && j.inv) { cy.diff = j; } throw new Error(j.error); }
+        cy.res = j.last; cyRenumLocal(j.last.renum); cy.step = 'done'; draw(); }, 'جارٍ الدمج في ExpensesT ثم التحقق…'); return; }
+    if (b.id === 'cyUndo') {
+      if (cy.ask !== 'undo') { cy.ask = 'undo'; cyDraw(); setTimeout(() => { if (cy.ask === 'undo' && !cy.busy) { cy.ask = ''; cyDraw(); } }, 6000); return; }
+      const L = cy.res || (cy.info && cy.info.last); if (!L) return;
+      await cyStep(async () => { const j = await cyCall({ action: 'cyUndo', batch: L.batch }); if (!j.ok) throw new Error(j.error);
+        toast(`↩ تم التراجع: حُذف ${j.removed} صفًا من ExpensesT`); const i = await cyCall({ action: 'cyInfo' }, 90000); cy.info = i; cy.res = null; cy.step = 'q'; }, 'جارٍ التراجع عن الدمج…'); return; }
+    if (b.id === 'cyClrGo') { cy.step = 'clear'; cy.code = ''; cy.err = ''; cyDraw(); return; }
+    if (b.id === 'cyClr') { if (!(await bdCodeOk(($('cyCode') || {}).value))) { toast('الرمز غير صحيح'); return; }
+      const L = cy.res || (cy.info && cy.info.last) || {};
+      await cyStep(async () => { const j = await cyCall({ action: 'cyClear', confirm: 'CLEAR', app: cyApp(L.quarters || []) }); if (!j.ok) throw new Error(j.error);
+        j.local = cyDropLocal(j.removed); try { localStorage.setItem(CYK, j.cycle); } catch { } cy.res = j; cy.step = 'cleared'; }, 'جارٍ النسخ الاحتياطي ثم حذف الفواتير المدموجة من الإقرار وتحديث الموردين والمنتجات…'); return; }
+  });
   function drvSent(x) { if (!x._drvSent) return; x.sentAt = new Date().toISOString(); x.sentRow = x._drvSent; if (x._drvInv) x.sentInvId = x._drvInv; delete x._drvSent; delete x._drvInv; delete x.sendErr; delete x.heldSent; x.sentSig = sentSig(x); x.sentVals = sentValsOf(x); }
   // حذف فاتورة نُسخت سابقًا (بعد إلغاء «مدققة»): تُحذف نسختها من مجلد الوجهة، ويبقى رقمها محجوزًا، وصفها في الإقرار «محذوفة»
   async function drvDropCopy(x) {

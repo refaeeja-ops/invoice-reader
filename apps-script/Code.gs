@@ -130,6 +130,7 @@ function onOpen() {
     .addSeparator()
     .addItem('رفع جديد: عرض المجلدات والرقم التالي', 'showFolders')
     .addItem('ترتيب مجلد الوجهة حسب الأرباع (QN-YYYY)', 'organizeFolders')
+    .addItem('إغلاق الدورة: عرض آخر دمج ونسخة احتياطية', 'cyShowMenu')
     .addSeparator()
     .addItem('طريقة الإعداد', 'showHelp')
     .addToUi();
@@ -648,6 +649,7 @@ function invSet_(ss, body, who) {
   const upd = (sh, vat) => {
     const t = values_(sh); if (!t.length) return 0; const h = t[0].map(str_), ci = hIdx_(h, 'InvID'); if (ci < 0) return 0;
     const ri = t.findIndex((r, i) => i > 0 && Number(r[ci]) === id); if (ri < 0) return 0;
+    if (!vat) { const cm = hIdx_(h, CY_MERGED); if (cm >= 0 && str_(t[ri][cm])) return -1; } // دُمجت في ExpensesT: لا تعديل
     const put = (c, v) => { if (c >= 0) sh.getRange(ri + 1, c + 1).setValue(v); };
     const pji = hIdx_(h, 'ProjectID');
     if ('project' in set) { put(pji, set.project); if (vat) { if (/^productname$/i.test(h[pji + 1] || '')) put(pji + 1, pjName); else put(hIdx_(h, 'ProjectName'), pjName); } }
@@ -658,7 +660,7 @@ function invSet_(ss, body, who) {
     }
     return 1;
   };
-  const inv = sheet_(ss, 'InvoiceT'); if (!inv || !upd(inv, false)) return { ok: false, error: 'لم أجد الفاتورة ' + id + ' في InvoiceT' };
+  const inv = sheet_(ss, 'InvoiceT'), u0 = inv ? upd(inv, false) : 0; if (u0 === -1) return { ok: false, code: 'merged', error: CY_LOCKED_MSG }; if (!u0) return { ok: false, error: 'لم أجد الفاتورة ' + id + ' في InvoiceT' + (cyIsMerged_(ss, id) ? '. ' + CY_LOCKED_MSG : '') };
   const vr = sheet_(ss, 'VatReport'); const v = vr ? upd(vr, true) : 0;
   const dr = detByInv_(ss, id), appId = dr ? str_(dr.r[DC.id]) : ''; // لتحديث الفاتورة نفسها داخل التطبيق
   return { ok: true, invId: id, vat: !!v, app: !!appId, appId, pay: 'pay' in set };
@@ -694,11 +696,13 @@ function doPost(e) {
     return json_(t.ok ? { ok: true, model: t.model } : { ok: false, code: t.code, error: t.error });
   }
   // قراءة فقط (بدون قفل): القوالب وأرقام الموردين. تُرسل بطلب POST حتى لا يظهر الرمز في الرابط
-  if (body.action === 'zonesGet') { const ss1 = SpreadsheetApp.getActiveSpreadsheet(), z = zonesRead_(ss1); return json_({ ok: true, title: ss1.getName(), zones: z.zones, deleted: z.deleted, ai: !!aiKey_() }); }
+  if (body.action === 'zonesGet') { const ss1 = SpreadsheetApp.getActiveSpreadsheet(), z = zonesRead_(ss1); let cycle = ''; try { cycle = (cfgRead_(ss1)[CY_CFG_CYCLE] || {}).id || ''; } catch (e) { }
+    return json_({ ok: true, title: ss1.getName(), zones: z.zones, deleted: z.deleted, ai: !!aiKey_(), cycle }); } // cycle: رقم الدورة الحالية (بعد «بدء دورة جديدة» تنظف الأجهزة الأخرى سجلاتها)
   if (body.action === 'sup') return json_(supVats_(SpreadsheetApp.getActiveSpreadsheet()));
   if (body.action === 'projects') { try { return json_({ ok: true, projects: declLists_(SpreadsheetApp.getActiveSpreadsheet()).projects }); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // قائمة المشاريع (ProjectsT) لبطاقات الفواتير
   if (body.action === 'tabData') { try { return json_(tabData_(SpreadsheetApp.getActiveSpreadsheet(), body.kind)); } catch (er) { return json_({ ok: false, tab: 1, error: String(er && er.message || er) }); } }
   if (body.action === 'prodLists') { try { return json_(prodLists_(SpreadsheetApp.getActiveSpreadsheet())); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // المنتجات والموردون والربط (قراءة فقط)
+  if (body.action === 'cyInfo' || body.action === 'cyMine') { try { const ss2 = SpreadsheetApp.getActiveSpreadsheet(); return json_(body.action === 'cyInfo' ? cyInfo_(ss2) : cyMine_(ss2, body)); } catch (er) { return json_({ ok: false, cy: 1, error: String(er && er.message || er) }); } } // إغلاق الدورة: قراءة فقط
   if (body.action === 'invCheck') { try { return json_(invCheck_(SpreadsheetApp.getActiveSpreadsheet(), body)); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // قراءة فقط
   if (/^fi(State|List|File)$/.test(body.action || '')) { // «رفع جديد»: قراءة فقط، بلا قفل
     const ss0 = SpreadsheetApp.getActiveSpreadsheet();
@@ -713,6 +717,10 @@ function doPost(e) {
     if (/^fi(Set|Approve|Reject|Done|Undo|Organize)$/.test(body.action || '')) {
       try { const f = { fiSet: fiSet_, fiApprove: fiApprove_, fiReject: fiReject_, fiDone: fiDone_, fiUndo: fiUndo_, fiOrganize: fiOrganize_ }[body.action]; return json_(f(ss, body, who)); }
       catch (er) { return json_({ ok: false, fi: 1, error: String(er && er.message || er) }); }
+    }
+    if (/^cy(Backup|Diff|Merge|Undo|Clear)$/.test(body.action || '')) { // إغلاق الدورة (داخل القفل)
+      try { const f = { cyBackup: (a, b2, w) => ({ ok: true, cy: 1, backup: cyBackup_(a, b2, w) }), cyDiff: cyDiff_, cyMerge: cyMerge_, cyUndo: cyUndo_, cyClear: cyClear_ }[body.action]; return json_(f(ss, body, who)); }
+      catch (er) { return json_({ ok: false, cy: 1, code: er && er.code || '', error: String(er && er.message || er) }); }
     }
     if (body.action === 'invSet') return json_(invSet_(ss, body, who));
     if (body.action === 'refSync') { try { return json_(refSync_(ss)); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // تحديث الموردين والمنتجات من ExpensesT
@@ -993,6 +1001,7 @@ function fiApprove_(ss, b, who) {
   const one = S.bk.getId() === ss.getId(), supV = supFor_(S.bk, [inv.VATID]), arch = one ? archLinks_(ss) : {}; // كل جدول يُقرأ مرة واحدة ويُمرَّر
   const invSh = sheet_(S.bk, 'InvoiceT'); if (!invSh) return { ok: false, fi: 1, error: 'لم أجد ورقة InvoiceT في الملف «' + S.bk.getName() + '»' };
   const invV = values_(invSh);
+  { const mn = oldInv || (b.edit && Number(b.edit.invId)) || 0; if (mn && cyIsMerged_(ss, mn, invV)) return { ok: false, fi: 1, code: 'merged', error: CY_LOCKED_MSG }; } // دُمجت في ExpensesT
   // اعتُمدت سابقًا: نفس رقمها. وإلا الرقم التالي بعد أكبر رقم في InvoiceT وفي الأرقام المحجوزة في «تفاصيل الفواتير»
   let serial = old && str_(old.r[DC.ser]) ? Number(str_(old.r[DC.ser])) : oldInv, isNew = false;
   const P = PropertiesService.getScriptProperties();
@@ -1189,6 +1198,7 @@ function fiDone_(ss, b) {
 // تراجع عن اعتماد فاتورة: تُحذف النسخة، ويُعاد الملف المصدر، ويُعاد الرقم إن كان آخر رقم أُعطي
 function fiUndo_(ss, b, who) {
   const det = detSheet_(ss), o = detRow_(det, str_(b.id)), P = PropertiesService.getScriptProperties();
+  { const mn = o ? Number(str_(o.r[DC.inv])) : Number(b.serial) || 0; if (mn && cyIsMerged_(ss, mn)) return { ok: false, fi: 1, code: 'merged', error: CY_LOCKED_MSG }; } // دُمجت في ExpensesT
   if (!o && b.keep) { // اعتُمدت قبل «تفاصيل الفواتير»: نجد صفها في InvoiceT عبر الأرشيف أو رقمها التسلسلي ونحذفه
     const fid = driveId_(b.url || ''); if (fid) { try { DriveApp.getFileById(fid).setTrashed(true); } catch (e) { } }
     const r = commit_(ss, [Object.assign({}, b.inv || {}, { id: str_(b.id), Serial: Number(b.serial) || '', Deleted: true, DeleteReason: b.why || '' })], who || '')[0] || {};
@@ -1224,4 +1234,404 @@ function showFolders() {
   let next = '';
   try { const bk = fiState_(SpreadsheetApp.getActiveSpreadsheet()).bk; if (bk) next = '\nالرقم التالي (InvID): ' + (Math.max(serialMax_(bk), expMax_(bk, true)) + 1); } catch (e) { next = '\n' + (e && e.message || e); }
   ui.alert('رفع جديد', [line(CFG_SRC, S.src), line(CFG_DST, S.dst), line(CFG_EXP, S.exp)].join('\n') + next + '\n\nتعديل المجلدات يكون من زر «⚙️» بجانب «رفع جديد» في التطبيق.', ui.ButtonSet.OK);
+}
+
+// ======================================================================================
+// ---------- إغلاق الدورة: دمج الإقرار في ExpensesT ثم بدء دورة جديدة (طلب المستخدم 8 ديسمبر) ----------
+// المراحل: اختيار الأرباع → نسخة احتياطية من الملفين (يُتحقق منها) → تقرير الفروق (قراءة فقط) → الدمج (إضافة فقط في ExpensesT، وكل صف
+// يحمل رقم الدفعة في MergeBatch) → التحقق → (تراجع ممكن قبل الإفراغ) → بدء دورة جديدة: حذف الفواتير المدموجة فقط من InvoiceT في الإقرار،
+// وتحديث SuppliersT و ProductsT و SupplierProductT من ExpensesT. لا يُحذف أي صف من ExpensesT إلا صفوف الدفعة نفسها عند التراجع.
+// إجابات المستخدم: يُضاف InvFileDoc فقط من أعمدة الإقرار. فواتير ExpensesT وحدها للمراجعة فقط. اختلاف المورد/المنتج: تبقى قيمة ExpensesT
+// مع ملاحظة في «سجل الدمج». SupID/ProductID متعارض = أكبر رقم في ExpensesT + 1. المنتج الجديد يُنقل كما هو (Active). الأوراق الأخرى تبقى.
+// ======================================================================================
+const CY_CFG_FOLDER = 'مجلد النسخ الاحتياطية (إغلاق الدورة)', CY_CFG_CYCLE = 'دورة الإقرار';
+const CY_LOG = 'سجل الدمج', CY_DIFF = 'فروق الدمج', CY_MERGED = 'MergedAt', CY_BATCH = 'MergeBatch', CY_NOTE = 'MergeNote';
+const CY_LOG_HEAD = ['الدفعة', 'الوقت', 'بواسطة', 'الورقة', 'الإجراء', 'المفتاح', 'التفاصيل', 'القيم السابقة', 'الربع', 'InvID'];
+const CY_TABS = ['InvoiceT', 'SuppliersT', 'ProductsT', 'SupplierProductT'];
+const CY_SKIP_COLS = ['EnteredBy', CY_BATCH, CY_MERGED, CY_NOTE, 'RevDate', 'UploadedAt', 'Verified', 'VATID', 'InvFile', 'InvFileUrl'];
+const CY_INV_FIELDS = ['InvoiceNo', 'SupID', 'InvDate', 'Invamount', 'InvVat', 'Paymethod', 'ProjectID', 'Product', 'ProductID', 'InvNote', INV_URL_COL];
+const CY_BK_HOURS = 12; // النسخة الاحتياطية صالحة للدمج 12 ساعة
+
+function cyState_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('CY_STATE') || '{}'); } catch (e) { return {}; } }
+function cySave_(s) { PropertiesService.getScriptProperties().setProperty('CY_STATE', JSON.stringify(s)); }
+function cyExp_(ss) {
+  const x = (cfgRead_(ss)[CFG_EXP] || {}).id, bk = x ? bookOk_(x) : null;
+  if (!bk) throw Object.assign(new Error('لم يُحدد ملف ExpensesT أو لا يمكن فتحه. الصق رابطه في ⚙ إعدادات «رفع جديد»'), { code: 'exp' });
+  if (bk.getId() === ss.getId()) throw new Error('ملف ExpensesT المحدد هو «نموذج الفواتير» نفسه');
+  return bk;
+}
+function cyTab_(bk, name) { const sh = sheet_(bk, name), v = values_(sh); return { sh, v, h: v.length ? v[0].map(str_) : [], name }; }
+const cyC_ = (T, n) => hIdx_(T.h, n);
+const cyG_ = (T, r, n) => { const i = cyC_(T, n); return i < 0 ? '' : r[i]; };
+const cyNum_ = v => { if (v === '' || v == null) return null; const n = Number(String(v).replace(/,/g, '')); return isFinite(n) ? n : null; };
+const cyInt_ = v => { const t = str_(v); return /^\d+$/.test(t) ? Number(t) : null; };
+// مقارنة قيمتين بعد التوحيد (الأرقام لهللتين، التاريخ يومًا، النص بلا مسافات زائدة)
+function cySame_(a, b) {
+  if (a instanceof Date || b instanceof Date) return dKey_(a) === dKey_(b);
+  const x = cyNum_(a), y = cyNum_(b);
+  if (x !== null && y !== null) return Math.round(x * 100) === Math.round(y * 100);
+  const t = v => normD_(str_(v)).replace(/\s+/g, ' ').toLowerCase();
+  if (/^(true|false)$/i.test(str_(a)) || /^(true|false)$/i.test(str_(b)) || typeof a === 'boolean' || typeof b === 'boolean') return tf_(a) === tf_(b);
+  return t(a) === t(b);
+}
+const cyShow_ = v => v instanceof Date ? dKey_(v) : str_(v);
+const cyQ_ = v => qName_(dKey_(v));
+const cyProdCol_ = T => cyC_(T, 'Product') >= 0 ? 'Product' : 'ProductID';
+
+// الأرباع الموجودة في الإقرار (قراءة فقط)
+function cyInfo_(ss) {
+  const T = cyTab_(ss, 'InvoiceT'); const q = {}; let noDate = 0;
+  if (T.v.length) {
+    const ci = cyC_(T, 'InvID'), cd = cyC_(T, 'InvDate'), ca = cyC_(T, 'Invamount'), cv = cyC_(T, 'InvVat'), cm = cyC_(T, CY_MERGED), cr = cyC_(T, INV_VER_COL);
+    T.v.slice(1).forEach(r => {
+      if (!(cyInt_(r[ci]) > 0)) return; const k = cd < 0 ? '' : cyQ_(r[cd]); if (!k) { noDate++; return; }
+      const o = q[k] = q[k] || { q: k, n: 0, total: 0, vat: 0, merged: 0, held: 0 };
+      if (cm >= 0 && str_(r[cm])) { o.merged++; return; }
+      o.n++; o.total += cyNum_(r[ca]) || 0; o.vat += cyNum_(r[cv]) || 0; if (cr >= 0 && str_(r[cr]) === HELD_TXT_) o.held++;
+    });
+  }
+  const qs = Object.keys(q).map(k => q[k]).sort((a, b) => a.q.slice(3) + a.q[1] < b.q.slice(3) + b.q[1] ? 1 : -1);
+  qs.forEach(o => { o.total = Math.round(o.total * 100) / 100; o.vat = Math.round(o.vat * 100) / 100; });
+  const st = cyState_(), c = cfgRead_(ss), f = c[CY_CFG_FOLDER] || {}, cy = c[CY_CFG_CYCLE] || {};
+  const last = st.last && !st.last.undone && !st.last.cleared ? st.last : null;
+  return { ok: true, cy: 1, quarters: qs, noDate, backup: st.bk || null, last, cycle: cy.id || '', cycleName: cy.name || '', folder: f.id ? { id: f.id, name: f.name } : null, exp: !!(c[CFG_EXP] || {}).id };
+}
+
+// المجلد المخصص للنسخ: من الإعدادات، وإلا يُنشأ «نسخ الإقرار الاحتياطية» بجانب ملف ExpensesT
+function cyFolder_(ss, xb, who) {
+  const c = cfgRead_(ss)[CY_CFG_FOLDER] || {}; let f = folderOk_(c.id);
+  if (!f) {
+    const par = parentOf_(DriveApp.getFileById(xb.getId())) || DriveApp.getRootFolder();
+    f = subFolder_(par, 'نسخ الإقرار الاحتياطية').f; cfgWrite_(ss, CY_CFG_FOLDER, f.getId(), f.getName(), f.getUrl(), who);
+  }
+  return f;
+}
+const cyStamp_ = () => Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HHmm');
+// نسخة كاملة من الملف + التحقق: نفس عدد الأوراق ونفس عدد الصفوف في الأوراق الأربع
+function cyCopy_(bk, name, folder) {
+  const file = DriveApp.getFileById(bk.getId()).makeCopy(name, folder); SpreadsheetApp.flush();
+  const cp = SpreadsheetApp.openById(file.getId()), bad = [];
+  if (cp.getSheets().length !== bk.getSheets().length) bad.push('عدد الأوراق');
+  const rows = {};
+  CY_TABS.forEach(n => { const a = sheet_(bk, n), b = sheet_(cp, n); const ra = a ? a.getLastRow() : -1, rb = b ? b.getLastRow() : -1; rows[n] = ra; if (ra !== rb) bad.push(n + ' (' + ra + ' / ' + rb + ')'); });
+  if (bad.length) { try { file.setTrashed(true); } catch (e) { } throw new Error('النسخة الاحتياطية من «' + bk.getName() + '» لا تطابق الأصل: ' + bad.join('، ') + '. لم يُنفذ شيء'); }
+  return { id: file.getId(), name: file.getName(), url: file.getUrl(), rows };
+}
+function cyBackup_(ss, b, who, tag) {
+  const xb = cyExp_(ss), qs = (b.quarters || []).map(str_).filter(Boolean), stamp = cyStamp_();
+  const root = cyFolder_(ss, xb, who), dir = root.createFolder(stamp + ' - ' + (tag || (qs.join('، ') || 'نسخة')));
+  const exp = cyCopy_(xb, xb.getName() + ' - قبل الدمج - ' + stamp, dir), decl = cyCopy_(ss, ss.getName() + ' - قبل الدمج - ' + stamp, dir);
+  let app = null;
+  if (b.app && typeof b.app === 'string' && b.app.length < 40e6) { const f = dir.createFile('سجلات التطبيق - ' + stamp + '.json', b.app, 'application/json'); app = { id: f.getId(), name: f.getName() }; }
+  const bk = { at: new Date().toISOString(), quarters: qs, folder: { id: dir.getId(), name: dir.getName(), url: dir.getUrl() }, root: { id: root.getId(), url: root.getUrl() }, exp, decl, app, by: who };
+  if (!tag) { const st = cyState_(); st.bk = bk; cySave_(st); }
+  return bk;
+}
+
+// ---------- خطة الدمج: الفروق بين الملفين للأرباع المختارة ----------
+function cyPlan_(ss, xb, quarters) {
+  const Q = {}; quarters.forEach(q => { Q[q] = 1; });
+  const D = {}, E = {}; CY_TABS.forEach(n => { D[n] = cyTab_(ss, n); E[n] = cyTab_(xb, n); });
+  CY_TABS.forEach(n => { if (!E[n].sh) throw new Error('لم أجد ورقة ' + n + ' في ExpensesT'); if (!D[n].sh) throw new Error('لم أجد ورقة ' + n + ' في الإقرار'); });
+  const P = { quarters, sup: [], prod: [], link: [], inv: [], expOnly: [], supMap: {}, prodMap: {}, notes: [], held: [] };
+  // ---- الموردون ----
+  const ES = E.SuppliersT, DS = D.SuppliersT, eById = {}, eByVat = {}; let maxSup = 0;
+  ES.v.slice(1).forEach(r => { const id = cyInt_(cyG_(ES, r, 'SupID')); if (id == null) return; eById[id] = r; if (id > maxSup) maxSup = id; const v = vatShort_(cyG_(ES, r, 'VATID')); if (v !== null && eByVat[v] == null) eByVat[v] = id; });
+  const dVat = {}, dIds = {};
+  const cmpCols = (A, B, ra, rb) => A.h.filter(n => n && CY_SKIP_COLS.indexOf(n) < 0 && hIdx_(B.h, n) >= 0 && !/^supid$|^productid$/i.test(n.replace(/\s/g, '')))
+    .filter(n => !cySame_(cyG_(A, ra, n), cyG_(B, rb, n))).map(n => ({ f: n, d: cyShow_(cyG_(A, ra, n)), e: cyShow_(cyG_(B, rb, n)) }));
+  DS.v.slice(1).forEach(r => {
+    const s = cyInt_(cyG_(DS, r, 'SupID')); if (s == null) return; dIds[s] = 1; const v = vatShort_(cyG_(DS, r, 'VATID')); if (v !== null) dVat[s] = v;
+    const nm = str_(cyG_(DS, r, 'SupfName')), base = { key: s, name: nm, vat: v };
+    let t = v !== null ? eByVat[v] : undefined;
+    if (t == null && v === null && eById[s] && nameKey_(cyG_(ES, eById[s], 'SupfName')) === nameKey_(nm)) t = s;
+    if (t != null) {
+      if (t !== s) { P.supMap[s] = t; P.sup.push(Object.assign(base, { kind: 'map', to: t, note: 'موجود في ExpensesT برقم SupID ' + t })); return; }
+      const df = cmpCols(DS, ES, r, eById[t]); if (df.length) P.sup.push(Object.assign(base, { kind: 'differ', diffs: df, note: 'تبقى قيمة ExpensesT' }));
+      return;
+    }
+    if (eById[s]) { const n = ++maxSup; P.supMap[s] = n; P.sup.push(Object.assign(base, { kind: 'new', to: n, note: 'SupID ' + s + ' مأخوذ في ExpensesT لمورد آخر: يُضاف برقم ' + n, r })); return; }
+    P.sup.push(Object.assign(base, { kind: 'new', to: s, r }));
+  });
+  ES.v.slice(1).forEach(r => { const id = cyInt_(cyG_(ES, r, 'SupID')); if (id == null || dIds[id]) return; const v = vatShort_(cyG_(ES, r, 'VATID')); if (v !== null && Object.keys(dVat).some(k => dVat[k] === v)) return;
+    P.sup.push({ kind: 'expOnly', key: id, name: str_(cyG_(ES, r, 'SupfName')), vat: v }); });
+  const supOf = s => { s = cyInt_(s); return s == null ? s : P.supMap[s] != null ? P.supMap[s] : s; };
+  // ---- المنتجات (المطابقة بالاسم بعد التوحيد) ----
+  const EP = E.ProductsT, DP = D.ProductsT, pById = {}, pByName = {}; let maxProd = 0;
+  EP.v.slice(1).forEach(r => { const id = cyInt_(cyG_(EP, r, 'ProductID')); if (id == null) return; pById[id] = r; if (id > maxProd) maxProd = id; const k = prodKey_(cyG_(EP, r, 'ProductName')); if (k && pByName[k] == null) pByName[k] = id; });
+  const dPN = {}, dPI = {};
+  DP.v.slice(1).forEach(r => {
+    const p = cyInt_(cyG_(DP, r, 'ProductID')); if (p == null) return; dPI[p] = 1; const nm = str_(cyG_(DP, r, 'ProductName')), k = prodKey_(nm); if (k) dPN[k] = 1;
+    const base = { key: p, name: nm }, t = k ? pByName[k] : undefined;
+    if (t != null) {
+      if (t !== p) { P.prodMap[p] = t; P.prod.push(Object.assign(base, { kind: 'map', to: t, note: 'موجود في ExpensesT برقم ProductID ' + t })); return; }
+      const df = cmpCols(DP, EP, r, pById[t]).filter(x => !/^mergtargetproductid$/i.test(x.f)); if (df.length) P.prod.push(Object.assign(base, { kind: 'differ', diffs: df, note: 'تبقى قيمة ExpensesT' }));
+      return;
+    }
+    if (pById[p]) { const n = ++maxProd; P.prodMap[p] = n; P.prod.push(Object.assign(base, { kind: 'new', to: n, note: 'ProductID ' + p + ' مأخوذ في ExpensesT لمنتج آخر: يُضاف برقم ' + n, r })); return; }
+    P.prod.push(Object.assign(base, { kind: 'new', to: p, r }));
+  });
+  EP.v.slice(1).forEach(r => { const id = cyInt_(cyG_(EP, r, 'ProductID')); if (id == null || dPI[id]) return; const k = prodKey_(cyG_(EP, r, 'ProductName')); if (k && dPN[k]) return; P.prod.push({ kind: 'expOnly', key: id, name: str_(cyG_(EP, r, 'ProductName')) }); });
+  const prodOf = p => { p = cyInt_(p); return p == null ? p : P.prodMap[p] != null ? P.prodMap[p] : p; };
+  // ---- ربط المورد بالمنتج ----
+  const EL = E.SupplierProductT, DL = D.SupplierProductT, eL = {}, dL = {};
+  EL.v.slice(1).forEach(r => { const s = cyInt_(cyG_(EL, r, 'SupID')), p = cyInt_(cyG_(EL, r, 'ProductID')); if (s != null && p != null) eL[s + '|' + p] = r; });
+  DL.v.slice(1).forEach(r => {
+    const s0 = cyInt_(cyG_(DL, r, 'SupID')), p0 = cyInt_(cyG_(DL, r, 'ProductID')); if (s0 == null || p0 == null) return;
+    const s = supOf(s0), p = prodOf(p0), k = s + '|' + p; if (dL[k]) return; dL[k] = 1;
+    if (eL[k]) { const a = cyG_(DL, r, 'Active'), b = cyG_(EL, eL[k], 'Active'); if (cyC_(DL, 'Active') >= 0 && cyC_(EL, 'Active') >= 0 && !cySame_(a === '' ? true : a, b === '' ? true : b)) P.link.push({ kind: 'differ', key: k, diffs: [{ f: 'Active', d: cyShow_(a), e: cyShow_(b) }], note: 'تبقى قيمة ExpensesT' }); return; }
+    P.link.push({ kind: 'new', key: k, s, p, r });
+  });
+  Object.keys(eL).forEach(k => { if (!dL[k]) P.link.push({ kind: 'expOnly', key: k }); });
+  // ---- الفواتير ----
+  const EI = E.InvoiceT, DI = D.InvoiceT, eSupVat = {}; ES.v.slice(1).forEach(r => { const id = cyInt_(cyG_(ES, r, 'SupID')), v = vatShort_(cyG_(ES, r, 'VATID')); if (id != null && v !== null) eSupVat[id] = v; });
+  const ePC = cyProdCol_(EI), dPC = cyProdCol_(DI);
+  const eInv = {}, eKey = {}; let maxInv = 0;
+  EI.v.slice(1).forEach(r => { const n = cyInt_(cyG_(EI, r, 'InvID')); if (!(n > 0)) return; eInv[n] = r; if (n > maxInv) maxInv = n; const v = eSupVat[cyInt_(cyG_(EI, r, 'SupID'))], k = invKey_(cyG_(EI, r, 'InvoiceNo')); if (v != null && k) (eKey[v + '|' + k] = eKey[v + '|' + k] || []).push(n); });
+  const dAll = {}, dKeys = {}; let maxD = 0;
+  const cm = cyC_(DI, CY_MERGED), cr = cyC_(DI, INV_VER_COL);
+  DI.v.slice(1).forEach((r, i) => {
+    const n = cyInt_(cyG_(DI, r, 'InvID')); if (!(n > 0)) return; dAll[n] = 1; if (n > maxD) maxD = n;
+    const s = cyInt_(cyG_(DI, r, 'SupID')), v = s != null ? (dVat[s] != null ? dVat[s] : eSupVat[supOf(s)]) : null, k = invKey_(cyG_(DI, r, 'InvoiceNo')), key = v != null && k ? v + '|' + k : '';
+    if (key) dKeys[key] = 1;
+    const q = cyQ_(cyG_(DI, r, 'InvDate')); if (!Q[q] || (cm >= 0 && str_(r[cm]))) return;
+    const base = { key: n, row: i + 2, q, no: str_(cyG_(DI, r, 'InvoiceNo')), date: dKey_(cyG_(DI, r, 'InvDate')), total: cyNum_(cyG_(DI, r, 'Invamount')), vat: cyNum_(cyG_(DI, r, 'InvVat')), sup: s, vatNo: v, ik: key };
+    if (cr >= 0 && str_(r[cr]) === HELD_TXT_) { P.held.push(n); return; }
+    const er = eInv[n];
+    if (er) {
+      const ev = eSupVat[cyInt_(cyG_(EI, er, 'SupID'))], ek = invKey_(cyG_(EI, er, 'InvoiceNo'));
+      if (key && ev != null && ev + '|' + ek === key) {
+        const df = [];
+        CY_INV_FIELDS.forEach(f => { if (f === 'Product' || f === 'ProductID') return; if (cyC_(EI, f) < 0 || cyC_(DI, f) < 0) return;
+          let a = cyG_(DI, r, f); const b = cyG_(EI, er, f); if (f === 'SupID') a = supOf(a); if (f === INV_URL_COL && !str_(a)) return; if (!cySame_(a, b)) df.push({ f, d: cyShow_(a), e: cyShow_(b) }); });
+        if (cyC_(EI, ePC) >= 0 && cyC_(DI, dPC) >= 0) { const a = prodOf(cyG_(DI, r, dPC)), b = cyG_(EI, er, ePC); if (!cySame_(a == null ? '' : a, b)) df.push({ f: ePC, d: cyShow_(a), e: cyShow_(b) }); }
+        P.inv.push(Object.assign(base, df.length ? { kind: 'differ', diffs: df } : { kind: 'equal' })); return;
+      }
+      P.inv.push(Object.assign(base, { kind: 'clash', other: { no: str_(cyG_(EI, er, 'InvoiceNo')), date: dKey_(cyG_(EI, er, 'InvDate')), total: cyNum_(cyG_(EI, er, 'Invamount')), sup: str_(cyG_(EI, er, 'SupID')) } })); return;
+    }
+    const hit = key ? eKey[key] : null;
+    if (hit && hit.length) { const o = eInv[hit[0]]; P.inv.push(Object.assign(base, { kind: 'dup', with: hit, other: { no: str_(cyG_(EI, o, 'InvoiceNo')), date: dKey_(cyG_(EI, o, 'InvDate')), total: cyNum_(cyG_(EI, o, 'Invamount')) } })); return; }
+    P.inv.push(Object.assign(base, { kind: 'new' }));
+  });
+  EI.v.slice(1).forEach(r => { const n = cyInt_(cyG_(EI, r, 'InvID')); if (!(n > 0) || dAll[n]) return; const q = cyQ_(cyG_(EI, r, 'InvDate')); if (!Q[q]) return;
+    const v = eSupVat[cyInt_(cyG_(EI, r, 'SupID'))], k = invKey_(cyG_(EI, r, 'InvoiceNo')); if (v != null && k && dKeys[v + '|' + k]) return;
+    P.expOnly.push({ key: n, q, no: str_(cyG_(EI, r, 'InvoiceNo')), date: dKey_(cyG_(EI, r, 'InvDate')), total: cyNum_(cyG_(EI, r, 'Invamount')), vat: cyNum_(cyG_(EI, r, 'InvVat')), sup: str_(cyG_(EI, r, 'SupID')) }); });
+  P.maxInv = Math.max(maxInv, maxD); P.D = D; P.E = E;
+  return P;
+}
+// ملخص الخطة للتطبيق (بلا الصفوف الخام)
+function cyOut_(P) {
+  const strip = a => a.map(o => { const c = Object.assign({}, o); delete c.r; delete c.row; return c; });
+  const cnt = (a, k) => a.filter(o => o.kind === k).length;
+  const need = P.inv.filter(o => o.kind === 'differ' || o.kind === 'dup' || o.kind === 'clash').map(o => o.key);
+  return { quarters: P.quarters, inv: strip(P.inv), expOnly: P.expOnly, sup: strip(P.sup), prod: strip(P.prod), link: strip(P.link).filter(o => o.kind !== 'expOnly'), linkExpOnly: cnt(P.link, 'expOnly'), held: P.held, need,
+    count: { inv: { new: cnt(P.inv, 'new'), equal: cnt(P.inv, 'equal'), differ: cnt(P.inv, 'differ'), dup: cnt(P.inv, 'dup'), clash: cnt(P.inv, 'clash'), expOnly: P.expOnly.length },
+      sup: { new: cnt(P.sup, 'new'), map: cnt(P.sup, 'map'), differ: cnt(P.sup, 'differ'), expOnly: cnt(P.sup, 'expOnly') },
+      prod: { new: cnt(P.prod, 'new'), map: cnt(P.prod, 'map'), differ: cnt(P.prod, 'differ'), expOnly: cnt(P.prod, 'expOnly') },
+      link: { new: cnt(P.link, 'new'), differ: cnt(P.link, 'differ'), expOnly: cnt(P.link, 'expOnly') } } };
+}
+const CY_KIND_ = { new: 'في الإقرار فقط', equal: 'في الملفين ومتطابقة', differ: 'في الملفين مع اختلاف', dup: 'تكرار محتمل', clash: 'تعارض رقم', map: 'موجود برقم آخر', expOnly: 'في ExpensesT فقط' };
+function cyDiffSheet_(ss, P) {
+  let sh = sheet_(ss, CY_DIFF); if (!sh) { sh = ss.insertSheet(CY_DIFF); if (sh.setRightToLeft) sh.setRightToLeft(true); }
+  const rows = [['الأرباع: ' + P.quarters.join('، '), 'الوقت: ' + cyStamp_(), '', '', '', '', ''], ['النوع', 'الورقة', 'المفتاح', 'الحقل', 'في الإقرار', 'في ExpensesT', 'ملاحظة / الإجراء']];
+  const put = (sheet, o) => { const k = CY_KIND_[o.kind] || o.kind;
+    if (o.diffs && o.diffs.length) o.diffs.forEach(d => rows.push([k, sheet, String(o.key), d.f, d.d, d.e, o.note || '']));
+    else rows.push([k, sheet, String(o.key), '', o.name || (o.no ? 'فاتورة ' + o.no + ' · ' + (o.date || '') + ' · ' + (o.total == null ? '' : o.total) : ''), o.other ? 'فاتورة ' + o.other.no + ' · ' + (o.other.date || '') + ' · ' + (o.other.total == null ? '' : o.other.total) : '', o.note || (o.to != null ? '→ ' + o.to : '')]); };
+  P.inv.forEach(o => put('InvoiceT', o)); P.expOnly.forEach(o => put('InvoiceT', Object.assign({ kind: 'expOnly' }, o, { name: 'فاتورة ' + o.no + ' · ' + o.date + ' · ' + o.total })));
+  P.sup.forEach(o => put('SuppliersT', o)); P.prod.forEach(o => put('ProductsT', o)); P.link.filter(o => o.kind !== 'expOnly').forEach(o => put('SupplierProductT', o));
+  sh.clearContents(); sh.getRange(1, 1, rows.length, 7).setNumberFormat('@').setValues(rows.map(r => r.map(v => safe_(v)))); sh.getRange(2, 1, 1, 7).setFontWeight('bold');
+}
+function cyDiff_(ss, b) {
+  const qs = (b.quarters || []).map(str_).filter(q => /^Q[1-4]-\d{4}$/.test(q)); if (!qs.length) return { ok: false, cy: 1, error: 'اختر ربعًا واحدًا على الأقل' };
+  const xb = cyExp_(ss), P = cyPlan_(ss, xb, qs); cyDiffSheet_(ss, P);
+  return Object.assign({ ok: true, cy: 1, sheet: CY_DIFF }, cyOut_(P));
+}
+
+// ---------- الدمج ----------
+// كتابة صفوف جديدة في ورقة ExpensesT حسب أسماء الأعمدة. الأعمدة التي فيها معادلات لا يُكتب فيها، وتُنسخ معادلة آخر صف إليها
+function cyAppend_(T, objs, batch) {
+  if (!objs.length) return 0;
+  if (cyC_(T, CY_BATCH) < 0) ensureCol_(T.sh, T.h, CY_BATCH);
+  const lr = T.sh.getLastRow(), lc = T.h.length, fx = lr >= 2 ? T.sh.getRange(2, 1, lr - 1, lc).getFormulas() : [];
+  const fCols = {}; fx.forEach(r => r.forEach((f, i) => { if (f) fCols[i] = 1; }));
+  const rows = objs.map(o => T.h.map((n, i) => fCols[i] ? null : n === CY_BATCH ? batch : Object.prototype.hasOwnProperty.call(o, n.toLowerCase().replace(/\s/g, '')) ? o[n.toLowerCase().replace(/\s/g, '')] : ''));
+  const r0 = lr + 1;
+  // كتابة كل مجموعة أعمدة متتالية بلا معادلات
+  let i = 0; while (i < lc) { if (fCols[i]) { i++; continue; } let j = i; while (j + 1 < lc && !fCols[j + 1]) j++;
+    T.sh.getRange(r0, i + 1, rows.length, j - i + 1).setValues(rows.map(r => r.slice(i, j + 1))); i = j + 1; }
+  if (lr >= 2) { T.sh.getRange(lr, 1, 1, lc).copyTo(T.sh.getRange(r0, 1, rows.length, lc), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+    Object.keys(fCols).forEach(c => { const src = T.sh.getRange(lr, +c + 1); if (src.getFormula()) src.copyTo(T.sh.getRange(r0, +c + 1, rows.length, 1), SpreadsheetApp.CopyPasteType.PASTE_FORMULA, false); }); }
+  const vc = cyC_(T, 'VATID'); if (vc >= 0) T.sh.getRange(r0, vc + 1, rows.length, 1).setNumberFormat('0');
+  return rows.length;
+}
+// صف المصدر (الإقرار) ككائن بأسماء الأعمدة الموحدة، بلا أعمدة الإقرار الخاصة
+function cyObj_(T, r, skip) { const o = {}; T.h.forEach((n, i) => { if (!n) return; const k = n.toLowerCase().replace(/\s/g, ''); if ((skip || []).some(s => s.toLowerCase().replace(/\s/g, '') === k)) return; o[k] = r[i]; }); return o; }
+function cyLogSheet_(ss) { let sh = sheet_(ss, CY_LOG); if (!sh) { sh = ss.insertSheet(CY_LOG); sh.getRange(1, 1, 1, CY_LOG_HEAD.length).setValues([CY_LOG_HEAD]).setFontWeight('bold'); sh.setFrozenRows(1); if (sh.setRightToLeft) sh.setRightToLeft(true); } return sh; }
+function cyMerge_(ss, b, who) {
+  const st = cyState_(), qs = (b.quarters || []).map(str_).filter(q => /^Q[1-4]-\d{4}$/.test(q)), dec = b.dec || {};
+  if (!qs.length) return { ok: false, cy: 1, error: 'اختر ربعًا واحدًا على الأقل' };
+  const bk = st.bk; if (!bk || Date.now() - Date.parse(bk.at) > CY_BK_HOURS * 36e5 || qs.some(q => bk.quarters.indexOf(q) < 0))
+    return { ok: false, cy: 1, code: 'backup', error: 'اعمل نسخة احتياطية جديدة لهذه الأرباع أولًا (النسخة صالحة ' + CY_BK_HOURS + ' ساعة)' };
+  try { DriveApp.getFileById(bk.exp.id).getName(); DriveApp.getFileById(bk.decl.id).getName(); } catch (e) { return { ok: false, cy: 1, code: 'backup', error: 'لم أجد ملفات النسخة الاحتياطية. اعمل نسخة جديدة' }; }
+  const xb = cyExp_(ss), P = cyPlan_(ss, xb, qs);
+  if (P.held.length) return { ok: false, cy: 1, error: 'في الأرباع المختارة فواتير «قيد المراجعة» في الإقرار (InvID ' + P.held.join('، ') + '): اعتمدها أو احذفها أولًا' };
+  // كل فرق يحتاج قرارًا: إن ظهر فرق جديد لم يره المستخدم نتوقف ونطلب مراجعة التقرير من جديد
+  const miss = P.inv.filter(o => (o.kind === 'differ' && !/^(exp|decl)$/.test(dec[o.key] || '')) || (o.kind === 'dup' && !/^(skip|add)$/.test(dec[o.key] || '')) || (o.kind === 'clash' && !/^(renum|skip)$/.test(dec[o.key] || '')));
+  if (miss.length) return Object.assign({ ok: false, cy: 1, code: 'redo', error: 'تغيّرت الفروق أو ينقص قرار لـ ' + miss.length + ' فاتورة (InvID ' + miss.slice(0, 10).map(o => o.key).join('، ') + '). راجع التقرير من جديد' }, cyOut_(P));
+  const batch = 'M-' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd-HHmmss'), now = new Date(), log = [], D = P.D, E = P.E;
+  const L = (sheet, act, key, det, old, q, inv) => log.push([batch, now, who, sheet, act, String(key), det || '', old ? JSON.stringify(old) : '', q || '', inv || '']);
+  // 1) الموردون الجدد
+  const supRows = P.sup.filter(o => o.kind === 'new').map(o => { const x = cyObj_(D.SuppliersT, o.r, ['EnteredBy']); x.supid = o.to; if ('enteredby' in x || cyC_(E.SuppliersT, 'EnteredBy') >= 0) x.enteredby = 'merge ' + batch; L('SuppliersT', 'إضافة', o.to, o.name + (o.note ? ' · ' + o.note : '')); return x; });
+  P.sup.filter(o => o.kind === 'map').forEach(o => L('SuppliersT', 'ربط برقم موجود', o.key, o.note));
+  P.sup.filter(o => o.kind === 'differ').forEach(o => L('SuppliersT', 'بقيت قيمة ExpensesT', o.key, o.name + ': ' + o.diffs.map(d => d.f + ' الإقرار «' + d.d + '» / ExpensesT «' + d.e + '»').join(' · ')));
+  cyAppend_(E.SuppliersT, supRows, batch);
+  // 2) المنتجات
+  const prodRows = P.prod.filter(o => o.kind === 'new').map(o => { const x = cyObj_(D.ProductsT, o.r, ['EnteredBy']); x.productid = o.to; const mt = cyInt_(x.mergtargetproductid); if (mt != null && P.prodMap[mt] != null) x.mergtargetproductid = P.prodMap[mt]; x.enteredby = 'merge ' + batch; L('ProductsT', 'إضافة', o.to, o.name + (o.note ? ' · ' + o.note : '')); return x; });
+  P.prod.filter(o => o.kind === 'map').forEach(o => L('ProductsT', 'ربط برقم موجود', o.key, o.name + ' · ' + o.note));
+  P.prod.filter(o => o.kind === 'differ').forEach(o => L('ProductsT', 'بقيت قيمة ExpensesT', o.key, o.name + ': ' + o.diffs.map(d => d.f + ' الإقرار «' + d.d + '» / ExpensesT «' + d.e + '»').join(' · ')));
+  cyAppend_(E.ProductsT, prodRows, batch);
+  // 3) الروابط
+  const linkRows = P.link.filter(o => o.kind === 'new').map(o => { const x = cyObj_(D.SupplierProductT, o.r, ['EnteredBy']); x.supid = o.s; x.productid = o.p; x.enteredby = 'merge ' + batch; L('SupplierProductT', 'إضافة', o.key); return x; });
+  P.link.filter(o => o.kind === 'differ').forEach(o => L('SupplierProductT', 'بقيت قيمة ExpensesT', o.key, o.diffs.map(d => d.f + ' الإقرار «' + d.d + '» / ExpensesT «' + d.e + '»').join(' · ')));
+  cyAppend_(E.SupplierProductT, linkRows, batch);
+  // 4) تصحيح الأرقام في الإقرار نفسه (SupID و ProductID) حتى يطابق ExpensesT
+  const remap = (T, col, map, sheet) => { const c = cyC_(T, col); if (c < 0 || !Object.keys(map).length) return; let ch = 0;
+    const colV = T.v.slice(1).map(r => { const n = cyInt_(r[c]); if (n != null && map[n] != null) { ch++; return [map[n]]; } return [r[c]]; });
+    if (ch) { T.sh.getRange(2, c + 1, colV.length, 1).setValues(colV); colV.forEach((x, i) => { T.v[i + 1][c] = x[0]; }); L('الإقرار: ' + sheet, 'تصحيح ' + col, Object.keys(map).map(k => k + '→' + map[k]).join('، '), ch + ' خلية'); } };
+  remap(D.InvoiceT, 'SupID', P.supMap, 'InvoiceT'); remap(D.SupplierProductT, 'SupID', P.supMap, 'SupplierProductT');
+  remap(D.InvoiceT, cyProdCol_(D.InvoiceT), P.prodMap, 'InvoiceT'); remap(D.SupplierProductT, 'ProductID', P.prodMap, 'SupplierProductT');
+  { const sm = {}, pm = {}; const dS = {}, dP = {}; D.SuppliersT.v.slice(1).forEach(r => { dS[cyInt_(cyG_(D.SuppliersT, r, 'SupID'))] = 1; }); D.ProductsT.v.slice(1).forEach(r => { dP[cyInt_(cyG_(D.ProductsT, r, 'ProductID'))] = 1; });
+    Object.keys(P.supMap).forEach(k => { if (!dS[P.supMap[k]]) sm[k] = P.supMap[k]; }); Object.keys(P.prodMap).forEach(k => { if (!dP[P.prodMap[k]]) pm[k] = P.prodMap[k]; });
+    remap(D.SuppliersT, 'SupID', sm, 'SuppliersT'); remap(D.ProductsT, 'ProductID', pm, 'ProductsT'); }
+  // 5) الفواتير
+  const DI = D.InvoiceT, EI = E.InvoiceT; [CY_MERGED, CY_BATCH, CY_NOTE].forEach(n => { if (cyC_(DI, n) < 0) ensureCol_(DI.sh, DI.h, n); });
+  if (cyC_(EI, INV_URL_COL) < 0) ensureCol_(EI.sh, EI.h, INV_URL_COL);
+  let next = P.maxInv; const renum = {}, mark = [], invRows = [], upd = [];
+  const eRow = {}; EI.v.slice(1).forEach((r, i) => { const n = cyInt_(cyG_(EI, r, 'InvID')); if (n > 0) eRow[n] = i + 2; });
+  const dPC = cyProdCol_(DI), ePC = cyProdCol_(EI);
+  const toExp = (r, n) => { const x = cyObj_(DI, r, CY_SKIP_COLS.filter(c => c !== INV_URL_COL)); x.invid = n; x.supid = cyG_(DI, r, 'SupID');
+    const pv = cyG_(DI, r, dPC); delete x.product; delete x.productid; x[ePC.toLowerCase()] = pv; if (cyC_(EI, 'EnteredBy') >= 0) x.enteredby = str_(cyG_(DI, r, 'EnteredBy')) || 'application'; return x; };
+  P.inv.forEach(o => {
+    const r = DI.v[o.row - 1], d = dec[o.key] || '';
+    if (o.kind === 'equal') { mark.push([o, 'موجودة مسبقًا في ExpensesT']); L('InvoiceT', 'موجودة ومتطابقة', o.key, o.no, null, o.q, o.key); return; }
+    if (o.kind === 'differ') {
+      if (d === 'exp') { mark.push([o, 'بقيت قيم ExpensesT']); L('InvoiceT', 'بقيت قيمة ExpensesT', o.key, o.diffs.map(x => x.f + ' الإقرار «' + x.d + '» / ExpensesT «' + x.e + '»').join(' · '), null, o.q, o.key); return; }
+      const old = {}; o.diffs.forEach(x => { const c = cyC_(EI, x.f); if (c < 0) return; const ov = EI.v[eRow[o.key] - 1][c]; old[x.f] = ov instanceof Date ? dKey_(ov) : ov; let v = x.f === ePC ? cyG_(DI, r, dPC) : cyG_(DI, r, x.f); if (x.f === 'InvDate' && !(v instanceof Date) && /^\d{4}-\d{2}-\d{2}$/.test(str_(v))) v = new Date(str_(v) + 'T00:00:00'); upd.push([eRow[o.key], c + 1, v]); });
+      mark.push([o, 'حُدّثت في ExpensesT بقيم الإقرار']); L('InvoiceT', 'تحديث بقيم الإقرار', o.key, Object.keys(old).join('، '), old, o.q, o.key); return;
+    }
+    if (o.kind === 'dup' && d === 'skip') { mark.push([o, 'لم تُضف: مكررة للفاتورة InvID ' + o.with.join('، ') + ' في ExpensesT']); L('InvoiceT', 'تخطٍ (مكررة)', o.key, 'مكررة لـ InvID ' + o.with.join('، '), null, o.q, o.key); return; }
+    if (o.kind === 'clash' && d === 'skip') { L('InvoiceT', 'تأجيل (تعارض رقم)', o.key, 'بقيت في الإقرار دون دمج', null, o.q, o.key); return; }
+    let n = o.key;
+    if (o.kind === 'clash') { n = ++next; renum[o.key] = n; cyRenum_(ss, DI, o, n); L('InvoiceT', 'رقم جديد (تعارض)', o.key, 'InvID ' + o.key + ' → ' + n, null, o.q, n); }
+    invRows.push(toExp(DI.v[o.row - 1], n)); mark.push([Object.assign({}, o, { key: n }), o.kind === 'dup' ? 'أُضيفت رغم التكرار' : 'أُضيفت إلى ExpensesT']);
+    L('InvoiceT', 'إضافة', n, o.no + ' · ' + o.date, null, o.q, n);
+  });
+  invRows.sort((a, b) => a.invid - b.invid);
+  upd.forEach(u => EI.sh.getRange(u[0], u[1]).setValue(u[2]));
+  cyAppend_(EI, invRows, batch);
+  // 6) تعليم المدموجة في الإقرار، ثم السجل
+  const cM = cyC_(DI, CY_MERGED) + 1, cB = cyC_(DI, CY_BATCH) + 1, cN = cyC_(DI, CY_NOTE) + 1;
+  if (mark.length) { const nR = DI.v.length - 1, col = c => DI.v.slice(1).map(r => [r[c - 1] === undefined ? '' : r[c - 1]]), M0 = col(cM), B0 = col(cB), N0 = col(cN); // عمود كامل بكتابة واحدة (أسرع)
+    mark.forEach(([o, note]) => { M0[o.row - 2] = [now]; B0[o.row - 2] = [batch]; N0[o.row - 2] = [note]; });
+    [[cM, M0], [cB, B0], [cN, N0]].forEach(([c, v]) => DI.sh.getRange(2, c, nR, 1).setValues(v)); }
+  if (log.length) { const sh = cyLogSheet_(ss); sh.getRange(sh.getLastRow() + 1, 1, log.length, CY_LOG_HEAD.length).setValues(log.map(r => r.map((v, i) => i === 1 ? v : safe_(v)))); }
+  SpreadsheetApp.flush(); try { CacheService.getScriptCache().remove('EXP_INV_MAX'); } catch (e) { } supUncache_(ss); supUncache_(xb);
+  // 7) التحقق: كل فاتورة عُلّمت (عدا المتخطاة) موجودة في ExpensesT بنفس الفاتورة، والمجاميع
+  const V = cyVerify_(ss, xb, batch);
+  st.last = { batch, at: now.toISOString(), quarters: qs, by: who, added: { inv: invRows.length, sup: supRows.length, prod: prodRows.length, link: linkRows.length }, updated: upd.length ? P.inv.filter(o => o.kind === 'differ' && dec[o.key] === 'decl').length : 0,
+    skipped: P.inv.filter(o => (o.kind === 'dup' || o.kind === 'clash') && dec[o.key] === 'skip').length, renum, verified: V.ok, verify: V };
+  cySave_(st);
+  return { ok: true, cy: 1, last: st.last };
+}
+// تعارض رقم: الفاتورة في الإقرار تأخذ رقمًا جديدًا، ويتبعه اسم ملفها في مجلد الوجهة و InvFile و «تفاصيل الفواتير»
+function cyRenum_(ss, DI, o, n) {
+  const r = DI.v[o.row - 1], ci = cyC_(DI, 'InvID'), cf = cyC_(DI, INV_FILE_COL), cu = cyC_(DI, INV_URL_COL);
+  DI.sh.getRange(o.row, ci + 1).setValue(n); r[ci] = n;
+  const url = cu >= 0 ? str_(r[cu]) : '', fid = driveId_(url);
+  if (fid) { try { const f = DriveApp.getFileById(fid), nm = f.getName().replace(new RegExp('-' + o.key + '(\\.[A-Za-z0-9]+)?$'), '-' + n + '$1'); if (nm !== f.getName()) f.setName(nm);
+    if (cf >= 0) { const p = str_(r[cf]).replace(/[^/]*$/, '') + nm; DI.sh.getRange(o.row, cf + 1).setValue(safe_(p)); r[cf] = p; } } catch (e) { } }
+  const det = sheet_(ss, DET_SHEET); if (det) { const v = values_(det); for (let i = 1; i < v.length; i++) if (Number(str_(v[i][DC.inv])) === o.key) det.getRange(i + 1, DC.inv + 1).setValue(n); }
+}
+function cyVerify_(ss, xb, batch) {
+  const DI = cyTab_(ss, 'InvoiceT'), EI = cyTab_(xb, 'InvoiceT'), ES = cyTab_(xb, 'SuppliersT'), DS = cyTab_(ss, 'SuppliersT');
+  const vatE = {}, vatD = {}; ES.v.slice(1).forEach(r => { vatE[cyInt_(cyG_(ES, r, 'SupID'))] = vatShort_(cyG_(ES, r, 'VATID')); }); DS.v.slice(1).forEach(r => { vatD[cyInt_(cyG_(DS, r, 'SupID'))] = vatShort_(cyG_(DS, r, 'VATID')); });
+  const eBy = {}; EI.v.slice(1).forEach(r => { const n = cyInt_(cyG_(EI, r, 'InvID')); if (n > 0) eBy[n] = r; });
+  const bad = [], q = {}; let n = 0;
+  DI.v.slice(1).forEach(r => { if (str_(cyG_(DI, r, CY_BATCH)) !== batch || /^لم تُضف/.test(str_(cyG_(DI, r, CY_NOTE)))) return;
+    const id = cyInt_(cyG_(DI, r, 'InvID')), e = eBy[id]; n++; const k = cyQ_(cyG_(DI, r, 'InvDate')), o = q[k] = q[k] || { q: k, n: 0, decl: 0, exp: 0, declVat: 0, expVat: 0 };
+    o.n++; o.decl += cyNum_(cyG_(DI, r, 'Invamount')) || 0; o.declVat += cyNum_(cyG_(DI, r, 'InvVat')) || 0;
+    if (!e) { bad.push(id + ': غير موجودة في ExpensesT'); return; }
+    o.exp += cyNum_(cyG_(EI, e, 'Invamount')) || 0; o.expVat += cyNum_(cyG_(EI, e, 'InvVat')) || 0;
+    if (invKey_(cyG_(EI, e, 'InvoiceNo')) !== invKey_(cyG_(DI, r, 'InvoiceNo')) || vatE[cyInt_(cyG_(EI, e, 'SupID'))] !== vatD[cyInt_(cyG_(DI, r, 'SupID'))]) bad.push(id + ': المورد أو رقم الفاتورة مختلف في ExpensesT');
+  });
+  const qs = Object.keys(q).map(k => { const o = q[k]; ['decl', 'exp', 'declVat', 'expVat'].forEach(f => { o[f] = Math.round(o[f] * 100) / 100; }); return o; });
+  return { ok: !bad.length, checked: n, bad: bad.slice(0, 30), quarters: qs };
+}
+// التراجع عن آخر دمج (قبل الإفراغ فقط): تُحذف من ExpensesT صفوف الدفعة نفسها، وتعود الحقول المحدّثة، ويُلغى تعليم الإقرار. تصحيحات الأرقام في الإقرار تبقى
+function cyUndo_(ss, b, who) {
+  const st = cyState_(), last = st.last; if (!last || last.undone || last.cleared || last.batch !== str_(b.batch)) return { ok: false, cy: 1, error: 'لا يوجد دمج يمكن التراجع عنه' };
+  const xb = cyExp_(ss), batch = last.batch; let del = 0;
+  CY_TABS.forEach(n => { const T = cyTab_(xb, n), c = cyC_(T, CY_BATCH); if (c < 0) return;
+    for (let i = T.v.length - 1; i >= 1; i--) { if (str_(T.v[i][c]) !== batch) continue; let j = i; while (j - 1 >= 1 && str_(T.v[j - 1][c]) === batch) j--; T.sh.deleteRows(j + 1, i - j + 1); del += i - j + 1; i = j; } });
+  const lg = values_(sheet_(ss, CY_LOG)), EI = cyTab_(xb, 'InvoiceT'), ci = cyC_(EI, 'InvID'); let rest = 0;
+  lg.slice(1).forEach(r => { if (str_(r[0]) !== batch || str_(r[4]) !== 'تحديث بقيم الإقرار' || !str_(r[7])) return; let old; try { old = JSON.parse(str_(r[7])); } catch (e) { return; }
+    const ri = EI.v.findIndex((x, i) => i > 0 && cyInt_(x[ci]) === cyInt_(r[5])); if (ri < 1) return;
+    Object.keys(old).forEach(f => { const c = cyC_(EI, f); if (c >= 0) { let v = old[f]; if (f === 'InvDate' && /^\d{4}-\d{2}-\d{2}$/.test(v)) v = new Date(v + 'T00:00:00'); EI.sh.getRange(ri + 1, c + 1).setValue(v); rest++; } }); });
+  const DI = cyTab_(ss, 'InvoiceT'), cB = cyC_(DI, CY_BATCH); let un = 0;
+  if (cB >= 0 && DI.v.length > 1) { const hit = DI.v.map(r => str_(r[cB]) === batch); un = hit.filter(Boolean).length - (hit[0] ? 1 : 0);
+    if (un) [CY_MERGED, CY_BATCH, CY_NOTE].forEach(n => { const c = cyC_(DI, n); if (c < 0) return; DI.sh.getRange(2, c + 1, DI.v.length - 1, 1).setValues(DI.v.slice(1).map((r, i) => [hit[i + 1] ? '' : r[c] === undefined ? '' : r[c]])); }); }
+  const sh = cyLogSheet_(ss); sh.getRange(sh.getLastRow() + 1, 1, 1, CY_LOG_HEAD.length).setValues([[batch, new Date(), who, 'الكل', 'تراجع عن الدمج', batch, 'حُذف ' + del + ' صفًا من ExpensesT، وأُعيدت ' + rest + ' قيمة، وأُلغي تعليم ' + un + ' فاتورة', '', last.quarters.join('، '), '']]);
+  last.undone = new Date().toISOString(); cySave_(st); SpreadsheetApp.flush(); try { CacheService.getScriptCache().remove('EXP_INV_MAX'); } catch (e) { } supUncache_(xb);
+  return { ok: true, cy: 1, removed: del, restored: rest, unmarked: un };
+}
+// بدء دورة جديدة: نسخة احتياطية ثانية، ثم تُحذف من InvoiceT في الإقرار الفواتير المدموجة فقط (بعد التأكد من وجودها في ExpensesT)،
+// وتُحدَّث SuppliersT و ProductsT و SupplierProductT من ExpensesT. الأوراق الأخرى ومجلد الوجهة لا تُمس
+function cyClear_(ss, b, who) {
+  if (b.confirm !== 'CLEAR') return { ok: false, cy: 1, error: 'التأكيد مطلوب' };
+  const st = cyState_(), last = st.last; if (!last || last.undone || last.cleared) return { ok: false, cy: 1, error: 'لا يوجد دمج جديد. ادمج أولًا' };
+  if (!last.verified) return { ok: false, cy: 1, error: 'لم ينجح التحقق بعد الدمج، فلا يُفرغ الإقرار. راجع «سجل الدمج»' };
+  const xb = cyExp_(ss), bk = cyBackup_(ss, { quarters: last.quarters, app: b.app }, who, 'قبل بدء دورة جديدة');
+  const DI = cyTab_(ss, 'InvoiceT'), EI = cyTab_(xb, 'InvoiceT'), cM = cyC_(DI, CY_MERGED), cN = cyC_(DI, CY_NOTE);
+  if (cM < 0) return { ok: false, cy: 1, error: 'لا توجد فواتير مدموجة' };
+  const ES = cyTab_(xb, 'SuppliersT'), DS = cyTab_(ss, 'SuppliersT'), vatE = {}, vatD = {};
+  ES.v.slice(1).forEach(r => { vatE[cyInt_(cyG_(ES, r, 'SupID'))] = vatShort_(cyG_(ES, r, 'VATID')); }); DS.v.slice(1).forEach(r => { vatD[cyInt_(cyG_(DS, r, 'SupID'))] = vatShort_(cyG_(DS, r, 'VATID')); });
+  const eBy = {}, eKey = {}; EI.v.slice(1).forEach(r => { const n = cyInt_(cyG_(EI, r, 'InvID')); if (n > 0) eBy[n] = r; const v = vatE[cyInt_(cyG_(EI, r, 'SupID'))], k = invKey_(cyG_(EI, r, 'InvoiceNo')); if (v != null && k) eKey[v + '|' + k] = 1; });
+  const rows = [], ids = [], kept = [];
+  DI.v.slice(1).forEach((r, i) => { if (!str_(r[cM])) return; const n = cyInt_(cyG_(DI, r, 'InvID')), v = vatD[cyInt_(cyG_(DI, r, 'SupID'))], k = invKey_(cyG_(DI, r, 'InvoiceNo'));
+    const skip = /^لم تُضف/.test(str_(r[cN])), e = eBy[n];
+    const ok = skip ? !!(v != null && eKey[v + '|' + k]) : !!(e && invKey_(cyG_(EI, e, 'InvoiceNo')) === k && vatE[cyInt_(cyG_(EI, e, 'SupID'))] === v);
+    if (ok) { rows.push(i + 2); ids.push(n); } else kept.push(n); });
+  for (let i = rows.length - 1; i >= 0; i--) { let j = i; while (j - 1 >= 0 && rows[j - 1] === rows[j] - 1) j--; DI.sh.deleteRows(rows[j], i - j + 1); i = j; }
+  let ref = null; try { ref = refSync_(ss); } catch (e) { ref = { ok: false, error: String(e && e.message || e) }; }
+  const cyc = 'C-' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd-HHmmss'); cfgWrite_(ss, CY_CFG_CYCLE, cyc, last.quarters.join('، '), '', who);
+  const sh = cyLogSheet_(ss), lg = ids.map(n => [last.batch, new Date(), who, 'الإقرار: InvoiceT', 'حُذفت (دورة جديدة)', String(n), cyc, '', '', String(n)]);
+  lg.push([last.batch, new Date(), who, 'الكل', 'بدء دورة جديدة', cyc, 'حُذفت ' + ids.length + ' فاتورة مدموجة من الإقرار' + (kept.length ? '، وبقيت ' + kept.length + ' لم أجدها في ExpensesT' : '') + ' · نسخة: ' + bk.folder.url, '', last.quarters.join('، '), '']);
+  sh.getRange(sh.getLastRow() + 1, 1, lg.length, CY_LOG_HEAD.length).setValues(lg);
+  last.cleared = new Date().toISOString(); last.cycle = cyc; cySave_(st); SpreadsheetApp.flush(); supUncache_(ss);
+  return { ok: true, cy: 1, removed: ids, kept, ref: ref && (ref.msg || ref.error) || '', refOk: !!(ref && ref.ok), cycle: cyc, backup: bk };
+}
+// أي من هذه الأرقام حُذفت من الإقرار لأنها دُمجت في ExpensesT (للأجهزة الأخرى: تُزال من التطبيق بعد موافقة المستخدم). قراءة فقط
+function cyMine_(ss, b) {
+  const want = {}; (b.ids || []).slice(0, 5000).forEach(n => { const x = cyInt_(n); if (x) want[x] = 1; });
+  const lg = values_(sheet_(ss, CY_LOG)).slice(1), gone = {}, ren = {};
+  lg.forEach(r => { if (str_(r[4]) === 'حُذفت (دورة جديدة)') gone[cyInt_(r[9])] = 1; else if (str_(r[4]) === 'رقم جديد (تعارض)') ren[cyInt_(r[5])] = cyInt_(r[9]); });
+  const out = Object.keys(want).map(Number).filter(n => gone[n] || (ren[n] && gone[ren[n]])); // رقم قديم تغيّر عند الدمج (تعارض) يُعرف من السجل
+  return { ok: true, cy: 1, merged: out };
+}
+// هل دُمجت هذه الفاتورة (InvID) في ExpensesT؟ من صفها في InvoiceT، أو من «سجل الدمج» بعد حذفها من الإقرار
+function cyIsMerged_(ss, n, invV) {
+  n = cyInt_(n); if (!n) return false;
+  const v = invV || values_(sheet_(ss, 'InvoiceT'));
+  if (v.length) { const h = v[0].map(str_), ci = hIdx_(h, 'InvID'), cm = hIdx_(h, CY_MERGED); if (ci >= 0) { const r = v.find((x, i) => i > 0 && cyInt_(x[ci]) === n); if (r) return cm >= 0 && !!str_(r[cm]); } }
+  const lg = sheet_(ss, CY_LOG); if (!lg) return false;
+  return values_(lg).slice(1).some(r => str_(r[4]) === 'حُذفت (دورة جديدة)' && cyInt_(r[9]) === n);
+}
+const CY_LOCKED_MSG = 'دُمجت هذه الفاتورة في ExpensesT ضمن «إغلاق الدورة»، فلا تُعدَّل ولا تُحذف من التطبيق. عدّلها في ExpensesT مباشرة';
+function cyShowMenu() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet(), i = cyInfo_(ss), st = cyState_(), l = st.last;
+  SpreadsheetApp.getUi().alert('إغلاق الدورة', [
+    'الأرباع في الإقرار: ' + (i.quarters.map(q => q.q + ' (' + q.n + ' غير مدموجة' + (q.merged ? '، ' + q.merged + ' مدموجة' : '') + ')').join('، ') || 'لا شيء'),
+    'آخر نسخة احتياطية: ' + (st.bk ? st.bk.at.slice(0, 16).replace('T', ' ') + ' · ' + st.bk.folder.url : 'لا توجد'),
+    'آخر دمج: ' + (l ? l.batch + ' · ' + l.quarters.join('، ') + (l.undone ? ' (تُراجع عنه)' : l.cleared ? ' (بدأت بعده دورة جديدة)' : '') : 'لا يوجد'),
+    'الدورة الحالية: ' + (i.cycle || 'الأولى'), '', 'الدمج والتراجع وبدء دورة جديدة من التطبيق: تبويب «المعتمدة» ← «🏁 إغلاق الدورة».'].join('\n'), SpreadsheetApp.getUi().ButtonSet.OK);
 }
