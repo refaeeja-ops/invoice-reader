@@ -3495,6 +3495,7 @@
     const val = (r, i) => { const p = E && deP[r[E.id]]; return p && i === E.pj && 'pj' in p ? p.pj : p && i === E.pd && 'pd' in p ? p.pd : p && i === E.pm && 'pm' in p ? p.pm : r[i]; };
     const CK = E ? { [E.id]: 'c-id', [E.no]: 'c-no', [E.dt]: 'c-dt', [E.am]: 'c-am', [E.vt]: 'c-vt', [E.sup]: 'c-sup', [E.pd]: 'c-pd', [E.pj]: 'c-pj', [E.pm]: 'c-pm', [E.up]: 'c-up', [E.nt]: 'c-nt' } : {};
     const cell = (r, i) => { const v = val(r, i);
+      if (E && i === E.id && !blank(v)) { const on = String(tabD.fo) === String(v); return `<td class="c-id" data-l="رقم"><button type="button" class="idb" data-dfid="${esc(v)}" aria-expanded="${on}" title="عرض ملف الفاتورة">${esc(v)} <span aria-hidden="true">${on ? '▴' : '📄'}</span></button></td>`; }
       if (E && i === E.sup) { const n = E.nm >= 0 ? r[E.nm] || v : v; return `<td class="sup c-sup" data-l="المورد" title="${esc(n)} · SupID ${esc(v)}"><span>${esc(n)}</span></td>`; }
       if (E && i === E.up) return `<td class="c-up" data-l="وقت الرفع"><small dir="ltr">${esc(blank(v) ? '' : String(v))}</small></td>`;
       if (E && (i === E.am || i === E.vt)) return `<td class="n ${CK[i]}" data-l="${DL[i]}">${esc(blank(v) ? '' : money(v))}</td>`;
@@ -3509,9 +3510,28 @@
     const si = t === 's' && j.lists ? hI(j, 'SupID') : -1;
     const spCell = r => { const sid = String(r[si] ?? ''), ps = (j.lists.sup[sid] || []).map(id => (j.lists.products.find(p => String(p.id) === String(id)) || {}).name || id);
       return `<td class="c-sp" data-l="المنتجات">${ps.map(n => `<span class="prchip">${esc(n)}</span>`).join('')}${sid ? `<button type="button" class="slk" data-sl="${esc(sid)}">🔗 ربط بمنتج</button>` : ''}</td>`; };
-    $(o.T).innerHTML = `<table class="tt${E ? ' dt' : ''}"><thead><tr>${cols.map(i => `<th>${esc(hd(i))}</th>`).join('')}${si >= 0 ? '<th>المنتجات</th>' : ''}</tr></thead><tbody>${rows.slice(0, 500).map(r => `<tr${E && deP[r[E.id]] ? ' class="chg"' : ''}>${cols.map(i => cell(r, i)).join('')}${si >= 0 ? spCell(r) : ''}</tr>`).join('') || `<tr><td class="tempty" colspan="${cols.length + (si >= 0 ? 1 : 0) || 1}">${q ? 'لا نتائج لهذا البحث' : 'لا توجد بيانات'}</td></tr>`}</tbody></table>`;
-    if (t === 'd') deBar();
+    $(o.T).innerHTML = `<table class="tt${E ? ' dt' : ''}"><thead><tr>${cols.map(i => `<th>${esc(hd(i))}</th>`).join('')}${si >= 0 ? '<th>المنتجات</th>' : ''}</tr></thead><tbody>${rows.slice(0, 500).map(r => `<tr${E && deP[r[E.id]] ? ' class="chg"' : E && String(tabD.fo) === String(r[E.id]) ? ' class="dfon"' : ''}>${cols.map(i => cell(r, i)).join('')}${si >= 0 ? spCell(r) : ''}</tr>` + (E && String(tabD.fo) === String(r[E.id]) ? dfPanel(j, E, r, cols.length) : '')).join('') || `<tr><td class="tempty" colspan="${cols.length + (si >= 0 ? 1 : 0) || 1}">${q ? 'لا نتائج لهذا البحث' : 'لا توجد بيانات'}</td></tr>`}</tbody></table>`;
+    if (t === 'd') { deBar(); tabD.rowsShown = E ? rows.slice(0, 500).map(r => String(r[E.id])) : []; }
   }
+  // ملف الفاتورة من مجلد الوجهة: نافذة تحت سطرها عند الضغط على رقمها (InvFileDoc، معاينة Drive)
+  const driveIdOf = u => { const m = String(u || '').match(/\/d\/([\w-]{20,})/) || String(u || '').match(/[?&]id=([\w-]{20,})/); return m ? m[1] : ''; };
+  function dfPanel(j, E, r, n) {
+    const g = i => i >= 0 && !blank(r[i]) ? r[i] : '', url = g(E.fu), fid = driveIdOf(url), nm = E.nm >= 0 ? r[E.nm] || g(E.sup) : g(E.sup);
+    const kv = [['رقم الإقرار', g(E.id)], ['رقم الفاتورة', g(E.no)], ['المورد', nm], ['التاريخ', g(E.dt)], ['الإجمالي', blank(g(E.am)) ? '' : money(g(E.am))], ['الضريبة', blank(g(E.vt)) ? '' : money(g(E.vt))], ['وقت الرفع', g(E.up)]].filter(([, v]) => v !== '');
+    const nav = `<div class="dfnav"><button type="button" data-dfnav="-1">→ الأحدث</button><button type="button" data-dfnav="1">الأقدم ←</button></div>`;
+    const side = `<div class="dfside"><dl class="dfkv">${kv.map(([k, v]) => `<dt>${k}</dt><dd><bdi>${esc(v)}</bdi></dd>`).join('')}</dl>${nav}<p class="note">قارن هذه القيم بما في صورة الفاتورة. المعاينة تحتاج أن تكون مسجّلًا في Google على هذا المتصفح.</p></div>`;
+    const body = fid ? `<div><div class="dfbar"><b>📄 ملف الفاتورة</b>${g(E.ff) ? `<code dir="ltr">${esc(g(E.ff))}</code>` : ''}<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">↗ فتح في Drive</a><button type="button" data-dfx>✕ إغلاق</button></div>
+        <iframe class="dfv" src="https://drive.google.com/file/d/${esc(fid)}/preview" title="ملف الفاتورة ${esc(g(E.id))}" loading="lazy" allow="autoplay"></iframe></div>`
+      : `<div class="dfnf"><b>⚠ لا يوجد ملف مرتبط بهذه الفاتورة في الإقرار</b><small>${url ? 'الرابط في InvFileDoc ليس رابط ملف Drive: ' + esc(url) : 'عمود InvFileDoc فارغ لهذا السجل.'}</small><button type="button" data-dfx>✕ إغلاق</button></div>`;
+    return `<tr class="dfr"><td colspan="${n}"><div class="dfp">${body}${side}</div></td></tr>`;
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-dfid],[data-dfx],[data-dfnav]'); if (!b) return;
+    const go = id => { tabD.fo = id; drawTab('d'); const f = document.querySelector('#dT tr.dfon'); if (f) { const h = (document.querySelector('#dT thead') || {}).offsetHeight || 0; window.scrollTo({ top: window.scrollY + f.getBoundingClientRect().top - h - 12, behavior: RM ? 'auto' : 'smooth' }); } };
+    if (b.dataset.dfid) { const id = b.dataset.dfid; if (String(tabD.fo) === id) { tabD.fo = null; drawTab('d'); const x = document.querySelector(`[data-dfid="${CSS.escape(id)}"]`); if (x) x.focus(); } else go(id); return; }
+    if ('dfx' in b.dataset) { const id = tabD.fo; tabD.fo = null; drawTab('d'); const x = id != null && document.querySelector(`[data-dfid="${CSS.escape(String(id))}"]`); if (x) x.focus(); return; }
+    const L = tabD.rowsShown || [], i = L.indexOf(String(tabD.fo)), n = L[i + Number(b.dataset.dfnav)]; if (n != null) go(n);
+  });
   // ---------- تعديل مشروع/منتج فاتورة في الإقرار (يُحفظ الرقم في InvoiceT) ----------
   // ترتيب أعمدة تبويب «الإقرار» (والتصدير إلى Excel بنفس الترتيب)، محفوظ على هذا الجهاز
   const DCOL = { id: ['رقم', 8], no: ['الفاتورة', 18], dt: ['التاريخ', 12], am: ['مبلغ الفاتورة', 14], vt: ['الضريبة', 12], sup: ['المورد', 32], pd: ['المنتج', 22], pj: ['المشروع', 18], pm: ['طريقة الدفع', 14], up: ['وقت الرفع', 16], nt: ['ملاحظات', 40] };
@@ -3531,7 +3551,7 @@
   $('dOrdOk').onclick = () => { try { localStorage.setItem(DOK, JSON.stringify(dOrdTmp)); } catch { } $('dOrd').close(); drawTab('d'); toast('حُفظ ترتيب الأعمدة على هذا الجهاز'); };
   $('dOrdNo').onclick = () => $('dOrd').close();
   const hI = (j, n) => j.head.findIndex(h => String(h).toLowerCase() === n.toLowerCase());
-  function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); const dt = hI(j, 'InvDate') >= 0 ? hI(j, 'InvDate') : hI(j, 'Date'); return id < 0 ? null : { id, pj, pd, dt, am: hI(j, 'Invamount'), vt: hI(j, 'invVat'), nt: hI(j, 'InvNote'), sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد'), pm: hI(j, 'Paymethod'), up: hI(j, 'UploadedAt') >= 0 ? hI(j, 'UploadedAt') : hI(j, 'RevDate') }; }
+  function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); const dt = hI(j, 'InvDate') >= 0 ? hI(j, 'InvDate') : hI(j, 'Date'); return id < 0 ? null : { id, pj, pd, dt, am: hI(j, 'Invamount'), vt: hI(j, 'invVat'), nt: hI(j, 'InvNote'), sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد'), pm: hI(j, 'Paymethod'), up: hI(j, 'UploadedAt') >= 0 ? hI(j, 'UploadedAt') : hI(j, 'RevDate'), fu: hI(j, 'InvFileDoc') >= 0 ? hI(j, 'InvFileDoc') : hI(j, 'InvFileUrl'), ff: hI(j, 'InvFile') }; }
   function deName(j, isPj, v) { if (blank(v)) return ''; const a = isPj ? j.lists.projects : j.lists.products, x = a.find(p => String(p.id) === String(v)); return x ? x.name : String(v); }
   function deOpen(invId, k) {
     if (deIn.has(String(invId))) { toast('⏳ هذه الفاتورة قيد الحفظ في الإقرار، انتظر حتى ينتهي'); return; }

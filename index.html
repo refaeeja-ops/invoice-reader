@@ -382,6 +382,14 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 .tt.dt .c-am,.tt.dt .c-vt{direction:ltr;text-align:right;font-variant-numeric:tabular-nums;width:1%}.tt.dt .c-am{font-weight:700}
 .tt.dt .c-sup span{display:block;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tt.dt .deb{min-height:32px;padding:2px 9px;font-size:13px;max-width:180px;overflow:hidden;text-overflow:ellipsis;border-radius:16px}
+.idb{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;border:1.5px solid var(--blue,#1d3aa8);color:var(--blue,#1d3aa8);font-weight:700;font-variant-numeric:tabular-nums}.idb:focus-visible{outline:3px solid #ffbf00}.idb[aria-expanded="true"]{background:var(--blue,#1d3aa8);color:#fff}
+.tt tr.dfon td{background:#e7edff}.tt tr.dfr>td{padding:0;background:#f7f8fb;border-bottom:3px solid var(--blue,#1d3aa8)}
+.dfp{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:14px;padding:12px;text-align:right}
+.dfbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.dfbar code{background:#fff;border:1px solid var(--line);border-radius:4px;padding:2px 6px;font-size:13px}.dfbar a.btn{text-decoration:none}
+.dfv{width:100%;height:560px;border:1px solid var(--line);border-radius:8px;background:#5d6170}
+.dfside{display:grid;gap:8px;align-content:start}.dfkv{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:0;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:14px}.dfkv dt{color:var(--mute)}.dfkv dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+.dfnav{display:flex;gap:8px}.dfside .note{white-space:normal;font-size:13px;margin:0}.dfnf{display:grid;gap:8px;justify-items:start;padding:12px}.dfnf b{color:var(--stamp)}
+@media (max-width:700px){.dfp{grid-template-columns:1fr}.dfv{height:440px}}
 .tt.dt .c-nt{max-width:240px}.ntb{all:unset;cursor:pointer;display:block;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#444;font-size:13px}
 .ntb.open{white-space:normal;max-width:none}
 .dord{list-style:none;padding:0;margin:8px 0;max-height:60vh;overflow:auto}.dord li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--cardline)}
@@ -715,7 +723,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612080659'; window.APP_VERSION = V;
+(function () { var V = '202612080707'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -723,12 +731,12 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612080659"></script>
-<script src="parse.js?v=202612080659"></script>
-<script src="export.js?v=202612080659"></script>
-<script src="digits.js?v=202612080659"></script>
-<script src="split.js?v=202612080659"></script>
-<script src="simple.js?v=202612080659"></script>
+<script src="config.js?v=202612080707"></script>
+<script src="parse.js?v=202612080707"></script>
+<script src="export.js?v=202612080707"></script>
+<script src="digits.js?v=202612080707"></script>
+<script src="split.js?v=202612080707"></script>
+<script src="simple.js?v=202612080707"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
