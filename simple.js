@@ -1928,7 +1928,8 @@
   function mrMarks() {
     if (!pk.multi) { pkMk.innerHTML = ''; return; }
     let h = '';
-    MR[pk.multi].ks.forEach(k => { const d = pk.d[k]; if (!d.r || d.pi !== pk.pg) return;
+    const one = pk.k && (pk.mode === 'draw' || pk.link === pk.k) ? pk.k : null; // أثناء رسم خانة لا تظهر إطارات الخانات الأخرى حتى لا تتداخل أسماؤها
+    MR[pk.multi].ks.forEach(k => { const d = pk.d[k]; if (!d.r || d.pi !== pk.pg || (one && k !== one)) return;
       h += `<div class="mk${pk.k === k ? ' cur' : ''}" style="--c:${MRC[k]};${pct(d.r)}"><i>${MRL[k]}</i></div>`;
       if (d.a && d.a.b && pk.link !== k) h += `<div class="mka" style="--c:${MRC[k]};${pct({ x: d.a.b.x - 0.004, y: d.a.b.y - 0.003, w: d.a.b.w + 0.008, h: d.a.b.h + 0.006 })}" title="العنوان المرتبط بـ ${MRL[k]}"><i>🔗</i></div>`; });
     if (pk.link && pk.cands) { const sel = pk.d[pk.link].a && pk.d[pk.link].a.b;
