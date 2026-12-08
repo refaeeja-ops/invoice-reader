@@ -473,7 +473,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 .ipd .dot{display:inline-block;flex:none;width:13px;height:13px;border-radius:50%;border:2px solid var(--mute)}
 .ipd .dot.ok{background:var(--ok);border-color:var(--ok)}.ipd .dot.bad{background:var(--stamp);border-color:var(--stamp)}
 .ipill{font-size:12px;font-weight:700;border:1px solid var(--mute);color:var(--mute);border-radius:999px;padding:0 8px;white-space:nowrap;background:#fff}
-.ipill.ok{color:var(--ok);border-color:var(--ok);background:#e3f4ea}.ipill.bad{color:var(--stamp);border-color:var(--stamp);background:var(--warnbg)}
+.ipill.ok{color:var(--ok);border-color:var(--ok);background:#e3f4ea}.ipill.bad{color:var(--stamp);border-color:var(--stamp);background:var(--warnbg)}.ipill.w{color:#6b5200;border-color:#e2b93b;background:#fff6cc}
 .ipd .okb{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:700}
 .iempty{padding:30px;text-align:center;color:var(--mute);margin:0;grid-column:1/-1}
 .ipmid{display:flex;flex-direction:column;min-height:0;border-inline-end:1px solid var(--cardline)}
@@ -715,7 +715,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612080628'; window.APP_VERSION = V;
+(function () { var V = '202612080639'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -723,12 +723,12 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612080628"></script>
-<script src="parse.js?v=202612080628"></script>
-<script src="export.js?v=202612080628"></script>
-<script src="digits.js?v=202612080628"></script>
-<script src="split.js?v=202612080628"></script>
-<script src="simple.js?v=202612080628"></script>
+<script src="config.js?v=202612080639"></script>
+<script src="parse.js?v=202612080639"></script>
+<script src="export.js?v=202612080639"></script>
+<script src="digits.js?v=202612080639"></script>
+<script src="split.js?v=202612080639"></script>
+<script src="simple.js?v=202612080639"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
