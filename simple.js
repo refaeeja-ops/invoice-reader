@@ -628,8 +628,8 @@
       <div class="nosupbox">${noSupHtml(x)}</div>${w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>'}
       ${rrHtml(x)}
       <footer class="cft">${x.verified ? '' : `<button type="button" data-openipd="${esc(x.id)}">📋 فتح مع الصورة</button>`}<span class="fsp"></span>${rowOpen === x.id && vw.mode !== 'cards' ? `<button type="button" data-rowclose="1">▲ طيّ إلى صف</button>` : ''}${moreHtml(x)}</footer>
-      ${delAsk === x.id ? `<div class="delask" role="alert"><label for="dr-${esc(x.id)}"><b>سبب حذف هذه الفاتورة (إلزامي)</b></label>
-        <textarea id="dr-${esc(x.id)}" data-delwhy="${esc(x.id)}" rows="2" placeholder="مثال: فاتورة مكررة، أو ليست لنا"></textarea>
+      ${delAsk === x.id ? `<div class="delask" role="alert"><b>سبب حذف هذه الفاتورة (إلزامي)</b>${rsnHtml('dr-' + x.id)}
+        <textarea id="dr-${esc(x.id)}" data-delwhy="${esc(x.id)}" rows="2" placeholder="اكتب السبب" aria-label="السبب" hidden></textarea>
         ${srcOptHtml(x)}<small>تنتقل الفاتورة إلى «الفواتير المحذوفة» أسفل الصفحة مع السبب، ويمكن استرجاعها.${x.sentInvId ? ` وتُحذف من الإقرار (InvoiceT، رقم ${esc(x.sentInvId)}) ويبقى رقمها محجوزًا.` : ''}</small>
         <div class="zbtns"><button type="button" class="del" data-delok="${esc(x.id)}" disabled>احذف الفاتورة</button><button type="button" data-delno="">تراجع</button></div></div>` : ''}
     </article>`;
@@ -765,6 +765,13 @@
   }
   // أي تعديل على فاتورة مدققة يرجعها «غير مدققة» مع إمكانية التراجع
   // حذف فاتورة (مع السبب) إلى «الفواتير المحذوفة». فاتورة «رفع جديد» تُعد مرفوضة: يُنقل ملفها إلى مجلد «مرفوضة» بعد انتهاء مهلة التراجع
+  // سبب الحذف: اختيار من «مكررة» / «ليست فاتورة» / «أسباب أخرى» (يظهر حقل النص فقط مع «أسباب أخرى»)
+  const RSN = ['مكررة', 'ليست فاتورة'];
+  const rsnHtml = inId => `<div class="rsn" role="radiogroup" aria-label="سبب الحذف">${RSN.map(t => `<label><input type="radio" name="rsn-${esc(inId)}" data-rsn="${esc(inId)}" value="${t}"> ${t}</label>`).join('')}<label><input type="radio" name="rsn-${esc(inId)}" data-rsn="${esc(inId)}" value=""> أسباب أخرى</label></div>`;
+  document.addEventListener('change', e => { const r = e.target.closest && e.target.closest('[data-rsn]'); if (!r) return; const t = document.getElementById(r.dataset.rsn); if (!t) return;
+    t.hidden = !!r.value; t.value = r.value; t.dispatchEvent(new Event('input', { bubbles: true })); if (!r.value) t.focus(); });
+  const rsnFirst = inId => { const t = $(inId); return t && !t.hidden ? t : document.querySelector(`[data-rsn="${CSS.escape(inId)}"]`); };
+  const rsnSync = t => { const v = t.value, rs = [...document.querySelectorAll(`[data-rsn="${CSS.escape(t.id)}"]`)], r = rs.find(x => x.value === v) || rs.find(x => !x.value); if (r) r.checked = true; t.hidden = RSN.includes(v); }; // يعيد الاختيار بعد إعادة الرسم
   // خيار ملف المصدر عند حذف فاتورة «رفع جديد»: نقله إلى «مرفوضة» (الافتراضي) أو حذفه
   const srcOptHtml = x => { const d = x.drv; if (!d || x.drvCopy || x.drvGone) return '';
     const n = 'dsrc-' + esc(x.id), many = (d.parts || 1) > 1;
@@ -945,7 +952,7 @@
     upDraw(); cyBarDraw(); { const cb = $('chkBar'); if (cb) cb.hidden = !isVerTab() || !srvOn() || !list.some(x => x.verified && upl(x)); const cx = $('clrBox'); if (cx && !isVerTab() && clr) { clr = null; cx.hidden = true; } }
     drawBar(); drawDups(); drawZones(); drawTrash(); rvAllLabel(); mountViewers(); if (typeof drawU === 'function') try { drawU(); } catch (e) { }
     if (ipd.open) ipdDraw();
-    if (keepWhy) { const t = $('dr-' + delAsk), ok = document.querySelector(`[data-delok="${CSS.escape(delAsk)}"]`); if (t) t.value = keepWhy; if (ok) ok.disabled = !keepWhy.trim(); }
+    if (keepWhy) { const t = $('dr-' + delAsk), ok = document.querySelector(`[data-delok="${CSS.escape(delAsk)}"]`); if (t) { t.value = keepWhy; rsnSync(t); } if (ok) ok.disabled = !keepWhy.trim(); }
   }
   function drawTrash() {
     $('trSec').hidden = !trash.length; $('trCount').textContent = trash.length ? `(${trash.length})` : '';
@@ -1004,12 +1011,12 @@
     if (b.dataset.del) {
       const x = list.find(y => y.id === b.dataset.del); if (!x) return;
       if (x.verified && !edA[x.id]) { toast('لحذف فاتورة معتمدة اضغط «✏️ تعديل الفاتورة» ثم «🗑 حذف الفاتورة»'); return; }
-      delAsk = x.id; draw(); const t = $('dr-' + x.id); if (t) { t.focus({ preventScroll: true }); t.scrollIntoView({ block: 'center', behavior: RM ? 'auto' : 'smooth' }); }
+      delAsk = x.id; draw(); const t = rsnFirst('dr-' + x.id); if (t) { t.focus({ preventScroll: true }); t.scrollIntoView({ block: 'center', behavior: RM ? 'auto' : 'smooth' }); }
     }
     if (b.dataset.delno !== undefined) { const id = delAsk; delAsk = null; draw(); const d = document.querySelector(`[data-del="${CSS.escape(id || '')}"]`); if (d) d.focus({ preventScroll: true }); }
     if (b.dataset.delok) {
       const x = list.find(y => y.id === b.dataset.delok); if (!x) return;
-      const why = ($('dr-' + x.id) || {}).value; if (!why || !why.trim()) { const t = $('dr-' + x.id); if (t) t.focus(); return; }
+      const why = ($('dr-' + x.id) || {}).value; if (!why || !why.trim()) { const t = rsnFirst('dr-' + x.id); if (t) t.focus(); return; }
       srcOptVal(x); delAsk = null; const i = list.indexOf(x);
       if (x.verified) { delete edA[x.id]; x.verified = false; x.vNote = ''; trashInv(x, why.trim(), i, () => { x.verified = true; }); } // حذف فاتورة معتمدة: تُحذف من الإقرار ومجلد الوجهة ويبقى رقمها محجوزًا
       else trashInv(x, why.trim(), i);
@@ -1306,7 +1313,7 @@
     const u = $('undo'); clearTimeout(undoBar.t); if (undoBar.c) undoBar.c();
     u.querySelector('span').textContent = msg; u.hidden = false; undoBar.c = commit;
     u.querySelector('button').onclick = () => { clearTimeout(undoBar.t); undoBar.c = null; u.hidden = true; undo(); };
-    undoBar.s = !!sticky; if (!sticky) undoBar.t = setTimeout(() => { u.hidden = true; if (undoBar.c) { undoBar.c(); undoBar.c = null; } }, 7000);
+    undoBar.s = !!sticky; if (!sticky) undoBar.t = setTimeout(() => { u.hidden = true; if (undoBar.c) { undoBar.c(); undoBar.c = null; } }, 10000);
   }
 
 
@@ -2766,7 +2773,7 @@
     $('ipd').querySelectorAll('[data-ipp]').forEach(b => b.setAttribute('aria-selected', b.dataset.ipp === c)); $('ipd').querySelectorAll('[data-ippane]').forEach(d => { d.hidden = d.dataset.ippane !== c; }); }
   function ipdPickUi() { $('ipd').classList.toggle('pick', !!ipd.pick); const b = $('ipdTpl'); if (b) b.setAttribute('aria-pressed', !!ipd.pick); ipdMarks(); }
   function ipdOpen() { if (!ipd.open) { ipd.tab = isVerTab() ? 'ver' : 'rev'; ipd.filt = ''; ipd.pane = 'd'; } ipd.open = true; ipd.pick = false; ipdPickUi(); $('ipd').hidden = false; document.body.style.overflow = 'hidden'; if (location.hash !== '#review') history.replaceState(null, '', '#review'); ipdDraw(); }
-  function ipdClose() { ipd.open = false; $('ipd').hidden = true; if (undoBar.s) { undoBar.s = false; undoBar.t = setTimeout(() => { $('undo').hidden = true; if (undoBar.c) { undoBar.c(); undoBar.c = null; } }, 7000); } /* إشعار الاعتماد الثابت: بعد إغلاق صفحة المراجعة يختفي بعد 7 ثوانٍ */ document.body.style.overflow = ''; if (ipd.v) { ipd.v.ro.disconnect(); ipd.v = null; } ipd.vid = null;
+  function ipdClose() { ipd.open = false; $('ipd').hidden = true; if (undoBar.s) { undoBar.s = false; undoBar.t = setTimeout(() => { $('undo').hidden = true; if (undoBar.c) { undoBar.c(); undoBar.c = null; } }, 10000); } /* إشعار الاعتماد الثابت: بعد إغلاق صفحة المراجعة يختفي بعد 7 ثوانٍ */ document.body.style.overflow = ''; if (ipd.v) { ipd.v.ro.disconnect(); ipd.v = null; } ipd.vid = null;
     if (location.hash === '#review') history.replaceState(null, '', location.pathname + location.search); const id = ipd.cur; draw();
     return id; }
   function ipdSel(id) { const x = list.find(y => y.id === id); if (x && !ipdShown(x)) { if (!ipdTab(x)) ipd.tab = x.verified ? 'ver' : 'rev'; ipd.filt = ''; } ipd.cur = id; ipd.k = ''; ipdDraw(); $('ipdBody').scrollTop = 0; }
@@ -2853,11 +2860,11 @@
       }
       ipdNext(x); return;
     }
-    if (b.id === 'ipdRej') { const x = ipd.cur && list.find(y => y.id === ipd.cur); if (!x) return; ipd.rej = ipd.rej === x.id ? null : x.id; ipdDraw(); if (ipd.rej) { const t = $('ipdRejW'); if (t) t.focus(); } return; }
+    if (b.id === 'ipdRej') { const x = ipd.cur && list.find(y => y.id === ipd.cur); if (!x) return; ipd.rej = ipd.rej === x.id ? null : x.id; ipdDraw(); if (ipd.rej) { const t = rsnFirst('ipdRejW'); if (t) t.focus(); } return; }
     if (b.id === 'ipdRejNo') { ipd.rej = null; ipdDraw(); return; }
     if (b.id === 'ipdRejOk') {
       const x = ipd.cur && list.find(y => y.id === ipd.cur); if (!x) return; const w = ($('ipdRejW') || {}).value || '';
-      if (!w.trim()) { const t = $('ipdRejW'); if (t) t.focus(); return; }
+      if (!w.trim()) { const t = rsnFirst('ipdRejW'); if (t) t.focus(); return; }
       srcOptVal(x); const o = ipdOrder(), i = o.indexOf(x), n = o.slice(i + 1).find(y => !y.verified && !ipd.pend.has(y.id)) || o[i + 1] || o[i - 1]; ipd.rej = null;
       ipd.cur = n && n !== x ? n.id : null; ipd.k = ''; trashInv(x, (x.drv ? 'مرفوضة: ' : '') + w.trim()); ipdMaybeDone(); return;
     }
@@ -3461,7 +3468,7 @@
   }
   function delHtml(x) { // حذف الفاتورة من لوحة المراجعة: السبب إلزامي
     if (ipd.rej !== x.id) return '';
-    return `<div class="iprej"><label for="ipdRejW"><b>سبب الحذف (إلزامي)</b> <small>${x.drv ? 'يُنقل ملفها إلى مجلد «مرفوضة» داخل مجلد المصدر' + (x.drvCopy ? '، وتُحذف نسختها من مجلد الوجهة' : '') : 'تنتقل إلى «الفواتير المحذوفة» مع السبب، ويمكن استرجاعها'}${x.sentInvId ? ` · وتُحذف من الإقرار (InvoiceT، رقم ${esc(x.sentInvId)})` : ''}</small></label><input id="ipdRejW" autocomplete="off" placeholder="مثال: فاتورة مكررة، أو ليست لنا">${srcOptHtml(x)}<div class="zbtns"><button type="button" class="del" id="ipdRejOk" disabled>حذف الفاتورة</button><button type="button" id="ipdRejNo">إلغاء</button></div></div>`;
+    return `<div class="iprej"><b>سبب الحذف (إلزامي)</b> <small>${x.drv ? 'يُنقل ملفها إلى مجلد «مرفوضة» داخل مجلد المصدر' + (x.drvCopy ? '، وتُحذف نسختها من مجلد الوجهة' : '') : 'تنتقل إلى «الفواتير المحذوفة» مع السبب، ويمكن استرجاعها'}${x.sentInvId ? ` · وتُحذف من الإقرار (InvoiceT، رقم ${esc(x.sentInvId)})` : ''}</small></label>${rsnHtml('ipdRejW')}<input id="ipdRejW" autocomplete="off" placeholder="اكتب السبب" aria-label="السبب" hidden>${srcOptHtml(x)}<div class="zbtns"><button type="button" class="del" id="ipdRejOk" disabled>حذف الفاتورة</button><button type="button" id="ipdRejNo">إلغاء</button></div></div>`;
   }
   function drvHtml(x) {
     if (!x.drv) return ''; const c = x.drvCopy;

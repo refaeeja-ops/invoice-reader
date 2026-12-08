@@ -248,6 +248,7 @@ button,.btn{touch-action:manipulation}
 .trask{border:1px solid var(--stamp);border-radius:6px;padding:10px;font-size:14px;flex-basis:100%}
 .trask b{display:block;color:var(--stamp)}
 .bdel{margin-top:14px;text-align:center}.bdel .del{font-size:14px}.bdopt{display:flex;gap:8px;align-items:center;font-size:15px}.bdopt input{width:22px;height:22px}
+.rsn{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;margin:4px 0}.rsn label{display:flex;gap:6px;align-items:center}.rsn input{width:20px;height:20px}
 .dsrc{border:1px solid var(--line);border-radius:6px;padding:6px 10px;margin:4px 0;display:grid;gap:4px;font-size:14px}.dsrc legend{font-size:13px;color:var(--mute);padding:0 4px}.dsrc label{display:flex;gap:8px;align-items:center}.dsrc input{width:20px;height:20px}
 .delask{margin-top:10px;border:2px solid var(--stamp);border-radius:6px;padding:10px 12px;display:grid;gap:6px;background:var(--warnbg)}
 .delask b{color:var(--stamp)}.delask small{color:var(--mute);font-size:13px}
@@ -727,7 +728,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612081153'; window.APP_VERSION = V;
+(function () { var V = '202612081157'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -735,12 +736,12 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612081153"></script>
-<script src="parse.js?v=202612081153"></script>
-<script src="export.js?v=202612081153"></script>
-<script src="digits.js?v=202612081153"></script>
-<script src="split.js?v=202612081153"></script>
-<script src="simple.js?v=202612081153"></script>
+<script src="config.js?v=202612081157"></script>
+<script src="parse.js?v=202612081157"></script>
+<script src="export.js?v=202612081157"></script>
+<script src="digits.js?v=202612081157"></script>
+<script src="split.js?v=202612081157"></script>
+<script src="simple.js?v=202612081157"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
