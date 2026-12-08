@@ -3029,6 +3029,43 @@
     undoBar(`أُزيلت ${gone.length} فاتورة معتمدة من التطبيق (باقية في الإقرار)`, () => { list.length = 0; list.push(...old); save(); draw(); },
       () => { gone.forEach(x => { delete rvPages[x.id]; delete rrS[x.id]; IMG.del(x.id); }); });
   });
+  // حذف جماعي لما لم يُرفع إلى الإقرار (تحت المراجعة و/أو معتمدة بانتظار الرفع) مع ملفاتها. لا يمس الإقرار ولا القوالب ولا المشاريع ولا المرفوعة
+  const BD_HASH = 'c2e2e1777e050bd8f677922d6c438e59b0db3963c7502c36eb395485b842714c'; // بصمة الرمز فقط
+  async function bdCodeOk(v) { const t = P.normDigits(String(v || '')).replace(/\s/g, ''); if (!t) return false;
+    try { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('invoice-bulkdel:' + t)); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('') === BD_HASH; } catch { return false; } }
+  let bd = null; // { rev: bool, pend: bool }
+  const bdBusy = x => !!(edA[x.id] || ipd.pend.has(x.id) || syncPending(x));
+  const bdOk = x => !upl(x) && !x.drvCopy && !x.sentInvId && !bdBusy(x);
+  function bdSets() {
+    const all = list.filter(x => !upl(x) && !x.drvCopy && !x.sentInvId), rev = all.filter(x => !x.verified && !bdBusy(x)), pend = all.filter(x => x.verified && !bdBusy(x));
+    return { rev, pend, busy: all.filter(bdBusy).length, pick: (bd.rev ? rev : []).concat(bd.pend ? pend : []) };
+  }
+  function bdDraw() {
+    const el = $('bdBox'); if (!el) return; el.hidden = !bd; if (!bd) return;
+    const S = bdSets(), n = S.pick.length, src = S.pick.filter(x => x.drv).length;
+    el.innerHTML = `<b>حذف الفواتير التي لم تُرفع إلى الإقرار</b>
+      <label class="bdopt"><input type="checkbox" id="bdRev"${bd.rev ? ' checked' : ''}> 📝 تحت المراجعة (${S.rev.length})</label>
+      <label class="bdopt"><input type="checkbox" id="bdPend"${bd.pend ? ' checked' : ''}> ✓ معتمدة بانتظار الرفع (${S.pend.length})</label>
+      <small>تُحذف سجلاتها من التطبيق وصورها وملفاتها المحفوظة في هذا المتصفح.${src ? ` ملفات «رفع جديد» (${src}) تُنقل إلى مجلد «مرفوضة» داخل مجلد المصدر، وتبقى في «الفواتير المحذوفة» حتى تحذفها منها.` : ''} لا يتأثر الإقرار ولا الفواتير المرفوعة ولا قوالب الموردين ولا المشاريع.${S.busy ? ` تُستثنى ${S.busy} فاتورة قيد الحفظ أو التعديل.` : ''}</small>
+      ${n ? `<label for="bdCode">اكتب رمز التأكيد</label><input id="bdCode" inputmode="numeric" autocomplete="off" placeholder="الرمز">` : ''}
+      <div class="zbtns">${n ? `<button type="button" class="del" id="bdGo" disabled>احذف ${n} فاتورة</button>` : '<small>اختر نوعًا فيه فواتير.</small>'}<button type="button" id="bdNo">إلغاء</button></div>`;
+  }
+  document.addEventListener('input', async e => { if (e.target.id !== 'bdCode') return; const ok = await bdCodeOk(e.target.value); const g = $('bdGo'); if (g && $('bdCode') === e.target) g.disabled = !ok; });
+  document.addEventListener('change', e => { if (!bd || (e.target.id !== 'bdRev' && e.target.id !== 'bdPend')) return; bd[e.target.id === 'bdRev' ? 'rev' : 'pend'] = e.target.checked; const c = ($('bdCode') || {}).value || ''; bdDraw(); const i = $('bdCode'); if (i) { i.value = c; i.dispatchEvent(new Event('input', { bubbles: true })); } });
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('#bdBtn,#bdNo,#bdGo'); if (!b) return;
+    if (b.id === 'bdBtn') { bd = bd ? null : { rev: true, pend: false }; bdDraw(); if (bd) $('bdBox').scrollIntoView({ block: 'nearest', behavior: RM ? 'auto' : 'smooth' }); return; }
+    if (b.id === 'bdNo') { bd = null; bdDraw(); return; }
+    if (!bd || !(await bdCodeOk(($('bdCode') || {}).value))) { toast('الرمز غير صحيح'); return; }
+    const gone = bdSets().pick.filter(bdOk); bd = null; bdDraw(); if (!gone.length) return;
+    const old = list.slice(), oldT = trash.slice(), why = 'حذف جماعي: لم تُرفع إلى الإقرار', at = new Date().toISOString(), drv = gone.filter(x => x.drv);
+    for (let i = list.length - 1; i >= 0; i--) if (gone.includes(list[i])) list.splice(i, 1);
+    drv.forEach(x => { x.delReason = why; x.deletedAt = at; trash.unshift(x); }); // «رفع جديد»: تُتابَع ملفاتها حتى تُنقل إلى «مرفوضة»
+    save(); saveTrash(); draw(); if (ipd.open) ipdDraw();
+    undoBar(`حُذفت ${gone.length} فاتورة لم تُرفع إلى الإقرار`, () => { drv.forEach(x => { delete x.delReason; delete x.deletedAt; }); list.length = 0; list.push(...old); trash.length = 0; trash.push(...oldT); save(); saveTrash(); draw(); if (ipd.open) ipdDraw(); },
+      async () => { gone.filter(x => !x.drv).forEach(x => { delete rvPages[x.id]; delete rrS[x.id]; IMG.del(x.id); });
+        for (const x of drv) await drvReject(x); });
+  });
   // إزالة تلقائية: الفواتير المعتمدة منذ 7 أيام أو أكثر تُزال من التطبيق (مرة في اليوم) بعد التحقق المباشر أنها في الإقرار ولها ملف في مجلد الوجهة
   const CLR_DAYS = 7, CLR_AK = 'invoice-simple-clr-auto-v1';
   async function clrAuto() {
