@@ -3359,7 +3359,7 @@
   function showTab(t, force) {
     if (t === 'u') { vw.show = ''; saveVw(); t = 'v'; } // تبويب «لم تُنقل» صار فلترًا في «المعتمدة»
     if (t === 'z') { showTab('s', force); setTimeout(() => { const z = $('zSec'); if (z) z.scrollIntoView({ block: 'start' }); }, 50); return; } // القوالب في تبويب «الموردون والقوالب»
-    if (!force && curTab === 'd' && t !== 'd' && deCount()) { deLeave(() => { showTab(t, true); window.scrollTo(0, 0); }); return; }
+    if (!force && curTab === 'd' && t !== 'd' && deUnsaved()) { deLeave(() => { showTab(t, true); window.scrollTo(0, 0); }); return; }
     curTab = t;
     Object.keys(TABS).forEach(k => { if (k !== 'i') document.body.classList.toggle('tab-' + k, t === k); $(TABS[k][0]).setAttribute('aria-selected', t === k); });
     const hs = TABS[t][1]; if (location.hash !== hs) history.replaceState(null, '', hs || location.pathname + location.search);
@@ -3452,6 +3452,7 @@
   function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); const dt = hI(j, 'InvDate') >= 0 ? hI(j, 'InvDate') : hI(j, 'Date'); return id < 0 ? null : { id, pj, pd, dt, am: hI(j, 'Invamount'), vt: hI(j, 'invVat'), nt: hI(j, 'InvNote'), sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد'), pm: hI(j, 'Paymethod') }; }
   function deName(j, isPj, v) { if (blank(v)) return ''; const a = isPj ? j.lists.projects : j.lists.products, x = a.find(p => String(p.id) === String(v)); return x ? x.name : String(v); }
   function deOpen(invId, k) {
+    if (deIn.has(String(invId))) { toast('⏳ هذه الفاتورة قيد الحفظ في الإقرار، انتظر حتى ينتهي'); return; }
     const j = tabD.data, E = j && deCols(j); if (!E) return; const r = j.rows.find(x => String(x[E.id]) === String(invId)); if (!r) return;
     const L = j.lists, sid = E.sup >= 0 ? String(r[E.sup]) : '', mine = (L.sup[sid] || []).map(String);
     const pe = deP[invId] || {}, cm = E.pm >= 0 ? String(('pm' in pe ? pe.pm : r[E.pm]) ?? '') : '', cp = E.pj >= 0 ? String(('pj' in pe ? pe.pj : r[E.pj]) ?? '') : '', cd = E.pd >= 0 ? String(('pd' in pe ? pe.pd : r[E.pd]) ?? '') : '';
@@ -3600,6 +3601,9 @@
   $('sT').addEventListener('click', e => { const b = e.target.closest('[data-sl]'); if (b) prOpen('link', { sup: +b.dataset.sl }); });
   const deP = {}; // تعديلات لم تُحفظ بعد: invId → { pj?, pd? }
   const deCount = () => Object.keys(deP).length;
+  const deIn = new Set(); // فواتير قيد الحفظ في الخلفية (لا تُعدَّل حتى ينتهي حفظها)
+  const deUnsaved = () => Object.keys(deP).filter(k => !deIn.has(k)).length; // تعديلات لم يُبدأ حفظها
+  function deBg(t) { const el = $('bgSave'); if (!el) return; el.hidden = !t; el.textContent = t || ''; }
   function deSave() { // من صندوق الحوار: يُسجَّل التعديل محليًا فقط
     const d = $('deDlg'), id = d.dataset.id, j = tabD.data, E = deCols(j), r = j.rows.find(x => String(x[E.id]) === String(id)); if (!r) return;
     const p = Object.assign({}, deP[id]), pj = $('dePj'), pd = $('dePd'), pm = $('dePm');
@@ -3609,14 +3613,21 @@
     d.close(); drawTab('d');
   }
   function deBar() {
-    const n = deCount(), b = $('deBar'); b.hidden = !n; if (!n) return;
-    $('deBarT').textContent = `✎ ${n} ${n === 1 ? 'فاتورة معدّلة' : n === 2 ? 'فاتورتان معدّلتان' : 'فواتير معدّلة'} لم تُحفظ في الإقرار بعد`;
+    const n = deCount(), u = deUnsaved(), b = $('deBar'); b.hidden = !n; if (!n) return;
+    $('deBarT').textContent = u ? `✎ ${u} ${u === 1 ? 'فاتورة معدّلة' : u === 2 ? 'فاتورتان معدّلتان' : 'فواتير معدّلة'} لم تُحفظ في الإقرار بعد` + (deIn.size ? ` · ${deIn.size} قيد الحفظ في الخلفية` : '') : `⏳ ${deIn.size} قيد الحفظ في الخلفية. يمكنك الانتقال إلى أي صفحة أخرى`;
+    const sv = $('deSaveAll'); if (deIn.size) { sv.disabled = !u; sv.textContent = u ? '💾 حفظ التعديلات الجديدة بعدها' : sv.dataset.prog || '⏳ جارٍ الحفظ…'; } else { sv.disabled = false; sv.textContent = '💾 حفظ التعديلات'; }
+    $('deUndoAll').hidden = !u;
   }
-  async function deCommit() { // حفظ كل التعديلات دفعة واحدة
-    const j = tabD.data, E = deCols(j), ids = Object.keys(deP); if (!ids.length) return true;
-    const b = $('deSaveAll'); b.disabled = true; let done = 0, err = '', appSync = 0;
+  let deChain = Promise.resolve();
+  function deCommit() { // حفظ التعديلات في الخلفية (بالترتيب): يمكن الانتقال إلى أي تبويب أثناءه
+    const ids = Object.keys(deP).filter(k => !deIn.has(k)); if (!ids.length) return;
+    ids.forEach(k => deIn.add(k)); deBar(); toast(`⏳ بدأ حفظ ${ids.length} ${ids.length === 1 ? 'فاتورة' : 'فواتير'} في الخلفية. يمكنك الانتقال إلى صفحة أخرى`);
+    deChain = deChain.then(() => deRun(ids)).catch(e => { console.error(e); ids.forEach(k => deIn.delete(k)); deBg(''); deBar(); });
+  }
+  async function deRun(ids) {
+    const j = tabD.data, E = deCols(j), b = $('deSaveAll'); let done = 0, err = '', appSync = 0;
     for (const id of ids) {
-      b.textContent = `⏳ جارٍ الحفظ ${done + 1} من ${ids.length}…`;
+      b.dataset.prog = `⏳ جارٍ الحفظ ${done + 1} من ${ids.length}…`; deBg(`⏳ حفظ تعديلات الإقرار ${done + 1} من ${ids.length}…`); deBar();
       const p = deP[id], body = { action: 'invSet', invId: id }; if ('pj' in p) body.projectId = p.pj; if ('pd' in p) body.productId = p.pd; if ('pm' in p) body.paymethod = p.pm;
       try {
         const k = await gsPost(body);
@@ -3627,18 +3638,19 @@
         // نفس الفاتورة في بيانات التطبيق: المشروع (رقمه) والمنتج حتى لا يرجع الإرسال القادم القيمة القديمة
         const lx = k.appId ? list.concat(trash).find(y => y.id === k.appId) : null;
         if (lx) { const ok = sendState(lx) === 'ok'; if ('pj' in p) lx.project = p.pj === '' ? '' : String(p.pj); if ('pd' in p) lx.productId = p.pd; if ('pm' in p) lx.payment_method = p.pm; if (ok) { lx.sentSig = sentSig(lx); lx.sentVals = sentValsOf(lx); } appSync++; }
-        delete deP[id]; done++;
+        delete deP[id]; deIn.delete(id); done++;
       } catch (e) { err = (e && e.message) || 'تعذّر الاتصال بالإقرار'; break; }
     }
-    b.disabled = false; b.textContent = '💾 حفظ التعديلات'; if (appSync) { save(); draw(); } drawTab('d');
-    if (err) { toast(`⚠ حُفظت ${done} من ${ids.length}. ${err}`); return false; }
+    ids.forEach(k => deIn.delete(k)); delete b.dataset.prog; deBg(''); // ما لم يُحفظ يبقى معلّقًا (أصفر) لتعيد حفظه
+    if (appSync) { save(); draw(); } drawTab('d'); deBar();
+    if (err) { toast(`⚠ حُفظت ${done} من ${ids.length} في الإقرار. ${err}. الباقي ما زال معلّقًا في تبويب «الإقرار»`); return false; }
     toast(`✓ حُفظت ${done} ${done === 1 ? 'فاتورة' : 'فواتير'} في الإقرار`); return true;
   }
   function deLeave(go) { // قبل الخروج من الجدول وفيه تعديلات غير محفوظة
-    const d = $('deLv'); $('deLvT').textContent = `لديك تعديلات على ${deCount()} ${deCount() === 1 ? 'فاتورة' : 'فواتير'} لم تُحفظ في الإقرار`;
+    const n = deUnsaved(), d = $('deLv'); $('deLvT').textContent = `لديك تعديلات على ${n} ${n === 1 ? 'فاتورة' : 'فواتير'} لم تُحفظ في الإقرار`;
     d.showModal(); $('deLvSave').focus();
-    $('deLvSave').onclick = async () => { d.close(); if (await deCommit()) go(); };
-    $('deLvDrop').onclick = () => { d.close(); Object.keys(deP).forEach(k => delete deP[k]); drawTab('d'); go(); };
+    $('deLvSave').onclick = () => { d.close(); deCommit(); go(); }; // الحفظ يكمل في الخلفية
+    $('deLvDrop').onclick = () => { d.close(); Object.keys(deP).forEach(k => { if (!deIn.has(k)) delete deP[k]; }); drawTab('d'); go(); };
     $('deLvStay').onclick = () => d.close();
   }
   $('deSaveAll').onclick = () => deCommit();
@@ -3661,12 +3673,12 @@
     download(X.xlsx([{ name: 'الإقرار', rows: [head, ...body], widths }]), `الإقرار-${new Date().toISOString().slice(0, 10)}.xlsx`);
     toast(`جارٍ تنزيل ملف Excel (${body.length} ${body.length === 1 ? 'صف' : 'صفوف'})${deCount() ? '. التعديلات غير المحفوظة ليست فيه' : ''}`);
   };
-  $('deUndoAll').onclick = () => { Object.keys(deP).forEach(k => delete deP[k]); drawTab('d'); toast('أُلغيت التعديلات غير المحفوظة'); };
+  $('deUndoAll').onclick = () => { Object.keys(deP).forEach(k => { if (!deIn.has(k)) delete deP[k]; }); drawTab('d'); toast('أُلغيت التعديلات غير المحفوظة'); };
   addEventListener('beforeunload', e => { if (deCount()) { e.preventDefault(); e.returnValue = ''; } });
   $('dT').addEventListener('click', e => { const n = e.target.closest('[data-nt]'); if (n) { n.classList.toggle('open'); return; } const b = e.target.closest('[data-de]'); if (b) deOpen(b.dataset.de, b.dataset.dk); });
   $('deOk').onclick = deSave; $('deNo').onclick = () => $('deDlg').close();
   $('dQ').addEventListener('input', () => drawTab('d')); $('sQ').addEventListener('input', () => drawTab('s'));
-  $('dRe').onclick = () => deCount() ? deLeave(() => loadTab('d')) : loadTab('d'); $('sRe').onclick = () => loadTab('s');
+  $('dRe').onclick = () => deIn.size ? toast('⏳ انتظر انتهاء الحفظ في الخلفية ثم حدّث') : deUnsaved() ? deLeave(() => loadTab('d')) : loadTab('d'); $('sRe').onclick = () => loadTab('s');
   // تحديث SuppliersT و ProductsT و SupplierProductT في «نموذج الفواتير» من ExpensesT (ضغطتان للتأكيد)
   $('sSync').onclick = async () => {
     const b = $('sSync'); if (b.disabled) return;

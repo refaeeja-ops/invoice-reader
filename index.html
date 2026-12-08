@@ -522,6 +522,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 @media (max-width:620px){.r{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto}.r .rx,.r .rd{display:none}}
 .ederr{flex-basis:100%;margin:4px 0;padding:8px 10px;border:2px solid #a10f0f;border-radius:6px;background:#fde2e2;color:#7a0b0b;font-weight:700}
 .upbox{border:2px solid #0b4f9c;border-radius:10px;padding:10px 12px;margin:0 0 12px;background:#eef5ff}.upbox .uph{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}.upbox .upl{display:grid;gap:4px;max-height:50vh;overflow:auto;margin:8px 0;padding:6px;background:#fff;border:1px solid #b9c8dc;border-radius:8px}.upbox .upi{display:flex;gap:8px;align-items:flex-start;padding:4px 2px;font-size:15px}.upbox .upi input{width:22px;height:22px;flex:none;margin-top:2px}.upbox .bad,.uprep .bad{color:#a10f0f;font-style:normal}.upbox small{display:block;font-size:13px;margin-top:6px}.upprog{font-weight:700;margin:8px 0 0}.uprep{margin-top:8px;padding:8px;background:#fff;border-radius:8px}.uprep p{margin:2px 0}
+.bgsave{position:fixed;inset-inline-start:12px;bottom:12px;z-index:60;background:#0b4f9c;color:#fff;padding:8px 14px;border-radius:999px;font-weight:700;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.25)}.bgsave[hidden]{display:none}
 .chkbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 12px}.chkbar small{font-size:14px}.chkbar .bad{color:#a10f0f}
 </style>
 </head>
@@ -684,9 +685,10 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <dialog id="deLv" class="vdlg" aria-labelledby="deLvH"><h2 id="deLvH">حفظ التعديلات قبل الخروج؟</h2><p id="deLvT"></p><div class="vdb"><button type="button" id="deLvSave" class="vgo">💾 احفظ ثم اخرج</button><button type="button" id="deLvDrop" class="del">اخرج دون حفظ</button><button type="button" id="deLvStay">ابقَ هنا</button></div></dialog>
 <div class="undo" id="undo" hidden><span></span><button>تراجع</button></div>
 <div class="toast" id="toast" role="status"></div>
+<div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612080403'; window.APP_VERSION = V;
+(function () { var V = '202612080455'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -694,12 +696,12 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="config.js?v=202612080403"></script>
-<script src="parse.js?v=202612080403"></script>
-<script src="export.js?v=202612080403"></script>
-<script src="digits.js?v=202612080403"></script>
-<script src="split.js?v=202612080403"></script>
-<script src="simple.js?v=202612080403"></script>
+<script src="config.js?v=202612080455"></script>
+<script src="parse.js?v=202612080455"></script>
+<script src="export.js?v=202612080455"></script>
+<script src="digits.js?v=202612080455"></script>
+<script src="split.js?v=202612080455"></script>
+<script src="simple.js?v=202612080455"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
