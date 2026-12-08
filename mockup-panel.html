@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>اقتراحات: لوحة الخانات في صفحة المراجعة</title>
+<style>
+:root{--ink:#0f1222;--mute:#4a5068;--line:#a9b1c8;--blue:#1838b8;--ok:#0b6a35;--doc:#0b6a35;--tpl:#a07c00;--man:#1838b8}
+*{box-sizing:border-box}
+body{margin:0;background:#dfe3ee;color:var(--ink);font:16px/1.5 "IBM Plex Sans Arabic",system-ui,sans-serif}
+header{background:#1838b8;color:#fff;padding:12px 18px}header h1{margin:0;font-size:20px}header p{margin:2px 0 0;font-size:14px;opacity:.9}
+.opts{display:flex;flex-wrap:wrap;gap:18px;justify-content:center;padding:16px}
+.opt{width:390px;max-width:100%}
+.opt h2{font-size:18px;margin:0 0 2px}.opt .why{font-size:13px;color:var(--mute);margin:0 0 8px;min-height:40px}
+.panel{background:#fff;border:1px solid #c3c9da;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;height:860px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.ph{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid #e1e5ef}
+.ph b{font-size:17px}.pill{font-size:12px;border:1.5px solid var(--ink);border-radius:999px;padding:1px 9px;font-weight:700}
+.vn{padding:6px 12px;background:#f3f5fa;font-size:14px;border-bottom:1px solid #e1e5ef;display:flex;justify-content:space-between;gap:8px}.vn span{color:var(--mute)}
+.body{flex:1;overflow:auto;padding:10px 12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}.w{grid-column:1/-1}
+.f label{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:700;color:#2f3550;margin-bottom:2px}
+.f .in{min-height:44px;border:1.5px solid var(--line);border-radius:8px;padding:9px 10px;font-size:16px;background:#fff;display:flex;align-items:center;justify-content:space-between}
+.f .in.sel::after{content:"⌄";color:var(--mute)}
+/* مصدر القيمة: شريط ملوّن على جانب الخانة + رمز صغير */
+.f.doc .in{border-inline-start:5px solid var(--doc)}.f.tpl .in{border-inline-start:5px solid var(--tpl);background:#fffbe6}.f.man .in{border-inline-start:5px solid var(--man);background:#f2f6ff}
+.ic{font-size:12px}
+.key{display:flex;gap:10px;font-size:12px;color:var(--mute);margin:8px 0 0;flex-wrap:wrap}.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-inline-end:3px;vertical-align:middle}
+.copy{font-size:13px;color:var(--ok);margin:8px 0 0}.copy a{color:var(--blue)}
+.foot{display:flex;gap:8px;padding:10px 12px;border-top:1px solid #e1e5ef;background:#fff}
+.foot button{flex:1}
+button{font:inherit;font-weight:600;min-height:44px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.okb{background:#0f1222;color:#fff;border-color:#0f1222;flex:1.6!important}.del{color:#a10f0f;border-color:#a10f0f}
+.pri{background:var(--blue);color:#fff;border-color:var(--blue)}
+.sec{margin-top:12px;border-top:2px solid #e1e5ef;padding-top:10px}
+.sec h3{font-size:14px;margin:0 0 6px;display:flex;justify-content:space-between;align-items:center}.sec h3 span{font-size:12px;color:var(--ok)}
+.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.tools button{flex-direction:column;gap:0;min-height:60px;font-size:14px;padding:4px}.tools button i{font-style:normal;font-size:20px}
+.hint{font-size:12px;color:var(--mute);margin:6px 0 0}
+/* B: تبويبان */
+.tabs{display:flex;border-bottom:1px solid #e1e5ef}.tabs button{flex:1;border:0;border-radius:0;border-bottom:3px solid transparent;min-height:42px}.tabs button[aria-selected=true]{border-bottom-color:var(--blue);color:var(--blue)}
+.tbig{display:grid;gap:8px}.tbig button{justify-content:flex-start;min-height:52px;font-size:15px}.tbig small{font-weight:400;color:var(--mute);font-size:12px;margin-inline-start:auto}
+.tbig .pri small{color:#dfe6ff}
+.st{font-size:13px;background:#eef7f1;border:1px solid #b9dcc6;border-radius:8px;padding:6px 10px;margin:0 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.chips span{font-size:12px;border:1px solid #c3c9da;border-radius:999px;padding:0 8px}.chips .y{border-color:var(--ok);color:var(--ok)}
+/* C: درج قابل للطي */
+details.dr{margin-top:12px;border:1.5px solid #c9cfdf;border-radius:10px;background:#f7f8fc}
+details.dr summary{list-style:none;cursor:pointer;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:15px}
+details.dr summary::-webkit-details-marker{display:none}details.dr summary small{font-weight:600;font-size:12px;color:var(--ok)}
+details.dr .in2{padding:0 12px 12px}
+.row{display:flex;gap:6px}.row button{flex:1;font-size:14px}
+/* شريط أدوات ثابت فوق الأزرار */
+.tbar{display:flex;gap:6px;padding:8px 12px;border-top:1px solid #e1e5ef;background:#f7f8fc;align-items:center}
+.tbar button{min-height:40px;font-size:14px;padding:4px 10px}.tbar .lab{font-size:12px;color:var(--mute);margin-inline-end:auto}
+.note{max-width:1240px;margin:0 auto 20px;background:#fff;border-radius:12px;padding:12px 18px;font-size:15px}
+</style>
+</head>
+<body>
+<header><h1>لوحة الخانات في صفحة المراجعة: 3 اقتراحات</h1><p>بيانات وهمية. في الثلاثة: النتائج أولًا، ثم أدوات التعديل بشرح قصير، و«تصحيح» بدل «تصحيح مكان خانة»، وفتح الصورة زر.</p></header>
+<div class="opts">
+
+<!-- ===== A ===== -->
+<section class="opt" aria-labelledby="hA">
+  <h2 id="hA">أ) الخانات ثم صف أدوات</h2>
+  <p class="why">أقل نص. الأدوات الثلاث في صف واحد تحت الخانات، وسطر شرح واحد.</p>
+  <div class="panel">
+    <div class="ph"><b>فاتورة 5 من 5</b><span class="pill">جاهزة للاعتماد</span></div>
+    <div class="vn"><b>مؤسسة النخيل للتجارة</b><span>مجموع المورد 283,390.00</span></div>
+    <div class="body">
+      <div class="grid" data-fields></div>
+      <div class="key"><span><i style="background:var(--doc)"></i>من الفاتورة</span><span><i style="background:var(--tpl)"></i>من القالب</span><span><i style="background:var(--man)"></i>عدّلتها أنت</span></div>
+      <div class="sec">
+        <h3>📐 قالب المورد <span>محفوظ 4 من 7</span></h3>
+        <div class="tools"><button type="button" class="pri"><i>📐</i>تصحيح</button><button type="button"><i>✨</i>اقتراح ذكي</button><button type="button"><i>🔍</i>فتح الصورة</button></div>
+        <p class="hint">قيمة خطأ؟ اضغط «تصحيح» ثم ارسم حول قيمتها في الصورة، فيتعلّمها القالب.</p>
+      </div>
+      <p class="copy">📁 نُسخت: <bdi dir="ltr">3000531898-3092.pdf</bdi> · <a href="#">فتح النسخة</a></p>
+    </div>
+    <div class="foot"><button type="button">→ السابقة</button><button type="button" class="del">🗑 حذف</button><button type="button" class="okb">✓ اعتمد البيانات؟</button></div>
+  </div>
+</section>
+
+<!-- ===== B ===== -->
+<section class="opt" aria-labelledby="hB">
+  <h2 id="hB">ب) تبويبان: البيانات | القالب</h2>
+  <p class="why">الخانات وحدها في التبويب الأول. أدوات القالب في تبويب ثانٍ، فلا تزاحم الخانات أبدًا.</p>
+  <div class="panel">
+    <div class="ph"><b>فاتورة 5 من 5</b><span class="pill">جاهزة للاعتماد</span></div>
+    <div class="vn"><b>مؤسسة النخيل للتجارة</b><span>مجموع المورد 283,390.00</span></div>
+    <div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="true" data-tb="d">🧾 البيانات</button><button type="button" role="tab" aria-selected="false" data-tb="t">📐 القالب (4/7)</button></div>
+    <div class="body">
+      <div data-pane="d"><div class="grid" data-fields></div>
+        <div class="key"><span><i style="background:var(--doc)"></i>من الفاتورة</span><span><i style="background:var(--tpl)"></i>من القالب</span><span><i style="background:var(--man)"></i>عدّلتها أنت</span></div>
+        <p class="copy">📁 نُسخت: <bdi dir="ltr">3000531898-3092.pdf</bdi> · <a href="#">فتح النسخة</a></p></div>
+      <div data-pane="t" hidden>
+        <p class="st">✓ القالب يعرف مكان 4 من 7 خانات. تُقرأ بها فواتير هذا المورد القادمة.</p>
+        <div class="tbig">
+          <button type="button" class="pri">📐 تصحيح <small>ارسم حول القيمة الخطأ</small></button>
+          <button type="button">✨ اقتراح ذكي <small>الذكاء يحدد كل الخانات</small></button>
+          <button type="button">🔍 فتح الصورة <small>شاشة كاملة</small></button>
+        </div>
+        <div class="chips"><span class="y">✓ رقم الفاتورة</span><span class="y">✓ التاريخ</span><span class="y">✓ الإجمالي</span><span class="y">✓ الضريبة</span><span>○ اسم المورد</span><span>○ الرقم الضريبي</span><span>○ طريقة الدفع</span></div>
+      </div>
+    </div>
+    <div class="foot"><button type="button">→ السابقة</button><button type="button" class="del">🗑 حذف</button><button type="button" class="okb">✓ اعتمد البيانات؟</button></div>
+  </div>
+</section>
+
+<!-- ===== C ===== -->
+<section class="opt" aria-labelledby="hC">
+  <h2 id="hC">ج) أدوات ثابتة فوق زر الاعتماد</h2>
+  <p class="why">الأدوات ظاهرة دائمًا في شريط صغير أسفل اللوحة، والخانات تأخذ كل المساحة فوقه.</p>
+  <div class="panel">
+    <div class="ph"><b>فاتورة 5 من 5</b><span class="pill">جاهزة للاعتماد</span></div>
+    <div class="vn"><b>مؤسسة النخيل للتجارة</b><span>مجموع المورد 283,390.00</span></div>
+    <div class="body">
+      <div class="grid" data-fields></div>
+      <div class="key"><span><i style="background:var(--doc)"></i>من الفاتورة</span><span><i style="background:var(--tpl)"></i>من القالب</span><span><i style="background:var(--man)"></i>عدّلتها أنت</span></div>
+      <details class="dr"><summary>ℹ️ كيف أصحّح قيمة قُرئت خطأ؟ <small>القالب 4/7</small></summary><div class="in2"><p class="hint" style="margin:0">اضغط «📐 تصحيح» ثم الخانة، وارسم مستطيلًا حول قيمتها الصحيحة في الصورة. يحفظ القالب مكانها لفواتير المورد القادمة. «✨ ذكي» يقترح كل الأماكن دفعة واحدة.</p></div></details>
+      <p class="copy">📁 نُسخت: <bdi dir="ltr">3000531898-3092.pdf</bdi> · <a href="#">فتح النسخة</a></p>
+    </div>
+    <div class="tbar"><span class="lab">📐 القالب 4/7</span><button type="button" class="pri">📐 تصحيح</button><button type="button">✨ ذكي</button><button type="button">🔍 الصورة</button></div>
+    <div class="foot"><button type="button">→ السابقة</button><button type="button" class="del">🗑 حذف</button><button type="button" class="okb">✓ اعتمد البيانات؟</button></div>
+  </div>
+</section>
+</div>
+<div class="note"><b>في الاقتراحات الثلاثة:</b> شارة «من القالب» الطويلة صارت شريطًا ملوّنًا على جانب الخانة (أخضر = من الفاتورة، أصفر = من القالب، أزرق = عدّلتها أنت)، ودليل الألوان سطر واحد تحت الخانات. سطر «نُسخت إلى مجلد الوجهة» انتقل إلى الأسفل مختصرًا. وضع «تصحيح» نفسه (الخطوات فوق الصورة والإطارات) يبقى كما هو الآن.</div>
+<script>
+const F = [['اسم المورد', 'مؤسسة النخيل للتجارة', 'doc', 1], ['الرقم الضريبي', '300000000000003', 'doc', 1], ['رقم الفاتورة', 'INV-55021', 'tpl'], ['تاريخ الفاتورة', '2026-11-09', 'tpl'], ['المبلغ الإجمالي', '82,865.00', 'tpl'], ['مبلغ الضريبة', '10,808.48', 'tpl'], ['طريقة الدفع', 'تحويل بنكي', 'man', 0, 1], ['المشروع', 'الدرة 6', '', 0, 1], ['المنتج (اختياري)', 'بدون منتج', '', 1, 1]];
+const IC = { doc: '📄', tpl: '📐', man: '✍️' };
+document.querySelectorAll('[data-fields]').forEach(g => { g.innerHTML = F.map(([l, v, s, w, sel]) => `<div class="f ${s}${w ? ' w' : ''}"><label>${l}${s ? ` <span class="ic" title="${{ doc: 'من الفاتورة', tpl: 'من القالب', man: 'عدّلتها أنت' }[s]}">${IC[s]}</span>` : ''}</label><div class="in${sel ? ' sel' : ''}">${v}</div></div>`).join(''); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-tb]'); if (!b) return; const p = b.closest('.panel');
+  p.querySelectorAll('[data-tb]').forEach(x => x.setAttribute('aria-selected', x === b)); p.querySelectorAll('[data-pane]').forEach(x => { x.hidden = x.dataset.pane !== b.dataset.tb; }); });
+</script>
+</body>
+</html>
