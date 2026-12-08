@@ -950,7 +950,7 @@
     $('list').innerHTML = pend.map(v => `<article class="inv pend"><b>📄 ${esc(v.file)}</b> <span>${v.status === 'working' ? (v.cancel ? 'سيُنقل أو يُحذف بعد انتهاء قراءته' : 'جارٍ القراءة…') : v.status === 'split' ? 'بانتظار اختيار طريقة قراءة الملف' : v.later ? 'مؤجل إلى الآخر' : 'بالانتظار'}</span>${pb(v)}</article>`).join('')
       + (listHtml() || (pend.length ? '' : '<p class="empty">لا توجد فواتير بعد. ارفع فاتورة أو صوّرها للبدء.</p>'));
     upDraw(); cyBarDraw(); { const cb = $('chkBar'); if (cb) cb.hidden = !isVerTab() || !srvOn() || !list.some(x => x.verified && upl(x)); const cx = $('clrBox'); if (cx && !isVerTab() && clr) { clr = null; cx.hidden = true; } }
-    drawBar(); drawDups(); drawZones(); drawTrash(); rvAllLabel(); mountViewers(); if (typeof drawU === 'function') try { drawU(); } catch (e) { }
+    drawBar(); drawDups(); drawZones(); drawTrash(); rvAllLabel(); mountViewers(); hmDraw(); if (typeof drawU === 'function') try { drawU(); } catch (e) { }
     if (ipd.open) ipdDraw();
     if (keepWhy) { const t = $('dr-' + delAsk), ok = document.querySelector(`[data-delok="${CSS.escape(delAsk)}"]`); if (t) { t.value = keepWhy; rsnSync(t); } if (ok) ok.disabled = !keepWhy.trim(); }
   }
@@ -3172,6 +3172,7 @@
     save(); if (hit) draw();
   }
   function upDraw() {
+    if (curTab === 'h') hmDraw();
     const el = $('upBox'); if (!el || !up) return;
     const P0 = list.filter(pendUp).sort(upOrder);
     el.hidden = !isVerTab() || (!P0.length && !up.rep && !up.busy); if (el.hidden) return;
@@ -3255,7 +3256,7 @@
         <div class="zbtns"><button type="button" class="vgo" id="cyClrGo">🧹 بدء دورة جديدة…</button><button type="button" class="del${cy.ask === 'undo' ? ' arm' : ''}" id="cyUndo">${cy.ask === 'undo' ? '⚠ اضغط مرة أخرى: حذف صفوف هذا الدمج من ExpensesT' : '↩ تراجع عن هذا الدمج'}</button></div></div>` : '';
       const qs = I.quarters || [];
       h += `<p>اختر الربع أو الأرباع التي اكتمل رفع فواتيرها. يُعمل أولًا نسخة احتياطية من الملفين ثم تقرير بالفروق، ولا يُكتب شيء في ExpensesT قبل موافقتك.</p>`;
-      h += qs.length ? `<div class="upl cyq">${qs.map(q => { const lb = cyLocalBlock(q.q).length, why = q.held ? `${q.held} قيد المراجعة في الإقرار` : lb ? `${lb} في هذا الجهاز لم تُرفع أو لم يُحفظ تعديلها` : !q.n ? 'كلها مدموجة' : '';
+      h += qs.length ? `<div class="upl cyq">${qs.map(q => { const lb = cyLocalBlock(q.q).length, ob = ((hm && hm.devs) || []).filter(d => d.qs && d.qs[q.q] > 0), why = q.held ? `${q.held} قيد المراجعة في الإقرار` : lb ? `${lb} في هذا الجهاز لم تُرفع أو لم يُحفظ تعديلها` : ob.length ? ob.map(d => `${d.qs[q.q]} في جهاز «${d.name}» لم تُرفع`).join('، ') : !q.n ? 'كلها مدموجة' : '';
         return `<label class="upi"><input type="checkbox" data-cyq="${esc(q.q)}"${cy.sel.has(q.q) ? ' checked' : ''}${why || cy.busy ? ' disabled' : ''}><span><b>${esc(q.q)}</b> · ${q.n} فاتورة · المجموع ${cyN(q.total)} · الضريبة ${cyN(q.vat)}${q.merged ? ` · ${q.merged} مدموجة سابقًا` : ''}${why ? `<br><small class="bad">لا يمكن اختياره الآن: ${esc(why)}</small>` : ''}</span></label>`; }).join('')}</div>` : '<p>لا توجد فواتير في الإقرار.</p>';
       if (I.noDate) h += `<small>${I.noDate} فاتورة في الإقرار بلا تاريخ لا تظهر هنا.</small>`;
       if (I.backup) h += `<small>آخر نسخة احتياطية: ${esc(I.backup.at.slice(0, 16).replace('T', ' '))} · <a href="${esc(I.backup.folder.url)}" target="_blank" rel="noopener">فتح مجلد النسخ</a></small>`;
@@ -3615,15 +3616,16 @@
   $('fiCfg').onclick = () => fiOpen(null, false);
 
   // ---------- التبويبات: الفواتير / لم تُنقل / الإقرار / الموردون / قوالب الموردين ----------
-  const TABS = { i: ['tabInv', ''], v: ['tabVer', '#approved'], u: ['tabU', '#unsent'], d: ['tabD', '#decl'], s: ['tabS', '#suppliers'], z: ['tabZ', '#templates'] };
+  const TABS = { h: ['tabH', ''], i: ['tabInv', '#list'], v: ['tabVer', '#approved'], u: ['tabU', '#unsent'], d: ['tabD', '#decl'], s: ['tabS', '#suppliers'], z: ['tabZ', '#templates'] };
   function showTab(t, force) {
     if (t === 'u') { vw.show = ''; saveVw(); t = 'v'; } // تبويب «لم تُنقل» صار فلترًا في «المعتمدة»
     if (t === 'z') { showTab('s', force); setTimeout(() => { const z = $('zSec'); if (z) z.scrollIntoView({ block: 'start' }); }, 50); return; } // القوالب في تبويب «الموردون والقوالب»
     if (!force && curTab === 'd' && t !== 'd' && deUnsaved()) { deLeave(() => { showTab(t, true); window.scrollTo(0, 0); }); return; }
     curTab = t;
+    if (t !== 'h') { const us = $('upSec'), ls = $('lT') && $('lT').closest('section'); if (us && ls && us.parentNode !== ls.parentNode) ls.parentNode.insertBefore(us, ls); }
     Object.keys(TABS).forEach(k => { if (k !== 'i') document.body.classList.toggle('tab-' + k, t === k); $(TABS[k][0]).setAttribute('aria-selected', t === k); });
     const hs = TABS[t][1]; if (location.hash !== hs) history.replaceState(null, '', hs || location.pathname + location.search);
-    if (t === 'i' || t === 'v') draw(); if (t === 'u') drawU(); if (t === 'd' && !tabD.data) loadTab('d'); if (t === 's' && !tabS.data) loadTab('s');
+    if (t === 'i' || t === 'v' || t === 'h') draw(); if (t === 'u') drawU(); if (t === 'd' && !tabD.data) loadTab('d'); if (t === 's' && !tabS.data) loadTab('s');
   }
   Object.keys(TABS).forEach(k => { $(TABS[k][0]).onclick = () => { showTab(k); window.scrollTo(0, 0); }; });
   const tq = v => String(v == null ? '' : v).toLowerCase();
@@ -3975,7 +3977,177 @@
     } catch (e) { toast('⚠ تعذّر التحديث: ' + e.message); }
     finally { b.disabled = false; b.textContent = '⬇ تحديث الموردين والمنتجات من ExpensesT'; }
   };
-  const hashTab = Object.keys(TABS).find(k => TABS[k][1] && TABS[k][1] === location.hash); if (hashTab) showTab(hashTab);
+  // ---------- 🏠 الواجهة الرئيسية: خطوات العمل بالترتيب (من الإضافة حتى الدمج والتفريغ) ----------
+  // كل خطوة: شرح قصير، أعدادها، والزر المطلوب. التبويبات القديمة تحت «الواجهة التفصيلية»
+  var hm = { open: -1, ask: '', devs: [], last: null, devAt: 0, devSig: '', devBusy: false, built: false };
+  const HM_T = ['إضافة الفواتير', 'المراجعة', 'الاعتماد', 'الرفع إلى الإقرار', 'الدمج في ExpensesT', 'التفريغ وبدء دورة جديدة'];
+  const HM_EX = [
+    'صوّر الفاتورة أو ارفع ملفاتها (صور أو PDF)، أو اجلب الجديد من مجلد الفواتير. يقرأ التطبيق المبلغ والضريبة والمورد ورقمه الضريبي تلقائيًا، ويسألك عن ملف PDF الذي فيه أكثر من فاتورة.',
+    'قارن بيانات كل فاتورة بصورتها وأكمل الناقص. الناقصة (بلا رقم أو تاريخ أو مبلغ أو ضريبة أو مورد ورقمه الضريبي) والمكررة لا تُعتمد حتى تُصلح أو تُحذف.',
+    'الاعتماد يعني أنك تأكدت من الفاتورة. يُحفظ في هذا الجهاز فقط، ويمكنك التراجع عنه حتى ترفعها. «السليمة» هي المكتملة بلا ملاحظات.',
+    'ترسل الفواتير المعتمدة إلى الإقرار بترتيب تاريخها. تأخذ كل فاتورة رقمًا تسلسليًا ويُحفظ ملفها في مجلد ربع السنة. بعد الرفع لا يتغير رقم الفاتورة ولا المورد ولا التاريخ.',
+    'عند اكتمال ربع السنة تنقل فواتيره من الإقرار إلى ExpensesT: نسخة احتياطية، ثم تقرير الفروق لتراه قبل أي تغيير، ثم الدمج. لا يُختار ربع فيه فواتير لم تُرفع في أي جهاز.',
+    'بعد التأكد من الدمج تُحذف الفواتير المدموجة من الإقرار ومن التطبيق، وتُؤخذ نسخة احتياطية ثانية، وتبدأ دورة جديدة. يحتاج رمز التأكيد، ولا تراجع بعده.'];
+  const hmPl = (n, one, many) => n === 1 ? one : n + ' ' + many;
+  const hmBlocking = x => !upl(x) || x.upErr || edA[x.id] || syncPending(x) || (ipd.pend && ipd.pend.has(x.id));
+  function hmData() {
+    const reading = Object.keys(live).length, rev = list.filter(x => !x.verified);
+    const dup = rev.filter(x => must(x).includes(DUP_M) || dupLive(x)), miss = rev.filter(x => must(x).length && !dup.includes(x));
+    const ready = rev.filter(x => !must(x).length && !dupLive(x)), clean = ready.filter(x => !upl(x) && !issues(x).length && !upWarnLive(x));
+    const pend = list.filter(pendUp), err = pend.filter(x => x.upErr), inDecl = list.filter(x => upl(x)).length;
+    const qs = {}; list.forEach(x => { if (hmBlocking(x)) { const q = cyQ(dOf(x)) || '?'; qs[q] = (qs[q] || 0) + 1; } });
+    const oq = {}; (hm.devs || []).forEach(d => Object.keys(d.qs || {}).forEach(q => { if (d.qs[q] > 0) (oq[q] = oq[q] || []).push({ name: d.name, n: d.qs[q] }); }));
+    return { reading, rev, dup, miss, ready, clean, notes: ready.length - clean.length, pend, err, inDecl, qs, oq };
+  }
+  // الخطوة الحالية: أول خطوة فيها عمل. الدمج متاح دائمًا متى اكتمل ربع (لا نعرف ذلك قبل فتحه)
+  function hmStat(D) {
+    const work = [D.reading > 0, D.miss.length + D.dup.length > 0, D.ready.length > 0, D.pend.length > 0, false, !!hm.last];
+    const first = work.findIndex(Boolean), cur = first < 0 ? (srvOn() ? 4 : 0) : first;
+    return work.map((w, i) => i === cur ? 'now' : w ? 'wait' : i === 4 ? 'idle' : i === 5 ? 'off' : 'done').concat([cur]);
+  }
+  const HM_ST = { now: 'المطلوب الآن', wait: 'بانتظارك بعد ذلك', done: 'لا يوجد شيء معلّق', idle: 'عند اكتمال ربع السنة', off: 'بعد الدمج' };
+  const chip = (t, c) => `<span class="chip ${c || 'n'}">${t}</span>`;
+  function hmCounts(i, D) {
+    if (i === 0) return D.reading ? chip(`⏳ ${hmPl(D.reading, 'ملف قيد القراءة', 'ملفات قيد القراءة')}`, 'w') : chip('لا ملفات قيد القراءة', 'ok');
+    if (i === 1) return D.rev.length ? chip(`${D.rev.length} تحت المراجعة`, 'w') + (D.miss.length ? chip(`${D.miss.length} ناقصة`, 'bad') : '') + (D.dup.length ? chip(`${D.dup.length} مكررة`, 'bad') : '') + (D.notes ? chip(`${D.notes} فيها ملاحظات`, 'w') : '') : chip('لا فواتير تحت المراجعة', 'ok');
+    if (i === 2) return D.ready.length ? chip(`${D.ready.length} جاهزة للاعتماد`, 'w') + (D.clean.length ? chip(`${D.clean.length} سليمة`, 'n') : '') : chip('لا فواتير جاهزة للاعتماد', 'ok');
+    if (i === 3) return (D.pend.length ? chip(`${D.pend.length} معتمدة بانتظار الرفع`, 'w') : chip('لا فواتير بانتظار الرفع', 'ok')) + (D.err.length ? chip(`${D.err.length} تعذّر رفعها`, 'bad') : '') + (D.inDecl ? chip(`${D.inDecl} مرفوعة في هذا الجهاز`, 'n') : '');
+    if (i === 4) { const q = Object.keys(D.qs).filter(k => k !== '?').concat(Object.keys(D.oq)).filter((v, j, a) => a.indexOf(v) === j).sort();
+      return q.length ? q.map(k => chip(`${k}: لم يكتمل`, 'w')).join('') : chip('لا فواتير معلّقة في أي ربع', 'ok'); }
+    return hm.last ? chip(`${esc(hm.last.quarters.join('، '))} مدموج وينتظر التفريغ`, 'w') : chip('لا دمج ينتظر التفريغ', 'n');
+  }
+  function hmAct(i, D, st) {
+    const pri = st[i] === 'now' ? ' primary' : '';
+    if (i === 0) return (live && Object.values(live).some(v => v.status === 'split') ? `<p class="dupn">ملف PDF ينتظر اختيارك (فاتورة واحدة أم عدة فواتير). <button type="button" data-hm="list">عرضه</button></p>` : '');
+    if (i === 1) return D.rev.length ? `<div class="hmb"><button type="button" class="${pri.trim()}" data-hm="rev">📋 ابدأ المراجعة (${D.rev.length})</button><button type="button" data-hm="list">☰ عرضها كقائمة</button></div>` : '';
+    if (i === 2) return D.ready.length ? `<div class="hmb">${D.clean.length ? `<button type="button" class="${hm.ask === 'ok' ? 'arm' : 'okb'}" data-hm="okall">${hm.ask === 'ok' ? `⚠ اضغط مرة أخرى للتأكيد: اعتماد ${D.clean.length}` : `✓ اعتماد السليمة (${D.clean.length})`}</button>` : ''}<button type="button" class="${D.clean.length ? '' : pri.trim()}" data-hm="rev">📋 اعتمدها واحدة واحدة</button></div>${D.notes ? `<small>${D.notes} فيها ملاحظات: افتحها وتأكد منها ثم اعتمدها من صفحة المراجعة.</small>` : ''}` : '';
+    if (i === 3) {
+      if (up.busy) return `<p class="upprog" role="status">${esc(up.prog || '⏳ جارٍ الرفع…')}</p>`;
+      const n = D.pend.filter(x => !must(x).length).length;
+      return (D.pend.length ? `<div class="hmb"><button type="button" class="${hm.ask === 'up' ? 'arm' : pri.trim() || 'primary'}" data-hm="up"${n ? '' : ' disabled'}>${hm.ask === 'up' ? `⚠ اضغط مرة أخرى للتأكيد: رفع ${n}` : `⬆ رفع ${n} إلى الإقرار`}</button><button type="button" data-hm="upsel">☑ اختيار فواتير معينة</button></div>` : '')
+        + (D.pend.some(x => upDays(x) > 2) ? `<p class="dupn">⚠ فواتير معتمدة منذ أكثر من يومين ولم تُرفع. ملفاتها في هذا المتصفح فقط حتى ترفعها.</p>` : '')
+        + (up.rep ? `<div class="uprep" role="status">${up.rep}<button type="button" class="lnkb" data-hm="uprepx">إغلاق</button></div>` : '');
+    }
+    if (i === 4) {
+      const q = Object.keys(D.qs).filter(k => k !== '?').concat(Object.keys(D.oq)).filter((v, j, a) => a.indexOf(v) === j).sort();
+      return (q.length ? `<ul class="hmq">${q.map(k => `<li><b>${esc(k)}</b>: ${[D.qs[k] ? `${D.qs[k]} في هذا الجهاز لم تُرفع` : '', ...(D.oq[k] || []).map(o => `${o.n} في جهاز «${esc(o.name)}»`)].filter(Boolean).join('، ')}</li>`).join('')}</ul>` : '')
+        + `<div class="hmb"><button type="button" class="${pri.trim()}" data-hm="cy"${srvOn() ? '' : ' disabled'}>🏁 اختيار ربع السنة والدمج…</button></div>${srvOn() ? '' : '<small>اربط التطبيق بالإقرار أولًا.</small>'}`;
+    }
+    return (cy.other && cy.other.length ? `<p class="dupn">بدأت دورة جديدة في الإقرار، وفي هذا الجهاز ${cy.other.length} فاتورة دُمجت وحُذفت من الإقرار. <button type="button" class="del" data-hm="cyother">إزالتها من التطبيق</button></p>` : '')
+      + (hm.last ? `<p>دُمج <b>${esc(hm.last.quarters.join('، '))}</b> في ${esc(String(hm.last.at || '').slice(0, 10))}${hm.last.verified ? ' وتم التحقق ✓' : ''}. راجع ExpensesT، ثم فرّغ. ويمكن التراجع عن الدمج قبل التفريغ.</p><div class="hmb"><button type="button" class="del" data-hm="clr">🧹 تفريغ وبدء دورة جديدة…</button><button type="button" data-hm="cy">↩ عرض الدمج أو التراجع عنه</button></div>` : '');
+  }
+  function hmBuild() {
+    const L = $('hmL'); if (!L || hm.built) return; hm.built = true;
+    L.innerHTML = HM_T.map((t, i) => `<li class="hmi" data-i="${i}"><span class="hmn" aria-hidden="true">${i + 1}</span><div class="hmc"><button type="button" class="hmh" data-hmo="${i}" aria-expanded="false"><b>${t}</b><span class="hmst"></span></button><div class="hmk"></div><div class="hmbd" hidden><p class="hmex">${HM_EX[i]}</p><div class="hmx"></div>${i === 0 ? '<div id="hmUp"></div>' : ''}</div></div></li>`).join('');
+  }
+  function hmDraw() {
+    if (!hm || curTab !== 'h') return; hmBuild();
+    const D = hmData(), st = hmStat(D), cur = st[6], o = hm.open === -1 ? cur : hm.open;
+    document.querySelectorAll('#hmL .hmi').forEach(li => { const i = +li.dataset.i, s = st[i];
+      li.className = 'hmi s-' + s + (o === i ? ' open' : '');
+      li.querySelector('.hmn').textContent = s === 'done' ? '✓' : i + 1;
+      li.querySelector('.hmst').textContent = HM_ST[s];
+      li.querySelector('.hmh').setAttribute('aria-expanded', o === i);
+      const k = hmCounts(i, D); const kk = li.querySelector('.hmk'); if (kk.innerHTML !== k) kk.innerHTML = k;
+      const bd = li.querySelector('.hmbd'); bd.hidden = o !== i;
+      if (o === i) { const a = hmAct(i, D, st), x = li.querySelector('.hmx'); if (x.innerHTML !== a) x.innerHTML = a; } });
+    const us = $('upSec'), slot = $('hmUp'); if (us && slot && us.parentNode !== slot) slot.appendChild(us);
+    const dv = $('hmDev'), others = (hm.devs || []).filter(d => d.rev + d.pend > 0);
+    const dh = others.map(d => `<p class="dupn">⚠ في جهاز آخر «${esc(d.name)}» (آخر تحديث ${esc(hmAgo(d.at))}): ${[d.rev ? d.rev + ' تحت المراجعة' : '', d.pend ? d.pend + ' معتمدة بانتظار الرفع' : ''].filter(Boolean).join(' و')}. أكملها وارفعها من ذلك الجهاز. <button type="button" class="lnkb" data-hmforget="${esc(d.id)}">إخفاء هذا الجهاز</button></p>`).join('');
+    if (dv.innerHTML !== dh) dv.innerHTML = dh;
+    hmDevSoon();
+  }
+  const hmAgo = t => { const m = Math.round((Date.now() - Date.parse(t || '')) / 60000); return !(m >= 0) ? '' : m < 2 ? 'الآن' : m < 60 ? `قبل ${m} دقيقة` : m < 1440 ? `قبل ${Math.round(m / 60)} ساعة` : `قبل ${Math.round(m / 1440)} يوم`; };
+  // ---------- الأجهزة: كل جهاز يخبر الإقرار بعدد فواتيره غير المرفوعة، ليظهر التنبيه في الأجهزة الأخرى ----------
+  const DEVK = 'invoice-simple-dev-v1';
+  const hmDev = (() => { let d = null; try { d = JSON.parse(localStorage.getItem(DEVK) || 'null'); } catch { }
+    if (!d || !d.id) { const ua = navigator.userAgent, ipad = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+      d = { id: Math.random().toString(36).slice(2, 10), name: (ipad ? 'آيباد' : /iPhone/.test(ua) ? 'آيفون' : /Android/.test(ua) ? 'أندرويد' : /Windows/.test(ua) ? 'كمبيوتر Windows' : /Mac/.test(ua) ? 'ماك' : 'جهاز') + ' ' + Math.random().toString(36).slice(2, 5).toUpperCase() };
+      try { localStorage.setItem(DEVK, JSON.stringify(d)); } catch { } }
+    return d; })();
+  function hmDevSoon() { clearTimeout(hmDevSoon.t); hmDevSoon.t = setTimeout(() => hmDevSync(false), 1500); }
+  async function hmDevSync(force, forget) {
+    if (!srvOn() || hm.devBusy) return;
+    const D = hmData(), me = { id: hmDev.id, name: hmDev.name, rev: D.rev.length, pend: D.pend.length, qs: D.qs }, sig = JSON.stringify(me);
+    if (!force && !forget && sig === hm.devSig && Date.now() - hm.devAt < 5 * 60000) return;
+    hm.devBusy = true;
+    try { const j = await gsPost({ action: 'dev', dev: me, forget: forget || '' }, { ms: 30000, noRetry: true });
+      if (j && j.dev && j.ok) { hm.devs = j.devs || []; hm.last = j.last || null; hm.devSig = sig; hm.devAt = Date.now(); if (curTab === 'h') hmDraw(); if (cy.step === 'q') cyDraw(); } }
+    catch (e) { console.warn(e); } finally { hm.devBusy = false; }
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) hmDevSync(true); });
+  function hmApproveClean() {
+    const xs = hmData().clean; if (!xs.length) return; const at = new Date().toISOString(), prev = xs.map(x => [x, x.vNote || '']);
+    xs.forEach(x => { x.verified = true; x.vNote = ''; x.verAt = at; delete x.upErr; }); upKeep(); save(); draw();
+    undoBar(`✓ اعتُمدت ${xs.length} فاتورة · بانتظار الرفع إلى الإقرار`, () => { prev.forEach(([x, n]) => { x.verified = false; x.vNote = n; delete x.verAt; }); save(); draw(); });
+    upWarnCheck(xs);
+  }
+  document.addEventListener('click', async e => {
+    const f = e.target.closest('[data-hmforget]'); if (f) { const id = f.dataset.hmforget; hm.devs = hm.devs.filter(d => d.id !== id); hmDraw(); hmDevSync(true, id); return; }
+    const h = e.target.closest('[data-hmo]'); if (h) { const i = +h.dataset.hmo, D = hmData(), cur = hmStat(D)[6]; hm.open = (hm.open === -1 ? cur : hm.open) === i ? -2 : i; hm.ask = ''; hmDraw(); return; }
+    const b = e.target.closest('[data-hm]'); if (!b) return; const a = b.dataset.hm;
+    if (a === 'rev') { ipdOpen(); return; }
+    if (a === 'list') { showTab('i'); window.scrollTo(0, 0); return; }
+    if (a === 'okall') { if (hm.ask !== 'ok') { hm.ask = 'ok'; hmDraw(); setTimeout(() => { if (hm.ask === 'ok') { hm.ask = ''; hmDraw(); } }, 6000); return; } hm.ask = ''; hmApproveClean(); return; }
+    if (a === 'up') { if (up.busy) return; if (hm.ask !== 'up') { hm.ask = 'up'; hmDraw(); setTimeout(() => { if (hm.ask === 'up') { hm.ask = ''; hmDraw(); } }, 6000); return; }
+      hm.ask = ''; up.sel.clear(); list.filter(pendUp).forEach(x => { if (!must(x).length) up.sel.add(x.id); }); await upRun(); hmDevSync(true); return; }
+    if (a === 'upsel') { showTab('v'); up.open = true; if (!up.sel.size) list.filter(pendUp).forEach(x => { if (!x.upErr && !upWarnLive(x) && !must(x).length) up.sel.add(x.id); }); upDraw(); window.scrollTo(0, 0); return; }
+    if (a === 'uprepx') { up.rep = ''; hmDraw(); return; }
+    if (a === 'cy') { cyOpen(); return; }
+    if (a === 'clr') { await cyOpen(); if (cy.info && cy.info.last) { cy.step = 'clear'; cy.code = ''; cyDraw(); } return; }
+    if (a === 'cyother') { const n = cyDropLocal(cy.other || []); try { localStorage.setItem(CYK, cy.otherCycle || ''); } catch { } cy.other = null; cyBarDraw(); hmDraw(); toast(`أُزيلت ${n} فاتورة مدموجة من التطبيق`); return; }
+  });
+  $('cyDlg') && $('cyDlg').addEventListener('close', () => hmDevSync(true));
+  // ---------- 🔒 كلمة مرور الإعدادات: يتحقق منها الإقرار (لا تُحفظ في التطبيق). بعد أكثر من 3 محاولات خاطئة يرسلها الإقرار إلى بريد المالك ----------
+  const SETK = 'invoice-simple-set-ok';
+  const setOk = () => { try { return +sessionStorage.getItem(SETK) > Date.now(); } catch { return false; } };
+  const setOkSave = () => { try { sessionStorage.setItem(SETK, String(Date.now() + 30 * 60000)); } catch { } };
+  let setAfter = null;
+  function setGate(fn) {
+    if (!srvOn() || setOk()) { fn(); return; }
+    setAfter = fn; const d = $('setDlg');
+    $('setB').innerHTML = `<p>الإعدادات محمية بكلمة مرور.</p><form id="setForm" class="setf"><input id="setPw" type="password" inputmode="numeric" autocomplete="off" placeholder="كلمة المرور" aria-label="كلمة مرور الإعدادات" required><button class="primary" id="setGo">فتح</button></form><p id="setMsg" role="alert"></p><div class="vdb"><button type="button" id="setX">إلغاء</button></div>`;
+    if (!d.open) d.showModal(); setTimeout(() => { const i = $('setPw'); if (i) i.focus(); }, 50);
+  }
+  async function setTry(pw) {
+    const m = $('setMsg'), g = $('setGo'); g.disabled = true; m.className = ''; m.textContent = 'جارٍ التحقق…';
+    try { const j = await gsPost({ action: 'setPw', pw }, { ms: 60000, noRetry: true });
+      if (!j || !j.setpw) { setOkSave(); toast('الإقرار لا يدعم كلمة مرور الإعدادات بعد: الصق Code.gs الجديد وانشر نسخة جديدة'); setDone(); return; }
+      if (j.ok) { setOkSave(); if (j.none) toast('لم تُعيَّن كلمة مرور بعد: عيّنها من قائمة «قارئ الفواتير» في الإقرار'); setDone(); return; }
+      m.className = 'bad'; m.textContent = '⚠ ' + (j.error || 'كلمة المرور غير صحيحة') + (j.mailed ? '. أُرسلت كلمة المرور إلى بريد مالك الإقرار.' : j.left > 0 ? `. بقيت ${j.left} ${j.left === 1 ? 'محاولة' : 'محاولات'}، ثم تُرسل كلمة المرور إلى بريد مالك الإقرار.` : j.mailErr ? '. تعذّر إرسال البريد: ' + j.mailErr : '');
+      const i = $('setPw'); if (i) { i.value = ''; i.focus(); } }
+    catch (e) { m.className = 'bad'; m.textContent = '⚠ ' + ((e && e.message) || 'تعذّر الاتصال بالإقرار'); }
+    finally { const gg = $('setGo'); if (gg) gg.disabled = false; }
+  }
+  function setDone() { const d = $('setDlg'), f = setAfter; setAfter = null; if (d.open) d.close(); if (f) f(); }
+  function setHub() {
+    const d = $('setDlg');
+    $('setB').innerHTML = `<div class="seth"><button type="button" data-set="fi"><b>📁 المجلدات وملف ExpensesT</b><small>مجلد الفواتير الجديدة، مجلد الفواتير المعتمدة، ورابط ExpensesT</small></button>
+      <button type="button" data-set="conn"><b>🔗 الربط بالإقرار والقراءة السحابية</b><small>البريد ورمز الدخول، ومفتاح Gemini المجاني</small></button></div>
+      <p class="hmdevn">اسم هذا الجهاز في تنبيهات الأجهزة: <b>${esc(hmDev.name)}</b> <button type="button" class="lnkb" data-set="dev">تغيير</button></p>
+      <div class="vdb">${srvOn() ? '<button type="button" data-set="lock">🔒 قفل الإعدادات</button>' : ''}<button type="button" id="setX">إغلاق</button></div>`;
+    if (!d.open) d.showModal();
+  }
+  $('setDlg').addEventListener('submit', e => { if (e.target.id !== 'setForm') return; e.preventDefault(); const v = ($('setPw').value || '').trim(); if (v) setTry(v); });
+  $('setDlg').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'setX') { setAfter = null; $('setDlg').close(); return; }
+    const s = b.dataset.set; if (!s) return;
+    if (s === 'fi') { $('setDlg').close(); fiOpen(null, false); return; }
+    if (s === 'conn') { $('setDlg').close(); showTab('s'); setTimeout(() => { const z = $('zSync'); if (z) z.scrollIntoView({ block: 'start', behavior: RM ? 'auto' : 'smooth' }); }, 80); return; }
+    if (s === 'lock') { try { sessionStorage.removeItem(SETK); } catch { } $('setDlg').close(); toast('🔒 قُفلت الإعدادات'); return; }
+    if (s === 'dev') { const p = b.closest('p'); p.innerHTML = `<input id="devNm" value="${esc(hmDev.name)}" maxlength="30" aria-label="اسم هذا الجهاز"> <button type="button" data-set="devok">حفظ</button>`; $('devNm').focus(); return; }
+    if (s === 'devok') { const v = ($('devNm').value || '').trim().slice(0, 30); if (v) { hmDev.name = v; try { localStorage.setItem(DEVK, JSON.stringify(hmDev)); } catch { } hmDevSync(true); } setHub(); return; }
+  });
+  $('hmSet').onclick = () => setGate(setHub);
+  // أزرار الإعدادات في الواجهة التفصيلية تمر بكلمة المرور أيضًا
+  document.addEventListener('click', e => {
+    const b = e.target.closest('#fiCfg,#zsOff,#aiSet,#aiTog'); if (!b || !srvOn() || setOk()) return;
+    e.preventDefault(); e.stopImmediatePropagation(); setGate(() => b.click());
+  }, true);
+  { const f0 = fiOpen; fiOpen = (...a) => setGate(() => f0(...a)); }
+  document.querySelectorAll('[data-hmgo]').forEach(b => { b.onclick = () => { showTab(b.dataset.hmgo); window.scrollTo(0, 0); }; });
+  const hashTab = Object.keys(TABS).find(k => TABS[k][1] && TABS[k][1] === location.hash); showTab(hashTab || 'h'); hmDevSync(true);
   // قوائم «⋯» (details.more): تُغلق عند الضغط خارجها أو بعد اختيار بند منها
   document.addEventListener('click', e => { document.querySelectorAll('details.more[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.pop button, .pop label')) setTimeout(() => { d.open = false; }, 250); }); });
 

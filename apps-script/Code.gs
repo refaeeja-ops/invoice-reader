@@ -131,6 +131,7 @@ function onOpen() {
     .addItem('رفع جديد: عرض المجلدات والرقم التالي', 'showFolders')
     .addItem('ترتيب مجلد الوجهة حسب الأرباع (QN-YYYY)', 'organizeFolders')
     .addItem('إغلاق الدورة: عرض آخر دمج ونسخة احتياطية', 'cyShowMenu')
+    .addItem('🔒 كلمة مرور إعدادات التطبيق', 'setSettingsPw')
     .addSeparator()
     .addItem('طريقة الإعداد', 'showHelp')
     .addToUi();
@@ -698,6 +699,8 @@ function doPost(e) {
   // قراءة فقط (بدون قفل): القوالب وأرقام الموردين. تُرسل بطلب POST حتى لا يظهر الرمز في الرابط
   if (body.action === 'zonesGet') { const ss1 = SpreadsheetApp.getActiveSpreadsheet(), z = zonesRead_(ss1); let cycle = ''; try { cycle = (cfgRead_(ss1)[CY_CFG_CYCLE] || {}).id || ''; } catch (e) { }
     return json_({ ok: true, title: ss1.getName(), zones: z.zones, deleted: z.deleted, ai: !!aiKey_(), cycle }); } // cycle: رقم الدورة الحالية (بعد «بدء دورة جديدة» تنظف الأجهزة الأخرى سجلاتها)
+  if (body.action === 'dev') { try { return json_(devSync_(body, who)); } catch (er) { return json_({ ok: false, dev: 1, error: String(er && er.message || er) }); } } // الأجهزة: فواتير لم تُرفع في كل جهاز
+  if (body.action === 'setPw') { try { return json_(setPw_(body, who)); } catch (er) { return json_({ ok: false, setpw: 1, error: String(er && er.message || er) }); } } // كلمة مرور إعدادات التطبيق
   if (body.action === 'sup') return json_(supVats_(SpreadsheetApp.getActiveSpreadsheet()));
   if (body.action === 'projects') { try { return json_({ ok: true, projects: declLists_(SpreadsheetApp.getActiveSpreadsheet()).projects }); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // قائمة المشاريع (ProjectsT) لبطاقات الفواتير
   if (body.action === 'tabData') { try { return json_(tabData_(SpreadsheetApp.getActiveSpreadsheet(), body.kind)); } catch (er) { return json_({ ok: false, tab: 1, error: String(er && er.message || er) }); } }
@@ -1644,4 +1647,51 @@ function cyShowMenu() {
     'آخر نسخة احتياطية: ' + (st.bk ? st.bk.at.slice(0, 16).replace('T', ' ') + ' · ' + st.bk.folder.url : 'لا توجد'),
     'آخر دمج: ' + (l ? l.batch + ' · ' + l.quarters.join('، ') + (l.undone ? ' (تُراجع عنه)' : l.cleared ? ' (بدأت بعده دورة جديدة)' : '') : 'لا يوجد'),
     'الدورة الحالية: ' + (i.cycle || 'الأولى'), '', 'الدمج والتراجع وبدء دورة جديدة من التطبيق: تبويب «المعتمدة» ← «🏁 إغلاق الدورة».'].join('\n'), SpreadsheetApp.getUi().ButtonSet.OK);
+}
+
+
+// ---------- الأجهزة: كل جهاز يرسل عدد فواتيره التي لم تُرفع (لكل ربع)، فيظهر التنبيه في الأجهزة الأخرى ----------
+// يُحفظ كل جهاز في خاصية مستقلة DEV_<id> (لا تعارض بين الأجهزة). الجهاز الذي لم يتصل 30 يومًا يُحذف.
+function devSync_(b, who) {
+  const P = PropertiesService.getScriptProperties(), d = b.dev || {}, clean = v => String(v || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 16), id = clean(d.id);
+  const f = clean(b.forget); if (f && f !== id) P.deleteProperty('DEV_' + f);
+  if (id) { const qs = {}; Object.keys(d.qs || {}).slice(0, 40).forEach(q => { if (/^(Q[1-4]-\d{4}|\?)$/.test(q)) qs[q] = Math.max(0, +d.qs[q] || 0); });
+    P.setProperty('DEV_' + id, JSON.stringify({ id, name: String(d.name || 'جهاز').slice(0, 30), rev: Math.max(0, +d.rev || 0), pend: Math.max(0, +d.pend || 0), qs, by: who, at: new Date().toISOString() })); }
+  const all = P.getProperties(), now = Date.now(), devs = [];
+  Object.keys(all).forEach(k => { if (k.indexOf('DEV_') !== 0) return; let o; try { o = JSON.parse(all[k]); } catch (e) { return; }
+    if (!o || now - Date.parse(o.at) > 30 * 864e5) { P.deleteProperty(k); return; } if (o.id !== id) devs.push(o); });
+  const st = cyState_(), L = st.last && !st.last.undone && !st.last.cleared ? st.last : null;
+  return { ok: true, dev: 1, devs, last: L ? { quarters: L.quarters || [], at: L.at, verified: !!L.verified, batch: L.batch } : null };
+}
+
+// ---------- 🔒 كلمة مرور إعدادات التطبيق ----------
+// تُحفظ في خصائص السكربت فقط (لا في الكود ولا في التطبيق). بعد أكثر من 3 محاولات خاطئة تُرسل إلى بريد مالك الإقرار (MailApp المجاني)، مرة كل 10 دقائق على الأكثر
+function setPw_(b, who) {
+  const P = PropertiesService.getScriptProperties(), pw = P.getProperty('SET_PW');
+  if (!pw) return { ok: true, setpw: 1, none: true };
+  if (String(b.pw || '').trim() === pw) { P.deleteProperty('SET_PW_FAIL'); return { ok: true, setpw: 1 }; }
+  const n = (+P.getProperty('SET_PW_FAIL') || 0) + 1; let mailed = false, mailErr = '';
+  if (n > 3) {
+    const last = +P.getProperty('SET_PW_MAIL') || 0;
+    if (Date.now() - last > 10 * 60000) {
+      try { const to = Session.getEffectiveUser().getEmail();
+        MailApp.sendEmail(to, 'قارئ الفواتير: كلمة مرور الإعدادات', 'أُدخلت كلمة مرور خاطئة لإعدادات التطبيق أكثر من 3 مرات (آخرها من ' + who + ' في ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC).\n\nكلمة مرور الإعدادات: ' + pw + '\n\nلتغييرها: افتح الإقرار ← قائمة «قارئ الفواتير» ← «🔒 كلمة مرور إعدادات التطبيق».');
+        P.setProperty('SET_PW_MAIL', String(Date.now())); mailed = true; } catch (e) { mailErr = String(e && e.message || e); }
+    }
+    P.setProperty('SET_PW_FAIL', '0');
+  } else P.setProperty('SET_PW_FAIL', String(n));
+  return { ok: false, setpw: 1, error: 'كلمة المرور غير صحيحة', left: n > 3 ? 0 : 4 - n, mailed, mailErr };
+}
+function setSettingsPw() {
+  const ui = SpreadsheetApp.getUi(), P = PropertiesService.getScriptProperties();
+  const r = ui.prompt('كلمة مرور إعدادات التطبيق', (P.getProperty('SET_PW') ? 'توجد كلمة مرور حالية. ' : '') + 'اكتب كلمة المرور الجديدة (4 إلى 20 حرفًا أو رقمًا). اتركها فارغة واضغط OK لإلغاء الحماية.', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  const v = r.getResponseText().trim();
+  if (!v) { P.deleteProperty('SET_PW'); ui.alert('أُلغيت حماية الإعدادات بكلمة مرور.'); return; }
+  if (!/^\S{4,20}$/.test(v)) { ui.alert('كلمة المرور يجب أن تكون من 4 إلى 20 حرفًا أو رقمًا بلا مسافات.'); return; }
+  P.setProperty('SET_PW', v); P.deleteProperty('SET_PW_FAIL');
+  let mail = '';
+  try { MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'قارئ الفواتير: عُيّنت كلمة مرور الإعدادات', 'عُيّنت كلمة مرور جديدة لإعدادات تطبيق قارئ الفواتير. إن أُدخلت خطأ أكثر من 3 مرات تصلك على هذا البريد.'); mail = '\nأُرسل بريد تأكيد إلى ' + Session.getEffectiveUser().getEmail() + '.'; }
+  catch (e) { mail = '\n⚠ تعذّر إرسال البريد: ' + (e && e.message || e); }
+  ui.alert('✓ حُفظت كلمة مرور الإعدادات.' + mail);
 }

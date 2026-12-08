@@ -341,6 +341,39 @@ details.more .pop button,details.more .pop label{width:100%;text-align:start;jus
 .tabs{display:flex;gap:6px;background:var(--paper);border-radius:8px;padding:6px;box-shadow:0 1px 0 var(--cardline)}
 .tabs button{flex:1;border:0;font-weight:700;font-size:16px}
 .tabs button[aria-selected=true]{background:var(--blue);color:#fff}
+/* 🏠 الخطوات */
+body.tab-h .tabs,body.tab-h main>section:not(#hmSec),body.tab-h main>p{display:none!important}
+body:not(.tab-h) #hmSec{display:none!important}
+.hmtop{display:grid;gap:4px;margin-bottom:12px}.hmtop h2{font-size:24px}.hmtop .note{color:var(--mute)}
+.hml{list-style:none;margin:0;padding:0;display:grid}
+.hmi{display:grid;grid-template-columns:38px minmax(0,1fr);gap:0 12px;position:relative;padding-bottom:14px}
+.hmi:not(:last-child)::before{content:"";position:absolute;inset-inline-start:18px;top:40px;bottom:0;width:2px;background:var(--cardline)}
+.hmi.s-done:not(:last-child)::before{background:var(--ok)}
+.hmn{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;font-weight:700;background:#fff;border:2px solid var(--line);color:var(--mute);font-family:"Readex Pro",sans-serif}
+.s-done .hmn{background:var(--ok);border-color:var(--ok);color:#fff}
+.s-now .hmn{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 0 0 5px #1838b833}
+.s-wait .hmn{border-color:#c98a00;color:#7a4f00}
+.hmh{all:unset;cursor:pointer;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;min-height:38px;padding-top:4px}
+.hmh:focus-visible{outline:3px solid var(--blue);outline-offset:2px;border-radius:4px}
+.hmh b{font-family:"Readex Pro","IBM Plex Sans Arabic",sans-serif;font-size:19px}
+.hmst{font-size:13.5px;font-weight:700;color:var(--mute)}.s-now .hmst{color:var(--blue)}.s-wait .hmst{color:#7a4f00}.s-done .hmst{color:var(--ok)}
+.hmk{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.hmk .chip{font-size:13.5px}
+.hmbd{margin-top:8px;background:var(--soft);border:1px solid var(--cardline);border-radius:8px;padding:12px}
+.hmi.open.s-now .hmbd{background:#fff;border:2px solid var(--blue)}
+.hmex{margin:0 0 8px;color:var(--mute)}
+.hmb{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.hmb .okb{background:var(--ok);border-color:var(--ok);color:#fff}
+.hmb .arm{background:#ffe600;border-color:#111;color:#111;font-weight:700}
+.hmq{margin:4px 0 8px;padding-inline-start:20px}
+.hmbd #upSec{box-shadow:none;padding:0;background:transparent;margin-top:8px}
+.hmtools{display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--cardline);padding-top:12px;margin-top:4px}
+.hmtools button{flex:1 1 auto}
+.setf{display:flex;gap:8px;flex-wrap:wrap}.setf input{flex:1 1 160px;font:inherit;font-size:16px;min-height:44px;border:1.5px solid var(--line);border-radius:6px;padding:6px 10px}
+.seth{display:grid;gap:8px}.seth button{display:grid;justify-items:start;text-align:start;gap:2px;padding:10px 14px}.seth small{color:var(--mute);font-weight:400}
+.hmdevn{font-size:14px;color:var(--mute)}.hmdevn input{font:inherit;font-size:16px;min-height:40px;border:1.5px solid var(--line);border-radius:6px;padding:4px 8px}
+#setMsg.bad{color:var(--stamp);font-weight:700}
+@media(max-width:600px){.hmi{grid-template-columns:32px minmax(0,1fr);gap:0 10px}.hmn{width:32px;height:32px}.hmi:not(:last-child)::before{inset-inline-start:15px;top:34px}.hmh b{font-size:17px}.hmbd{padding:10px}.hmtools button{font-size:14px}}
 body.tab-u main,body.tab-d main,body.tab-s main{max-width:min(1600px,100%);padding:0 10px}
 body.tab-d #dT,body.tab-u #uT,body.tab-s #sT{max-height:78vh}
 body.tab-z main>section:not(#zSec),body.tab-z main>p{display:none!important}
@@ -560,10 +593,16 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <body>
 <header class="top">
   <h1>قراءة الفواتير</h1>
-  <p>صوّر الفاتورة أو ارفعها، راجع البيانات وأكمل الناقص، ثم اعتمدها، وارفع المعتمدة إلى الإقرار من تبويب «المعتمدة».</p>
+  <p>أضف الفواتير، راجعها واعتمدها، ارفعها إلى الإقرار، ثم ادمج كل ربع سنة في ExpensesT.</p>
 </header>
 <main>
-  <nav class="tabs" role="tablist" aria-label="أقسام التطبيق"><button role="tab" id="tabInv" aria-selected="true" aria-controls="lT">📝 تحت المراجعة <span id="tRevN"></span></button><button role="tab" id="tabVer" aria-selected="false" aria-controls="lT">✓ المعتمدة <span id="tVerN"></span></button><button role="tab" id="tabU" hidden aria-selected="false" aria-controls="uSec">⏳ لم تُنقل للإقرار <span id="uCount"></span></button><button role="tab" id="tabD" aria-selected="false" aria-controls="dSec">📊 الإقرار</button><button role="tab" id="tabS" aria-selected="false" aria-controls="sSec">🏢 الموردون والقوالب</button><button role="tab" id="tabZ" hidden aria-selected="false" aria-controls="zSec">📐 قوالب الموردين <span id="zCount"></span></button></nav>
+  <section class="slip hm" id="hmSec" aria-labelledby="hmT">
+    <div class="hmtop"><h2 id="hmT">خطوات العمل</h2><span class="note">اتبع الخطوات بالترتيب. الخطوة المطلوبة الآن مفتوحة، واضغط أي خطوة لفتحها.</span></div>
+    <div id="hmDev" aria-live="polite"></div>
+    <ol class="hml" id="hmL"></ol>
+    <div class="hmtools"><button type="button" data-hmgo="i">☰ الواجهة التفصيلية</button><button type="button" data-hmgo="d">📊 الإقرار</button><button type="button" data-hmgo="s">🏢 الموردون والقوالب</button><button type="button" id="hmSet">⚙️ الإعدادات</button></div>
+  </section>
+  <nav class="tabs" role="tablist" aria-label="أقسام التطبيق"><button role="tab" id="tabH" aria-selected="false" aria-controls="hmSec">🏠 الخطوات</button><button role="tab" id="tabInv" aria-selected="true" aria-controls="lT">📝 تحت المراجعة <span id="tRevN"></span></button><button role="tab" id="tabVer" aria-selected="false" aria-controls="lT">✓ المعتمدة <span id="tVerN"></span></button><button role="tab" id="tabU" hidden aria-selected="false" aria-controls="uSec">⏳ لم تُنقل للإقرار <span id="uCount"></span></button><button role="tab" id="tabD" aria-selected="false" aria-controls="dSec">📊 الإقرار</button><button role="tab" id="tabS" aria-selected="false" aria-controls="sSec">🏢 الموردون والقوالب</button><button role="tab" id="tabZ" hidden aria-selected="false" aria-controls="zSec">📐 قوالب الموردين <span id="zCount"></span></button></nav>
   <section class="slip" id="upSec">
     <div class="drop" id="drop">
       <p>اسحب الفواتير إلى هنا (صور أو PDF)، أو اختر:</p>
@@ -716,6 +755,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     </section>
   </div>
 </section>
+<dialog id="setDlg" class="vdlg" aria-labelledby="setT"><h2 id="setT">⚙️ الإعدادات</h2><div id="setB"></div></dialog>
 <dialog id="cyDlg" class="vdlg cydlg" aria-labelledby="cyT"><h2 id="cyT">🏁 إغلاق الدورة: دمج الإقرار في ExpensesT</h2><div id="cyB" aria-live="polite"></div></dialog>
 <dialog id="dupDlg" class="vdlg" aria-labelledby="dupDlgT"><h2 id="dupDlgT">فاتورة مكررة</h2><div id="dupDlgB"></div><div class="vdb"><button type="button" id="dupDlgEdit">✏️ تعديل الفاتورة الجديدة</button><button type="button" id="dupDlgDel" class="del">🗑 حذف الفاتورة الجديدة</button><button type="button" id="dupDlgNo">إغلاق</button></div></dialog>
 <dialog id="vDlg" class="vdlg" aria-labelledby="vDlgT"><h2 id="vDlgT"></h2><div id="vDlgB"></div><div class="vdb"><button type="button" id="vDlgOk"></button><button type="button" id="vDlgNo">إلغاء</button></div></dialog>
