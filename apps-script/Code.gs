@@ -1383,6 +1383,14 @@ function cyPlan_(ss, xb, quarters) {
     P.link.push({ kind: 'new', key: k, s, p, r });
   });
   Object.keys(eL).forEach(k => { if (!dL[k]) P.link.push({ kind: 'expOnly', key: k }); });
+  // ---- أسماء للعرض: المورد والمنتج والمشروع من كل ملف ----
+  const nmap = (T, k, n) => { const o = {}; T.v.slice(1).forEach(r => { const id = cyInt_(cyG_(T, r, k)); if (id != null) o[id] = str_(cyG_(T, r, n)); }); return o; };
+  const eSN = nmap(ES, 'SupID', 'SupfName'), dSN = nmap(DS, 'SupID', 'SupfName'), ePN = nmap(EP, 'ProductID', 'ProductName'), dPN2 = nmap(DP, 'ProductID', 'ProductName');
+  P.link.forEach(o => { const [a, b] = String(o.key).split('|').map(Number); o.name = (eSN[a] || dSN[a] || ('SupID ' + a)) + ' ← ' + (ePN[b] || dPN2[b] || ('ProductID ' + b)); });
+  const prj = bk => { const T = cyTab_(bk, 'ProjectsT'); return T.sh ? nmap(T, 'ProjectID', 'ProjectName') : {}; }, ePJ = prj(xb), dPJ = prj(ss);
+  const info = (T, r, sn, pn, pj, pc, vatOf) => { const s = cyInt_(cyG_(T, r, 'SupID')), p = cyInt_(cyG_(T, r, pc)), j = cyInt_(cyG_(T, r, 'ProjectID'));
+    return { supName: s == null ? '' : sn[s] || '', vatNo: vatOf(s), prod: p == null ? str_(cyG_(T, r, pc)) : (pn[p] ? pn[p] + ' (' + p + ')' : String(p)), proj: j == null ? str_(cyG_(T, r, 'ProjectID')) : (pj[j] ? pj[j] + ' (' + j + ')' : String(j)),
+      pay: str_(cyG_(T, r, 'Paymethod')), tax: cyNum_(cyG_(T, r, 'InvVat')), note: str_(cyG_(T, r, 'InvNote')) }; };
   // ---- الفواتير ----
   const EI = E.InvoiceT, DI = D.InvoiceT, eSupVat = {}; ES.v.slice(1).forEach(r => { const id = cyInt_(cyG_(ES, r, 'SupID')), v = vatShort_(cyG_(ES, r, 'VATID')); if (id != null && v !== null) eSupVat[id] = v; });
   const ePC = cyProdCol_(EI), dPC = cyProdCol_(DI);
@@ -1395,7 +1403,7 @@ function cyPlan_(ss, xb, quarters) {
     const s = cyInt_(cyG_(DI, r, 'SupID')), v = s != null ? (dVat[s] != null ? dVat[s] : eSupVat[supOf(s)]) : null, k = invKey_(cyG_(DI, r, 'InvoiceNo')), key = v != null && k ? v + '|' + k : '';
     if (key) dKeys[key] = 1;
     const q = cyQ_(cyG_(DI, r, 'InvDate')); if (!Q[q] || (cm >= 0 && str_(r[cm]))) return;
-    const base = { key: n, row: i + 2, q, no: str_(cyG_(DI, r, 'InvoiceNo')), date: dKey_(cyG_(DI, r, 'InvDate')), total: cyNum_(cyG_(DI, r, 'Invamount')), vat: cyNum_(cyG_(DI, r, 'InvVat')), sup: s, vatNo: v, ik: key };
+    const base = Object.assign(info(DI, r, Object.assign({}, eSN, dSN), Object.assign({}, ePN, dPN2), Object.assign({}, ePJ, dPJ), dPC, () => v), { key: n, row: i + 2, q, no: str_(cyG_(DI, r, 'InvoiceNo')), date: dKey_(cyG_(DI, r, 'InvDate')), total: cyNum_(cyG_(DI, r, 'Invamount')), vat: cyNum_(cyG_(DI, r, 'InvVat')), sup: s, vatNo: v, ik: key });
     if (cr >= 0 && str_(r[cr]) === HELD_TXT_) { P.held.push(n); return; }
     const er = eInv[n];
     if (er) {
@@ -1407,15 +1415,15 @@ function cyPlan_(ss, xb, quarters) {
         if (cyC_(EI, ePC) >= 0 && cyC_(DI, dPC) >= 0) { const a = prodOf(cyG_(DI, r, dPC)), b = cyG_(EI, er, ePC); if (!cySame_(a == null ? '' : a, b)) df.push({ f: ePC, d: cyShow_(a), e: cyShow_(b) }); }
         P.inv.push(Object.assign(base, df.length ? { kind: 'differ', diffs: df } : { kind: 'equal' })); return;
       }
-      P.inv.push(Object.assign(base, { kind: 'clash', other: { no: str_(cyG_(EI, er, 'InvoiceNo')), date: dKey_(cyG_(EI, er, 'InvDate')), total: cyNum_(cyG_(EI, er, 'Invamount')), sup: str_(cyG_(EI, er, 'SupID')) } })); return;
+      P.inv.push(Object.assign(base, { kind: 'clash', other: Object.assign(info(EI, er, eSN, ePN, ePJ, ePC, s => eSupVat[s] == null ? null : eSupVat[s]), { no: str_(cyG_(EI, er, 'InvoiceNo')), date: dKey_(cyG_(EI, er, 'InvDate')), total: cyNum_(cyG_(EI, er, 'Invamount')), sup: str_(cyG_(EI, er, 'SupID')) }) })); return;
     }
     const hit = key ? eKey[key] : null;
-    if (hit && hit.length) { const o = eInv[hit[0]]; P.inv.push(Object.assign(base, { kind: 'dup', with: hit, other: { no: str_(cyG_(EI, o, 'InvoiceNo')), date: dKey_(cyG_(EI, o, 'InvDate')), total: cyNum_(cyG_(EI, o, 'Invamount')) } })); return; }
+    if (hit && hit.length) { const o = eInv[hit[0]]; P.inv.push(Object.assign(base, { kind: 'dup', with: hit, other: Object.assign(info(EI, o, eSN, ePN, ePJ, ePC, s => eSupVat[s] == null ? null : eSupVat[s]), { no: str_(cyG_(EI, o, 'InvoiceNo')), date: dKey_(cyG_(EI, o, 'InvDate')), total: cyNum_(cyG_(EI, o, 'Invamount')) }) })); return; }
     P.inv.push(Object.assign(base, { kind: 'new' }));
   });
   EI.v.slice(1).forEach(r => { const n = cyInt_(cyG_(EI, r, 'InvID')); if (!(n > 0) || dAll[n]) return; const q = cyQ_(cyG_(EI, r, 'InvDate')); if (!Q[q]) return;
     const v = eSupVat[cyInt_(cyG_(EI, r, 'SupID'))], k = invKey_(cyG_(EI, r, 'InvoiceNo')); if (v != null && k && dKeys[v + '|' + k]) return;
-    P.expOnly.push({ key: n, q, no: str_(cyG_(EI, r, 'InvoiceNo')), date: dKey_(cyG_(EI, r, 'InvDate')), total: cyNum_(cyG_(EI, r, 'Invamount')), vat: cyNum_(cyG_(EI, r, 'InvVat')), sup: str_(cyG_(EI, r, 'SupID')) }); });
+    P.expOnly.push(Object.assign(info(EI, r, eSN, ePN, ePJ, ePC, s => eSupVat[s] == null ? null : eSupVat[s]), { key: n, q, no: str_(cyG_(EI, r, 'InvoiceNo')), date: dKey_(cyG_(EI, r, 'InvDate')), total: cyNum_(cyG_(EI, r, 'Invamount')), vat: cyNum_(cyG_(EI, r, 'InvVat')), sup: str_(cyG_(EI, r, 'SupID')) })); });
   P.maxInv = Math.max(maxInv, maxD); P.D = D; P.E = E;
   return P;
 }
@@ -1433,13 +1441,15 @@ function cyOut_(P) {
 const CY_KIND_ = { new: 'في الإقرار فقط', equal: 'في الملفين ومتطابقة', differ: 'في الملفين مع اختلاف', dup: 'تكرار محتمل', clash: 'تعارض رقم', map: 'موجود برقم آخر', expOnly: 'في ExpensesT فقط' };
 function cyDiffSheet_(ss, P) {
   let sh = sheet_(ss, CY_DIFF); if (!sh) { sh = ss.insertSheet(CY_DIFF); if (sh.setRightToLeft) sh.setRightToLeft(true); }
-  const rows = [['الأرباع: ' + P.quarters.join('، '), 'الوقت: ' + cyStamp_(), '', '', '', '', ''], ['النوع', 'الورقة', 'المفتاح', 'الحقل', 'في الإقرار', 'في ExpensesT', 'ملاحظة / الإجراء']];
+  const W = 15, rows = [['الأرباع: ' + P.quarters.join('، '), 'الوقت: ' + cyStamp_()], ['النوع', 'الورقة', 'المفتاح', 'الحقل', 'في الإقرار', 'في ExpensesT', 'ملاحظة / الإجراء', 'المورد', 'الرقم الضريبي', 'التاريخ', 'المبلغ', 'الضريبة', 'المنتج', 'المشروع', 'طريقة الدفع', 'ملاحظات']];
+  const ex = o => o && o.no != null ? [o.supName || '', o.vatNo == null ? '' : String(o.vatNo), o.date || '', o.total == null ? '' : o.total, o.tax == null ? (o.vat == null ? '' : o.vat) : o.tax, o.prod || '', o.proj || '', o.pay || '', o.note || ''] : [];
   const put = (sheet, o) => { const k = CY_KIND_[o.kind] || o.kind;
-    if (o.diffs && o.diffs.length) o.diffs.forEach(d => rows.push([k, sheet, String(o.key), d.f, d.d, d.e, o.note || '']));
-    else rows.push([k, sheet, String(o.key), '', o.name || (o.no ? 'فاتورة ' + o.no + ' · ' + (o.date || '') + ' · ' + (o.total == null ? '' : o.total) : ''), o.other ? 'فاتورة ' + o.other.no + ' · ' + (o.other.date || '') + ' · ' + (o.other.total == null ? '' : o.other.total) : '', o.note || (o.to != null ? '→ ' + o.to : '')]); };
-  P.inv.forEach(o => put('InvoiceT', o)); P.expOnly.forEach(o => put('InvoiceT', Object.assign({ kind: 'expOnly' }, o, { name: 'فاتورة ' + o.no + ' · ' + o.date + ' · ' + o.total })));
+    if (o.diffs && o.diffs.length) o.diffs.forEach(d => rows.push([k, sheet, String(o.key), d.f, d.d, d.e, o.note || ''].concat(ex(o))));
+    else rows.push([k, sheet, String(o.key), '', o.name || (o.no ? 'فاتورة ' + o.no : ''), o.other ? 'فاتورة ' + o.other.no + ' · ' + (o.other.supName || '') + ' · ' + (o.other.date || '') + ' · ' + (o.other.total == null ? '' : o.other.total) : '', o.note || (o.to != null ? '→ ' + o.to : '')].concat(ex(o))); };
+  P.inv.forEach(o => put('InvoiceT', o)); P.expOnly.forEach(o => put('InvoiceT', Object.assign({ kind: 'expOnly' }, o, { name: 'فاتورة ' + o.no })));
   P.sup.forEach(o => put('SuppliersT', o)); P.prod.forEach(o => put('ProductsT', o)); P.link.filter(o => o.kind !== 'expOnly').forEach(o => put('SupplierProductT', o));
-  sh.clearContents(); sh.getRange(1, 1, rows.length, 7).setNumberFormat('@').setValues(rows.map(r => r.map(v => safe_(v)))); sh.getRange(2, 1, 1, 7).setFontWeight('bold');
+  const full = rows.map(r => { r = r.slice(0, W); while (r.length < W) r.push(''); return r.map(v => safe_(v)); });
+  sh.clearContents(); sh.getRange(1, 1, full.length, W).setNumberFormat('@').setValues(full); sh.getRange(2, 1, 1, W).setFontWeight('bold');
 }
 function cyDiff_(ss, b) {
   const qs = (b.quarters || []).map(str_).filter(q => /^Q[1-4]-\d{4}$/.test(q)); if (!qs.length) return { ok: false, cy: 1, error: 'اختر ربعًا واحدًا على الأقل' };
