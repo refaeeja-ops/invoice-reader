@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261208;
+const CODE_VER = 20261209;
 const REF_SHEETS = ['SuppliersT', 'ProjectsT', 'ProductsT', 'SupplierProductT'];
 // ورقة بصمات الملفات (تُنشأ تلقائيًا): تمنع إرسال نفس ملف الفاتورة مرتين من أي جهاز أو مستخدم
 const HASH_SHEET = 'FileHashes', HASH_HEAD = ['FileHash', 'InvID', 'FilePath', 'EnteredBy', 'EnteredAt'];
@@ -699,8 +699,11 @@ function doPost(e) {
     return json_(t.ok ? { ok: true, model: t.model } : { ok: false, code: t.code, error: t.error });
   }
   // قراءة فقط (بدون قفل): القوالب وأرقام الموردين. تُرسل بطلب POST حتى لا يظهر الرمز في الرابط
-  if (body.action === 'zonesGet') { const ss1 = SpreadsheetApp.getActiveSpreadsheet(), z = zonesRead_(ss1); let cycle = ''; try { cycle = (cfgRead_(ss1)[CY_CFG_CYCLE] || {}).id || ''; } catch (e) { }
-    return json_({ ok: true, ver: CODE_VER, title: ss1.getName(), zones: z.zones, deleted: z.deleted, ai: !!aiKey_(), cycle }); } // cycle: رقم الدورة الحالية (بعد «بدء دورة جديدة» تنظف الأجهزة الأخرى سجلاتها)
+  if (body.action === 'zonesGet') return json_(zonesGet_(SpreadsheetApp.getActiveSpreadsheet())); // cycle: رقم الدورة الحالية (بعد «بدء دورة جديدة» تنظف الأجهزة الأخرى سجلاتها)
+  if (body.action === 'boot') { // طلب واحد عند فتح التطبيق بدل عدة طلبات: القوالب + المشاريع + أرقام الموردين (قراءة فقط)
+    const ss1 = SpreadsheetApp.getActiveSpreadsheet(), parts = {}, one = (k, f) => { try { parts[k] = f(); } catch (er) { parts[k] = null; } };
+    one('zonesGet', () => zonesGet_(ss1)); one('projects', () => ({ ok: true, projects: declLists_(ss1).projects })); one('sup', () => supVats_(ss1));
+    return json_({ ok: true, boot: 1, ver: CODE_VER, parts }); }
   if (body.action === 'dev') { try { return json_(devSync_(body, who)); } catch (er) { return json_({ ok: false, dev: 1, error: String(er && er.message || er) }); } } // الأجهزة: فواتير لم تُرفع في كل جهاز
   if (body.action === 'setPw') { try { return json_(setPw_(body, who)); } catch (er) { return json_({ ok: false, setpw: 1, error: String(er && er.message || er) }); } } // كلمة مرور إعدادات التطبيق
   if (body.action === 'sup') return json_(supVats_(SpreadsheetApp.getActiveSpreadsheet()));
@@ -714,18 +717,36 @@ function doPost(e) {
     try { return json_(body.action === 'fiState' ? { ok: true, fi: 1, state: fiState_(ss0).st } : body.action === 'fiList' ? fiList_(ss0) : fiFile_(ss0, body)); }
     catch (er) { return json_({ ok: false, fi: 1, error: String(er && er.message || er) }); }
   }
+  // 🔒 الإعدادات والدمج والتفريغ تحتاج كلمة مرور الإعدادات (رمز مؤقت 30 دقيقة من setPw) متى عُيّنت كلمة مرور
+  if (/^(fiSet|cyBackup|cyMerge|cyUndo|cyClear)$/.test(body.action || '') && !setTokOk_(body)) return json_({ ok: false, fi: body.action === 'fiSet' ? 1 : undefined, cy: body.action !== 'fiSet' ? 1 : undefined, code: 'pw', error: 'افتح الإعدادات بكلمة المرور أولًا (⚙ في الصفحة الرئيسية)، ثم أعد المحاولة' });
+  if (body.action === 'cyClear' && !bdOk_(body.code)) return json_({ ok: false, cy: 1, code: 'code', error: 'رمز التأكيد غير صحيح' });
+  // النسخ الاحتياطية (نسخ الملفين في Drive) تُؤخذ قبل القفل، فلا يتوقف الرفع في الأجهزة الأخرى أثناءها
+  if (body.action === 'cyBackup') { try { const ss3 = SpreadsheetApp.getActiveSpreadsheet(); return json_({ ok: true, cy: 1, backup: cyBackup_(ss3, body, who) }); } catch (er) { return json_({ ok: false, cy: 1, error: String(er && er.message || er) }); } }
+  if (body.action === 'cyClear') { try { const ss3 = SpreadsheetApp.getActiveSpreadsheet(), st = cyState_(), L = st.last;
+    if (body.confirm === 'CLEAR' && L && !L.undone && !L.cleared && L.verified) body._bk = cyBackup_(ss3, { quarters: L.quarters, app: body.app }, who, 'قبل بدء دورة جديدة'); }
+    catch (er) { return json_({ ok: false, cy: 1, error: 'تعذّرت النسخة الاحتياطية، فلم يُفرَّغ شيء: ' + String(er && er.message || er) }); } }
   // الإقرار مشغول بطلب آخر أكثر من 30 ثانية: رسالة واضحة بدل صفحة خطأ (والتطبيق يعيد المحاولة تلقائيًا)
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(30000)) return json_({ ok: false, busy: true, fi: /^fi/.test(body.action || '') ? 1 : undefined, error: 'الإقرار مشغول بطلب آخر الآن. أعد المحاولة بعد لحظات' });
+  if (!lock.tryLock(30000)) { let cyb = null; try { cyb = CacheService.getScriptCache().get('CY_BUSY'); } catch (e) { }
+    return json_({ ok: false, busy: true, fi: /^fi/.test(body.action || '') ? 1 : undefined, cy: /^cy/.test(body.action || '') ? 1 : undefined, error: cyb ? 'الإقرار يدمج الآن (إغلاق الدورة). أعد المحاولة بعد دقيقة' : 'الإقرار مشغول بطلب آخر الآن. أعد المحاولة بعد لحظات' }); }
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     if (/^fi(Set|Approve|Reject|Done|Undo|Organize)$/.test(body.action || '')) {
       try { const f = { fiSet: fiSet_, fiApprove: fiApprove_, fiReject: fiReject_, fiDone: fiDone_, fiUndo: fiUndo_, fiOrganize: fiOrganize_ }[body.action]; return json_(f(ss, body, who)); }
       catch (er) { return json_({ ok: false, fi: 1, error: String(er && er.message || er) }); }
     }
-    if (/^cy(Backup|Diff|Merge|Undo|Clear)$/.test(body.action || '')) { // إغلاق الدورة (داخل القفل)
-      try { const f = { cyBackup: (a, b2, w) => ({ ok: true, cy: 1, backup: cyBackup_(a, b2, w) }), cyDiff: cyDiff_, cyMerge: cyMerge_, cyUndo: cyUndo_, cyClear: cyClear_ }[body.action]; return json_(f(ss, body, who)); }
+    if (/^cy(Diff|Merge|Undo|Clear)$/.test(body.action || '')) { // إغلاق الدورة (داخل القفل)
+      const C = CacheService.getScriptCache(); if (body.action !== 'cyDiff') C.put('CY_BUSY', body.action, 360);
+      try { const f = { cyDiff: cyDiff_, cyMerge: cyMerge_, cyUndo: cyUndo_, cyClear: cyClear_ }[body.action]; return json_(f(ss, body, who)); }
       catch (er) { return json_({ ok: false, cy: 1, code: er && er.code || '', error: String(er && er.message || er) }); }
+      finally { if (body.action !== 'cyDiff') C.remove('CY_BUSY'); }
+    }
+    if (body.action === 'fiApproveMany') { // رفع عدة فواتير في طلب واحد (نفس قواعد fiApprove لكل فاتورة). يتوقف قبل حد الوقت، والتطبيق يرسل الباقي
+      const t0 = Date.now(), items = Array.isArray(body.items) ? body.items.slice(0, 10) : [], results = [];
+      for (const it of items) { if (results.length && Date.now() - t0 > 90000) break;
+        let r; try { r = fiApprove_(ss, it, who); } catch (er) { r = { ok: false, fi: 1, error: String(er && er.message || er) }; }
+        results.push(r); if (!r.ok && (r.code === 'folders' || r.code === 'exp')) break; }
+      return json_({ ok: true, fi: 1, many: 1, results });
     }
     if (body.action === 'invSet') return json_(invSet_(ss, body, who));
     if (body.action === 'refSync') { try { return json_(refSync_(ss)); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // تحديث الموردين والمنتجات من ExpensesT
@@ -741,6 +762,9 @@ function doPost(e) {
   } finally { lock.releaseLock(); }
 }
 
+
+function zonesGet_(ss1) { const z = zonesRead_(ss1); let cycle = ''; try { cycle = (cfgRead_(ss1)[CY_CFG_CYCLE] || {}).id || ''; } catch (e) { }
+  return { ok: true, ver: CODE_VER, title: ss1.getName(), zones: z.zones, deleted: z.deleted, ai: !!aiKey_(), cycle }; }
 
 // ---------- القراءة السحابية (Gemini، المستوى المجاني) ----------
 // المفتاح يُحفظ في خصائص السكربت (لا يظهر في الإقرار ولا في التطبيق). التطبيق يرسل صور الفاتورة إلى هنا، وهنا تُرسل إلى Gemini.
@@ -971,13 +995,13 @@ function invCheck_(ss, b) {
   const ih = iv[0].map(str_), ci = hIdx_(ih, 'InvID'), cn = hIdx_(ih, 'InvoiceNo'), cp = hIdx_(ih, 'SupID'), cu = hIdx_(ih, INV_URL_COL), cu2 = hIdx_(ih, 'InvFileUrl'), have = {}, url = {};
   iv.slice(1).forEach(r => { const v = sup[str_(r[cp])], k = invKey_(r[cn]), n = str_(r[ci]); if (v != null && k) (have[v + '|' + k] = have[v + '|' + k] || []).push(n); [cu, cu2].forEach(c => { if (c >= 0 && !url[n] && /^https?:/.test(str_(r[c]))) url[n] = str_(r[c]); }); });
   // الفواتير التي دُمجت في ExpensesT ثم حُذفت من الإقرار عند «بدء دورة جديدة»: من «سجل الدمج» (مع الأرقام التي تغيّرت بسبب تعارض)
-  const gone = {}, ren = {}; { const lg = sheet_(bk, CY_LOG); if (lg) values_(lg).slice(1).forEach(r => { if (str_(r[4]) === 'حُذفت (دورة جديدة)') gone[str_(r[9])] = 1; else if (str_(r[4]) === 'رقم جديد (تعارض)') ren[str_(r[5])] = str_(r[9]); }); }
-  const found = {}, missing = [], files = {}, merged = {};
+  const gone = {}, ren = {}, gk = {}; { const lg = sheet_(bk, CY_LOG); if (lg) values_(lg).slice(1).forEach(r => { if (str_(r[4]) === 'حُذفت (دورة جديدة)') { gone[str_(r[9])] = 1; if (/\|/.test(str_(r[7]))) gk[str_(r[7])] = str_(r[9]); } else if (str_(r[4]) === 'رقم جديد (تعارض)') ren[str_(r[5])] = str_(r[9]); }); }
+  const found = {}, missing = [], files = {}, merged = {}, mergedKey = {};
   items.forEach(it => { const v = vatShort_(vatDigits_(it.vat)), k = invKey_(it.no), hit = v !== null && k ? have[v + '|' + k] : null, n = str_(it.inv);
     if (hit) { found[str_(it.id)] = hit; const u = hit.map(n => url[n]).find(Boolean); if (u) files[str_(it.id)] = u; }
     else if (n && (gone[n] || (ren[n] && gone[ren[n]]))) merged[str_(it.id)] = ren[n] && gone[ren[n]] ? ren[n] : n; // ليست مفقودة: دُمجت في ExpensesT
-    else missing.push(str_(it.id)); });
-  return { ok: true, ver: CODE_VER, checked: items.length, missing, found, files, merged, at: new Date().toISOString() }; // found: أرقام InvID لكل فاتورة (يقارنها التطبيق برقمه). files: رابط ملفها في مجلد الوجهة
+    else { missing.push(str_(it.id)); if (v !== null && k && gk[v + '|' + k]) mergedKey[str_(it.id)] = gk[v + '|' + k]; } }); // mergedKey: نفس المورد والرقم دُمج سابقًا في ExpensesT (تنبيه فقط)
+  return { ok: true, ver: CODE_VER, checked: items.length, missing, found, files, merged, mergedKey, at: new Date().toISOString() }; // found: أرقام InvID لكل فاتورة (يقارنها التطبيق برقمه). files: رابط ملفها في مجلد الوجهة
 }
 // صف InvoiceT برقم n هو صف هذه الفاتورة نفسها: ملاحظاته تحمل معرّف التطبيق، أو نفس المورد ونفس رقم الفاتورة
 function ownRow_(invV, n, id, vat, no, book, supV) {
@@ -1608,8 +1632,9 @@ function cyUndo_(ss, b, who) {
   if (cB >= 0 && DI.v.length > 1) { const hit = DI.v.map(r => str_(r[cB]) === batch); un = hit.filter(Boolean).length - (hit[0] ? 1 : 0);
     if (un) [CY_MERGED, CY_BATCH, CY_NOTE].forEach(n => { const c = cyC_(DI, n); if (c < 0) return; DI.sh.getRange(2, c + 1, DI.v.length - 1, 1).setValues(DI.v.slice(1).map((r, i) => [hit[i + 1] ? '' : r[c] === undefined ? '' : r[c]])); }); }
   const sh = cyLogSheet_(ss); sh.getRange(sh.getLastRow() + 1, 1, 1, CY_LOG_HEAD.length).setValues([[batch, new Date(), who, 'الكل', 'تراجع عن الدمج', batch, 'حُذف ' + del + ' صفًا من ExpensesT، وأُعيدت ' + rest + ' قيمة، وأُلغي تعليم ' + un + ' فاتورة', '', last.quarters.join('، '), '']]);
+  const renum = lg.slice(1).filter(r => str_(r[0]) === batch && str_(r[4]) === 'رقم جديد (تعارض)').map(r => ({ from: str_(r[5]), to: str_(r[9]) })); // أرقام تغيّرت عند الدمج وتبقى كما هي بعد التراجع
   last.undone = new Date().toISOString(); cySave_(st); SpreadsheetApp.flush(); expUncache_(ss); supUncache_(xb);
-  return { ok: true, cy: 1, removed: del, restored: rest, unmarked: un };
+  return { ok: true, cy: 1, removed: del, restored: rest, unmarked: un, renum };
 }
 // بدء دورة جديدة: نسخة احتياطية ثانية، ثم تُحذف من InvoiceT في الإقرار الفواتير المدموجة فقط (بعد التأكد من وجودها في ExpensesT)،
 // وتُحدَّث SuppliersT و ProductsT و SupplierProductT من ExpensesT. الأوراق الأخرى ومجلد الوجهة لا تُمس
@@ -1617,21 +1642,21 @@ function cyClear_(ss, b, who) {
   if (b.confirm !== 'CLEAR') return { ok: false, cy: 1, error: 'التأكيد مطلوب' };
   const st = cyState_(), last = st.last; if (!last || last.undone || last.cleared) return { ok: false, cy: 1, error: 'لا يوجد دمج جديد. ادمج أولًا' };
   if (!last.verified) return { ok: false, cy: 1, error: 'لم ينجح التحقق بعد الدمج، فلا يُفرغ الإقرار. راجع «سجل الدمج»' };
-  const xb = cyExp_(ss), bk = cyBackup_(ss, { quarters: last.quarters, app: b.app }, who, 'قبل بدء دورة جديدة');
+  const xb = cyExp_(ss), bk = b._bk || cyBackup_(ss, { quarters: last.quarters, app: b.app }, who, 'قبل بدء دورة جديدة'); // النسخة تُؤخذ قبل القفل (doPost)
   const DI = cyTab_(ss, 'InvoiceT'), EI = cyTab_(xb, 'InvoiceT'), cM = cyC_(DI, CY_MERGED), cN = cyC_(DI, CY_NOTE);
   if (cM < 0) return { ok: false, cy: 1, error: 'لا توجد فواتير مدموجة' };
   const ES = cyTab_(xb, 'SuppliersT'), DS = cyTab_(ss, 'SuppliersT'), vatE = {}, vatD = {};
   ES.v.slice(1).forEach(r => { vatE[cyInt_(cyG_(ES, r, 'SupID'))] = vatShort_(cyG_(ES, r, 'VATID')); }); DS.v.slice(1).forEach(r => { vatD[cyInt_(cyG_(DS, r, 'SupID'))] = vatShort_(cyG_(DS, r, 'VATID')); });
   const eBy = {}, eKey = {}; EI.v.slice(1).forEach(r => { const n = cyInt_(cyG_(EI, r, 'InvID')); if (n > 0) eBy[n] = r; const v = vatE[cyInt_(cyG_(EI, r, 'SupID'))], k = invKey_(cyG_(EI, r, 'InvoiceNo')); if (v != null && k) eKey[v + '|' + k] = 1; });
-  const rows = [], ids = [], kept = [];
+  const rows = [], ids = [], keys = [], kept = [];
   DI.v.slice(1).forEach((r, i) => { if (!str_(r[cM])) return; const n = cyInt_(cyG_(DI, r, 'InvID')), v = vatD[cyInt_(cyG_(DI, r, 'SupID'))], k = invKey_(cyG_(DI, r, 'InvoiceNo'));
     const skip = /^لم تُضف/.test(str_(r[cN])), e = eBy[n];
     const ok = skip ? !!(v != null && eKey[v + '|' + k]) : !!(e && invKey_(cyG_(EI, e, 'InvoiceNo')) === k && vatE[cyInt_(cyG_(EI, e, 'SupID'))] === v);
-    if (ok) { rows.push(i + 2); ids.push(n); } else kept.push(n); });
+    if (ok) { rows.push(i + 2); ids.push(n); keys.push(v != null && k ? v + '|' + k : ''); } else kept.push(n); });
   for (let i = rows.length - 1; i >= 0; i--) { let j = i; while (j - 1 >= 0 && rows[j - 1] === rows[j] - 1) j--; DI.sh.deleteRows(rows[j], i - j + 1); i = j; }
   let ref = null; try { ref = refSync_(ss); } catch (e) { ref = { ok: false, error: String(e && e.message || e) }; }
   const cyc = 'C-' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd-HHmmss'); cfgWrite_(ss, CY_CFG_CYCLE, cyc, last.quarters.join('، '), '', who);
-  const sh = cyLogSheet_(ss), lg = ids.map(n => [last.batch, new Date(), who, 'الإقرار: InvoiceT', 'حُذفت (دورة جديدة)', String(n), cyc, '', '', String(n)]);
+  const sh = cyLogSheet_(ss), lg = ids.map((n, i) => [last.batch, new Date(), who, 'الإقرار: InvoiceT', 'حُذفت (دورة جديدة)', String(n), cyc, keys[i], '', String(n)]); // القيم السابقة = المورد المختصر|رقم الفاتورة (لتنبيه التكرار لاحقًا)
   lg.push([last.batch, new Date(), who, 'الكل', 'بدء دورة جديدة', cyc, 'حُذفت ' + ids.length + ' فاتورة مدموجة من الإقرار' + (kept.length ? '، وبقيت ' + kept.length + ' لم أجدها في ExpensesT' : '') + ' · نسخة: ' + bk.folder.url, '', last.quarters.join('، '), '']);
   sh.getRange(sh.getLastRow() + 1, 1, lg.length, CY_LOG_HEAD.length).setValues(lg);
   last.cleared = new Date().toISOString(); last.cycle = cyc; cySave_(st); SpreadsheetApp.flush(); supUncache_(ss);
@@ -1684,7 +1709,9 @@ function setPw_(b, who) {
   const P = PropertiesService.getScriptProperties(), pw = P.getProperty('SET_PW');
   if (!pw) return { ok: true, setpw: 1, none: true };
   const dg = v => String(v || '').replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, c => String(c.charCodeAt(0) - 0x6F0)).trim(); // الأرقام العربية = الإنجليزية
-  if (dg(b.pw) === dg(pw)) { P.deleteProperty('SET_PW_FAIL'); return { ok: true, setpw: 1 }; }
+  const lockUntil = +P.getProperty('SET_PW_LOCK') || 0;
+  if (lockUntil > Date.now()) return { ok: false, setpw: 1, locked: true, error: 'أُوقفت المحاولات بعد 5 محاولات خاطئة. أعد المحاولة بعد ' + Math.ceil((lockUntil - Date.now()) / 60000) + ' دقيقة' };
+  if (dg(b.pw) === dg(pw)) { P.deleteProperty('SET_PW_FAIL'); const tok = Utilities.getUuid().replace(/-/g, ''); CacheService.getScriptCache().put('SETTOK:' + tok, who, 1800); return { ok: true, setpw: 1, tok, ttl: 1800 }; }
   const n = (+P.getProperty('SET_PW_FAIL') || 0) + 1; let mailed = false, mailErr = '';
   if (n > 3) {
     const last = +P.getProperty('SET_PW_MAIL') || 0;
@@ -1693,10 +1720,18 @@ function setPw_(b, who) {
         MailApp.sendEmail(to, 'قارئ الفواتير: كلمة مرور الإعدادات', 'أُدخلت كلمة مرور خاطئة لإعدادات التطبيق أكثر من 3 مرات (آخرها من ' + who + ' في ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC).\n\nكلمة مرور الإعدادات: ' + pw + '\n\nلتغييرها: افتح الإقرار ← قائمة «قارئ الفواتير» ← «🔒 كلمة مرور إعدادات التطبيق».');
         P.setProperty('SET_PW_MAIL', String(Date.now())); mailed = true; } catch (e) { mailErr = String(e && e.message || e); }
     }
-    P.setProperty('SET_PW_FAIL', '0');
-  } else P.setProperty('SET_PW_FAIL', String(n));
-  return { ok: false, setpw: 1, error: 'كلمة المرور غير صحيحة', left: n > 3 ? 0 : 4 - n, mailed, mailErr };
+  }
+  if (n >= 5) { P.setProperty('SET_PW_LOCK', String(Date.now() + 15 * 60000)); P.setProperty('SET_PW_FAIL', '0'); } // 5 محاولات خاطئة: إيقاف 15 دقيقة
+  else P.setProperty('SET_PW_FAIL', String(n));
+  return { ok: false, setpw: 1, error: 'كلمة المرور غير صحيحة' + (n >= 5 ? '. أُوقفت المحاولات 15 دقيقة' : ''), left: n > 3 ? 0 : 4 - n, mailed, mailErr, locked: n >= 5 };
 }
+// الرمز المؤقت بعد كلمة المرور الصحيحة (30 دقيقة). بلا كلمة مرور معيّنة: لا حماية
+function setTokOk_(b) { if (!PropertiesService.getScriptProperties().getProperty('SET_PW')) return true;
+  const t = String(b.stok || '').replace(/[^a-f0-9]/gi, ''); return !!t && !!CacheService.getScriptCache().get('SETTOK:' + t); }
+// رمز تأكيد التفريغ يُتحقق منه هنا أيضًا (نفس بصمة رمز الحذف الجماعي في التطبيق)
+const BD_HASH_ = 'c2e2e1777e050bd8f677922d6c438e59b0db3963c7502c36eb395485b842714c';
+function bdOk_(code) { const t = String(code || '').replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, c => String(c.charCodeAt(0) - 0x6F0)).replace(/\s/g, ''); if (!t) return false;
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'invoice-bulkdel:' + t, Utilities.Charset.UTF_8).map(x => ((x + 256) % 256).toString(16).padStart(2, '0')).join('') === BD_HASH_; }
 function setSettingsPw() {
   const ui = SpreadsheetApp.getUi(), P = PropertiesService.getScriptProperties();
   const r = ui.prompt('كلمة مرور إعدادات التطبيق', (P.getProperty('SET_PW') ? 'توجد كلمة مرور حالية. ' : '') + 'اكتب كلمة المرور الجديدة (4 إلى 20 حرفًا أو رقمًا). اتركها فارغة واضغط OK لإلغاء الحماية.', ui.ButtonSet.OK_CANCEL);
@@ -1704,7 +1739,7 @@ function setSettingsPw() {
   const v = r.getResponseText().replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, c => String(c.charCodeAt(0) - 0x6F0)).trim();
   if (!v) { P.deleteProperty('SET_PW'); ui.alert('أُلغيت حماية الإعدادات بكلمة مرور.'); return; }
   if (!/^\S{4,20}$/.test(v)) { ui.alert('كلمة المرور يجب أن تكون من 4 إلى 20 حرفًا أو رقمًا بلا مسافات.'); return; }
-  P.setProperty('SET_PW', v); P.deleteProperty('SET_PW_FAIL');
+  P.setProperty('SET_PW', v); P.deleteProperty('SET_PW_FAIL'); P.deleteProperty('SET_PW_LOCK');
   let mail = '';
   try { MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'قارئ الفواتير: عُيّنت كلمة مرور الإعدادات', 'عُيّنت كلمة مرور جديدة لإعدادات تطبيق قارئ الفواتير. إن أُدخلت خطأ أكثر من 3 مرات تصلك على هذا البريد.'); mail = '\nأُرسل بريد تأكيد إلى ' + Session.getEffectiveUser().getEmail() + '.'; }
   catch (e) { mail = '\n⚠ تعذّر إرسال البريد: ' + (e && e.message || e); }

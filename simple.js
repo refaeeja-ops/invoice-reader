@@ -9,6 +9,8 @@
   const setProg = p => progress(p);
 
   if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = abs('vendor/pdf.worker.min.js');
+  // مكتبات القراءة (PDF و QR و Tesseract ≈ 630KB) تُحمَّل بعد ظهور الصفحة أو عند أول حاجة، فتفتح الصفحة أسرع
+  const libs = () => window.loadLibs ? window.loadLibs().catch(e => console.warn(e)) : Promise.resolve();
 
 
   const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1800); };
@@ -52,7 +54,7 @@
     } catch (e) { items = []; }
     return { canvas: c, text, items };
   }
-  async function pdfPages(file) {
+  async function pdfPages(file) { await libs();
     if (!window.pdfjsLib) throw new Error('تعذّر تحميل قارئ PDF.');
     const doc = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
     const n = Math.min(doc.numPages, 5), out = [];
@@ -230,8 +232,16 @@
 
   // ---------- الاتصال بالإقرار: كل الطلبات تمر من هنا (مهلة، ورسالة واضحة، وإعادة محاولة مرة إن كان الإقرار مشغولًا) ----------
   // البريد والرمز داخل الطلب نفسه (POST) لا في الرابط، حتى لا يُحفظا في سجل المتصفح
+  // طلب واحد عند فتح التطبيق (القوالب + المشاريع + الموردون) بدل ثلاثة، متى كان كود الإقرار يدعمه
+  const BOOT_VER = 20261209, BOOT_ACTS = { zonesGet: 1, projects: 1, sup: 1 }, bootUsed = {}; let bootP = null;
+  const setTok = () => { try { const t = JSON.parse(sessionStorage.getItem('invoice-simple-set-tok') || 'null'); return t && t.until > Date.now() ? t.tok : ''; } catch { return ''; } };
   async function gsPost(body, opt) {
     opt = opt || {}; const cfg = opt.cfg || gs || {};
+    if ((!opt.cfg || (gs && opt.cfg.email === gs.email && opt.cfg.token === gs.token)) && body && BOOT_ACTS[body.action] && !bootUsed[body.action] && performance.now() < 30000 && +(localStorage.getItem('invoice-simple-srvver') || 0) >= BOOT_VER) {
+      bootUsed[body.action] = 1; if (!bootP) bootP = gsPost({ action: 'boot' }, { ms: 60000, noRetry: true }).catch(() => null);
+      const j = await bootP; if (j && j.boot && j.parts && j.parts[body.action]) return j.parts[body.action];
+    }
+    const stok = setTok(); if (stok) body = Object.assign({ stok }, body);
     for (let i = 0; ; i++) {
       const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), opt.ms || 90000);
       let j;
@@ -370,6 +380,7 @@
 
   // ---------- معالجة فاتورة واحدة ----------
   async function processFile(file, say) {
+    await libs();
     const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
     let list;
     if (isPdf) { const r = await pdfPages(file); list = r.pages; if (r.total > 5) toast('ستُقرأ أول 5 صفحات فقط'); }
@@ -829,7 +840,7 @@
   if (vw.mode !== 'cards') vw.mode = 'rows';
   let rowOpen = null; // في عرض الصفوف: فاتورة مفتوحة كبطاقة كاملة في مكانها (من «فتح الفاتورة في القائمة»)
   // صف مختصر: المورد ورقم الفاتورة، التاريخ، المبلغ، الضريبة، الحالة. الضغط يفتحه في صفحة المراجعة مع الصورة
-  const rowChip = x => x.verified ? (!upl(x) ? (upWarnLive(x) ? '<span class="chip bad">⚠ مكررة في الإقرار؟</span>' : x.upErr ? '<span class="chip bad">⚠ تعذّر الرفع</span>' : '<span class="chip w">⏳ بانتظار الرفع</span>')
+  const rowChip = x => x.verified ? (!upl(x) ? (upWarnLive(x) ? (upWarnLive(x).merged ? '<span class="chip bad">⚠ مدموجة سابقًا؟</span>' : '<span class="chip bad">⚠ مكررة في الإقرار؟</span>') : x.upErr ? '<span class="chip bad">⚠ تعذّر الرفع</span>' : '<span class="chip w">⏳ بانتظار الرفع</span>')
       : x.srvMerged ? '<span class="chip ok">🏁 مدموجة في ExpensesT</span>' : x.srvMiss ? '<span class="chip bad">⛔ ليست في الإقرار</span>' : x.drvCopy && x.drvCopy.nofile ? '<span class="chip w">☁ بلا ملف</span>' : `<span class="chip ok">☁ في الإقرار${upId(x) ? ' ' + esc(upId(x)) : ''}</span>`)
     : upl(x) ? `<span class="chip w">☁ في الإقرار${upId(x) ? ' ' + esc(upId(x)) : ''} · عُدّلت</span>` // مرفوعة ثم أُلغي اعتمادها: سجلها باقٍ في الإقرار حتى تُعتمد من جديد
     : dupLive(x) || twinsOf(x).length ? '<span class="chip bad">⛔ مكررة</span>' : must(x).length ? '<span class="chip bad">⛔ ناقصة</span>' : issues(x).length ? '<span class="chip w">ملاحظات</span>' : '<span class="chip n">جاهزة</span>';
@@ -1153,6 +1164,7 @@
     try { const d = await pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise; const n = d.numPages; d.destroy(); return n; } catch (e) { return 1; }
   }
   async function orderQueue() {
+    await libs(); // عدد صفحات PDF وسؤال التقسيم يحتاجان قارئ PDF
     for (const j of queue) if (j.pages == null) j.pages = !j.reread && window.pdfjsLib && /\.pdf$|application\/pdf/i.test((j.file.name || '') + ' ' + (j.file.type || '')) ? await pdfCount(j.file) : 1;
     const rank = j => j.reread ? -1 : j.later ? 2 : j.pages > 1 ? 0 : 1;
     const o = queue.map((j, i) => [rank(j), i, j]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(a => a[2]);
@@ -1439,6 +1451,7 @@
   // قارئ مستقل للمناطق حتى لا يتداخل مع قراءة الفواتير الجارية
   let zw = null, zq = Promise.resolve();
   async function zoneWorker() {
+    await libs();
     if (!zw) zw = Tesseract.createWorker('ara+eng', 1, { workerPath: abs('vendor/worker.min.js'), corePath: abs('vendor/core'), langPath: abs('vendor/lang'), gzip: true })
       .then(async w => { await w.setParameters({ preserve_interword_spaces: '1' }); return w; });
     try { return await zw; } catch (e) { zw = null; throw e; }
@@ -1659,7 +1672,7 @@
   }
   const pageSrc = i => loadSrc(pk, i);
   async function loadSrc(c, i) { // نسخة عالية الدقة من الصفحة للقراءة (تُحمّل عند الحاجة فقط). c = {rec, pages, src, pdf}
-    if (c.src[i]) return c.src[i];
+    if (c.src[i]) return c.src[i]; await libs();
     const b = c.rec && c.rec.blob;
     let s = null;
     try {
@@ -2928,9 +2941,9 @@
   const drvAll = () => list.concat(trash);
   const srvOn = () => !!(gs && GURL);
   // نسخة Code.gs المنشورة: إن كانت أقدم مما يحتاجه التطبيق يتوقف الرفع والدمج (حتى لا تُرقَّم الفواتير بالطريقة القديمة)
-  const SRV_REQ = 20261208, srv = { ver: null };
+  const SRV_REQ = 20261209, srv = { ver: null };
   const SRV_MSG = '⛔ كود الإقرار (Code.gs) أقدم من هذه النسخة من التطبيق، فأوقفت الرفع والدمج حتى لا تُرقَّم الفواتير بالطريقة القديمة. الصق Code.gs الجديد في Apps Script، ثم Deploy ← Manage deployments ← Edit ← Version: New version ← Deploy، ثم حدّث هذه الصفحة.';
-  function srvVer(v) { srv.ver = Number(v) || 0; if (curTab === 'h') hmDraw(); }
+  function srvVer(v) { srv.ver = Number(v) || 0; try { localStorage.setItem('invoice-simple-srvver', String(srv.ver)); } catch { } if (curTab === 'h') hmDraw(); }
   const srvOld = () => srv.ver != null && srv.ver < SRV_REQ;
   async function srvVerOk() {
     if (!srvOn()) return true;
@@ -2947,6 +2960,7 @@
   }
   async function fiCall(body, ms) {
     const j = await gsPost(body, { ms: ms || 180000 });
+    if (j && j.code === 'pw') pwExpired();
     if (!j.fi) throw new Error(j.ok === false && j.error ? j.error : 'الإقرار لا يدعم «رفع جديد» بعد: حدّث كود Apps Script وانشر نسخة جديدة (New version)');
     if (j.state) fi.st = j.state.lite ? null : j.state;
     return j;
@@ -2973,7 +2987,9 @@
   }
   // رقم الفاتورة والرقم الضريبي كما نُقلا آخر مرة (من بصمة آخر نقل، للفواتير المعتمدة قبل حفظ srvKey)
   const lastSent = x => { try { const a = JSON.parse(String(x.sentSig || '').replace(/\|v$/, '')); return Array.isArray(a) ? { no: String(a[0] ?? ''), vat: String(a[5] ?? '') } : null; } catch { return null; } };
-  async function drvApprove(x, edit) {
+  async function drvApprove(x, edit) { const P0 = await drvPrep(x, edit); return drvFin(x, await fiCall(P0.body), P0.had); }
+  // يُجهَّز طلب الرفع (الملف + البيانات) منفصلًا عن إرساله، حتى تُرسل عدة فواتير في طلب واحد
+  async function drvPrep(x, edit) {
     if (undoQ().some(u => u.id === x.id)) { await undoQRun(); if (undoQ().some(u => u.id === x.id)) throw new Error('التراجع السابق عن اعتماد هذه الفاتورة لم يصل إلى الإقرار بعد. تحقق من الاتصال ثم أعد المحاولة'); }
     const d = x.drv, had = !!x.drvCopy;
     let b64 = '', ext = '', mime = '', nofile = false;
@@ -2991,8 +3007,11 @@
     if (!edit && !x.srvGone && !x.drvCopyDel) { const k = x.srvKey, id0 = (k && k.inv) || x._drvInv || prev;
       if (id0) { const o = k || lastSent(x); edit = { invId: id0, no: o ? o.no : String(x.invoice_number || ''), vat: o ? o.vat : String(x.vendor_tax_number || '') }; } }
     if (nofile && !edit) throw new Error('لا يوجد ملف لهذه الفاتورة، والفاتورة لا تُعتمد بلا ملف. أعد رفع ملفها ثم اعتمدها'); // لا اعتماد بلا ملف
-    const j = await fiCall({ action: 'fiApprove', id: x.id, srcId: d && !d.local ? d.src : '', part: d ? d.part : 1, parts: d ? d.parts : 1, ext, b64, mime, nofile, inv: invOf(x), sent: x.sentVals || null, serial: prev, url: had ? x.drvCopy.url || '' : '', edit: edit || null });
-    if (!j.ok) {
+    return { had, body: { action: 'fiApprove', id: x.id, srcId: d && !d.local ? d.src : '', part: d ? d.part : 1, parts: d ? d.parts : 1, ext, b64, mime, nofile, inv: invOf(x), sent: x.sentVals || null, serial: prev, url: had ? x.drvCopy.url || '' : '', edit: edit || null } };
+  }
+  function drvFin(x, j, had) {
+    if (j && j.state) fi.st = j.state.lite ? null : j.state;
+    if (!j || !j.ok) { j = j || {};
       if (j.code === 'folders') fiOpen('⚠ ' + (j.error || 'حدّد مجلد الوجهة'));
       if (j.code === 'dup') { x.dupOrig = { k: dupSig(x), orig: j.orig || [], ids: j.dupOf || [] }; save(); throw Object.assign(new Error(j.error || 'مكررة'), { dup: true }); }
       throw Object.assign(new Error(j.error || 'تعذّر الاعتماد في الإقرار'), { code: j.code || '' }); }
@@ -3205,7 +3224,10 @@
     xs = xs.filter(x => pendUp(x) && x.vendor_tax_number && x.invoice_number); if (!xs.length || !srvOn()) return;
     let j; try { j = await gsPost({ action: 'invCheck', items: xs.map(x => ({ id: x.id, no: String(x.invoice_number || ''), vat: String(x.vendor_tax_number || '') })) }, { ms: 60000, noRetry: true }); } catch (e) { console.warn(e); return; }
     if (!j || !j.ok || !j.found) return; let hit = 0;
-    xs.forEach(x => { const f = j.found[x.id]; if (f && f.length) { x.upWarn = { k: dupSig(x), ids: f.map(String) }; hit++; toast(`⚠ الفاتورة ${x.invoice_number} تبدو مكررة لفاتورة في الإقرار (InvID ${f.join('، ')}): ستُرفض عند الرفع. راجعها`); } else delete x.upWarn; });
+    const mk = j.mergedKey || {};
+    xs.forEach(x => { const f = j.found[x.id]; if (f && f.length) { x.upWarn = { k: dupSig(x), ids: f.map(String) }; hit++; toast(`⚠ الفاتورة ${x.invoice_number} تبدو مكررة لفاتورة في الإقرار (InvID ${f.join('، ')}): ستُرفض عند الرفع. راجعها`); }
+      else if (mk[x.id]) { x.upWarn = { k: dupSig(x), ids: [String(mk[x.id])], merged: true }; hit++; toast(`⚠ الفاتورة ${x.invoice_number}: نفس المورد ونفس الرقم دُمجت سابقًا في ExpensesT (InvID ${mk[x.id]}). تأكد أنها ليست مكررة قبل رفعها`); }
+      else delete x.upWarn; });
     save(); if (hit) draw();
   }
   function upDraw() {
@@ -3216,7 +3238,7 @@
     up.sel.forEach(id => { if (!P0.some(x => x.id === id)) up.sel.delete(id); });
     const old = P0.filter(x => upDays(x) > 2).length, n = up.sel.size;
     const item = x => { const w = upWarnLive(x), m = must(x);
-      return `<label class="upi"><input type="checkbox" data-upsel="${esc(x.id)}"${up.sel.has(x.id) ? ' checked' : ''}${up.busy ? ' disabled' : ''}><span><b>${esc(vLabel(x))}</b> · رقم <bdi>${esc(x.invoice_number || '—')}</bdi> · ${esc(dOf(x) || 'بلا تاريخ')} · ${esc(money(x.total))}${w ? ` <em class="bad">⚠ تبدو مكررة لـ InvID ${esc(w.ids.join('، '))}</em>` : ''}${x.upErr ? ` <em class="bad">⚠ ${esc(x.upErr)}</em>` : ''}${m.length ? ` <em class="bad">${esc(mustMsg(m))}</em>` : ''}</span></label>`; };
+      return `<label class="upi"><input type="checkbox" data-upsel="${esc(x.id)}"${up.sel.has(x.id) ? ' checked' : ''}${up.busy ? ' disabled' : ''}><span><b>${esc(vLabel(x))}</b> · رقم <bdi>${esc(x.invoice_number || '—')}</bdi> · ${esc(dOf(x) || 'بلا تاريخ')} · ${esc(money(x.total))}${w ? ` <em class="bad">⚠ ${w.merged ? 'دُمجت فاتورة بنفس المورد والرقم في ExpensesT' : 'تبدو مكررة لـ'} InvID ${esc(w.ids.join('، '))}</em>` : ''}${x.upErr ? ` <em class="bad">⚠ ${esc(x.upErr)}</em>` : ''}${m.length ? ` <em class="bad">${esc(mustMsg(m))}</em>` : ''}</span></label>`; };
     el.innerHTML = `<div class="uph"><b>${P0.length ? `⬆ بانتظار الرفع إلى الإقرار: ${P0.length} فاتورة` : '✓ لا توجد فواتير معتمدة بانتظار الرفع'}</b>${P0.length && !up.busy ? `<button type="button" id="upTog">${up.open ? '▴ إخفاء القائمة' : '☑ اختيار ورفع…'}</button>` : ''}</div>
       ${old ? `<p class="dupn">⚠ ${old} فاتورة معتمدة منذ أكثر من يومين ولم تُرفع بعد. ملفاتها محفوظة في هذا المتصفح فقط حتى ترفعها.</p>` : ''}
       ${up.busy ? `<p class="upprog" role="status">${esc(up.prog)}</p>` : ''}
@@ -3231,16 +3253,30 @@
     const xs = list.filter(x => up.sel.has(x.id) && pendUp(x)).sort(upOrder); if (!xs.length) return;
     up.busy = true; up.ask = false; up.rep = ''; const ok = [], dups = [], bad = [], skip = []; let stop = '';
     drvAll().forEach(y => { if (y.drvCopy) y.drvCopy.fresh = false; });
-    for (let i = 0; i < xs.length; i++) {
-      const x = xs[i]; if (!list.includes(x) || !pendUp(x)) continue;
-      if (stop) { skip.push(x); continue; }
-      const mm = must(x); if (mm.length) { x.upErr = mustMsg(mm).replace(/^⛔\s*/, ''); bad.push(x); continue; }
-      up.prog = `⏳ جارٍ رفع ${i + 1} من ${xs.length}: ${vLabel(x)} · ${x.invoice_number || ''}`; upDraw();
-      try { await drvApprove(x); drvSent(x); delete x.upErr; delete x.upWarn; delete x.vNote; ok.push(x); up.sel.delete(x.id); }
-      catch (e) { console.warn(e);
-        if (e && e.dup) { const o = dupLive(Object.assign({}, x, { verified: false })); x.verified = false; delete x.upWarn; x.vNote = `⛔ لم تُرفع: مكررة للفاتورة رقم ${o ? o.ids.join('، ') : ''} في الإقرار. عدّل رقمها أو احذفها`; dups.push(x); up.sel.delete(x.id); }
-        else { x.upErr = (e && e.message) || 'تعذّر الاتصال بالإقرار'; bad.push(x); if (e && (e.code === 'folders' || e.code === 'exp') || !navigator.onLine) stop = x.upErr; } }
-      save();
+    const many = srv.ver >= 20261209, N = xs.length; let done = 0;
+    const fail = (x, e) => { console.warn(e);
+      if (e && e.dup) { const o = dupLive(Object.assign({}, x, { verified: false })); x.verified = false; delete x.upWarn; x.vNote = `⛔ لم تُرفع: مكررة للفاتورة رقم ${o ? o.ids.join('، ') : ''} في الإقرار. عدّل رقمها أو احذفها`; dups.push(x); up.sel.delete(x.id); }
+      else { x.upErr = (e && e.message) || 'تعذّر الاتصال بالإقرار'; bad.push(x); if (e && (e.code === 'folders' || e.code === 'exp' || e.code === 'pw') || !navigator.onLine) stop = x.upErr; } };
+    const win = x => { drvSent(x); delete x.upErr; delete x.upWarn; delete x.vNote; ok.push(x); up.sel.delete(x.id); };
+    const todo = xs.slice();
+    while (todo.length) {
+      // حتى 3 فواتير في طلب واحد (أسرع: اتصال وقفل واحد بدل ثلاثة). الإقرار يطبّق القواعد نفسها على كل فاتورة وبالترتيب نفسه
+      const grp = []; let size = 0;
+      while (todo.length && grp.length < (many ? 3 : 1)) { const x = todo[0];
+        if (!list.includes(x) || !pendUp(x)) { todo.shift(); done++; continue; }
+        if (stop) { skip.push(x); todo.shift(); done++; continue; }
+        const mm = must(x); if (mm.length) { x.upErr = mustMsg(mm).replace(/^⛔\s*/, ''); bad.push(x); todo.shift(); done++; continue; }
+        let P0; try { P0 = await drvPrep(x); } catch (e) { fail(x, e); todo.shift(); done++; continue; }
+        const sz = (P0.body.b64 || '').length; if (grp.length && size + sz > 6e6) break;
+        grp.push({ x, P0 }); size += sz; todo.shift(); }
+      if (!grp.length) continue;
+      up.prog = `⏳ جارٍ رفع ${done + 1}${grp.length > 1 ? '–' + (done + grp.length) : ''} من ${N}: ${grp.map(g => vLabel(g.x)).join('، ')}`; upDraw();
+      if (grp.length === 1) { const { x, P0 } = grp[0]; try { await drvFin(x, await fiCall(P0.body), P0.had); win(x); } catch (e) { fail(x, e); } save(); done++; continue; }
+      let J = null, err = null; try { J = await fiCall({ action: 'fiApproveMany', items: grp.map(g => g.P0.body) }, 330000); if (!J.many || !Array.isArray(J.results)) throw new Error(J.error || 'تعذّر الرفع'); } catch (e) { err = e; }
+      grp.forEach((g, i) => { const r = J && J.results[i];
+        if (!r) { if (err) fail(g.x, err); else todo.unshift(g.x); return; } // لم يصلها الدور قبل حد الوقت: تُرسل في الطلب التالي
+        try { drvFin(g.x, r, g.P0.had); win(g.x); } catch (e) { fail(g.x, e); } });
+      done += J ? J.results.length : grp.length; save();
     }
     const srcs = [...new Set(ok.filter(x => x.drv).map(x => x.drv.src))]; srcs.forEach(s => drvSettle(s)); // يُحذف ملف المصدر بعد رفع كل فواتيره
     const ids = ok.map(upId).filter(Boolean).map(Number).filter(n => n > 0).sort((a, b) => a - b);
@@ -3345,10 +3381,12 @@
   async function cyCodeChk() { const i = $('cyCode'), g = $('cyClr'); if (!i || !g) return; cy.code = i.value; g.disabled = !!cy.busy || !(await bdCodeOk(i.value)); }
   async function cyCall(body, ms) {
     const j = await gsPost(body, { ms: ms || 330000, noRetry: true });
+    if (j && j.code === 'pw') pwExpired();
     if (!j || !j.cy) throw new Error(j && j.ok === false && j.error ? j.error : 'الإقرار لا يدعم «إغلاق الدورة» بعد: الصق Code.gs الجديد وانشر نسخة جديدة (New version)');
     return j;
   }
   async function cyStep(fn, msg) { cy.busy = msg; cy.err = ''; cy.ask = ''; cyDraw(); try { await fn(); } catch (e) { console.warn(e); cy.err = (e && e.message) || 'تعذّر الاتصال بالإقرار'; } cy.busy = ''; cyDraw(); }
+  let pwExpired = () => { };
   async function cyOpen() {
     if (!fiNeed()) return; const d = $('cyDlg'); if (!d) return; if (!(await srvVerOk())) return;
     hmDevSync(true); // أعداد الأجهزة الأخرى محدَّثة قبل اختيار الربع
@@ -3400,11 +3438,11 @@
       if (cy.ask !== 'undo') { cy.ask = 'undo'; cyDraw(); setTimeout(() => { if (cy.ask === 'undo' && !cy.busy) { cy.ask = ''; cyDraw(); } }, 6000); return; }
       const L = cy.res || (cy.info && cy.info.last); if (!L) return;
       await cyStep(async () => { const j = await cyCall({ action: 'cyUndo', batch: L.batch }); if (!j.ok) throw new Error(j.error);
-        toast(`↩ تم التراجع: حُذف ${j.removed} صفًا من ExpensesT`); const i = await cyCall({ action: 'cyInfo' }, 90000); cy.info = i; cy.res = null; cy.step = 'q'; }, 'جارٍ التراجع عن الدمج…'); return; }
+        toast(`↩ تم التراجع: حُذف ${j.removed} صفًا من ExpensesT`); if (j.renum && j.renum.length) alertBox(`↩ تم التراجع عن الدمج. انتبه: ${j.renum.length} فاتورة تغيّر رقمها (InvID) عند الدمج بسبب تعارض، وتبقى بالرقم الجديد بعد التراجع: ${j.renum.map(r => r.from + ' ← ' + r.to).join('، ')}. ملفاتها في مجلد الوجهة بأسمائها السابقة.`); const i = await cyCall({ action: 'cyInfo' }, 90000); cy.info = i; cy.res = null; cy.step = 'q'; }, 'جارٍ التراجع عن الدمج…'); return; }
     if (b.id === 'cyClrGo') { cy.step = 'clear'; cy.code = ''; cy.err = ''; cyDraw(); return; }
     if (b.id === 'cyClr') { if (!(await bdCodeOk(($('cyCode') || {}).value))) { toast('الرمز غير صحيح'); return; }
       const L = cy.res || (cy.info && cy.info.last) || {};
-      await cyStep(async () => { const j = await cyCall({ action: 'cyClear', confirm: 'CLEAR', app: cyApp(L.quarters || []) }); if (!j.ok) throw new Error(j.error);
+      await cyStep(async () => { const j = await cyCall({ action: 'cyClear', confirm: 'CLEAR', code: P.normDigits(String(($('cyCode') || {}).value || '')).replace(/\s/g, ''), app: cyApp(L.quarters || []) }); if (!j.ok) throw new Error(j.error);
         j.local = cyDropLocal(j.removed); try { localStorage.setItem(CYK, j.cycle); } catch { } cy.res = j; cy.step = 'cleared'; }, 'جارٍ النسخ الاحتياطي ثم حذف الفواتير المدموجة من الإقرار وتحديث الموردين والمنتجات…'); return; }
   });
   function drvSent(x) { if (!x._drvSent) return; x.sentAt = new Date().toISOString(); x.sentRow = x._drvSent; if (x._drvInv) x.sentInvId = x._drvInv; delete x._drvSent; delete x._drvInv; delete x.sendErr; delete x.heldSent; x.sentSig = sentSig(x); x.sentVals = sentValsOf(x); }
@@ -4116,10 +4154,13 @@
       d = { id: Math.random().toString(36).slice(2, 10), name: (ipad ? 'آيباد' : /iPhone/.test(ua) ? 'آيفون' : /Android/.test(ua) ? 'أندرويد' : /Windows/.test(ua) ? 'كمبيوتر Windows' : /Mac/.test(ua) ? 'ماك' : 'جهاز') + ' ' + Math.random().toString(36).slice(2, 5).toUpperCase() };
       try { localStorage.setItem(DEVK, JSON.stringify(d)); } catch { } }
     return d; })();
+  // نفس الجهاز من المتصفح ومن أيقونة الشاشة الرئيسية = مخزنان منفصلان، فيُميَّز الاسم
+  const hmWhere = () => { const ua = navigator.userAgent, mob = /iPad|iPhone|iPod|Android/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1); if (!mob) return '';
+    return navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) ? ' (الشاشة الرئيسية)' : ' (المتصفح)'; };
   function hmDevSoon() { clearTimeout(hmDevSoon.t); hmDevSoon.t = setTimeout(() => hmDevSync(false), 1500); }
   async function hmDevSync(force, forget) {
     if (!srvOn() || hm.devBusy) return;
-    const D = hmData(), me = { id: hmDev.id, name: hmDev.name, rev: D.rev.length, pend: D.pend.length, qs: D.qs }, sig = JSON.stringify(me);
+    const D = hmData(), me = { id: hmDev.id, name: hmDev.name + hmWhere(), rev: D.rev.length, pend: D.pend.length, qs: D.qs }, sig = JSON.stringify(me);
     if (!force && !forget && sig === hm.devSig && Date.now() - hm.devAt < 5 * 60000) return;
     hm.devBusy = true;
     try { const j = await gsPost({ action: 'dev', dev: me, forget: forget || '' }, { ms: 30000, noRetry: true });
@@ -4152,7 +4193,7 @@
   $('cyDlg') && $('cyDlg').addEventListener('close', () => hmDevSync(true));
   // ---------- 🔒 كلمة مرور الإعدادات: يتحقق منها الإقرار (لا تُحفظ في التطبيق). بعد أكثر من 3 محاولات خاطئة يرسلها الإقرار إلى بريد المالك ----------
   const SETK = 'invoice-simple-set-ok';
-  const setOk = () => { try { return +sessionStorage.getItem(SETK) > Date.now(); } catch { return false; } };
+  const setOk = () => { try { return +sessionStorage.getItem(SETK) > Date.now() && (!srv.ver || srv.ver < 20261209 || !!setTok() || sessionStorage.getItem('invoice-simple-set-open') === '1'); } catch { return false; } };
   const setOkSave = () => { try { sessionStorage.setItem(SETK, String(Date.now() + 30 * 60000)); } catch { } };
   let setAfter = null;
   function setGate(fn) {
@@ -4168,7 +4209,7 @@
         m.className = 'bad'; m.innerHTML = !j || !j.setpw ? '⚠ كلمة المرور لا تعمل بعد لأن الإقرار يعمل بالكود القديم: الصق Code.gs الجديد في Apps Script ثم Deploy ← Manage deployments ← Edit ← Version: <b>New version</b> ← Deploy.'
           : '⚠ لم تُعيَّن كلمة مرور بعد: افتح الإقرار ← قائمة «قارئ الفواتير» ← «🔒 كلمة مرور إعدادات التطبيق» واكتبها هناك. (إن لم تظهر القائمة، حدّث صفحة الإقرار.)';
         m.insertAdjacentHTML('beforeend', ' <button type="button" id="setAnyway">فتح الإعدادات الآن بدون حماية</button>'); return; }
-      if (j.ok) { setOkSave(); setDone(); return; }
+      if (j.ok) { setOkSave(); if (j.tok) { try { sessionStorage.setItem('invoice-simple-set-tok', JSON.stringify({ tok: j.tok, until: Date.now() + (j.ttl || 1800) * 1000 - 60000 })); } catch { } } setDone(); return; }
       m.className = 'bad'; m.textContent = '⚠ ' + (j.error || 'كلمة المرور غير صحيحة') + (j.mailed ? '. أُرسلت كلمة المرور إلى بريد مالك الإقرار.' : j.left > 0 ? `. بقيت ${j.left} ${j.left === 1 ? 'محاولة' : 'محاولات'}، ثم تُرسل كلمة المرور إلى بريد مالك الإقرار.` : j.mailErr ? '. تعذّر إرسال البريد: ' + j.mailErr : '');
       const i = $('setPw'); if (i) { i.value = ''; i.focus(); } }
     catch (e) { m.className = 'bad'; m.textContent = '⚠ ' + ((e && e.message) || 'تعذّر الاتصال بالإقرار'); }
@@ -4187,11 +4228,11 @@
   $('setDlg').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'setX') { setAfter = null; $('setDlg').close(); return; }
-    if (b.id === 'setAnyway') { setDone(); return; }
+    if (b.id === 'setAnyway') { try { sessionStorage.setItem('invoice-simple-set-open', '1'); } catch { } setDone(); return; }
     const s = b.dataset.set; if (!s) return;
     if (s === 'fi') { $('setDlg').close(); fiOpen(null, false); return; }
     if (s === 'conn') { $('setDlg').close(); showTab('s'); setTimeout(() => { const z = $('zSync'); if (z) z.scrollIntoView({ block: 'start', behavior: RM ? 'auto' : 'smooth' }); }, 80); return; }
-    if (s === 'lock') { try { sessionStorage.removeItem(SETK); } catch { } $('setDlg').close(); toast('🔒 قُفلت الإعدادات'); return; }
+    if (s === 'lock') { try { sessionStorage.removeItem(SETK); sessionStorage.removeItem('invoice-simple-set-tok'); sessionStorage.removeItem('invoice-simple-set-open'); } catch { } $('setDlg').close(); toast('🔒 قُفلت الإعدادات'); return; }
     if (s === 'dev') { const p = b.closest('p'); p.innerHTML = `<input id="devNm" value="${esc(hmDev.name)}" maxlength="30" aria-label="اسم هذا الجهاز"> <button type="button" data-set="devok">حفظ</button>`; $('devNm').focus(); return; }
     if (s === 'devok') { const v = ($('devNm').value || '').trim().slice(0, 30); if (v) { hmDev.name = v; try { localStorage.setItem(DEVK, JSON.stringify(hmDev)); } catch { } hmDevSync(true); } setHub(); return; }
   });
@@ -4202,6 +4243,8 @@
     e.preventDefault(); e.stopImmediatePropagation(); setGate(() => b.click());
   }, true);
   { const f0 = fiOpen; fiOpen = (...a) => setGate(() => f0(...a)); }
+  { const c0 = cyOpen; cyOpen = (...a) => new Promise(ok => setGate(() => ok(c0(...a)))); } // الدمج والتفريغ يحتاجان كلمة مرور الإعدادات أيضًا (الإقرار يتحقق منها)
+  pwExpired = () => { try { ['invoice-simple-set-ok', 'invoice-simple-set-tok'].forEach(k => sessionStorage.removeItem(k)); } catch { } setGate(() => toast('🔓 فُتحت الإعدادات. أعد المحاولة')); };
   document.querySelectorAll('[data-hmgo]').forEach(b => { b.onclick = () => { showTab(b.dataset.hmgo); window.scrollTo(0, 0); }; });
   const hashTab = Object.keys(TABS).find(k => TABS[k][1] && TABS[k][1] === location.hash); showTab(hashTab || 'h'); hmDevSync(true);
   // قوائم «⋯» (details.more): تُغلق عند الضغط خارجها أو بعد اختيار بند منها
