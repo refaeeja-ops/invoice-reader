@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نموذج: عرض ملف الفاتورة من الإقرار</title>
+<style>
+:root{--ink:#14161f;--mute:#5b6070;--line:#d5d9e4;--blue:#1d3aa8;--navy:#1b2a66;--paper:#fff;--bg:#e9ecf3;--ok:#137a3e}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--blue);color:#fff;padding:22px 24px 18px}
+header h1{margin:0;font-size:28px}header p{margin:6px 0 0;opacity:.9}
+.demo{background:#fff6cc;border:1px solid #e2b93b;color:#5c4400;margin:14px auto 0;max-width:1180px;border-radius:8px;padding:10px 14px;font-size:14px}
+main{max-width:1180px;margin:14px auto 40px;background:var(--paper);border-radius:10px;padding:18px;box-shadow:0 2px 10px #0001}
+h2{margin:0 0 12px;font-size:21px}h2 small{color:var(--mute);font-weight:500;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{background:var(--navy);color:#fff;text-align:right;padding:12px 10px;font-weight:600}
+td{padding:12px 10px;border-bottom:1px solid var(--line)}
+tr.r:nth-child(4n+3) td{background:#f4f7ff}
+td.n{font-variant-numeric:tabular-nums;font-weight:600}
+.idb{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1.5px solid var(--blue);color:var(--blue);font-weight:700;font-variant-numeric:tabular-nums}
+.idb:focus-visible{outline:3px solid #ffbf00}
+.idb[aria-expanded="true"]{background:var(--blue);color:#fff}
+tr.r.on td{background:#e7edff!important}
+tr.fx td{padding:0;background:#f7f8fb;border-bottom:3px solid var(--blue)}
+.fp{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:14px;padding:14px}
+.fbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.fbar b{font-size:15px}.fbar code{background:#fff;border:1px solid var(--line);border-radius:4px;padding:2px 6px;direction:ltr}
+.btn{all:unset;cursor:pointer;border:1.5px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;font-size:14px;font-weight:600}
+.btn.pr{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn:focus-visible{outline:3px solid #ffbf00}
+.view{height:460px;border:1px solid var(--line);border-radius:8px;background:#5d6170;overflow:auto;display:flex;justify-content:center;padding:16px}
+.sheet{width:420px;min-height:560px;background:#fff;box-shadow:0 2px 8px #0005;padding:22px;font-size:12px;color:#222;transform-origin:top center}
+.sheet h3{margin:0 0 4px;font-size:16px}.sheet .t{display:flex;justify-content:space-between;border-bottom:2px solid #333;padding-bottom:8px;margin-bottom:10px}
+.sheet table{font-size:11px}.sheet th{background:#dde3f3;color:#222;padding:5px}.sheet td{padding:5px}
+.side{display:grid;gap:8px;align-content:start;font-size:14px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px}
+.kv span{color:var(--mute)}.kv b{font-variant-numeric:tabular-nums}
+.ok{color:var(--ok);font-weight:700}.miss{color:#a3121b;font-weight:700}
+.note{font-size:13px;color:var(--mute)}
+.nf{padding:22px;text-align:center;color:#a3121b;font-weight:600}
+@media (max-width:700px){.fp{grid-template-columns:1fr}.view{height:380px}th:nth-child(n+6),td:nth-child(n+6){display:none}}
+</style>
+</head>
+<body>
+<header><h1>قراءة الفواتير</h1><p>نموذج تجريبي لتبويب «الإقرار»</p></header>
+<div class="demo">نموذج للعرض فقط ببيانات وهمية. اضغط رقم أي فاتورة (العمود «رقم») فتفتح تحتها نافذة فيها ملفها من مجلد الوجهة. اضغط الرقم مرة أخرى أو «✕ إغلاق» لإغلاقها.</div>
+<main>
+  <h2>الإقرار <small>(InvoiceT، الأحدث أولًا)</small></h2>
+  <table>
+    <thead><tr><th>رقم</th><th>الفاتورة</th><th>التاريخ</th><th>مبلغ الفاتورة</th><th>الضريبة</th><th>المورد</th><th>وقت الرفع</th></tr></thead>
+    <tbody id="tb"></tbody>
+  </table>
+</main>
+<script>
+const R = [
+  { id: 3104, no: '144857', d: '2026-11-10', am: 6306.80, vt: 822.63, s: 'شركة لؤلؤة الزين التجارية', vat: '3105549876', q: 'Q4-2026', up: '2026-12-08 09:12', f: true },
+  { id: 3103, no: '081034675', d: '2026-11-09', am: 82865.00, vt: 10808.48, s: 'مؤسسة محمد النشمي للتجارة', vat: '3000531898', q: 'Q4-2026', up: '2026-12-08 09:12', f: true },
+  { id: 3102, no: '144115', d: '2026-11-03', am: 1104.00, vt: 144.00, s: 'شركة لؤلؤة الزين التجارية', vat: '3105549876', q: 'Q4-2026', up: '2026-12-08 09:11', f: true },
+  { id: 3101, no: '143866', d: '2026-11-01', am: 4420.89, vt: 576.64, s: 'شركة لؤلؤة الزين التجارية', vat: '3105549876', q: 'Q4-2026', up: '2026-12-08 09:11', f: false },
+  { id: 3100, no: '143612', d: '2026-10-28', am: 2521.06, vt: 328.83, s: 'شركة لؤلؤة الزين التجارية', vat: '3105549876', q: 'Q4-2026', up: '2026-12-07 18:40', f: true }
+];
+const money = v => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+let open = null, zoom = 1;
+const fileName = r => r.vat + '-' + r.id + '.pdf';
+function sheet(r) {
+  return `<div class="sheet" style="transform:scale(${zoom})"><div class="t"><div><h3>${r.s}</h3>الرقم الضريبي: ${r.vat}00003</div><div style="text-align:left"><b>فاتورة ضريبية</b><br>رقم: ${r.no}<br>التاريخ: ${r.d}</div></div>
+    <table><tr><th>البيان</th><th>الكمية</th><th>السعر</th><th>المبلغ</th></tr><tr><td>صنف تجريبي</td><td>1</td><td>${money(r.am - r.vt)}</td><td>${money(r.am - r.vt)}</td></tr></table>
+    <p style="text-align:left;margin-top:18px">الضريبة 15%: <b>${money(r.vt)}</b><br>الإجمالي: <b>${money(r.am)}</b></p></div>`;
+}
+function panel(r) {
+  if (!r.f) return `<tr class="fx"><td colspan="7"><div class="nf">⚠ لا يوجد ملف لهذه الفاتورة في مجلد الوجهة (InvFileDoc فارغ).<br><span class="note">في التطبيق الحقيقي: زر «📎 إرفاق ملف» لرفعه وربطه بالرقم ${r.id}.</span></div><div style="text-align:center;padding-bottom:14px"><button class="btn" data-x>✕ إغلاق</button></div></td></tr>`;
+  return `<tr class="fx"><td colspan="7"><div class="fp">
+    <div><div class="fbar"><b>📄 ملف الفاتورة</b><code>${r.q}/${fileName(r)}</code>
+      <button class="btn" data-z="-1">−</button><button class="btn" data-z="1">+</button>
+      <button class="btn pr" data-o>↗ فتح في Drive</button><button class="btn" data-x>✕ إغلاق</button></div>
+      <div class="view">${sheet(r)}</div></div>
+    <div class="side"><div class="kv"><span>رقم الإقرار</span><b>${r.id}</b><span>رقم الفاتورة</span><b>${r.no}</b><span>المورد</span><b>${r.s}</b><span>التاريخ</span><b>${r.d}</b><span>الإجمالي</span><b>${money(r.am)}</b><span>الضريبة</span><b>${money(r.vt)}</b><span>وقت الرفع</span><b dir="ltr">${r.up}</b></div>
+      <div class="kv"><span>المجلد</span><b>${r.q}</b><span>الحالة</span><b class="ok">✓ الملف موجود</b></div>
+      <p class="note">قارن الأرقام على اليمين بما في الصورة. في التطبيق الحقيقي تُعرض الصورة الفعلية من مجلد الوجهة (معاينة Drive)، وتحتاج أن تكون مسجّلًا في Google بنفس الحساب.</p>
+      <div style="display:flex;gap:8px"><button class="btn" data-nav="-1">→ الأحدث</button><button class="btn" data-nav="1">الأقدم ←</button></div></div>
+  </div></td></tr>`;
+}
+function draw() {
+  document.getElementById('tb').innerHTML = R.map(r => `<tr class="r${open === r.id ? ' on' : ''}"><td><button class="idb" data-id="${r.id}" aria-expanded="${open === r.id}" aria-label="عرض ملف الفاتورة ${r.id}">${r.id} ${open === r.id ? '▴' : '📄'}</button></td><td><b>${r.no}</b></td><td>${r.d}</td><td class="n">${money(r.am)}</td><td>${money(r.vt)}</td><td>${r.s}</td><td dir="ltr" style="text-align:right"><small>${r.up}</small></td></tr>` + (open === r.id ? panel(r) : '')).join('');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.id) { const id = +b.dataset.id; open = open === id ? null : id; zoom = 1; draw(); const f = document.querySelector('tr.fx'); if (f) f.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); else document.querySelector(`[data-id="${id}"]`).focus(); return; }
+  if ('x' in b.dataset) { const id = open; open = null; draw(); document.querySelector(`[data-id="${id}"]`).focus(); return; }
+  if (b.dataset.z) { zoom = Math.max(.6, Math.min(2, zoom + (+b.dataset.z) * .2)); draw(); return; }
+  if ('o' in b.dataset) { b.textContent = 'في التطبيق: يفتح في Drive'; return; }
+  if (b.dataset.nav) { const i = R.findIndex(r => r.id === open), n = R[i + (+b.dataset.nav)]; if (n) { open = n.id; zoom = 1; draw(); } }
+});
+draw();
+</script>
+</body>
+</html>
