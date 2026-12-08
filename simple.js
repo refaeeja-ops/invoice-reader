@@ -2738,7 +2738,7 @@
     if (!x) { $('ipdNone').textContent = list.length ? (ipd.filt ? 'لا توجد فواتير بهذا الاختيار.' : ipd.tab === 'ver' ? 'لا توجد فواتير معتمدة بعد.' : 'لا توجد فواتير تحت المراجعة. كلها معتمدة ✓') : 'لا توجد فواتير بعد. ارفع فواتير ثم افتح اللوحة.'; if (ipd.v) { ipd.v.ro.disconnect(); ipd.v = null; } ipd.vid = null; return; }
     const g = G.find(z => z.k === (vKey(x) || '?')), bad = ipdBad(x), act = document.activeElement && document.activeElement.id && document.activeElement.id.startsWith('ipf-') ? document.activeElement.id : '';
     const Fx = Object.fromEntries(F.map(f => [f[0], f])), many = g.xs.length > 1, f1 = k => ipdField(x, k === 'project' ? ['project', 'المشروع', 'proj'] : Fx[k], bad, many);
-    $('ipdF').innerHTML = (!x.verified && upl(x) ? `<p class="edt ipro">☁ هذه الفاتورة مرفوعة في الإقرار${upId(x) ? ' برقم ' + esc(upId(x)) : ''}، ثم أُلغي اعتمادها للتعديل. سجلها باقٍ في الإقرار كما هو حتى تضغط «اعتمد البيانات؟» فيُحدَّث نفس السجل. رقم الفاتورة والمورد وتاريخها لا تتغير بعد الرفع.</p>` : '') + (x.verified ? (pendUp(x) ? `<p class="edt ipro">✓ معتمدة · بانتظار الرفع إلى الإقرار. <button type="button" data-ver="${esc(x.id)}" data-v="0">↩ تراجع عن الاعتماد للتعديل</button></p>` : `<p class="edt ipro">☁ مرفوعة في الإقرار${upId(x) ? ' برقم ' + esc(upId(x)) : ''}: خاناتها للقراءة فقط. <button type="button" data-ipedit="${esc(x.id)}">✏️ تعديل الفاتورة</button></p>`) + '<fieldset class="ro" disabled>' : '') + f1('vendor_name') + f1('vendor_tax_number') + f1('invoice_number') + f1('invoice_date') + f1('total') + f1('tax_amount') + f1('payment_method') + f1('project') + ipdProd(x) + (x.verified ? '</fieldset>' : '') + (many && !x.verified ? `<p class="cpline"><button type="button" data-ipcpall="1">⧉ نسخ المورد والدفع والمشروع لكل فواتير المورد</button></p>` : '');
+    $('ipdF').innerHTML = (!x.verified && upl(x) ? `<p class="edt ipro">☁ هذه الفاتورة مرفوعة في الإقرار${upId(x) ? ' برقم ' + esc(upId(x)) : ''}، ثم أُلغي اعتمادها للتعديل. سجلها باقٍ في الإقرار كما هو حتى تضغط «اعتمد البيانات؟» فيُحدَّث نفس السجل. رقم الفاتورة والمورد وتاريخها لا تتغير بعد الرفع. ${wdBtn(x)}</p>` : '') + (x.verified ? (pendUp(x) ? `<p class="edt ipro">✓ معتمدة · بانتظار الرفع إلى الإقرار. <button type="button" data-ver="${esc(x.id)}" data-v="0">↩ تراجع عن الاعتماد للتعديل</button></p>` : `<p class="edt ipro">☁ مرفوعة في الإقرار${upId(x) ? ' برقم ' + esc(upId(x)) : ''}: خاناتها للقراءة فقط. <button type="button" data-ipedit="${esc(x.id)}">✏️ تعديل الفاتورة</button> ${wdBtn(x)}</p>`) + '<fieldset class="ro" disabled>' : '') + f1('vendor_name') + f1('vendor_tax_number') + f1('invoice_number') + f1('invoice_date') + f1('total') + f1('tax_amount') + f1('payment_method') + f1('project') + ipdProd(x) + (x.verified ? '</fieldset>' : '') + (many && !x.verified ? `<p class="cpline"><button type="button" data-ipcpall="1">⧉ نسخ المورد والدفع والمشروع لكل فواتير المورد</button></p>` : '');
     ipdInfo(x, g);
     { const n = F.filter(([k]) => tplHas(x, k)).length, s = $('ipdTcS'); $('ipdTcN').textContent = `(${n}/${F.length})`;
       s.textContent = n ? `✓ يعرف التطبيق مكان ${n} من ${F.length} خانات لهذا المورد، وتُقرأ بها فواتيره القادمة.` : 'لا يعرف التطبيق بعد أماكن الخانات لهذا المورد. استخدم «تصحيح» أو «اقتراح ذكي».'; s.className = 'iptst' + (n ? '' : ' no');
@@ -3220,6 +3220,29 @@
       x.drvCopyDel = c.name || ('InvID ' + c.serial); delete x.srvKey; delete x.drvCopy; delete x.drvErr; saveTrash(); draw();
     } catch (e) { x.drvErr = (e && e.message) || 'تعذّر الاتصال'; saveTrash(); draw(); toast('⚠ لم تُحذف نسخة الفاتورة من مجلد الوجهة: ' + x.drvErr); }
   }
+  // سحب فاتورة مرفوعة من الإقرار لإعادة رفعها: يُحذف سجلها من InvoiceT ونسختها من مجلد الوجهة (رقمها يبقى محجوزًا)، ويعود ملفها المصدر، وترجع «تحت المراجعة» بلا قفل
+  const wdBtn = x => `<button type="button" class="del${ipd.wd === x.id ? ' arm' : ''}" data-ipwd="${esc(x.id)}">${ipd.wd === x.id ? '⚠ اضغط مرة أخرى للتأكيد: تُحذف من الإقرار ومن مجلد الوجهة' : '⤺ سحبها من الإقرار لتصحيحها وإعادة رفعها'}</button>`;
+  async function wdRun(x) {
+    const c = x.drvCopy || { serial: x.sentInvId || upId(x) || '', url: '', name: '' }, d = x.drv;
+    const j = await fiCall({ action: 'fiUndo', keep: true, restore: true, id: x.id, srcId: d && !d.local ? d.src : '', why: 'سُحبت من الإقرار لإعادة رفعها', inv: invOf(x), serial: c.serial || x.serial || '', url: c.url || '' });
+    if (!j || !j.ok) throw new Error((j && j.error) || 'تعذّر الحذف من الإقرار');
+    if (x.orig_file != null) { x.file = x.orig_file; x.file_name = x.orig_file_name; }
+    ['drvCopy', 'serial', 'orig_file', 'orig_file_name', 'srvKey', '_drvInv', '_drvSent', 'drvCopyDel', 'srvMiss', 'upErr', 'upWarn', 'verAt'].forEach(k => delete x[k]);
+    ['sentAt', 'sentSig', 'sentInvId', 'sentRow', 'sentVals', 'heldSent', 'sendErr', 'errSig'].forEach(k => delete x[k]);
+    x.srvGone = true; x.verified = false; x.vNote = 'سُحبت من الإقرار' + (c.serial ? ' (كان رقمها ' + c.serial + ')' : '') + '. صحّح ما يلزم ثم اعتمدها وارفعها من جديد برقم جديد.';
+    if (d) drvAll().forEach(y => { if (y.drv && y.drv.src === d.src) delete y.drvGone; });
+    save(); return j;
+  }
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-ipwd]'); if (!b) return;
+    const x = list.find(y => y.id === b.dataset.ipwd); if (!x || !upl(x)) return;
+    if (!fiNeed()) return;
+    if (ipd.wd !== x.id) { ipd.wd = x.id; if (ipd.open) ipdDraw(); setTimeout(() => { if (ipd.wd === x.id) { ipd.wd = null; if (ipd.open) ipdDraw(); } }, 6000); return; }
+    ipd.wd = null; b.disabled = true; b.textContent = '⏳ جارٍ السحب من الإقرار…';
+    try { const j = await wdRun(x); toast('✓ سُحبت الفاتورة من الإقرار. عدّلها ثم اعتمدها وارفعها من جديد'); if (j.note) showRep(j.note, true); }
+    catch (er) { toast('⚠ لم تُسحب: ' + ((er && er.message) || 'تعذّر الاتصال')); }
+    draw(); if (ipd.open) ipdDraw();
+  });
   function drvUndo(x) {
     if (!x.drvCopy) return; const d = x.drv;
     undoQSave(undoQ().filter(u => u.id !== x.id).concat([{ id: x.id, srcId: d && !d.local ? d.src : '' }]));

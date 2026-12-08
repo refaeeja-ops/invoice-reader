@@ -1190,6 +1190,7 @@ function fiUndo_(ss, b, who) {
   if (!o && b.keep) { // اعتُمدت قبل «تفاصيل الفواتير»: نجد صفها في InvoiceT عبر الأرشيف أو رقمها التسلسلي ونحذفه
     const fid = driveId_(b.url || ''); if (fid) { try { DriveApp.getFileById(fid).setTrashed(true); } catch (e) { } }
     const r = commit_(ss, [Object.assign({}, b.inv || {}, { id: str_(b.id), Serial: Number(b.serial) || '', Deleted: true, DeleteReason: b.why || '' })], who || '')[0] || {};
+    if (b.restore) srcBack_(ss, b);
     return { ok: true, fi: 1, invId: r.invId || '', kept: !!r.kept, note: r.note || '' };
   }
   if (o) {
@@ -1197,6 +1198,7 @@ function fiUndo_(ss, b, who) {
     if (b.keep) { // حذف فاتورة اعتُمدت سابقًا: تُحذف من InvoiceT ومن مجلد الوجهة، ويبقى رقمها محجوزًا في «تفاصيل الفواتير»
       const r = commit_(ss, [{ id: str_(b.id), Deleted: true, DeleteReason: b.why || '' }], who || '')[0] || {};
       det.getRange(o.row, DC.url + 1).setValue(''); det.getRange(o.row, 1, 1, DET_HEAD.length).setBackground(null);
+      if (b.restore) srcBack_(ss, b);
       return { ok: true, fi: 1, invId: r.invId || '', kept: !!r.kept, note: r.note || '' };
     }
     // تراجع فوري بعد الاعتماد: يُحذف صفها من InvoiceT ومن التفاصيل، ويُعاد الرقم إن كان آخر رقم أُعطي
@@ -1206,10 +1208,12 @@ function fiUndo_(ss, b, who) {
     const s = Number(str_(o.r[DC.ser])); if (s && Number(P.getProperty(FI_LAST) || 0) === s) P.setProperty(FI_LAST, String(s - 1));
     det.deleteRow(o.row);
   }
-  if (b.keep) return { ok: true, fi: 1 };
-  const sf = fiState_(ss, true).sf, f = sf && b.srcId ? srcFile_(b.srcId, sf) : null; if (f && f.isTrashed()) f.setTrashed(false);
+  if (b.keep && !b.restore) return { ok: true, fi: 1 };
+  srcBack_(ss, b);
   return { ok: true, fi: 1 };
 }
+// سحب فاتورة من الإقرار لإعادة رفعها، أو تراجع فوري: يُعاد ملفها المصدر من سلة Drive
+function srcBack_(ss, b) { if (!b.srcId) return; try { const sf = fiState_(ss, true).sf, f = sf ? srcFile_(b.srcId, sf) : null; if (f && f.isTrashed()) f.setTrashed(false); } catch (e) { } }
 // تشغيل مرة واحدة من المحرر بعد لصق الكود: يطلب صلاحية Google Drive التي يحتاجها «رفع جديد»
 function authorizeDrive() { DriveApp.getRootFolder().getName(); Logger.log('تمت الموافقة على صلاحية Drive ✓'); }
 function showFolders() {
