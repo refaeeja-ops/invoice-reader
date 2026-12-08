@@ -630,7 +630,7 @@
       <footer class="cft">${x.verified ? '' : `<button type="button" data-openipd="${esc(x.id)}">📋 فتح مع الصورة</button>`}<span class="fsp"></span>${rowOpen === x.id && vw.mode !== 'cards' ? `<button type="button" data-rowclose="1">▲ طيّ إلى صف</button>` : ''}${moreHtml(x)}</footer>
       ${delAsk === x.id ? `<div class="delask" role="alert"><label for="dr-${esc(x.id)}"><b>سبب حذف هذه الفاتورة (إلزامي)</b></label>
         <textarea id="dr-${esc(x.id)}" data-delwhy="${esc(x.id)}" rows="2" placeholder="مثال: فاتورة مكررة، أو ليست لنا"></textarea>
-        <small>تنتقل الفاتورة إلى «الفواتير المحذوفة» أسفل الصفحة مع السبب، ويمكن استرجاعها.${x.sentInvId ? ` وتُحذف من الإقرار (InvoiceT، رقم ${esc(x.sentInvId)}) ويبقى رقمها محجوزًا.` : ''}</small>
+        ${srcOptHtml(x)}<small>تنتقل الفاتورة إلى «الفواتير المحذوفة» أسفل الصفحة مع السبب، ويمكن استرجاعها.${x.sentInvId ? ` وتُحذف من الإقرار (InvoiceT، رقم ${esc(x.sentInvId)}) ويبقى رقمها محجوزًا.` : ''}</small>
         <div class="zbtns"><button type="button" class="del" data-delok="${esc(x.id)}" disabled>احذف الفاتورة</button><button type="button" data-delno="">تراجع</button></div></div>` : ''}
     </article>`;
   }
@@ -765,11 +765,19 @@
   }
   // أي تعديل على فاتورة مدققة يرجعها «غير مدققة» مع إمكانية التراجع
   // حذف فاتورة (مع السبب) إلى «الفواتير المحذوفة». فاتورة «رفع جديد» تُعد مرفوضة: يُنقل ملفها إلى مجلد «مرفوضة» بعد انتهاء مهلة التراجع
+  // خيار ملف المصدر عند حذف فاتورة «رفع جديد»: نقله إلى «مرفوضة» (الافتراضي) أو حذفه
+  const srcOptHtml = x => { const d = x.drv; if (!d || x.drvCopy || x.drvGone) return '';
+    const n = 'dsrc-' + esc(x.id), many = (d.parts || 1) > 1;
+    return `<fieldset class="dsrc"><legend>ملف المصدر «${esc(d.name || '')}»${many ? ` (فيه ${d.parts} فواتير)` : ''}</legend>
+      <label><input type="radio" name="${n}" value="rej" checked> 📁 انقله إلى مجلد «مرفوضة»</label>
+      <label><input type="radio" name="${n}" value="del"> 🗑 ${d.local ? 'احذفه من مجلد الكمبيوتر نهائيًا (لا يُسترجع)' : 'احذفه (إلى سلة Google Drive)'}</label>
+      ${many ? '<small>يُحذف الملف بعد الانتهاء من كل فواتيره (اعتمادًا أو حذفًا).</small>' : ''}</fieldset>`; };
+  const srcOptVal = x => { const r = document.querySelector(`input[name="dsrc-${CSS.escape(x.id)}"]:checked`); if (r && r.value === 'del') x.drvDelSrc = true; else delete x.drvDelSrc; };
   function trashInv(x, why, i, onUndo) {
     if (i == null) i = list.indexOf(x); if (i < 0) return;
     x.delReason = why; list.splice(i, 1); x.deletedAt = new Date().toISOString(); trash.unshift(x); delete rrS[x.id]; save(); saveTrash(); draw(); if (ipd.open) ipdDraw();
-    undoBar(x.drv ? 'رُفضت الفاتورة ونُقلت إلى «الفواتير المحذوفة»، وسيُنقل ملفها إلى مجلد «مرفوضة»' : `نُقلت الفاتورة إلى «الفواتير المحذوفة» أسفل الصفحة`,
-      () => { trash.splice(trash.indexOf(x), 1); delete x.deletedAt; delete x.delReason; if (onUndo) onUndo(); list.splice(Math.min(i, list.length), 0, x); save(); saveTrash(); draw(); if (ipd.open) ipdDraw(); },
+    undoBar(x.drv ? 'رُفضت الفاتورة ونُقلت إلى «الفواتير المحذوفة»، و' + (x.drvDelSrc ? 'سيُحذف ملفها المصدر' : 'سيُنقل ملفها إلى مجلد «مرفوضة»') : `نُقلت الفاتورة إلى «الفواتير المحذوفة» أسفل الصفحة`,
+      () => { trash.splice(trash.indexOf(x), 1); delete x.deletedAt; delete x.delReason; delete x.drvDelSrc; if (onUndo) onUndo(); list.splice(Math.min(i, list.length), 0, x); save(); saveTrash(); draw(); if (ipd.open) ipdDraw(); },
       () => { if (!x.deletedAt) return; if (x.drvCopy || delPending(x)) drvDropCopy(x); else if (x.drv) drvReject(x); });
   }
   function unverify(x, undoFn) {
@@ -1002,7 +1010,7 @@
     if (b.dataset.delok) {
       const x = list.find(y => y.id === b.dataset.delok); if (!x) return;
       const why = ($('dr-' + x.id) || {}).value; if (!why || !why.trim()) { const t = $('dr-' + x.id); if (t) t.focus(); return; }
-      delAsk = null; const i = list.indexOf(x);
+      srcOptVal(x); delAsk = null; const i = list.indexOf(x);
       if (x.verified) { delete edA[x.id]; x.verified = false; x.vNote = ''; trashInv(x, why.trim(), i, () => { x.verified = true; }); } // حذف فاتورة معتمدة: تُحذف من الإقرار ومجلد الوجهة ويبقى رقمها محجوزًا
       else trashInv(x, why.trim(), i);
     }
@@ -2570,7 +2578,7 @@
     const d = x.drv; if (!d && !x.drvCopy && !x.drvCopyDel) return '';
     const where = 'مجلد الوجهة';
     if (x.deletedAt && (x.drvCopy || x.drvCopyDel)) return x.drvCopyDel ? `<small class="cpb rej">📁 حُذفت نسختها من ${where} (${esc(x.drvCopyDel)})، ورقمها محجوز</small>` : x.drvErr ? `<small class="cpb no">⚠ لم تُحذف نسختها من ${where} بعد: ${esc(x.drvErr)}</small>` : `<small class="cpb wait">📁 ستُحذف نسختها من ${where}</small>`;
-    if (x.deletedAt) return !d ? '' : x.drvRej ? '<small class="cpb rej">📁 نُقل الملف إلى «مرفوضة»</small>' : x.drvErr ? `<small class="cpb no">⚠ لم يُنقل الملف إلى «مرفوضة» بعد: ${esc(x.drvErr)}</small>` : '<small class="cpb wait">📁 سيُنقل الملف إلى «مرفوضة»</small>';
+    if (x.deletedAt) return !d ? '' : x.drvRej ? (x.drvDelSrc ? '<small class="cpb rej">🗑 حُذف الملف المصدر</small>' : '<small class="cpb rej">📁 نُقل الملف إلى «مرفوضة»</small>') : x.drvErr ? `<small class="cpb no">⚠ لم يُنقل الملف إلى «مرفوضة» بعد: ${esc(x.drvErr)}</small>` : (x.drvDelSrc ? '<small class="cpb wait">🗑 سيُحذف الملف المصدر</small>' : '<small class="cpb wait">📁 سيُنقل الملف إلى «مرفوضة»</small>');
     const c = x.drvCopy;
     if (!c) return d ? `<small class="cpb no">📁 لم يُنسخ إلى ${where} بعد (يُنسخ عند الاعتماد)</small>` : '';
     if (c.nofile) return `<small class="cpb no">⚠ لا يوجد ملف محفوظ لهذه الفاتورة في المتصفح، فاعتُمدت بلا نسخة في ${where}. أرفق ملفها ثم اعتمدها من جديد</small>`;
@@ -2850,7 +2858,7 @@
     if (b.id === 'ipdRejOk') {
       const x = ipd.cur && list.find(y => y.id === ipd.cur); if (!x) return; const w = ($('ipdRejW') || {}).value || '';
       if (!w.trim()) { const t = $('ipdRejW'); if (t) t.focus(); return; }
-      const o = ipdOrder(), i = o.indexOf(x), n = o.slice(i + 1).find(y => !y.verified && !ipd.pend.has(y.id)) || o[i + 1] || o[i - 1]; ipd.rej = null;
+      srcOptVal(x); const o = ipdOrder(), i = o.indexOf(x), n = o.slice(i + 1).find(y => !y.verified && !ipd.pend.has(y.id)) || o[i + 1] || o[i - 1]; ipd.rej = null;
       ipd.cur = n && n !== x ? n.id : null; ipd.k = ''; trashInv(x, (x.drv ? 'مرفوضة: ' : '') + w.trim()); ipdMaybeDone(); return;
     }
   });
@@ -3399,6 +3407,13 @@
   async function drvReject(x) {
     const d = x.drv; if (!d || x.drvRej || x.drvCopy) return;
     try {
+      if (x.drvDelSrc) { // اختار المستخدم حذف ملف المصدر بدل نقله إلى «مرفوضة»؛ الملف متعدد الفواتير يُحذف بعد انتهاء كل فواتيره (drvSettle)
+        if ((d.parts || 1) <= 1) {
+          if (d.local) { const src = await locDir('src'); await src.removeEntry(d.name).catch(er => { if (er.name !== 'NotFoundError') throw er; }); }
+          else { const j = await fiCall({ action: 'fiDone', srcId: d.src }); if (!j.ok) throw new Error(j.error || 'تعذّر حذف الملف'); }
+        }
+        x.drvRej = true; delete x.drvErr; saveTrash(); await drvSettle(d.src); return;
+      }
       if (d.local) {
         const src = await locDir('src'), rf = await src.getDirectoryHandle('مرفوضة', { create: true }), blob = await locBlob(x);
         if (d.parts > 1) await locWrite(rf, d.name.replace(/\.[a-z0-9]{2,5}$/i, '') + ' - فاتورة ' + d.part + ' من ' + d.parts + '.pdf', blob);
@@ -3446,7 +3461,7 @@
   }
   function delHtml(x) { // حذف الفاتورة من لوحة المراجعة: السبب إلزامي
     if (ipd.rej !== x.id) return '';
-    return `<div class="iprej"><label for="ipdRejW"><b>سبب الحذف (إلزامي)</b> <small>${x.drv ? 'يُنقل ملفها إلى مجلد «مرفوضة» داخل مجلد المصدر' + (x.drvCopy ? '، وتُحذف نسختها من مجلد الوجهة' : '') : 'تنتقل إلى «الفواتير المحذوفة» مع السبب، ويمكن استرجاعها'}${x.sentInvId ? ` · وتُحذف من الإقرار (InvoiceT، رقم ${esc(x.sentInvId)})` : ''}</small></label><input id="ipdRejW" autocomplete="off" placeholder="مثال: فاتورة مكررة، أو ليست لنا"><div class="zbtns"><button type="button" class="del" id="ipdRejOk" disabled>حذف الفاتورة</button><button type="button" id="ipdRejNo">إلغاء</button></div></div>`;
+    return `<div class="iprej"><label for="ipdRejW"><b>سبب الحذف (إلزامي)</b> <small>${x.drv ? 'يُنقل ملفها إلى مجلد «مرفوضة» داخل مجلد المصدر' + (x.drvCopy ? '، وتُحذف نسختها من مجلد الوجهة' : '') : 'تنتقل إلى «الفواتير المحذوفة» مع السبب، ويمكن استرجاعها'}${x.sentInvId ? ` · وتُحذف من الإقرار (InvoiceT، رقم ${esc(x.sentInvId)})` : ''}</small></label><input id="ipdRejW" autocomplete="off" placeholder="مثال: فاتورة مكررة، أو ليست لنا">${srcOptHtml(x)}<div class="zbtns"><button type="button" class="del" id="ipdRejOk" disabled>حذف الفاتورة</button><button type="button" id="ipdRejNo">إلغاء</button></div></div>`;
   }
   function drvHtml(x) {
     if (!x.drv) return ''; const c = x.drvCopy;
