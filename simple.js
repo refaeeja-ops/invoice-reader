@@ -4036,12 +4036,13 @@
     const qs = {}; list.forEach(x => { if (hmBlocking(x)) { const q = cyQ(dOf(x)) || '?'; qs[q] = (qs[q] || 0) + 1; } });
     const oq = {}; (hm.devs || []).forEach(d => Object.keys(d.qs || {}).forEach(q => { if (d.qs[q] > 0) (oq[q] = oq[q] || []).push({ name: d.name, n: d.qs[q] }); }));
     const gone = list.filter(x => x.verified && upl(x) && x.srvMiss).length;
-    return { reading, rev, dup, miss, ready, clean, notes: ready.length - clean.length, pend, err, inDecl, qs, oq, gone };
+    const rq = {}; list.forEach(x => { if (upl(x) && !x.srvMerged && !x.srvMiss && !hmBlocking(x)) { const q = cyQ(dOf(x)) || '?'; rq[q] = (rq[q] || 0) + 1; } }); // مرفوعة تنتظر الدمج
+    return { reading, rev, dup, miss, ready, clean, notes: ready.length - clean.length, pend, err, inDecl, qs, oq, gone, rq };
   }
   // الخطوة الحالية: أول خطوة فيها عمل. الدمج متاح دائمًا متى اكتمل ربع (لا نعرف ذلك قبل فتحه)
   function hmStat(D) {
     const work = [D.reading > 0, D.miss.length + D.dup.length > 0, D.ready.length > 0, D.pend.length + D.gone > 0, false, !!hm.last];
-    const first = work.findIndex(Boolean), cur = first < 0 ? (srvOn() ? 4 : 0) : first;
+    const first = work.findIndex(Boolean), cur = first < 0 ? (srvOn() && Object.keys(D.rq).some(k => k !== '?') ? 4 : 0) : first;
     return work.map((w, i) => i === cur ? 'now' : w ? 'wait' : i === 4 ? 'idle' : i === 5 ? 'off' : 'done').concat([cur]);
   }
   const HM_ST = { now: 'المطلوب الآن', wait: 'بانتظارك بعد ذلك', done: 'لا يوجد شيء معلّق', idle: 'عند اكتمال ربع السنة', off: 'بعد الدمج' };
@@ -4050,9 +4051,11 @@
     if (i === 0) return D.reading ? chip(`⏳ ${hmPl(D.reading, 'ملف قيد القراءة', 'ملفات قيد القراءة')}`, 'w') : chip('لا ملفات قيد القراءة', 'ok');
     if (i === 1) return D.rev.length ? chip(`${D.rev.length} تحت المراجعة`, 'w') + (D.miss.length ? chip(`${D.miss.length} ناقصة`, 'bad') : '') + (D.dup.length ? chip(`${D.dup.length} مكررة`, 'bad') : '') + (D.notes ? chip(`${D.notes} فيها ملاحظات`, 'w') : '') : chip('لا فواتير تحت المراجعة', 'ok');
     if (i === 2) return D.ready.length ? chip(`${D.ready.length} جاهزة للاعتماد`, 'w') + (D.clean.length ? chip(`${D.clean.length} سليمة`, 'n') : '') : chip('لا فواتير جاهزة للاعتماد', 'ok');
-    if (i === 3) return (D.pend.length ? chip(`${D.pend.length} معتمدة بانتظار الرفع`, 'w') + (() => { const d = Math.floor(Math.max(...D.pend.map(upDays))); return d >= 1 ? chip(`أقدمها منذ ${d} ${d === 1 ? 'يوم' : d === 2 ? 'يومين' : 'أيام'}`, d > 2 ? 'bad' : 'n') : ''; })() : chip('لا فواتير بانتظار الرفع', 'ok')) + (D.err.length ? chip(`${D.err.length} تعذّر رفعها`, 'bad') : '') + (D.inDecl ? chip(`${D.inDecl} مرفوعة في هذا الجهاز`, 'n') : '') + (D.gone ? chip(`${D.gone} ليست في الإقرار`, 'bad') : '');
+    if (i === 3) return (D.pend.length ? chip(`${D.pend.length} معتمدة بانتظار الرفع`, 'w') + (() => { const d = Math.floor(Math.max(...D.pend.map(upDays))); return d >= 1 ? chip(`أقدمها منذ ${d} ${d === 1 ? 'يوم' : d === 2 ? 'يومين' : 'أيام'}`, d > 2 ? 'bad' : 'n') : ''; })() : chip('لا فواتير بانتظار الرفع', 'ok')) + (D.err.length ? chip(`${D.err.length} تعذّر رفعها`, 'bad') : '') + (D.inDecl ? chip(`☁ ${D.inDecl} رُفعت إلى الإقرار`, 'ok') : '') + (D.gone ? chip(`${D.gone} ليست في الإقرار`, 'bad') : '');
     if (i === 4) { const q = Object.keys(D.qs).filter(k => k !== '?').concat(Object.keys(D.oq)).filter((v, j, a) => a.indexOf(v) === j).sort();
-      return q.length ? q.map(k => chip(`${k}: لم يكتمل`, 'w')).join('') : chip('لا فواتير معلّقة في أي ربع', 'ok'); }
+      const r = Object.keys(D.rq).filter(k => k !== '?' && !q.includes(k)).sort();
+      return (q.length ? q.map(k => chip(`${k}: لم يكتمل`, 'w')).join('') : '') + r.map(k => chip(`${k}: ${D.rq[k]} جاهزة للدمج`, 'n')).join('')
+        || chip('لا فواتير في الإقرار تنتظر الدمج', 'ok'); }
     return hm.last ? chip(`${esc(hm.last.quarters.join('، '))} مدموج وينتظر التفريغ`, 'w') : chip('لا دمج ينتظر التفريغ', 'n');
   }
   function hmAct(i, D, st) {
@@ -4070,7 +4073,9 @@
     }
     if (i === 4) {
       const q = Object.keys(D.qs).filter(k => k !== '?').concat(Object.keys(D.oq)).filter((v, j, a) => a.indexOf(v) === j).sort();
-      return (q.length ? `<ul class="hmq">${q.map(k => `<li><b>${esc(k)}</b>: ${[D.qs[k] ? `${D.qs[k]} في هذا الجهاز لم تُرفع` : '', ...(D.oq[k] || []).map(o => `${o.n} في جهاز «${esc(o.name)}»`)].filter(Boolean).join('، ')}</li>`).join('')}</ul>` : '')
+      const r = Object.keys(D.rq).filter(k => k !== '?' && !q.includes(k)).sort();
+      return (r.length ? `<p>في هذا الجهاز فواتير رُفعت إلى الإقرار ولم تُدمج بعد في ExpensesT: ${r.map(k => `<b>${esc(k)}</b> (${D.rq[k]})`).join('، ')}. ادمج ربع السنة عند اكتماله فقط.</p>` : '')
+        + (q.length ? `<ul class="hmq">${q.map(k => `<li><b>${esc(k)}</b>: ${[D.qs[k] ? `${D.qs[k]} في هذا الجهاز لم تُرفع` : '', ...(D.oq[k] || []).map(o => `${o.n} في جهاز «${esc(o.name)}»`)].filter(Boolean).join('، ')}</li>`).join('')}</ul>` : '')
         + `<div class="hmb"><button type="button" class="${pri.trim()}" data-hm="cy"${srvOn() ? '' : ' disabled'}>🏁 اختيار ربع السنة والدمج…</button></div>${srvOn() ? '' : '<small>اربط التطبيق بالإقرار أولًا.</small>'}`;
     }
     return (cy.other && cy.other.length ? `<p class="dupn">بدأت دورة جديدة في الإقرار، وفي هذا الجهاز ${cy.other.length} فاتورة دُمجت وحُذفت من الإقرار. <button type="button" class="del" data-hm="cyother">إزالتها من التطبيق</button></p>` : '')
@@ -4091,6 +4096,8 @@
       const k = hmCounts(i, D); const kk = li.querySelector('.hmk'); if (kk.innerHTML !== k) kk.innerHTML = k;
       const bd = li.querySelector('.hmbd'); bd.hidden = o !== i;
       if (o === i) { const a = hmAct(i, D, st), x = li.querySelector('.hmx'); if (x.innerHTML !== a) x.innerHTML = a; } });
+    if (!D.reading && !D.rev.length && hm.readMsg === true) { const se = $('status'); if (se && /^(انتهت القراءة|تمت القراءة)/.test(se.textContent)) status(''); if (upSum) { upSum = null; drawSum(); } hm.readMsg = false; }
+    if (D.reading || D.rev.length) hm.readMsg = true;
     const us = $('upSec'), slot = $('hmUp'); if (us && slot && us.parentNode !== slot) slot.appendChild(us);
     const dv = $('hmDev'), others = (hm.devs || []).filter(d => d.rev + d.pend > 0);
     const dh = others.map(d => `<p class="dupn">⚠ في جهاز آخر «${esc(d.name)}» (آخر تحديث ${esc(hmAgo(d.at))}): ${[d.rev ? d.rev + ' تحت المراجعة' : '', d.pend ? d.pend + ' معتمدة بانتظار الرفع' : ''].filter(Boolean).join(' و')}. أكملها وارفعها من ذلك الجهاز. <button type="button" class="lnkb" data-hmforget="${esc(d.id)}">إخفاء هذا الجهاز</button></p>`).join('');
