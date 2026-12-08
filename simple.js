@@ -4153,7 +4153,8 @@
     const nl = list.length, nt = trash.length, nr = Object.keys(live).length, np = list.filter(pendUp).length, nv = list.filter(x => !x.verified).length;
     $('setB').innerHTML = `<p><b>🧨 مسح شامل لفواتير هذا الجهاز</b></p>
       <p>سيُحذف من هذا الجهاز: <b>${nl}</b> فاتورة (منها ${nv} تحت المراجعة و${np} معتمدة لم تُرفع)، و<b>${nt}</b> في «الفواتير المحذوفة»${nr ? `، و<b>${nr}</b> ملف قيد القراءة` : ''}، مع كل صورها وملفاتها.</p>
-      <ul><li>لا يتغير شيء في الإقرار ولا في ExpensesT ولا ملفات Drive.</li><li>تبقى قوالب الموردين والمشاريع والإعدادات.</li><li>الفواتير التي لم تُرفع تضيع نهائيًا، وملفات مجلد المصدر الباقية تُجلب من جديد عند «رفع جديد».</li><li><b>لا يمكن التراجع.</b></li></ul>
+      ${srvOn() ? '<p class="dupn"><b>ومعها كل الملفات في مجلد الوجهة</b> (الفواتير المعتمدة، ومجلدات الأرباع) تُنقل إلى سلة Google Drive، وتُسترجع منها خلال 30 يومًا. صفوف الإقرار لا تُحذف، لكن روابط ملفاتها تتعطل.</p>' : ''}
+      <ul><li>لا تُحذف صفوف الإقرار ولا ExpensesT ولا ملفات مجلد المصدر.</li><li>تبقى قوالب الموردين والمشاريع والإعدادات.</li><li>الفواتير التي لم تُرفع تضيع نهائيًا، وملفات مجلد المصدر الباقية تُجلب من جديد عند «رفع جديد».</li><li><b>لا يمكن التراجع.</b></li></ul>
       <label for="wipeCode">اكتب رمز التأكيد (نفس رمز «حذف ما لم يُرفع»)</label>
       <input id="wipeCode" inputmode="numeric" autocomplete="off" placeholder="الرمز" style="font:inherit;font-size:16px;min-height:44px;border:1.5px solid var(--line);border-radius:6px;padding:6px 10px;width:100%">
       <div class="vdb"><button type="button" class="del" data-set="wipego" id="wipeGo" disabled>🧨 امسح كل شيء</button><button type="button" data-set="hub">رجوع</button></div>`;
@@ -4163,14 +4164,17 @@
   async function wipeGo() {
     if (!(await bdCodeOk(($('wipeCode') || {}).value))) { toast('الرمز غير صحيح'); return; }
     if (up.busy) { toast('انتظر انتهاء الرفع إلى الإقرار أولًا'); return; }
-    const n = list.length + trash.length;
+    const n = list.length + trash.length; let nd = 0;
+    if (srvOn()) { const g = $('wipeGo'); g.disabled = true; // أولًا ملفات مجلد الوجهة: إن تعذّر حذفها لا نمسح شيئًا من الجهاز
+      try { for (let k = 0; k < 40; k++) { g.textContent = `⏳ جارٍ نقل ملفات الوجهة إلى السلة… (${nd})`; const j = await fiCall({ action: 'fiWipe', confirm: 'WIPE' }, 120000); if (!j.ok) throw new Error(j.error); nd += j.trashed || 0; if (!j.more) break; } }
+      catch (e) { g.disabled = false; g.textContent = '🧨 امسح كل شيء'; toast('⚠ لم يُمسح شيء من الجهاز: ' + ((e && e.message) || 'تعذّر حذف ملفات مجلد الوجهة')); return; } }
     queue.length = 0; Object.keys(live).forEach(id => { if (curJob && curJob.id === id) { curJob.cancel = true; live[id].cancel = true; } else delete live[id]; });
     if (ipd.open) ipdClose();
     list.length = 0; trash.length = 0; [rvPages, rrS, edA].forEach(o => Object.keys(o).forEach(k => delete o[k]));
     up.sel.clear(); up.rep = ''; up.open = false; if (ipd.pend) ipd.pend.clear();
     try { await IMG.clear(); } catch (e) { console.warn(e); }
     save(); saveTrash(); draw(); $('setDlg').close(); hmDevSync(true);
-    toast(`🧨 مُسح ${n} فاتورة وكل ملفاتها من هذا الجهاز`);
+    toast(`🧨 مُسح ${n} فاتورة من هذا الجهاز${srvOn() ? ` ونُقل ${nd} ملف من مجلد الوجهة إلى سلة Drive` : ''}`);
   }
   // أزرار الإعدادات في الواجهة التفصيلية تمر بكلمة المرور أيضًا
   document.addEventListener('click', e => {
