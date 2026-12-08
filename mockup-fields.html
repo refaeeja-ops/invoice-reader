@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نموذج: تعديل الخانات وقالب المورد</title>
+<style>
+:root{--bg:#dfe3ee;--band:#1838b8;--ink:#0f1222;--mute:#4a5068;--line:#a9b1c8;--blue:#1838b8;--ok:#0b6a35;--tpl:#fff4b8;--tplb:#a07c00;--man:#dbe8ff;--manb:#1838b8;--qr:#e6f6ec;--qrb:#0b6a35}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans Arabic",system-ui,sans-serif}
+button{font:inherit;font-weight:500;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.demo{background:#333;color:#fff;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px}
+.demo b{margin-inline-end:6px}.demo button{min-height:36px;padding:4px 12px;background:#555;color:#fff;border-color:#777}.demo button[aria-pressed=true]{background:#ffd400;color:#111;border-color:#ffd400;font-weight:700}
+.top{background:var(--band);color:#fff;padding:12px 18px;font-weight:700;font-size:20px}
+.wrap{display:grid;grid-template-columns:minmax(330px,40%) 1fr;min-height:calc(100vh - 110px)}
+.form{background:#fff;border-inline-start:1px solid var(--line);padding:14px 16px 90px;overflow:auto;order:1}
+.img{order:2;background:#3a3f4b;position:relative;display:flex;flex-direction:column}
+@media (max-width:820px){.wrap{grid-template-columns:1fr}.img{min-height:70vh}}
+h2{font-size:18px;margin:0 0 4px}.sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+/* بطاقة القالب */
+.tcard{border:2px solid #c9cfdf;border-radius:12px;padding:12px;margin:0 0 14px;background:#f7f8fc}
+.tcard h3{margin:0;font-size:16px;display:flex;gap:8px;align-items:center;justify-content:space-between}
+.tcard .st{font-size:14px;color:var(--mute);margin:4px 0 10px}
+.tbtns{display:grid;gap:8px}.tbtns button{justify-content:flex-start;text-align:start;width:100%;flex-direction:column;align-items:flex-start;gap:0;padding:10px 14px}
+.tbtns button b{font-size:16px}.tbtns button small{font-weight:400;color:var(--mute);font-size:13px;line-height:1.5}
+.tbtns .pri{background:var(--blue);color:#fff;border-color:var(--blue)}.tbtns .pri small{color:#dfe6ff}
+.lnk{background:none;border:0;color:var(--blue);text-decoration:underline;min-height:36px;padding:4px 0;font-size:14px}
+/* دليل الألوان */
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;margin:0 0 12px;color:var(--mute)}
+.legend span{display:inline-flex;gap:5px;align-items:center}.sw{width:14px;height:14px;border-radius:4px;border:1px solid}
+/* الخانات */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}.f.w{grid-column:1/-1}
+.f{border-radius:10px;padding:6px;border:2px solid transparent}
+.f .lr{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px}
+.f label{font-weight:700;font-size:15px}
+.src{font-size:12px;font-weight:600;border-radius:999px;padding:1px 8px;border:1px solid;white-space:nowrap}
+.src.qr{background:var(--qr);border-color:var(--qrb);color:var(--qrb)}.src.tpl{background:var(--tpl);border-color:var(--tplb);color:#5c4700}.src.man{background:var(--man);border-color:var(--manb);color:var(--manb)}
+.f input{width:100%;min-height:48px;font:inherit;font-size:18px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.f.tpl input{background:#fffbe0}.f.man input{background:#f0f5ff}
+.pk{display:none;margin-top:6px;width:100%;justify-content:center;min-height:40px;font-size:14px;border-style:dashed;border-color:var(--blue);color:var(--blue);background:#fff}
+.pick .pk{display:inline-flex}.pick .tcard{display:none}.pick .legend{display:none}.pick .f{cursor:pointer}
+.pick .f.cur{border-color:var(--blue);background:#eef2ff}.pick .f.cur .pk{border-style:solid;background:var(--blue);color:#fff}
+.pk .has{font-size:12px;opacity:.85}
+.mark{font-size:12px;color:var(--ok);font-weight:700}.mark.no{color:#a10f0f}
+.foot{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 0;margin-top:14px;display:flex;gap:8px;justify-content:space-between}
+.ok{background:#0f1222;color:#fff;border-color:#0f1222;font-weight:700}
+.pick .foot .ok{display:none}.done{display:none;background:var(--ok);color:#fff;border-color:var(--ok);font-weight:700}.pick .foot .done{display:inline-flex}
+/* شريط الخطوات فوق الصورة */
+.steps{display:none;background:#fff8d1;border-bottom:3px solid #ffd400;padding:10px 14px;gap:8px;align-items:center;flex-wrap:wrap}
+.pick .steps{display:flex}
+.steps ol{list-style:none;margin:0;padding:0;display:flex;gap:6px;flex-wrap:wrap;flex:1}
+.steps li{padding:4px 12px;border-radius:999px;background:#fff;border:1px solid #d9c46a;font-size:14px;color:#6b5a00}
+.steps li.on{background:#111;color:#ffd400;border-color:#111;font-weight:700}.steps li.dn{background:#e6f6ec;border-color:var(--ok);color:var(--ok)}
+.hint{color:#ddd;font-size:14px;padding:8px 14px}
+.pick .hint{display:none}
+.page{position:relative;margin:12px auto;width:min(92%,600px);aspect-ratio:600/800;background:#fff;box-shadow:0 4px 20px rgba(0,0,0,.4);touch-action:none;user-select:none}
+.page svg{position:absolute;inset:0;width:100%;height:100%}
+.box{position:absolute;border:2px dashed #b38600;background:rgba(255,212,0,.12);pointer-events:none;display:none}
+.box span{position:absolute;top:-22px;inset-inline-start:-2px;background:#b38600;color:#fff;font-size:12px;padding:0 6px;border-radius:4px;white-space:nowrap}
+.pick .box{display:block}.box.cur{border:3px solid var(--blue);background:rgba(24,56,184,.12)}.box.cur span{background:var(--blue)}
+.focus .box.fo{display:block;border:3px solid #e0007a;background:rgba(224,0,122,.1)}.focus .box.fo span{background:#e0007a}
+.draw{position:absolute;border:3px solid #e0007a;background:rgba(224,0,122,.12);display:none}
+.pop{position:absolute;display:none;background:#fff;border:2px solid #e0007a;border-radius:10px;padding:10px 12px;box-shadow:0 6px 24px rgba(0,0,0,.35);width:300px;z-index:5;font-size:14px}
+.pop b.v{font-size:20px;display:block;direction:ltr;text-align:end}.pop .was{color:var(--mute)}
+.pop .r{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.pop .r button{min-height:40px;padding:6px 10px;font-size:14px}
+.pop .r .y{background:#e0007a;color:#fff;border-color:#e0007a;font-weight:700}
+.pmode{display:none;background:#fff8d1;border:2px solid #ffd400;border-radius:10px;padding:8px 12px;font-size:14px;margin:0 0 12px}.pick .pmode{display:block}
+.note{max-width:1100px;margin:14px auto;background:#fff;border-radius:12px;padding:12px 18px;font-size:15px}
+.note h3{margin:0 0 6px}.note li{margin:3px 0}
+</style>
+</head>
+<body>
+<div class="demo" role="group" aria-label="حالات النموذج"><b>نموذج للتجربة (بيانات وهمية):</b>
+  <button type="button" data-st="1" aria-pressed="true">١ العرض العادي</button>
+  <button type="button" data-st="2" aria-pressed="false">٢ وضع تصحيح المكان</button>
+  <button type="button" data-st="3" aria-pressed="false">٣ بعد رسم المستطيل</button>
+</div>
+<div class="top">مراجعة الفواتير حسب المورد</div>
+<div class="wrap" id="app">
+  <section class="form" aria-label="بيانات الفاتورة">
+    <h2>فاتورة 5 من 5 · مؤسسة النخيل للتجارة</h2>
+    <p class="sub">راجع كل خانة مع الصورة. اضغط أي خانة لتظليل مكانها في الفاتورة.</p>
+    <p class="pmode">📐 <b>وضع تصحيح المكان:</b> اختر الخانة التي قُرئت خطأ، ثم ارسم مستطيلًا حول قيمتها على الصورة. الإطارات المنقطة = الأماكن المحفوظة في قالب المورد.</p>
+
+    <div class="tcard" id="tcard">
+      <h3><span>📐 قالب المورد</span><span class="mark" id="tst">محفوظ: 5 من 6 خانات</span></h3>
+      <p class="st">القالب يحفظ <b>مكان</b> كل خانة في فواتير هذا المورد، فتُقرأ فواتيره القادمة تلقائيًا. لا يغيّر الفواتير المعتمدة.</p>
+      <div class="tbtns">
+        <button type="button" class="pri" id="goPick"><b>📐 تصحيح مكان خانة على الصورة</b><small>إذا قُرئت قيمة خطأ: اختر الخانة ثم ارسم مستطيلًا حول قيمتها الصحيحة. يتعلّمه القالب.</small></button>
+        <button type="button"><b>✨ اقتراح القالب بالذكاء السحابي</b><small>يقرأ الصورة ويقترح أماكن كل الخانات. تراجع الاقتراح قبل حفظه.</small></button>
+      </div>
+      <button type="button" class="lnk">🔍 فتح الصورة في شاشة كاملة لتحديد الخانات</button>
+    </div>
+
+    <div class="legend" aria-label="مصدر القيمة"><span><i class="sw" style="background:var(--qr);border-color:var(--qrb)"></i>📄 من الفاتورة (رمز QR أو النص)</span><span><i class="sw" style="background:var(--tpl);border-color:var(--tplb)"></i>📐 من قالب المورد</span><span><i class="sw" style="background:var(--man);border-color:var(--manb)"></i>✍️ عدّلتها أنت</span></div>
+
+    <div class="grid" id="flds"></div>
+
+    <div class="foot">
+      <button type="button">→ السابقة</button>
+      <button type="button" class="done" id="endPick">✓ انتهيت من التصحيح</button>
+      <button type="button" class="ok">✓ اعتمد البيانات؟</button>
+    </div>
+  </section>
+
+  <section class="img" aria-label="صورة الفاتورة">
+    <div class="steps" role="status"><ol id="steps"><li data-s="1">① اختر الخانة من القائمة</li><li data-s="2">② ارسم مستطيلًا حول قيمتها على الصورة</li><li data-s="3">③ تأكد من القيمة واحفظها</li></ol><button type="button" id="endPick2">✓ انتهيت</button></div>
+    <div class="hint">🔍 الصورة: كبّر بإصبعين، واسحب للتنقل. الإطار الوردي = مكان الخانة التي تراجعها الآن.</div>
+    <div class="page" id="page">
+      <svg viewBox="0 0 600 800" direction="ltr" style="direction:ltr" aria-hidden="true" font-family="system-ui,sans-serif">
+        <rect width="600" height="800" fill="#fff"/>
+        <text x="560" y="60" text-anchor="end" font-size="26" font-weight="700" fill="#1a4a8a">مؤسسة النخيل للتجارة</text>
+        <text x="560" y="88" text-anchor="end" font-size="13" fill="#333">الرقم الضريبي: 300000000000003</text>
+        <text x="40" y="60" font-size="18" font-weight="700" fill="#111">Tax Invoice فاتورة ضريبية</text>
+        <rect x="40" y="110" width="240" height="90" fill="none" stroke="#999"/>
+        <text x="270" y="135" text-anchor="end" font-size="12">رقم الفاتورة</text><text x="50" y="135" font-size="13">INV-55021</text>
+        <text x="270" y="160" text-anchor="end" font-size="12">تاريخ الإصدار</text><text x="50" y="160" font-size="13">2026-11-09</text>
+        <text x="270" y="185" text-anchor="end" font-size="12">طريقة الدفع</text><text x="50" y="185" font-size="13">آجل</text>
+        <rect x="320" y="110" width="240" height="90" fill="#eef3fb" stroke="#99a"/>
+        <text x="550" y="135" text-anchor="end" font-size="12">العميل: شركة تجريبية</text>
+        <rect x="40" y="230" width="520" height="24" fill="#3f6fb5"/>
+        <text x="550" y="247" text-anchor="end" font-size="12" fill="#fff">الوصف</text><text x="60" y="247" font-size="12" fill="#fff">المبلغ</text>
+        <g font-size="12" fill="#333">
+          <text x="550" y="275" text-anchor="end">مواد بناء متنوعة</text><text x="60" y="275">40,000.00</text>
+          <text x="550" y="300" text-anchor="end">حديد تسليح</text><text x="60" y="300">25,500.00</text>
+          <text x="550" y="325" text-anchor="end">أسمنت</text><text x="60" y="325">6,556.52</text>
+        </g>
+        <rect x="40" y="380" width="240" height="90" fill="none" stroke="#999"/>
+        <text x="270" y="405" text-anchor="end" font-size="12">الإجمالي قبل الضريبة</text><text x="50" y="405" font-size="13">72,056.52</text>
+        <text x="270" y="430" text-anchor="end" font-size="12">ضريبة القيمة المضافة 15%</text><text x="50" y="430" font-size="13">10,808.48</text>
+        <rect x="40" y="440" width="240" height="26" fill="#cfe0f7"/>
+        <text x="270" y="458" text-anchor="end" font-size="12" font-weight="700">الإجمالي المستحق</text><text x="50" y="458" font-size="14" font-weight="700">82,865.00</text>
+        <rect x="460" y="640" width="100" height="100" fill="#111"/><rect x="472" y="652" width="76" height="76" fill="#fff"/><rect x="484" y="664" width="52" height="52" fill="#111"/>
+      </svg>
+      <div class="draw" id="draw"></div>
+      <div class="pop" id="pop" role="dialog" aria-label="تأكيد القيمة"></div>
+    </div>
+  </section>
+</div>
+
+<div class="note">
+  <h3>ما الذي تغيّر في هذا النموذج؟</h3>
+  <ul>
+    <li><b>بطاقة واحدة اسمها «قالب المورد»</b> بدل «القالب: ✨ ذكي / 📐 تحديد الخانات / المحرر الكامل»، وتحت كل زر سطر يشرح متى تستخدمه وماذا يفعل، وتعرض كم خانة محفوظ مكانها.</li>
+    <li><b>شارة واضحة على كل خانة</b> تقول من أين جاءت القيمة: «📄 من الفاتورة» أو «📐 من القالب» أو «✍️ عدّلتها أنت»، مع دليل ألوان فوق الخانات (بدل «من القالب» السوداء والخلفية الصفراء بلا شرح).</li>
+    <li><b>وضع التصحيح بخطوات مرقّمة فوق الصورة</b>: ① اختر الخانة ② ارسم ③ تأكد واحفظ. كل الخانات تظهر لها أزرار «⌖ حدّد مكانها على الصورة» بنفس الشكل والحجم (الآن تظهر لبعضها فقط وبأيقونة صغيرة).</li>
+    <li><b>الأماكن المحفوظة تظهر على الصورة</b> بإطارات منقطة عليها اسم الخانة، والخانة المختارة باللون الأزرق.</li>
+    <li><b>بعد الرسم نافذة صغيرة</b> تعرض القيمة التي قُرئت والقيمة السابقة، مع «استخدمها واحفظ في القالب» أو «أعد الرسم».</li>
+    <li>زر الاعتماد يختفي أثناء التصحيح ويحل محله «✓ انتهيت من التصحيح»، حتى لا تعتمد الفاتورة وأنت في منتصف التحديد.</li>
+  </ul>
+</div>
+
+<script>
+const F = [
+  { k: 'vn', l: 'اسم المورد', v: 'مؤسسة النخيل للتجارة', s: 'qr', w: 1, r: [7, 4, 87, 5], nv: 'مؤسسة النخيل للتجارة' },
+  { k: 'vat', l: 'الرقم الضريبي للمورد', v: '300000000000003', s: 'qr', w: 1, r: [42, 8.8, 52, 3], nv: '300000000000003' },
+  { k: 'no', l: 'رقم الفاتورة', v: 'INV-5502', s: 'tpl', r: [7, 15.4, 14, 3.2], nv: 'INV-55021' },
+  { k: 'dt', l: 'تاريخ الفاتورة', v: '2026-11-09', s: 'tpl', r: [7, 18.6, 14, 3.2], nv: '2026-11-09' },
+  { k: 'tot', l: 'المبلغ الإجمالي', v: '82,865.00', s: 'tpl', r: [7, 55, 14, 3.4], nv: '82,865.00' },
+  { k: 'tax', l: 'مبلغ الضريبة', v: '10,808.48', s: 'tpl', r: [7, 52, 14, 3.2], nv: '10,808.48' },
+  { k: 'pay', l: 'طريقة الدفع', v: 'تحويل بنكي', s: 'man', r: null, nv: 'آجل' },
+];
+const SRC = { qr: '📄 من الفاتورة', tpl: '📐 من القالب', man: '✍️ عدّلتها أنت' };
+const $ = id => document.getElementById(id), app = $('app'), page = $('page');
+let st = 1, cur = 'no', foc = 'tot';
+function render() {
+  app.classList.toggle('pick', st > 1); app.classList.toggle('focus', st === 1);
+  $('flds').innerHTML = F.map(f => `<div class="f ${f.s}${f.w ? ' w' : ''}${f.k === cur ? ' cur' : ''}" data-k="${f.k}">
+    <div class="lr"><label for="i-${f.k}">${f.l}</label><span class="src ${f.s}">${SRC[f.s]}</span></div>
+    <input id="i-${f.k}" value="${f.v}">
+    <button type="button" class="pk" data-pk="${f.k}">⌖ ${f.k === cur && st > 1 ? 'ارسمها على الصورة الآن' : 'حدّد على الصورة'}<span class="has">${f.r ? ' ✓' : ' (غير محفوظ)'}</span></button></div>`).join('');
+  page.querySelectorAll('.box').forEach(b => b.remove());
+  F.forEach(f => { if (!f.r) return; const b = document.createElement('div'); b.className = 'box' + (f.k === cur && st > 1 ? ' cur' : '') + (f.k === foc && st === 1 ? ' fo' : '');
+    Object.assign(b.style, { left: f.r[0] + '%', top: f.r[1] + '%', width: f.r[2] + '%', height: f.r[3] + '%' }); b.innerHTML = `<span>${f.l}</span>`; page.appendChild(b); });
+  document.querySelectorAll('#steps li').forEach(li => { const s = +li.dataset.s; li.className = s === st ? 'on' : s < st ? 'dn' : ''; });
+  if (st === 2 && cur) document.querySelector('#steps li[data-s="1"]').className = 'dn', document.querySelector('#steps li[data-s="2"]').className = 'on';
+  const d = $('draw'), p = $('pop');
+  if (st === 3) { const f = F.find(x => x.k === cur); const r = [7, 15.2, 15, 3.6];
+    Object.assign(d.style, { display: 'block', left: r[0] + '%', top: r[1] + '%', width: r[2] + '%', height: r[3] + '%' });
+    Object.assign(p.style, { display: 'block', left: (r[0]) + '%', top: (r[1] + r[3] + 1.5) + '%' });
+    p.innerHTML = `<div>قرأت في المستطيل (${f.l}):</div><b class="v">${f.nv}</b><div class="was">القيمة الحالية: <bdi>${f.v}</bdi></div>
+      <div class="r"><button type="button" class="y" id="popOk">✓ استخدمها واحفظ المكان في القالب</button><button type="button" id="popRe">↺ أعد الرسم</button></div>`;
+  } else { d.style.display = 'none'; p.style.display = 'none'; }
+  document.querySelectorAll('[data-st]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.st === st));
+}
+document.addEventListener('click', e => {
+  const s = e.target.closest('[data-st]'); if (s) { st = +s.dataset.st; if (st > 1) cur = 'no'; render(); return; }
+  if (e.target.closest('#goPick')) { st = 2; cur = ''; render(); document.querySelector('#steps li[data-s="1"]').className = 'on'; return; }
+  if (e.target.closest('#endPick,#endPick2')) { st = 1; render(); return; }
+  if (e.target.closest('#popRe')) { st = 2; render(); return; }
+  if (e.target.closest('#popOk')) { const f = F.find(x => x.k === cur); f.v = f.nv; f.s = 'tpl'; f.r = [7, 15.2, 15, 3.6]; st = 2; cur = ''; render(); document.querySelector('#steps li[data-s="1"]').className = 'on'; return; }
+  const fd = e.target.closest('.f'); if (fd) { if (st > 1) { cur = fd.dataset.k; st = 2; render(); } else { foc = fd.dataset.k; render(); } }
+});
+// رسم مستطيل على الصورة
+let d0 = null;
+page.addEventListener('pointerdown', e => { if (st !== 2 || !cur) return; const b = page.getBoundingClientRect(); d0 = [e.clientX - b.left, e.clientY - b.top]; });
+page.addEventListener('pointermove', e => { if (!d0) return; const b = page.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, d = $('draw');
+  Object.assign(d.style, { display: 'block', left: Math.min(x, d0[0]) + 'px', top: Math.min(y, d0[1]) + 'px', width: Math.abs(x - d0[0]) + 'px', height: Math.abs(y - d0[1]) + 'px' }); });
+addEventListener('pointerup', () => { if (!d0) return; d0 = null; st = 3; render(); });
+render();
+</script>
+</body>
+</html>
