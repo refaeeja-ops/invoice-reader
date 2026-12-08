@@ -2157,8 +2157,11 @@
     const anim = (to, cx, cy, done) => { to = Math.max(1, Math.min(8, to)); cancelAnimationFrame(za); if (RM) { setZoom(to, cx, cy); if (done) done(); return; } const f = st.zoom, t0 = performance.now();
       const s = t => { const q = Math.min(1, (t - t0) / 180); setZoom(f + (to - f) * (1 - (1 - q) ** 3), cx, cy); if (q < 1) za = requestAnimationFrame(s); else if (done) done(); }; za = requestAnimationFrame(s); };
     const vbox = () => box && box.pg === st.pg ? rotBox(box, st.rot) : null;
+    let mks = null; // [k...]: إطارات منقطة لأماكن الخانات (وضع تصحيح المكان)
     function drawBox() {
-      paper.querySelectorAll('.rvbox').forEach(e => e.remove());
+      paper.querySelectorAll('.rvbox,.rvmb').forEach(e => e.remove());
+      if (mks) mks.forEach(k => { const b0 = boxFor(x, k, pages.length); if (!b0 || b0.pg !== st.pg) return; const b = rotBox(b0, st.rot), d = document.createElement('div'); d.className = 'rvmb';
+        Object.assign(d.style, { left: b.x * 100 + '%', top: b.y * 100 + '%', width: b.w * 100 + '%', height: b.h * 100 + '%' }); d.innerHTML = `<span>${esc(label(k))}</span>`; paper.insertBefore(d, pad); });
       const b = vbox(); if (b) { const d = document.createElement('div'); d.className = 'rvbox';
         Object.assign(d.style, { left: (b.x - .006) * 100 + '%', top: (b.y - .004) * 100 + '%', width: (b.w + .012) * 100 + '%', height: (b.h + .008) * 100 + '%' });
         d.innerHTML = `<span>${esc(box.tag)}</span>`; paper.insertBefore(d, pad); }
@@ -2193,6 +2196,7 @@
         if (img.getAttribute('src') === src && img.complete) img.onload(); else img.src = src; }));
     }
     const me = {
+      marks(ks) { mks = ks; drawBox(); },
       focus(k) {
         box = boxFor(x, k, pages.length);
         cap.textContent = !k ? '' : box ? `المكان المظلل: ${label(k)}` : `مكان «${label(k)}» غير معروف بعد. استخدم زر التحديد ⌖ بجانب الخانة.`;
@@ -2664,6 +2668,9 @@
     return wrap(`<select id="ipf-product" data-prod="${esc(x.id)}"><option value=""${cur ? '' : ' selected'}>بدون منتج</option>${miss}${mine.length ? `<optgroup label="منتجات هذا المورد">${mine.map(o).join('')}</optgroup>` : ''}<optgroup label="${mine.length ? 'كل المنتجات الأخرى' : 'كل المنتجات'}">${rest.map(o).join('')}</optgroup></select>`);
   }
   const SHARED = ['vendor_name', 'vendor_tax_number', 'payment_method', 'project'];
+  // من أين جاءت القيمة: قالب المورد، أو عدّلها المستخدم، أو قُرئت من الفاتورة (رمز QR أو النص)
+  function ipdSrc(x, k) { if (k === 'project') return ''; if (x.zsrc && x.zsrc[k]) return 's-tpl'; if (x.edited && x.edited[k]) return 's-man'; return blank(x[k]) ? '' : 's-doc'; }
+  const tplHas = (x, k) => { const z = zoneFor(x); return !!(z && zones[z] && zones[z].fields && zones[z].fields[k]); };
   function ipdField(x, [k, lb, type], bad, many) {
     const v = x[k] ?? '', a = `data-iid="${esc(x.id)}" data-ik="${k}" id="ipf-${k}" class="${bad.has(k) ? 'bad' : ''}"${locked(x, k) ? ' readonly aria-readonly="true" title="🔒 لا يتغير بعد الرفع إلى الإقرار"' : ''}`;
     let inp;
@@ -2672,9 +2679,9 @@
     else if (type === 'proj') inp = ipdProj(x);
     else inp = `<input ${a} value="${esc(type === 'num' && !blank(v) && isFinite(+v) ? money(v) : v)}"${type !== 'text' ? ' inputmode="decimal" dir="ltr"' : ''} autocomplete="off" placeholder="${blank(v) && k !== 'payment_method' ? 'لم يُقرأ — أدخله' : ''}">`;
     const cp = '';
-    const zs = x.zsrc && x.zsrc[k], zb = zs ? `<em class="zb${zs === 'pick' ? ' m' : zs === 'new' ? ' g' : ''}">${zs === 'pick' ? 'محددة يدويًا' : zs === 'new' ? 'حُدّث بالقالب' : 'من القالب'}</em>` : '';
-    const pk = k === 'project' || locked(x, k) ? '' : `<button type="button" class="pkb${blank(v) && k !== 'payment_method' ? ' need' : ''}" data-pick="${esc(x.id)}" data-pk="${k}" aria-label="حدد مكان ${esc(lb)} على الفاتورة وحدّث قالب المورد" title="حدد مكان ${esc(lb)} على الفاتورة وحدّث قالب المورد">${PICK_ICON}</button>`;
-    return `<div class="f${k === 'vendor_name' || k === 'vendor_tax_number' ? ' w' : ''}"><span class="fl"><label for="ipf-${k}">${esc(lb)}${x.edited && x.edited[k] ? ' <em>عدّلتَه</em>' : ''}</label>${zb}<span class="fsp"></span>${cp}${pk}</span>${inp}</div>`;
+    const sc = ipdSrc(x, k), zb = sc ? `<em class="src ${sc}">${{ 's-doc': '📄 من الفاتورة', 's-tpl': '📐 من القالب', 's-man': '✍️ عدّلتها أنت' }[sc]}</em>` : '';
+    const has = tplHas(x, k), pk = k === 'project' || locked(x, k) ? '' : `<button type="button" class="pkw" data-pick="${esc(x.id)}" data-pk="${k}" aria-label="حدّد مكان ${esc(lb)} على صورة الفاتورة وحدّث قالب المورد">⌖ حدّد على الصورة <small title="${has ? 'مكانها محفوظ في قالب المورد' : 'مكانها غير محفوظ في القالب'}">${has ? '✓' : '○'}</small></button>`;
+    return `<div class="f${k === 'vendor_name' || k === 'vendor_tax_number' ? ' w' : ''} ${sc}"><span class="fl"><label for="ipf-${k}">${esc(lb)}</label>${zb}<span class="fsp"></span>${cp}</span>${inp}${pk}</div>`;
   }
   function ipdVendors(G, x) { // شريط علوي: قائمة منسدلة للموردين وبجانبها قائمة منسدلة لفواتير المورد المختار
     const gk = x ? (vKey(x) || '?') : '';
@@ -2731,12 +2738,17 @@
     const Fx = Object.fromEntries(F.map(f => [f[0], f])), many = g.xs.length > 1, f1 = k => ipdField(x, k === 'project' ? ['project', 'المشروع', 'proj'] : Fx[k], bad, many);
     $('ipdF').innerHTML = (x.verified ? (pendUp(x) ? `<p class="edt ipro">✓ معتمدة · بانتظار الرفع إلى الإقرار. <button type="button" data-ver="${esc(x.id)}" data-v="0">↩ تراجع عن الاعتماد للتعديل</button></p>` : `<p class="edt ipro">☁ مرفوعة في الإقرار${upId(x) ? ' برقم ' + esc(upId(x)) : ''}: خاناتها للقراءة فقط. <button type="button" data-ipedit="${esc(x.id)}">✏️ تعديل الفاتورة</button></p>`) + '<fieldset class="ro" disabled>' : '') + f1('vendor_name') + f1('vendor_tax_number') + f1('invoice_number') + f1('invoice_date') + f1('total') + f1('tax_amount') + f1('payment_method') + f1('project') + ipdProd(x) + (x.verified ? '</fieldset>' : '') + (many && !x.verified ? `<p class="cpline"><button type="button" data-ipcpall="1">⧉ نسخ المورد والدفع والمشروع لكل فواتير المورد</button></p>` : '');
     ipdInfo(x, g);
+    { const n = F.filter(([k]) => tplHas(x, k)).length, s = $('ipdTcS'); s.textContent = n ? `محفوظ: ${n} من ${F.length} خانات` : 'لا يوجد قالب بعد لهذا المورد'; s.className = n ? '' : 'no'; }
     if (ipd.vid !== x.id) { if (ipd.v) ipd.v.ro.disconnect(); ipd.vid = x.id; if (ipd.k) rv.cur[x.id] = ipd.k; ipd.v = makeViewer($('ipdV'), x); }
+    ipdMarks();
     if (act && $(act)) $(act).focus({ preventScroll: true });
     const cur = $('ipdVl').querySelector('[aria-current]'); if (cur) cur.scrollIntoView({ block: 'nearest' });
   }
   window.addEventListener('beforeunload', e => { if (ipd.pend.size || up.busy) { e.preventDefault(); e.returnValue = ''; } }); // فواتير قيد الحفظ في الإقرار
-  function ipdPickUi() { $('ipd').classList.toggle('pick', !!ipd.pick); const b = $('ipdTpl'); if (b) { b.textContent = ipd.pick ? '✓ إنهاء التحديد' : '📐 تحديد الخانات على الصورة'; b.setAttribute('aria-pressed', !!ipd.pick); } }
+  // وضع تصحيح المكان: الأماكن المعروفة لكل الخانات تظهر على الصورة بإطارات منقطة عليها اسم الخانة
+  function ipdMarks() { if (!ipd.v || !ipd.v.marks) return; const x = ipd.cur && list.find(y => y.id === ipd.cur);
+    ipd.v.marks(ipd.pick && x ? F.map(([k]) => k) : null); }
+  function ipdPickUi() { $('ipd').classList.toggle('pick', !!ipd.pick); const b = $('ipdTpl'); if (b) b.setAttribute('aria-pressed', !!ipd.pick); ipdMarks(); }
   function ipdOpen() { if (!ipd.open) { ipd.tab = isVerTab() ? 'ver' : 'rev'; ipd.filt = ''; } ipd.open = true; ipd.pick = false; ipdPickUi(); $('ipd').hidden = false; document.body.style.overflow = 'hidden'; if (location.hash !== '#review') history.replaceState(null, '', '#review'); ipdDraw(); }
   function ipdClose() { ipd.open = false; $('ipd').hidden = true; document.body.style.overflow = ''; if (ipd.v) { ipd.v.ro.disconnect(); ipd.v = null; } ipd.vid = null;
     if (location.hash === '#review') history.replaceState(null, '', location.pathname + location.search); const id = ipd.cur; draw();
@@ -2793,9 +2805,10 @@
       undoBar('أُلغي اعتماد الفاتورة' + (x.drvCopy ? '. نسختها في مجلد الوجهة باقية، وتُحدَّث عند اعتمادها من جديد' : ''), () => { x.verified = true; x.vNote = pv; save(); draw(); if (ipd.open) ipdDraw(); });
       return;
     }
-    if (b.id === 'ipdTpl') { ipd.pick = !ipd.pick; ipdPickUi(); return; }
+    if (b.id === 'ipdTpl') { ipd.pick = true; ipdPickUi(); const f = $('ipdF').querySelector('.pkw'); if (f) f.focus({ preventScroll: true }); return; }
+    if (b.id === 'ipdPickEnd' || b.id === 'ipdPickDone') { ipd.pick = false; ipdPickUi(); return; }
     if (b.id === 'ipdTplFull') { if (ipd.cur) openReview(ipd.cur, 'inv'); return; }
-    if (b.id === 'ipdAiTpl') { if (ipd.cur) aiTplUpdate(ipd.cur, b); return; }
+    if (b.id === 'ipdAiTpl') { if (ipd.cur && !b.dataset.busy) { b.dataset.busy = 1; Promise.resolve(aiTplUpdate(ipd.cur, b.querySelector('b'))).finally(() => { delete b.dataset.busy; }); } return; }
     if (b.id === 'ipdList') { rowOpen = ipd.cur; const id = ipdClose(); const c = id && $('c-' + id); if (c) c.scrollIntoView({ block: 'start' }); return; }
     if (b.id === 'ipdOk') {
       const x = list.find(y => y.id === ipd.cur); if (!x || ipd.busy) return;
