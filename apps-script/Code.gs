@@ -1135,7 +1135,7 @@ function lockedCh_(invV, n, inv, vat, supV) {
 // تُستبدل الأوراق الثلاث في «نموذج الفواتير» بنسخة ExpensesT. الصفوف الموجودة هنا فقط (أضافها التطبيق ولم تصل للأم بعد) تبقى في آخر الورقة ونُخبر بها
 const REF_SYNC_ = [['SuppliersT', ['SupID']], ['ProductsT', ['ProductID']], ['SupplierProductT', ['SupID', 'ProductID']]];
 function refSync_(ss) {
-  const x = (cfgRead_(ss)[CFG_EXP] || {}).id, bk = x ? bookOk_(x) : null;
+  const cf = cfgRead_(ss), t = (cf[CY_CFG_TARGET] || {}).id, x = (cf[CFG_EXP] || {}).id, bk = (t && bookOk_(t)) || (x ? bookOk_(x) : null); // نسخة الدمج إن وُجدت (فيها الموردون المدموجون)، وإلا الأصلي — قراءة فقط
   if (!bk) return { ok: false, error: 'لم يُحدد ملف ExpensesT أو لا يمكن فتحه. الصق رابطه في ⚙ إعدادات «رفع جديد»' };
   if (bk.getId() === ss.getId()) return { ok: false, error: 'ملف ExpensesT المحدد هو «نموذج الفواتير» نفسه' };
   const out = [];
@@ -1303,6 +1303,18 @@ const CY_BK_HOURS = 12; // النسخة الاحتياطية صالحة للدم
 
 function cyState_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('CY_STATE') || '{}'); } catch (e) { return {}; } }
 function cySave_(s) { PropertiesService.getScriptProperties().setProperty('CY_STATE', JSON.stringify(s)); }
+// قاعدة المستخدم 9 ديسمبر: ملف ExpensesT الأصلي (المحدد في الإعدادات) لا يُكتب فيه شيء أبدًا، يُقرأ فقط.
+// الدمج والتراجع والتفريغ وتحديث الموردين تتم على «نسخة الدمج»: نسخة واحدة ثابتة من الأصلي تُنشأ عند أول استخدام في مجلد النسخ الاحتياطية
+const CY_CFG_TARGET = 'نسخة الدمج من ExpensesT';
+function cyTarget_(ss, create, who) {
+  const orig = cyExp_(ss), c = cfgRead_(ss)[CY_CFG_TARGET] || {}; let bk = c.id ? bookOk_(c.id) : null;
+  if (!bk && c.id && !create) throw new Error('لم أستطع فتح «نسخة الدمج» من ExpensesT المسجلة في الإعدادات');
+  if (!bk) { if (!create) throw new Error('لم تُنشأ «نسخة الدمج» من ExpensesT بعد');
+    const f = DriveApp.getFileById(orig.getId()).makeCopy('ExpensesT - نسخة الدمج ' + cyStamp_(), cyFolder_(ss, orig, who)); SpreadsheetApp.flush();
+    bk = SpreadsheetApp.openById(f.getId()); cfgWrite_(ss, CY_CFG_TARGET, f.getId(), f.getName(), f.getUrl(), who || ''); }
+  if (bk.getId() === orig.getId() || bk.getId() === ss.getId()) throw new Error('حماية: «نسخة الدمج» هي الملف الأصلي نفسه، فلم يُكتب شيء. احذف إعداد «' + CY_CFG_TARGET + '» من ورقة الإعدادات');
+  return bk;
+}
 function cyExp_(ss) {
   const x = (cfgRead_(ss)[CFG_EXP] || {}).id, bk = x ? bookOk_(x) : null;
   if (!bk) throw Object.assign(new Error('لم يُحدد ملف ExpensesT أو لا يمكن فتحه. الصق رابطه في ⚙ إعدادات «رفع جديد»'), { code: 'exp' });
@@ -1344,7 +1356,8 @@ function cyInfo_(ss) {
   const st = cyState_(), c = cfgRead_(ss), f = c[CY_CFG_FOLDER] || {}, cy = c[CY_CFG_CYCLE] || {};
   const last = st.last && !st.last.undone && !st.last.cleared ? st.last : null;
   let ren = 0; try { ren = cyRenLeft_(ss); } catch (e) { }
-  return { ok: true, cy: 1, quarters: qs, noDate, backup: st.bk || null, last, ren, cycle: cy.id || '', cycleName: cy.name || '', folder: f.id ? { id: f.id, name: f.name } : null, exp: !!(c[CFG_EXP] || {}).id };
+  const tg = c[CY_CFG_TARGET] || {}, target = tg.id ? { name: tg.name, url: tg.url || '' } : null; // ملف الدمج (الأصلي لا يُمس)
+  return { ok: true, cy: 1, quarters: qs, noDate, backup: st.bk || null, last, ren, target, cycle: cy.id || '', cycleName: cy.name || '', folder: f.id ? { id: f.id, name: f.name } : null, exp: !!(c[CFG_EXP] || {}).id };
 }
 
 // المجلد المخصص للنسخ: من الإعدادات، وإلا يُنشأ «نسخ الإقرار الاحتياطية» بجانب ملف ExpensesT
@@ -1368,7 +1381,7 @@ function cyCopy_(bk, name, folder) {
   return { id: file.getId(), name: file.getName(), url: file.getUrl(), rows };
 }
 function cyBackup_(ss, b, who, tag) {
-  const xb = cyExp_(ss), qs = (b.quarters || []).map(str_).filter(Boolean), stamp = cyStamp_();
+  const xb = cyTarget_(ss, true, who), qs = (b.quarters || []).map(str_).filter(Boolean), stamp = cyStamp_();
   const root = cyFolder_(ss, xb, who), dir = root.createFolder(stamp + ' - ' + (tag || (qs.join('، ') || 'نسخة')));
   const exp = cyCopy_(xb, xb.getName() + ' - قبل الدمج - ' + stamp, dir), decl = cyCopy_(ss, ss.getName() + ' - قبل الدمج - ' + stamp, dir);
   let app = null;
@@ -1512,9 +1525,9 @@ function cyDiffSheet_(ss, P) {
   const full = rows.map(r => { r = r.slice(0, W); while (r.length < W) r.push(''); return r.map(v => safe_(v)); });
   sh.clearContents(); sh.getRange(1, 1, full.length, W).setNumberFormat('@').setValues(full); sh.getRange(2, 1, 1, W).setFontWeight('bold');
 }
-function cyDiff_(ss, b) {
+function cyDiff_(ss, b, who) {
   const qs = (b.quarters || []).map(str_).filter(q => /^Q[1-4]-\d{4}$/.test(q)); if (!qs.length) return { ok: false, cy: 1, error: 'اختر ربعًا واحدًا على الأقل' };
-  const xb = cyExp_(ss), P = cyPlan_(ss, xb, qs); cyDiffSheet_(ss, P);
+  const xb = cyTarget_(ss, true, who), P = cyPlan_(ss, xb, qs); cyDiffSheet_(ss, P);
   return Object.assign({ ok: true, cy: 1, sheet: CY_DIFF }, cyOut_(P));
 }
 
@@ -1545,7 +1558,7 @@ function cyMerge_(ss, b, who) {
   const bk = st.bk; if (!bk || Date.now() - Date.parse(bk.at) > CY_BK_HOURS * 36e5 || qs.some(q => bk.quarters.indexOf(q) < 0))
     return { ok: false, cy: 1, code: 'backup', error: 'اعمل نسخة احتياطية جديدة لهذه الأرباع أولًا (النسخة صالحة ' + CY_BK_HOURS + ' ساعة)' };
   try { DriveApp.getFileById(bk.exp.id).getName(); DriveApp.getFileById(bk.decl.id).getName(); } catch (e) { return { ok: false, cy: 1, code: 'backup', error: 'لم أجد ملفات النسخة الاحتياطية. اعمل نسخة جديدة' }; }
-  const xb = cyExp_(ss), P = cyPlan_(ss, xb, qs);
+  const xb = cyTarget_(ss, false), P = cyPlan_(ss, xb, qs);
   if (P.held.length) return { ok: false, cy: 1, error: 'في الأرباع المختارة فواتير «قيد المراجعة» في الإقرار (InvID ' + P.held.map(idTxt_).join('، ') + '): اعتمدها أو احذفها أولًا' };
   // كل فرق يحتاج قرارًا: إن ظهر فرق جديد لم يره المستخدم نتوقف ونطلب مراجعة التقرير من جديد
   const miss = P.inv.filter(o => o.kind === 'differ' && !/^(exp|decl)$/.test(dec[o.key] || ''));
@@ -1676,7 +1689,7 @@ function cyVerify_(ss, xb, batch) {
 // التراجع عن آخر دمج (قبل الإفراغ فقط): تُحذف من ExpensesT صفوف الدفعة نفسها، وتعود الحقول المحدّثة، ويُلغى تعليم الإقرار. تصحيحات الأرقام في الإقرار تبقى
 function cyUndo_(ss, b, who) {
   const st = cyState_(), last = st.last; if (!last || last.undone || last.cleared || last.batch !== str_(b.batch)) return { ok: false, cy: 1, error: 'لا يوجد دمج يمكن التراجع عنه' };
-  const xb = cyExp_(ss), batch = last.batch; let del = 0;
+  const xb = cyTarget_(ss, false), batch = last.batch; let del = 0;
   CY_TABS.forEach(n => { const T = cyTab_(xb, n), c = cyC_(T, CY_BATCH); if (c < 0) return;
     for (let i = T.v.length - 1; i >= 1; i--) { if (str_(T.v[i][c]) !== batch) continue; let j = i; while (j - 1 >= 1 && str_(T.v[j - 1][c]) === batch) j--; T.sh.deleteRows(j + 1, i - j + 1); del += i - j + 1; i = j; } });
   const lg = values_(sheet_(ss, CY_LOG)), EI = cyTab_(xb, 'InvoiceT'), ci = cyC_(EI, 'InvID'); let rest = 0;
@@ -1707,7 +1720,7 @@ function cyClear_(ss, b, who) {
   if (b.confirm !== 'CLEAR') return { ok: false, cy: 1, error: 'التأكيد مطلوب' };
   const st = cyState_(), last = st.last; if (!last || last.undone || last.cleared) return { ok: false, cy: 1, error: 'لا يوجد دمج جديد. ادمج أولًا' };
   if (!last.verified) return { ok: false, cy: 1, error: 'لم ينجح التحقق بعد الدمج، فلا يُفرغ الإقرار. راجع «سجل الدمج»' };
-  const xb = cyExp_(ss), bk = b._bk || cyBackup_(ss, { quarters: last.quarters, app: b.app }, who, 'قبل بدء دورة جديدة'); // النسخة تُؤخذ قبل القفل (doPost)
+  const xb = cyTarget_(ss, false), bk = b._bk || cyBackup_(ss, { quarters: last.quarters, app: b.app }, who, 'قبل بدء دورة جديدة'); // النسخة تُؤخذ قبل القفل (doPost)
   const DI = cyTab_(ss, 'InvoiceT'), EI = cyTab_(xb, 'InvoiceT'), cM = cyC_(DI, CY_MERGED), cN = cyC_(DI, CY_NOTE);
   if (cM < 0) return { ok: false, cy: 1, error: 'لا توجد فواتير مدموجة' };
   const ES = cyTab_(xb, 'SuppliersT'), DS = cyTab_(ss, 'SuppliersT'), vatE = {}, vatD = {};

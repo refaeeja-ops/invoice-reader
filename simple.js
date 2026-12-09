@@ -3386,7 +3386,8 @@
         <div class="zbtns"><button type="button" class="vgo" id="cyClrGo">🧹 بدء دورة جديدة…</button><button type="button" class="del${cy.ask === 'undo' ? ' arm' : ''}" id="cyUndo">${cy.ask === 'undo' ? '⚠ اضغط مرة أخرى: حذف صفوف هذا الدمج من ExpensesT' : '↩ تراجع عن هذا الدمج'}</button></div></div>` : '';
       h += cyRenHtml();
       const qs = I.quarters || [];
-      h += `<p>اختر الربع أو الأرباع التي اكتمل رفع فواتيرها. يُعمل أولًا نسخة احتياطية من الملفين ثم تقرير بالفروق، ولا يُكتب شيء في ExpensesT قبل موافقتك.</p>`;
+      h += `<p>اختر الربع أو الأرباع التي اكتمل رفع فواتيرها. يُعمل أولًا نسخة احتياطية ثم تقرير بالفروق، ولا يُكتب شيء قبل موافقتك.</p>`;
+      h += `<p class="upprog">🔒 ملف ExpensesT الأصلي لا يُكتب فيه شيء أبدًا. الدمج يتم في ${I.target ? `«<a href="${esc(I.target.url)}" target="_blank" rel="noopener">${esc(I.target.name)}</a>»` : '«نسخة الدمج»: نسخة ثابتة من ExpensesT تُنشأ عند أول دمج في مجلد النسخ الاحتياطية'}.</p>`;
       h += qs.length ? `<div class="upl cyq">${qs.map(q => { const lb = cyLocalBlock(q.q).length, ob = ((hm && hm.devs) || []).filter(d => d.qs && d.qs[q.q] > 0), why = q.held ? `${q.held} قيد المراجعة في الإقرار` : lb ? `${lb} في هذا الجهاز لم تُرفع أو لم يُحفظ تعديلها` : ob.length ? ob.map(d => `${d.qs[q.q]} في جهاز «${d.name}» لم تُرفع`).join('، ') : !q.n ? 'كلها مدموجة' : '';
         return `<label class="upi"><input type="checkbox" data-cyq="${esc(q.q)}"${cy.sel.has(q.q) ? ' checked' : ''}${why || cy.busy ? ' disabled' : ''}><span><b>${esc(q.q)}</b> · ${q.n} فاتورة · المجموع ${cyN(q.total)} · الضريبة ${cyN(q.vat)}${q.merged ? ` · ${q.merged} مدموجة سابقًا` : ''}${why ? `<br><small class="bad">لا يمكن اختياره الآن: ${esc(why)}</small>` : ''}</span></label>`; }).join('')}</div>` : '<p>لا توجد فواتير في الإقرار.</p>';
       if (I.noDate) h += `<small>${I.noDate} فاتورة في الإقرار بلا تاريخ لا تظهر هنا.</small>`;
