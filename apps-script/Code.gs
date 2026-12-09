@@ -659,6 +659,7 @@ function prodOp_(ss, b, who) {
       SpreadsheetApp.flush(); return Object.assign(prodLists_(ss), { id, msg: 'حُفظ تعديل المنتج (رقمه لم يتغيّر)' });
     }
     if (b.op === 'link') {
+      if (!Number(b.sup) || !Number(b.pid)) return { ok: false, error: 'اختر المورد والمنتج قبل الربط' };
       const m = link(Number(b.sup), Number(b.pid), b.active !== false);
       SpreadsheetApp.flush(); return Object.assign(prodLists_(ss), { id: Number(b.pid), msg: m });
     }
