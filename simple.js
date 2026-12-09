@@ -4770,6 +4770,34 @@
     catch (e) { m.className = 'bad'; m.textContent = '⚠ ' + ((e && e.message) || 'تعذّر الاتصال بالإقرار'); }
     finally { const gg = $('setGo'); if (gg) gg.disabled = false; }
   }
+  // 🧹 إزالة كل السجلات من التطبيق (طلب المستخدم 9 ديسمبر): كل فواتير هذا الجهاز وملفاتها مهما كانت حالتها، بعد التأكيد.
+  // لا يمس الملف النهائي ولا «نموذج الفواتير» ولا ملفات Drive ولا القوالب والمشاريع والإعدادات
+  const WIPE_W = 'امسح';
+  function wipeView() {
+    const nl = list.length, nt = trash.length, nr = Object.keys(live).length + queue.length, np = list.filter(pendUp).length, nv = list.filter(x => !x.verified).length;
+    $('setB').innerHTML = `<p><b>🧹 إزالة كل السجلات من التطبيق</b></p>
+      <p>سيُحذف من هذا الجهاز: <b>${nl}</b> فاتورة (منها ${nv} تحت المراجعة و${np} معتمدة لم تُرفع)، و<b>${nt}</b> في «الفواتير المحذوفة»${nr ? `، و<b>${nr}</b> ملف قيد القراءة` : ''}، مع كل صورها وملفاتها.</p>
+      ${np ? `<p class="bad">⚠ ${np} فاتورة معتمدة لم تُرفع إلى الملف النهائي بعد: ستضيع. ارفعها أولًا إن كنت تحتاجها.</p>` : ''}
+      <ul><li>لا يتغير شيء في الملف النهائي ولا في ملفات Drive.</li><li>تبقى قوالب الموردين والمشاريع والإعدادات.</li><li><b>لا يمكن التراجع.</b></li></ul>
+      <label for="wipeCode">للتأكيد اكتب كلمة «${WIPE_W}»</label>
+      <input id="wipeCode" autocomplete="off" placeholder="${WIPE_W}" style="font:inherit;font-size:16px;min-height:44px;border:1.5px solid var(--line);border-radius:6px;padding:6px 10px;width:100%">
+      <div class="vdb"><button type="button" class="del" data-set="wipego" id="wipeGo" disabled>🧹 أزل كل السجلات</button><button type="button" data-set="hub">رجوع</button></div>`;
+    setTimeout(() => { const i = $('wipeCode'); if (i) i.focus(); }, 50);
+  }
+  const wipeOk = () => (($('wipeCode') || {}).value || '').trim() === WIPE_W;
+  document.addEventListener('input', e => { if (e.target.id !== 'wipeCode') return; const g = $('wipeGo'); if (g) g.disabled = !wipeOk() || up.busy; });
+  async function wipeGo() {
+    if (!wipeOk()) { toast('اكتب «' + WIPE_W + '» للتأكيد'); return; }
+    if (up.busy) { toast('انتظر انتهاء الرفع أولًا'); return; }
+    const n = list.length + trash.length;
+    queue.length = 0; Object.keys(live).forEach(id => { if (curJob && curJob.id === id) { curJob.cancel = true; live[id].cancel = true; } else delete live[id]; });
+    if (ipd.open) ipdClose();
+    list.length = 0; trash.length = 0; [rvPages, rrS, edA].forEach(o => Object.keys(o).forEach(k => delete o[k]));
+    up.sel.clear(); up.rep = ''; up.open = false; if (ipd.pend) ipd.pend.clear(); try { upQSet(null); } catch { }
+    try { await IMG.clear(); } catch (e) { console.warn(e); }
+    save(); saveTrash(); draw(); $('setDlg').close(); try { hmDevSync(true); } catch { }
+    toast(`🧹 أُزيلت ${n} فاتورة وكل ملفاتها من هذا الجهاز`);
+  }
   async function setupChk() {
     const el = $('setChk'); if (!el) return; el.innerHTML = '<p class="note">جارٍ الفحص…</p>';
     try { const j = await gsPost({ action: 'setupCheck' }, { ms: 90000 });
@@ -4784,7 +4812,8 @@
       <button type="button" data-set="chk"><b>🩺 فحص الإعداد</b><small>يتأكد أن الملف النهائي والمجلدات والأعمدة جاهزة للرفع</small></button>
       <button type="button" data-set="tpl"><b>📐 قوالب الموردين</b><small>خانات كل مورد في فواتيره</small></button>
       <button type="button" data-set="sup"><b>🏢 الموردون والمنتجات</b><small>إضافة مورد أو منتج أو ربط منتج بمورد</small></button>
-      <button type="button" data-set="conn"><b>🔗 الربط بالإقرار والقراءة السحابية</b><small>البريد ورمز الدخول، ومفتاح Gemini المجاني</small></button></div>
+      <button type="button" data-set="conn"><b>🔗 الربط بالإقرار والقراءة السحابية</b><small>البريد ورمز الدخول، ومفتاح Gemini المجاني</small></button>
+      <button type="button" data-set="wipe" class="del"><b>🧹 إزالة كل السجلات من التطبيق</b><small>يحذف من هذا الجهاز كل الفواتير والمحذوفات والملفات قيد القراءة، بعد التأكيد</small></button></div>
       <div id="setChk"></div>
       <p class="hmdevn">اسم هذا الجهاز في تنبيهات الأجهزة: <b>${esc(hmDev.name)}</b> <button type="button" class="lnkb" data-set="dev">تغيير</button></p>
       <div class="vdb">${srvOn() ? '<button type="button" data-set="lock">🔒 قفل الإعدادات</button>' : ''}<button type="button" id="setX">إغلاق</button></div>`;
@@ -4798,6 +4827,9 @@
     const s = b.dataset.set; if (!s) return;
     if (s === 'fi') { $('setDlg').close(); fiOpen(null, false); return; }
     if (s === 'chk') { setupChk(); return; }
+    if (s === 'wipe') { wipeView(); return; }
+    if (s === 'wipego') { wipeGo(); return; }
+    if (s === 'hub') { setHub(); return; }
     if (s === 'tpl') { $('setDlg').close(); showTab('z'); nvSet('set'); return; }
     if (s === 'sup') { $('setDlg').close(); showTab('s'); nvSet('set'); return; }
     if (s === 'conn') { $('setDlg').close(); showTab('s'); setTimeout(() => { const z = $('zSync'); if (z) z.scrollIntoView({ block: 'start', behavior: RM ? 'auto' : 'smooth' }); }, 80); return; }
