@@ -4892,6 +4892,12 @@
   { const c0 = cyOpen; cyOpen = (...a) => new Promise(ok => setGate(() => ok(c0(...a)))); } // الدمج والتفريغ يحتاجان كلمة مرور الإعدادات أيضًا (الإقرار يتحقق منها)
   pwExpired = () => { try { ['invoice-simple-set-ok', 'invoice-simple-set-tok'].forEach(k => sessionStorage.removeItem(k)); } catch { } setGate(() => toast('🔓 فُتحت الإعدادات. أعد المحاولة')); };
   document.querySelectorAll('[data-hmgo]').forEach(b => { b.onclick = () => { showTab(b.dataset.hmgo); window.scrollTo(0, 0); }; });
+  // صور الفواتير تُحفظ في IndexedDB: في Safari «التصفح الخاص» (Private) يمسحها المتصفح عند إغلاق التبويب أو تعليقه، فننبّه عند فقدها
+  setTimeout(async () => { upKeep(); try { const xs = list.filter(x => !upl(x)).slice(0, 60); let miss = 0;
+    for (const x of xs) { const r = await IMG.get(x.id); if (!r || (!(r.pages || []).length && !r.buf && !r.blob)) miss++; }
+    if (miss && !$('pvWarn')) { const el = document.createElement('div'); el.id = 'pvWarn'; el.className = 'pvwarn'; el.setAttribute('role', 'alert');
+      el.innerHTML = `⚠ <b>${miss} فاتورة على هذا الجهاز بلا صورة أو ملف محفوظ.</b> السبب غالبًا فتح التطبيق في <b>التصفح الخاص (Private)</b> في Safari: يمسح الملفات عند إغلاق التبويب أو تعليقه. افتح التطبيق في نافذة عادية (ليست Private)، وأرفق الملف للفواتير الناقصة من «إرفاق ملف الفاتورة». <button type="button" class="lnkb">إخفاء</button>`;
+      el.querySelector('button').onclick = () => el.remove(); const m = document.querySelector('main'); if (m) m.prepend(el); } } catch (e) { console.warn(e); } }, 2500);
   const hashTab = Object.keys(TABS).find(k => TABS[k][1] && TABS[k][1] === location.hash); if (!hashTab) nvCur = 'add'; showTab(hashTab || 'i'); hmDevSync(true);
   if (!hashTab && GURL && gs) setTimeout(() => { if (!document.querySelector('dialog[open]')) prOpen('inv', {}); }, 300); // طلب المستخدم: يفتح التطبيق على نموذج الإدخال اليدوي افتراضيًا
   // قوائم «⋯» (details.more): تُغلق عند الضغط خارجها أو بعد اختيار بند منها

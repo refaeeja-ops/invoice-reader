@@ -420,6 +420,7 @@ button.hmli{cursor:pointer}button.hmli:hover{border-color:var(--blue)}
 .rvst{display:none;grid-template-columns:1fr 1fr;gap:8px;max-width:1200px;margin:0 auto 10px}body.nv-rev .rvst,body.nv-upd .rvst,body.nv-up .rvst{display:grid}
 .rvst button{display:flex;flex-wrap:wrap;align-items:center;gap:6px;text-align:start;border:2px solid var(--cardline);border-radius:12px;background:#fff;padding:10px 12px;font:inherit;font-weight:700;font-size:16px;cursor:pointer;color:var(--ink)}.rvst button small{flex-basis:100%;font-weight:400;font-size:13px;color:var(--lbl)}.rvst button[aria-pressed=true]{border-color:var(--blue);background:var(--soft);color:var(--blue)}.rvst .nvb{font-style:normal;min-width:22px;padding:0 6px;border-radius:11px;background:#a10f0f;color:#fff;font-size:13px;line-height:22px;text-align:center}.rvst .nvb:empty{display:none}
 .rvbg{max-width:1200px;margin:0 auto 10px;background:#fff;border:1.5px solid var(--cardline);border-radius:10px;padding:8px 12px;font-size:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.rvbg.bad{border-color:#a10f0f;color:#a10f0f}body:not(.nv-rev):not(.nv-up) .rvbg{display:none}
+.pvwarn{max-width:1200px;margin:0 auto 10px;background:#ffe9eb;border:1.5px solid #a10f0f;color:#5a0a0a;border-radius:10px;padding:10px 12px;font-size:15px}
 /* 🔎 البحث والتقارير: للعرض فقط (التعديل من «المراجعة والتحديث ← ② تحديث الإقرار») */
 body.nv-fin #dSec .ck,body.nv-fin #dSec .ieb,body.nv-fin #dMan,body.nv-fin #dBulk,body.nv-fin #deBar{display:none!important}body.nv-fin #dSec .deb{pointer-events:none;border-color:transparent;background:none}body.nv-fin #dSec .deb span,body.nv-fin #dSec .deb.empty{visibility:hidden}
 .drep{display:none;gap:6px;flex-wrap:wrap;margin:8px 0}body.nv-fin .drep{display:flex}.drep button{min-height:40px;border:1.5px solid var(--cardline);border-radius:20px;background:#fff;padding:0 14px;font:inherit;font-size:14px;cursor:pointer}.drep button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
@@ -886,7 +887,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612091638'; window.APP_VERSION = V;
+(function () { var V = '202612091700'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -899,13 +900,13 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612091638"></script>
-<script src="parse.js?v=202612091638"></script>
-<script src="export.js?v=202612091638"></script>
-<script src="digits.js?v=202612091638"></script>
-<script src="split.js?v=202612091638"></script>
-<script src="simple.js?v=202612091638"></script>
-<script src="search-select.js?v=202612091638"></script>
+<script src="config.js?v=202612091700"></script>
+<script src="parse.js?v=202612091700"></script>
+<script src="export.js?v=202612091700"></script>
+<script src="digits.js?v=202612091700"></script>
+<script src="split.js?v=202612091700"></script>
+<script src="simple.js?v=202612091700"></script>
+<script src="search-select.js?v=202612091700"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
