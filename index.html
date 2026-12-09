@@ -465,6 +465,23 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 .tt.dt .c-sup{order:5}.tt.dt .c-sup span{max-width:none;white-space:normal}.tt.dt .c-dt{order:6}
 .tt.dt .c-pd{order:7}.tt.dt .c-pj{order:8}.tt.dt .c-pm{order:9}.tt.dt .c-up{order:9}.tt.dt .c-nt{order:10;grid-column:1/-1;max-width:none}
 .tt.dt .c-dt::after{content:''}.tt.dt td.n{text-align:start}.tt.dt .deb{width:100%;max-width:none;text-align:start}}
+/* جدول الإقرار: الترتيب بالعناوين والتحديد للتعديل الجماعي */
+.tt.dt th.srt{padding:0}.tt.dt th .hb{all:unset;cursor:pointer;display:flex;align-items:center;gap:4px;padding:10px 9px;width:100%;box-sizing:border-box}.tt.dt th .hb:hover{background:#2a3d8f}.tt.dt th .hb:focus-visible{outline:3px solid #ffbf00;outline-offset:-3px}
+.tt.dt th .ar{opacity:.4;font-size:12px}.tt.dt th.sorted{background:#0d1a4f}.tt.dt th.sorted .ar{opacity:1;color:#ffe600;font-size:14px}
+.tt.dt th.ck,.tt.dt td.ck{width:1%;text-align:center;padding:0 6px}.dck{width:24px;height:24px;accent-color:#1b2a6b;cursor:pointer;margin:0;vertical-align:middle}.dck:disabled{cursor:not-allowed}
+.tt.dt tr.dsel td{background:#dfe7ff}.tt.dt tr.doff td{opacity:.38}
+.dsortw{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px}.dsortw:empty{display:none}
+.sortchip{display:inline-flex;align-items:center;gap:6px;background:#e7edff;border:1.5px solid var(--blue,#1d3aa8);color:var(--blue,#1d3aa8);border-radius:999px;padding:2px 4px 2px 12px;font-weight:700;font-size:14px}.sortchip button{min-height:30px;padding:0 10px;border-radius:999px;border:0;background:var(--blue,#1d3aa8);color:#fff}
+.dsortm{display:none;gap:6px;align-items:center;width:100%}.dsortm select{flex:1;min-height:44px;font:inherit}
+.dbulk{display:flex;position:sticky;top:0;z-index:4;background:#1b2a6b;color:#fff;border-radius:10px;padding:8px 12px;margin-bottom:8px;gap:8px;align-items:center;flex-wrap:wrap;box-shadow:0 4px 12px rgba(0,0,0,.2)}.dbulk[hidden]{display:none}
+.dbulk .dbwho{background:#fff;color:#1b2a6b;border-radius:999px;padding:2px 10px;font-weight:700;font-size:14px;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dbulk .dbsp{flex:1}
+.dbulk button{min-height:42px;background:#fff;border-color:#fff;color:#1b2a6b;font-weight:700}.dbulk .dbx{background:transparent;color:#fff}.dbulk .lnkb{all:unset;cursor:pointer;text-decoration:underline;font-size:14px}.dbulk .lnkb[hidden]{display:none}
+.dbprev{margin-top:10px;border:1px solid var(--line);border-radius:8px;max-height:240px;overflow:auto;font-size:14px}.dbprev div{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;border-bottom:1px solid var(--cardline)}
+.dbprev .old{color:var(--stamp,#b3121f);text-decoration:line-through}.dbprev .nw{color:var(--ok);font-weight:700}.dbprev .same{color:var(--mute)}
+#dbB select{font:inherit;font-size:16px;min-height:46px;width:100%}
+@media (max-width:600px){.dsortm{display:flex}.dsortw .sortchip{display:none}.tt.dt td.ck{order:0;grid-column:1/-1;flex-direction:row;align-items:center;gap:8px}.tt.dt td.ck::before{content:'تحديد للتعديل الجماعي';font-size:13px}
+.dbulk{position:fixed;top:auto;bottom:0;left:0;right:0;border-radius:14px 14px 0 0;margin:0;z-index:20}.dbulk .dbsp{display:none}.dbulk .dbwho{max-width:55%}.dbulk button:not(.lnkb){flex:1 1 22%;font-size:14px;padding:4px 6px}
+body.dbon{padding-bottom:140px}}
 .tt .tempty{text-align:center;color:var(--mute);padding:24px;white-space:normal}
 /* بطاقة الفاتورة: رقم الفاتورة أعرض، التاريخ والمبالغ أصغر، اسم المورد أعرض */
 @media (min-width:700px){.inv .grid{grid-template-columns:repeat(60,minmax(0,1fr))}
@@ -680,8 +697,8 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     <p class="tnote">الفاتورة تُنقل إلى الإقرار (InvoiceT) تلقائيًا عند اعتمادها، وتفاصيلها الأخرى إلى ورقة «تفاصيل الفواتير». اضغط أي صف لفتحها في لوحة المراجعة.</p><div class="twrap" id="uT"></div>
   </section>
   <section class="slip tsec" id="dSec" aria-label="الإقرار">
-    <div class="thd"><h2>الإقرار <small>(InvoiceT، الأحدث أولًا)</small> <span id="dN"></span></h2><span class="tact"><input type="search" id="dQ" placeholder="بحث في الإقرار" aria-label="بحث"><button type="button" id="dRe">🔄 تحديث</button><button type="button" id="dOrdB">⇅ ترتيب الأعمدة</button><button type="button" id="dXl" class="primary">⬇ تنزيل Excel</button></span></div>
-    <p class="tnote" id="dNote"></p><div class="debar" id="deBar" hidden><b id="deBarT"></b><span><button type="button" id="deSaveAll" class="vgo">💾 حفظ التعديلات</button><button type="button" id="deUndoAll">تراجع عن التعديلات</button></span></div><div class="twrap" id="dT"></div>
+    <div class="thd"><h2>الإقرار <small>(InvoiceT)</small> <span id="dN"></span></h2><span class="tact"><input type="search" id="dQ" placeholder="بحث في الإقرار" aria-label="بحث"><button type="button" id="dRe">🔄 تحديث</button><button type="button" id="dOrdB">⇅ ترتيب الأعمدة</button><button type="button" id="dXl" class="primary">⬇ تنزيل Excel</button></span></div>
+    <p class="tnote" id="dNote"></p><div class="dsortw" id="dSortW"></div><div class="dbulk" id="dBulk" hidden><b id="dBulkN"></b><span class="dbwho" id="dBulkW"></span><button type="button" class="lnkb" id="dBulkAll"></button><span class="dbsp"></span><button type="button" data-bk="pd">📦 المنتج</button><button type="button" data-bk="pj">🏗 المشروع</button><button type="button" data-bk="pm">💳 طريقة الدفع</button><button type="button" class="dbx" id="dBulkClr">✕ إلغاء التحديد</button></div><div class="debar" id="deBar" hidden><b id="deBarT"></b><span><button type="button" id="deSaveAll" class="vgo">💾 حفظ التعديلات</button><button type="button" id="deUndoAll">تراجع عن التعديلات</button></span></div><div class="twrap" id="dT"></div>
   </section>
   <section class="slip tsec" id="sSec" aria-label="قائمة الموردين">
     <div class="thd"><h2>قائمة الموردين <small>(SuppliersT)</small> <span id="sN"></span></h2><span class="tact"><input type="search" id="sQ" placeholder="بحث: اسم أو رقم ضريبي" aria-label="بحث"><button type="button" id="sPrNew">＋ منتج جديد</button><button type="button" id="sPrEd">✏ تعديل منتج</button><button type="button" id="sRe">🔄 تحديث</button><button type="button" id="sSync" title="يستبدل SuppliersT و ProductsT و SupplierProductT في «نموذج الفواتير» بنسختها في ExpensesT">⬇ تحديث الموردين والمنتجات من ExpensesT</button></span></div>
@@ -790,6 +807,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <dialog id="dupDlg" class="vdlg" aria-labelledby="dupDlgT"><h2 id="dupDlgT">فاتورة مكررة</h2><div id="dupDlgB"></div><div class="vdb"><button type="button" id="dupDlgEdit">✏️ تعديل الفاتورة الجديدة</button><button type="button" id="dupDlgDel" class="del">🗑 حذف الفاتورة الجديدة</button><button type="button" id="dupDlgNo">إغلاق</button></div></dialog>
 <dialog id="vDlg" class="vdlg" aria-labelledby="vDlgT"><h2 id="vDlgT"></h2><div id="vDlgB"></div><div class="vdb"><button type="button" id="vDlgOk"></button><button type="button" id="vDlgNo">إلغاء</button></div></dialog>
 <dialog id="prDlg" class="vdlg" aria-labelledby="prT"><h2 id="prT"></h2><div id="prB"></div></dialog>
+<dialog id="dbDlg" class="vdlg" aria-labelledby="dbT"><h2 id="dbT"></h2><div id="dbB"></div><div class="vdb"><button type="button" id="dbOk" class="vgo">تطبيق على المحددة</button><button type="button" id="dbNo">إلغاء</button></div></dialog>
 <dialog id="deDlg" class="vdlg" aria-labelledby="deT"><h2 id="deT"></h2><div id="deB"></div><div class="vdb"><button type="button" id="deOk" class="vgo"></button><button type="button" id="deNo">إلغاء</button></div></dialog>
 <dialog id="dOrd" class="vdlg" aria-labelledby="dOrdH"><h2 id="dOrdH">ترتيب أعمدة الإقرار</h2><p class="denote">حرّك العمود بالسهمين. نفس الترتيب يُستعمل في الجدول وفي ملف Excel، ويُحفظ على هذا الجهاز.</p><ol class="dord" id="dOrdL"></ol><div class="vdb"><button type="button" id="dOrdOk" class="vgo">حفظ الترتيب</button><button type="button" id="dOrdReset">الترتيب الافتراضي</button><button type="button" id="dOrdNo">إلغاء</button></div></dialog>
 <dialog id="deLv" class="vdlg" aria-labelledby="deLvH"><h2 id="deLvH">حفظ التعديلات قبل الخروج؟</h2><p id="deLvT"></p><div class="vdb"><button type="button" id="deLvSave" class="vgo">💾 احفظ ثم اخرج</button><button type="button" id="deLvDrop" class="del">اخرج دون حفظ</button><button type="button" id="deLvStay">ابقَ هنا</button></div></dialog>
@@ -798,7 +816,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612090701'; window.APP_VERSION = V;
+(function () { var V = '202612090737'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -811,12 +829,12 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612090701"></script>
-<script src="parse.js?v=202612090701"></script>
-<script src="export.js?v=202612090701"></script>
-<script src="digits.js?v=202612090701"></script>
-<script src="split.js?v=202612090701"></script>
-<script src="simple.js?v=202612090701"></script>
+<script src="config.js?v=202612090737"></script>
+<script src="parse.js?v=202612090737"></script>
+<script src="export.js?v=202612090737"></script>
+<script src="digits.js?v=202612090737"></script>
+<script src="split.js?v=202612090737"></script>
+<script src="simple.js?v=202612090737"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

@@ -3892,12 +3892,22 @@
       const cl = E ? CK[i] || '' : numCell(v) ? 'n' : '';
       return `<td${cl ? ` class="${cl}"` : ''}${E ? ` data-l="${esc(DL[i] || j.head[i])}"` : ''}>${esc(v == null ? '' : v)}</td>`; };
     const hd = i => E && DL[i] ? DL[i] : j.head[i];
+    const R = E ? dSortRows(j, E, rows) : rows; // الترتيب بالضغط على العنوان (لا يُغيّر شيئًا في الإقرار)
+    if (E) dSelPrune(j, E);
+    const ss = tabD.selSup, RS = R.slice(0, 500), canSel = r => !deIn.has(String(r[E.id])) && (ss == null || String(r[E.sup]) === ss);
+    const oneSup = E && E.sup >= 0 && RS.length && new Set(RS.map(r => String(r[E.sup]))).size === 1, elig = E ? RS.filter(canSel) : [], allOn = elig.length && elig.every(r => tabD.sel.has(String(r[E.id])));
+    const ckTh = E ? `<th class="ck"><input type="checkbox" class="dck" id="dSelAll" aria-label="تحديد كل الفواتير الظاهرة لهذا المورد"${allOn ? ' checked' : ''}${ss == null && !oneSup ? ' disabled title="تحديد الكل متاح بعد تحديد فاتورة أو عند البحث عن مورد واحد"' : ''}></th>` : '';
+    const thH = i => { const k = E && Object.keys(DCOL).find(c => E[c] === i); if (!k || !DSORT.has(k)) return `<th>${esc(hd(i))}</th>`; const on = tabD.sort.k === k;
+      return `<th class="srt${on ? ' sorted' : ''}" aria-sort="${on ? (tabD.sort.dir === 1 ? 'ascending' : 'descending') : 'none'}"><button type="button" class="hb" data-sk="${k}" title="ترتيب حسب ${esc(hd(i))}">${esc(hd(i))} <span class="ar" aria-hidden="true">${on ? (tabD.sort.dir === 1 ? '▲' : '▼') : '⇅'}</span></button></th>`; };
+    const ckTd = r => { const id = String(r[E.id]), on = tabD.sel.has(id), ok = canSel(r);
+      return `<td class="ck"><input type="checkbox" class="dck" data-dsel="${esc(id)}" aria-label="تحديد الفاتورة ${esc(idT(r[E.id]))}"${on ? ' checked' : ''}${!ok && !on ? ` disabled title="${deIn.has(id) ? 'قيد الحفظ' : 'مورد مختلف: التعديل الجماعي لفواتير مورد واحد فقط'}"` : ''}></td>`; };
+    const trC = r => { const id = String(r[E.id]), c = []; if (deP[r[E.id]]) c.push('chg'); else if (String(tabD.fo) === id) c.push('dfon'); if (tabD.sel.has(id)) c.push('dsel'); else if (ss != null && String(r[E.sup]) !== ss) c.push('doff'); return c.length ? ` class="${c.join(' ')}"` : ''; };
     // تبويب الموردين: عمود «المنتجات» (المربوطة في SupplierProductT) وزر «ربط بمنتج» لكل مورد
     const si = t === 's' && j.lists ? hI(j, 'SupID') : -1;
     const spCell = r => { const sid = String(r[si] ?? ''), ps = (j.lists.sup[sid] || []).map(id => (j.lists.products.find(p => String(p.id) === String(id)) || {}).name || id);
       return `<td class="c-sp" data-l="المنتجات">${ps.map(n => `<span class="prchip">${esc(n)}</span>`).join('')}${sid ? `<button type="button" class="slk" data-sl="${esc(sid)}">🔗 ربط بمنتج</button>` : ''}</td>`; };
-    $(o.T).innerHTML = `<table class="tt${E ? ' dt' : ''}"><thead><tr>${cols.map(i => `<th>${esc(hd(i))}</th>`).join('')}${si >= 0 ? '<th>المنتجات</th>' : ''}</tr></thead><tbody>${rows.slice(0, 500).map(r => `<tr${E && deP[r[E.id]] ? ' class="chg"' : E && String(tabD.fo) === String(r[E.id]) ? ' class="dfon"' : ''}>${cols.map(i => cell(r, i)).join('')}${si >= 0 ? spCell(r) : ''}</tr>` + (E && String(tabD.fo) === String(r[E.id]) ? dfPanel(j, E, r, cols.length) : '')).join('') || `<tr><td class="tempty" colspan="${cols.length + (si >= 0 ? 1 : 0) || 1}">${q ? 'لا نتائج لهذا البحث' : 'لا توجد بيانات'}</td></tr>`}</tbody></table>`;
-    if (t === 'd') { deBar(); tabD.rowsShown = E ? rows.slice(0, 500).map(r => String(r[E.id])) : []; }
+    $(o.T).innerHTML = `<table class="tt${E ? ' dt' : ''}"><thead><tr>${ckTh}${cols.map(i => E ? thH(i) : `<th>${esc(hd(i))}</th>`).join('')}${si >= 0 ? '<th>المنتجات</th>' : ''}</tr></thead><tbody>${R.slice(0, 500).map(r => `<tr${E ? trC(r) : ''}>${E ? ckTd(r) : ''}${cols.map(i => cell(r, i)).join('')}${si >= 0 ? spCell(r) : ''}</tr>` + (E && String(tabD.fo) === String(r[E.id]) ? dfPanel(j, E, r, cols.length + 1) : '')).join('') || `<tr><td class="tempty" colspan="${cols.length + (si >= 0 ? 1 : 0) + (E ? 1 : 0) || 1}">${q ? 'لا نتائج لهذا البحث' : 'لا توجد بيانات'}</td></tr>`}</tbody></table>`;
+    if (t === 'd') { deBar(); dSortUi(E); dBulkBar(j, E, RS); tabD.rowsShown = E ? RS.map(r => String(r[E.id])) : []; }
   }
   // ملف الفاتورة من مجلد الوجهة: نافذة تحت سطرها عند الضغط على رقمها (InvFileDoc، معاينة Drive)
   const driveIdOf = u => { const m = String(u || '').match(/\/d\/([\w-]{20,})/) || String(u || '').match(/[?&]id=([\w-]{20,})/); return m ? m[1] : ''; };
@@ -3936,6 +3946,90 @@
   $('dOrdReset').onclick = () => { dOrdTmp = DORD0.slice(); dOrdDraw(); };
   $('dOrdOk').onclick = () => { try { localStorage.setItem(DOK, JSON.stringify(dOrdTmp)); } catch { } $('dOrd').close(); drawTab('d'); toast('حُفظ ترتيب الأعمدة على هذا الجهاز'); };
   $('dOrdNo').onclick = () => $('dOrd').close();
+  // ---------- الترتيب بالضغط على عنوان العمود (ضغطة: تصاعدي، ثانية: تنازلي، ثالثة: الافتراضي الأحدث أولًا) ----------
+  const DSORT = new Set(['id', 'no', 'dt', 'am', 'vt', 'sup', 'pd', 'pj', 'pm', 'up']);
+  tabD.sort = { k: '', dir: 1 }; tabD.sel = new Set(); tabD.selSup = null;
+  function dSortRows(j, E, rows) {
+    const k = tabD.sort.k; if (!k || !(E[k] >= 0)) return rows; const c = E[k], dir = tabD.sort.dir;
+    const ev = r => { const p = deP[r[E.id]]; return p && ['pj', 'pd', 'pm'].includes(k) && k in p ? p[k] : r[c]; };
+    const key = r => { const v = ev(r); if (blank(v)) return null;
+      if (k === 'sup') return String(E.nm >= 0 ? r[E.nm] || v : v);
+      if (k === 'pj' || k === 'pd') return deName(j, k === 'pj', v);
+      if (k === 'am' || k === 'vt' || k === 'id') { const n = typeof v === 'number' ? v : +String(v).replace(/,/g, ''); return isNaN(n) ? String(v) : n; }
+      return String(v); };
+    const ks = new Map(rows.map(r => [r, key(r)])), idn = r => +r[E.id] || 0;
+    return rows.slice().sort((a, b) => { const x = ks.get(a), y = ks.get(b); if ((x == null) !== (y == null)) return x == null ? 1 : -1; // الفارغ دائمًا في الأسفل
+      const d = x == null ? 0 : typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'ar', { numeric: true });
+      return d * dir || idn(b) - idn(a); });
+  }
+  function dSetSort(k) { const s = tabD.sort; if (s.k === k) { if (s.dir === 1) s.dir = -1; else { s.k = ''; s.dir = 1; } } else { s.k = k; s.dir = 1; } drawTab('d'); }
+  function dSortUi(E) {
+    const w = $('dSortW'); if (!E) { w.innerHTML = ''; return; } const s = tabD.sort, lbl = s.k ? DCOL[s.k][0] : '';
+    const ks = [...DSORT].filter(k => E[k] >= 0);
+    w.innerHTML = (s.k ? `<span class="sortchip">مرتب حسب: ${esc(lbl)} ${s.dir === 1 ? '▲ تصاعدي' : '▼ تنازلي'} <button type="button" id="dSortX" aria-label="إلغاء الترتيب">✕</button></span>` : '')
+      + `<span class="dsortm"><label for="dSortM">ترتيب حسب:</label><select id="dSortM"><option value="">الأحدث أولًا (الافتراضي)</option>${ks.map(k => `<option value="${k}"${s.k === k ? ' selected' : ''}>${esc(DCOL[k][0])}</option>`).join('')}</select><button type="button" id="dSortD" aria-label="عكس الاتجاه"${s.k ? '' : ' disabled'}>${s.dir === 1 ? '▲' : '▼'}</button></span>`;
+  }
+  $('dSortW').addEventListener('click', e => { if (e.target.closest('#dSortX')) { tabD.sort = { k: '', dir: 1 }; drawTab('d'); } else if (e.target.closest('#dSortD') && tabD.sort.k) { tabD.sort.dir *= -1; drawTab('d'); } });
+  $('dSortW').addEventListener('change', e => { if (e.target.id === 'dSortM') { tabD.sort = { k: e.target.value, dir: 1 }; drawTab('d'); } });
+  // ---------- تحديد عدة فواتير لمورد واحد وتعديل المنتج أو المشروع أو طريقة الدفع لها معًا ----------
+  function dSelPrune(j, E) { // بعد التحديث من الإقرار: تُزال المحددة التي لم تعد موجودة
+    const have = new Set(j.rows.map(r => String(r[E.id]))); [...tabD.sel].forEach(id => { if (!have.has(id)) tabD.sel.delete(id); });
+    if (!tabD.sel.size) tabD.selSup = null; }
+  function dBulkBar(j, E, RS) {
+    const b = $('dBulk'), n = E ? tabD.sel.size : 0; b.hidden = !n; document.body.classList.toggle('dbon', !!n); if (!n) return;
+    const ss = tabD.selSup, r0 = j.rows.find(r => String(r[E.sup]) === ss), nm = r0 ? (E.nm >= 0 ? r0[E.nm] || ss : ss) : ss;
+    $('dBulkN').textContent = '✓ ' + (n === 1 ? 'فاتورة واحدة محددة' : n === 2 ? 'فاتورتان محددتان' : n + ' فواتير محددة');
+    $('dBulkW').textContent = nm; $('dBulkW').title = nm;
+    const more = RS.filter(r => String(r[E.sup]) === ss && !deIn.has(String(r[E.id])) && !tabD.sel.has(String(r[E.id]))).length;
+    const a = $('dBulkAll'); a.hidden = !more; a.textContent = `تحديد كل فواتير هذا المورد الظاهرة (+${more})`;
+    b.querySelectorAll('[data-bk]').forEach(x => { x.hidden = !(E[x.dataset.bk] >= 0); });
+  }
+  function dSelSet(ids, on) { const j = tabD.data, E = deCols(j); ids.forEach(id => { id = String(id); if (on) { if (deIn.has(id)) return; const r = j.rows.find(x => String(x[E.id]) === id); if (!r) return; const sp = String(r[E.sup]);
+      if (tabD.selSup == null) tabD.selSup = sp; if (sp !== tabD.selSup) return; tabD.sel.add(id); } else tabD.sel.delete(id); });
+    if (!tabD.sel.size) tabD.selSup = null; drawTab('d'); }
+  $('dT').addEventListener('change', e => { const c = e.target; if (!tabD.data) return; const E = deCols(tabD.data);
+    if (c.dataset && c.dataset.dsel) { dSelSet([c.dataset.dsel], c.checked); return; }
+    if (c.id === 'dSelAll') { const L = (tabD.rowsShown || []).map(id => tabD.data.rows.find(r => String(r[E.id]) === id)).filter(Boolean);
+      const sp = tabD.selSup != null ? tabD.selSup : L.length ? String(L[0][E.sup]) : null; const ids = L.filter(r => String(r[E.sup]) === sp).map(r => r[E.id]);
+      dSelSet(ids, c.checked); } });
+  $('dBulkAll').onclick = () => { const j = tabD.data, E = deCols(j); dSelSet((tabD.rowsShown || []).filter(id => { const r = j.rows.find(x => String(x[E.id]) === id); return r && String(r[E.sup]) === tabD.selSup; }), true); };
+  $('dBulkClr').onclick = () => { tabD.sel.clear(); tabD.selSup = null; drawTab('d'); };
+  let dbK = '';
+  $('dBulk').addEventListener('click', e => { const b = e.target.closest('[data-bk]'); if (b) dbOpen(b.dataset.bk); });
+  function dbOpen(k) {
+    const j = tabD.data, E = j && deCols(j); if (!E || !tabD.sel.size) return; dbK = k; const L = j.lists, sid = tabD.selSup;
+    const ids = [...tabD.sel].filter(id => !deIn.has(id)); if (!ids.length) { toast('⏳ الفواتير المحددة قيد الحفظ، انتظر حتى ينتهي'); return; }
+    let opts, lbl, extra = '';
+    if (k === 'pd') { const mine = (L.sup[sid] || []).map(String); opts = L.products.filter(p => mine.includes(String(p.id))).map(p => [String(p.id), p.name]); lbl = 'المنتج <small>(منتجات هذا المورد فقط)</small>';
+      if (!opts.length) extra = '<p class="tnote bad">لا توجد منتجات مربوطة بهذا المورد. اربط منتجًا من نافذة تعديل فاتورة واحدة (زر «📦 منتج») أو من تبويب «الموردون والقوالب».</p>'; }
+    else if (k === 'pj') { opts = L.projects.filter(p => p.active && p.id >= 0 && p.id <= 99).sort((a, b) => a.id - b.id).map(p => [String(p.id), p.name]); lbl = 'المشروع <small>(المشاريع النشطة)</small>'; }
+    else { opts = PAYS.map(x => [x, x]); lbl = 'طريقة الدفع'; }
+    const r0 = j.rows.find(r => String(r[E.sup]) === sid), nm = r0 ? (E.nm >= 0 ? r0[E.nm] || sid : sid) : sid;
+    $('dbT').textContent = { pd: '📦 تحديد المنتج', pj: '🏗 تحديد المشروع', pm: '💳 تحديد طريقة الدفع' }[k] + ' — ' + (ids.length === 1 ? 'فاتورة واحدة' : ids.length === 2 ? 'فاتورتان' : ids.length + ' فواتير');
+    $('dbB').innerHTML = `<p class="vdv"><b>${esc(nm)}</b></p><label class="f"><span>${lbl}</span><select id="dbS"${opts.length ? '' : ' disabled'}><option value="">— اختر —</option>${opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}<option value="__clr">🧹 إفراغ الخانة</option></select></label>${extra}<div class="dbprev" id="dbP"></div><p class="denote" id="dbN"></p>`;
+    $('dbS').onchange = dbPrev; dbPrev(); $('dbDlg').showModal(); $('dbS').focus();
+  }
+  function dbCur(r, E) { const p = deP[r[E.id]]; return p && dbK in p ? p[dbK] : r[E[dbK]]; }
+  function dbNm(j, v) { return blank(v) ? '' : dbK === 'pm' ? String(v) : deName(j, dbK === 'pj', v); }
+  function dbPrev() {
+    const j = tabD.data, E = deCols(j), v = $('dbS').value, nv = v === '__clr' ? '' : v;
+    const rs = [...tabD.sel].filter(id => !deIn.has(id)).map(id => j.rows.find(r => String(r[E.id]) === id)).filter(Boolean);
+    let rep = 0;
+    $('dbP').innerHTML = rs.map(r => { const c = dbCur(r, E), cs = blank(c) ? '' : String(c), cn = dbNm(j, c) || 'فارغ', nn = dbNm(j, nv) || 'فارغ';
+      if (v && cs && cs !== nv) rep++;
+      const R = !v ? `<span class="same">${esc(cn)}</span>` : cs === nv ? `<span class="same">${esc(cn)} (بدون تغيير)</span>` : `${cs ? `<span class="old">${esc(cn)}</span> ← ` : ''}<span class="nw">${esc(nn)}</span>`;
+      return `<div><span><bdi>${esc(idT(r[E.id]))} · ${esc(E.no >= 0 ? r[E.no] : '')}</bdi></span><span>${R}</span></div>`; }).join('');
+    $('dbOk').disabled = !v;
+    $('dbN').textContent = (rep ? `⚠ ${rep} من الفواتير فيها قيمة مختلفة وستُستبدل. ` : '') + 'التغيير يظهر بالأصفر ولا يُحفظ في الإقرار إلا بعد «💾 حفظ التعديلات».';
+  }
+  $('dbNo').onclick = () => $('dbDlg').close();
+  $('dbOk').onclick = () => {
+    const j = tabD.data, E = deCols(j), v = $('dbS').value; if (!v) return; const nv = v === '__clr' ? '' : v; let n = 0;
+    [...tabD.sel].forEach(id => { if (deIn.has(id)) return; const r = j.rows.find(x => String(x[E.id]) === id); if (!r) return; const p = Object.assign({}, deP[r[E.id]]);
+      if (nv === String(r[E[dbK]] ?? '')) delete p[dbK]; else p[dbK] = nv === '' ? '' : dbK === 'pm' ? nv : +nv; // نفس طريقة التعديل الفردي
+      if (Object.keys(p).length) deP[r[E.id]] = p; else delete deP[r[E.id]]; n++; });
+    $('dbDlg').close(); drawTab('d'); toast(`طُبّق على ${n} ${n === 1 ? 'فاتورة' : 'فواتير'}. اضغط «💾 حفظ التعديلات» للحفظ في الإقرار`);
+  };
   const hI = (j, n) => j.head.findIndex(h => String(h).toLowerCase() === n.toLowerCase());
   function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); const dt = hI(j, 'InvDate') >= 0 ? hI(j, 'InvDate') : hI(j, 'Date'); return id < 0 ? null : { id, pj, pd, dt, am: hI(j, 'Invamount'), vt: hI(j, 'invVat'), nt: hI(j, 'InvNote'), sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد'), pm: hI(j, 'Paymethod'), up: hI(j, 'UploadedAt') >= 0 ? hI(j, 'UploadedAt') : hI(j, 'RevDate'), fu: hI(j, 'InvFileDoc') >= 0 ? hI(j, 'InvFileDoc') : hI(j, 'InvFileUrl'), ff: hI(j, 'InvFile') }; }
   function deName(j, isPj, v) { if (blank(v)) return ''; const a = isPj ? j.lists.projects : j.lists.products, x = a.find(p => String(p.id) === String(v)); return x ? x.name : String(v); }
@@ -4156,14 +4250,14 @@
         if (i === E.id) { const n = num(v); return typeof n === 'number' ? { n, s: 0 } : n; }
         if (i === E.am || i === E.vt) return num(v);
         return v ?? ''; };
-      head = C.map(c => c[1]); body = rows.map(r => C.map(c => cv(r, c[0]))); widths = C.map(c => c[2]);
+      head = C.map(c => c[1]); body = dSortRows(j, E, rows).map(r => C.map(c => cv(r, c[0]))); widths = C.map(c => c[2]);
     } else { head = j.head; body = rows.map(r => r.map(v => v ?? '')); widths = head.map(() => 16); }
     download(X.xlsx([{ name: 'الإقرار', rows: [head, ...body], widths }]), `الإقرار-${new Date().toISOString().slice(0, 10)}.xlsx`);
     toast(`جارٍ تنزيل ملف Excel (${body.length} ${body.length === 1 ? 'صف' : 'صفوف'})${deCount() ? '. التعديلات غير المحفوظة ليست فيه' : ''}`);
   };
   $('deUndoAll').onclick = () => { Object.keys(deP).forEach(k => { if (!deIn.has(k)) delete deP[k]; }); drawTab('d'); toast('أُلغيت التعديلات غير المحفوظة'); };
   addEventListener('beforeunload', e => { if (deCount()) { e.preventDefault(); e.returnValue = ''; } });
-  $('dT').addEventListener('click', e => { const n = e.target.closest('[data-nt]'); if (n) { n.classList.toggle('open'); return; } const b = e.target.closest('[data-de]'); if (b) deOpen(b.dataset.de, b.dataset.dk); });
+  $('dT').addEventListener('click', e => { const n = e.target.closest('[data-nt]'); if (n) { n.classList.toggle('open'); return; } const h = e.target.closest('[data-sk]'); if (h) { dSetSort(h.dataset.sk); const x = document.querySelector(`#dT [data-sk="${h.dataset.sk}"]`); if (x) x.focus(); return; } const b = e.target.closest('[data-de]'); if (b) deOpen(b.dataset.de, b.dataset.dk); });
   $('deOk').onclick = deSave; $('deNo').onclick = () => $('deDlg').close();
   $('dQ').addEventListener('input', () => drawTab('d')); $('sQ').addEventListener('input', () => drawTab('s'));
   $('dRe').onclick = () => deIn.size ? toast('⏳ انتظر انتهاء الحفظ في الخلفية ثم حدّث') : deUnsaved() ? deLeave(() => loadTab('d')) : loadTab('d'); $('sRe').onclick = () => loadTab('s');
