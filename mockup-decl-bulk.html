@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نموذج: فرز وتعديل جماعي في جدول الإقرار</title>
+<style>
+:root{--ink:#111;--band:#1a3bb3;--blue:#1d3aa8;--line:#c9cdd6;--cardline:#dde1ea;--mute:#555;--soft:#f1f3f9;--ok:#0b6a35;--bad:#b3121f}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#e9ecf2;color:var(--ink)}
+button,select,input{font:inherit}
+button{min-height:44px;padding:6px 14px;border:1.5px solid var(--ink);border-radius:8px;background:#fff;color:var(--ink);cursor:pointer}
+button.go{background:var(--ink);color:#fff;font-weight:700}
+button.pri{background:var(--band);border-color:var(--band);color:#fff;font-weight:700}
+button:disabled{opacity:.4;cursor:not-allowed}
+.demo{background:#fff4c2;border-bottom:2px solid #111;padding:8px 14px;font-size:14px}
+header.top{background:var(--band);color:#fff;padding:18px 20px 22px}
+header.top h1{margin:0;font-size:28px}
+main{max-width:1250px;margin:14px auto;padding:0 12px}
+.box{background:#fff;border-radius:12px;padding:14px}
+.thd{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.thd h2{margin:0;font-size:21px}.thd small{font-size:13px;color:var(--mute);font-weight:400}
+.tact{display:flex;gap:6px;flex-wrap:wrap}
+.tact input{min-height:44px;border:1.5px solid #9aa3b5;border-radius:8px;padding:6px 10px;background:var(--soft);width:220px}
+.sortchip{display:inline-flex;align-items:center;gap:6px;background:#e7edff;border:1.5px solid var(--blue);color:var(--blue);border-radius:999px;padding:2px 4px 2px 12px;font-weight:700;font-size:14px}
+.sortchip button{min-height:30px;padding:0 9px;border-radius:999px;border:0;background:var(--blue);color:#fff}
+.msort{display:none}
+/* شريط التعديل الجماعي */
+.bulk{display:none;position:sticky;top:0;z-index:5;background:#1b2a6b;color:#fff;border-radius:10px;padding:10px 12px;margin-bottom:8px;gap:8px;align-items:center;flex-wrap:wrap;box-shadow:0 4px 12px #0003}
+.bulk.on{display:flex}
+.bulk b{font-size:17px}.bulk .who{background:#fff;color:#1b2a6b;border-radius:999px;padding:2px 10px;font-weight:700;font-size:14px}
+.bulk .sp{flex:1}
+.bulk button{background:#fff;border-color:#fff;color:#1b2a6b;font-weight:700}
+.bulk button.x{background:transparent;color:#fff;border-color:#fff}
+.debar{display:none;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:#fff4c2;border:2px solid #111;border-radius:8px;padding:8px 10px;margin-bottom:8px}
+.debar.on{display:flex}
+/* الجدول */
+.twrap{overflow:auto;border:1px solid var(--cardline);border-radius:6px}
+table{border-collapse:collapse;width:100%;font-size:14px;background:#fff}
+th{position:sticky;top:0;background:#1b2a6b;color:#fff;font-weight:700;padding:0;white-space:nowrap;text-align:start;z-index:1}
+th .hb{all:unset;cursor:pointer;display:flex;align-items:center;gap:4px;padding:11px 9px;width:100%;box-sizing:border-box}
+th .hb:hover{background:#2a3d8f}
+th .hb .ar{opacity:.35;font-size:12px}
+th.sorted{background:#0d1a4f}th.sorted .ar{opacity:1;color:#ffe600;font-size:14px}
+th.ck,td.ck{width:1%;text-align:center;padding:0 6px}
+td{padding:6px 9px;border-bottom:1px solid var(--cardline);white-space:nowrap;vertical-align:middle}
+tbody tr:nth-child(even){background:#f7f8fc}
+.c-id .idb{display:inline-flex;gap:5px;padding:4px 9px;border-radius:999px;border:1.5px solid var(--blue);color:var(--blue);font-weight:700}
+.c-no{font-weight:700;direction:ltr;text-align:end}.c-dt{direction:ltr;text-align:end;color:#333}
+.c-am,.c-vt{direction:ltr;text-align:right;font-variant-numeric:tabular-nums}.c-am{font-weight:700}
+.c-up{color:#333;font-size:13px}
+.deb{min-height:32px;padding:2px 10px;font-size:13px;font-weight:700;background:#fff;border:1.5px solid var(--line);border-radius:16px;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis}
+.deb.empty{color:var(--blue);border-style:dashed}
+.deb.chg{border-color:#111;background:#ffe600}
+tr.chg td{background:#fff8d6}
+input.cb{width:24px;height:24px;accent-color:#1b2a6b;cursor:pointer;margin:0}
+tr.sel td{background:#dfe7ff!important}
+tr.off td{opacity:.38}
+tr.off input.cb{cursor:not-allowed}
+.hint{font-size:13px;color:var(--mute);margin:6px 2px 0}
+/* نافذة */
+dialog{border:2px solid #111;border-radius:14px;padding:0;width:min(520px,94vw)}
+dialog::backdrop{background:#0008}
+.dh{background:#1b2a6b;color:#fff;padding:12px 16px;font-weight:700;font-size:18px}
+.db{padding:14px 16px}
+.db select{width:100%;min-height:48px;font-size:17px;border:1.5px solid #9aa3b5;border-radius:8px;background:var(--soft);padding:6px 10px}
+.db .lbl{font-weight:700;margin:0 0 6px}
+.prev{margin-top:12px;border:1px solid var(--line);border-radius:8px;max-height:220px;overflow:auto;font-size:14px}
+.prev div{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;border-bottom:1px solid var(--cardline)}
+.prev .old{color:var(--bad);text-decoration:line-through}.prev .nw{color:var(--ok);font-weight:700}.prev .same{color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.df{display:flex;gap:8px;justify-content:flex-start;padding:0 16px 14px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:10px 18px;border-radius:10px;display:none;z-index:20}
+/* الجوال: بطاقات */
+@media (max-width:640px){
+ .tact input{width:100%}
+ .msort{display:flex;gap:6px;align-items:center;width:100%}
+ .msort select{flex:1;min-height:44px;border:1.5px solid #9aa3b5;border-radius:8px;background:var(--soft)}
+ thead{display:none}table,tbody{display:block}
+ tr{display:grid;grid-template-columns:36px minmax(0,1fr) minmax(0,1fr);gap:4px 10px;padding:10px;border-bottom:2px solid var(--cardline)}
+ td{display:flex;flex-direction:column;align-items:flex-start;border:0;padding:2px;white-space:normal;text-align:start;direction:rtl!important;min-width:0}
+ td::before{content:attr(data-l);font-size:11px;color:var(--mute)}
+ td.ck{grid-row:1/span 6;justify-content:flex-start;padding-top:6px}td.ck::before{content:''}
+ .deb{width:100%;max-width:none;text-align:start}
+ .c-nt,.c-up{display:none}
+ .bulk{position:fixed;top:auto;bottom:0;left:0;right:0;border-radius:14px 14px 0 0;margin:0}
+ .bulk .sp{display:none}.bulk b,.bulk .who{font-size:14px}.bulk .who{max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .bulk button{flex:1 1 22%;font-size:14px;padding:4px 6px;min-height:46px}
+ body{padding-bottom:130px}
+}
+</style>
+</head>
+<body>
+<div class="demo">⚠️ <b>نموذج للتجربة فقط</b> — البيانات وهمية ولا يُحفظ شيء. جرّب: اضغط عنوان عمود للترتيب، ثم حدّد عدة فواتير لنفس المورد وغيّر المنتج أو المشروع أو طريقة الدفع.</div>
+<header class="top"><h1>قراءة الفواتير</h1></header>
+<main><div class="box">
+  <div class="thd">
+    <h2>الإقرار <small>(InvoiceT)</small> (<span id="nAll"></span>)</h2>
+    <span class="tact">
+      <input type="search" id="q" placeholder="بحث في الإقرار">
+      <button>🔄 تحديث</button><button>⇅ ترتيب الأعمدة</button><button class="pri">⬇ تنزيل Excel</button>
+    </span>
+    <span class="msort"><span>ترتيب حسب:</span>
+      <select id="ms"><option value="">الأحدث أولًا (الافتراضي)</option></select>
+      <button id="msd" title="عكس الاتجاه">⇅</button></span>
+  </div>
+  <div id="chipWrap" style="margin-bottom:8px"></div>
+
+  <div class="bulk" id="bulk">
+    <b>✓ <span id="nSel">0</span> محددة</b><span class="who" id="who"></span>
+    <span class="sp"></span>
+    <button data-f="pd">📦 المنتج</button><button data-f="pj">🏗 المشروع</button><button data-f="pm">💳 طريقة الدفع</button>
+    <button class="x" id="clr">✕ إلغاء التحديد</button>
+  </div>
+
+  <div class="debar" id="debar"><b>✎ <span id="nChg"></span> لم تُحفظ في الإقرار بعد</b>
+    <span style="display:flex;gap:6px"><button class="go" id="save">💾 حفظ التعديلات</button><button id="undo">تراجع عن التعديلات</button></span></div>
+
+  <div class="twrap"><table><thead><tr id="hr"></tr></thead><tbody id="tb"></tbody></table></div>
+  <p class="hint" id="hint">اضغط عنوان أي عمود للترتيب (ضغطة ثانية تعكس الاتجاه). حدّد فواتير مورد واحد لتعديلها معًا.</p>
+</div></main>
+
+<dialog id="dlg"><div class="dh" id="dT"></div>
+  <div class="db"><p class="lbl" id="dL"></p><select id="dS"></select>
+    <div class="prev" id="dP"></div>
+    <p class="note" id="dN"></p></div>
+  <div class="df"><button class="go" id="dOk">تطبيق على المحددة</button><button id="dNo">إلغاء</button></div>
+</dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+const SUP={z:'زايد للطابوق والخرسانة الجاهزة',k:'شركة كان الانشائية للمنتجات الاسمنتية',r:'مؤسسة الراجحي للحديد'};
+const PROD={z:['طابوق','خرسانة جاهزة','بلوك معزول'],k:['بردورات','انترلوك','مناهل'],r:['حديد تسليح','شبك','سلك رباط']};
+const PROJ=['الدرة 3','الدرة 5','الدرة 6','الدرة 7','المكتب الرئيسي'];
+const PAY=['نقدي','بطاقة- مدى','Apple Pay','تحويل بنكي','آجل','حساب دائن'];
+const raw=[
+[3133,'INV/2026/5464','2026-09-29',1957.07,255.27,'z','طابوق','الدرة 6','حساب دائن'],
+[3132,'INV/2026/5440','2026-09-28',1886.00,246.00,'z','طابوق','الدرة 6','حساب دائن'],
+[3131,'R-88213','2026-09-28',7820.00,1020.00,'r','','',''],
+[3130,'INV/2026/5420','2026-09-27',1957.07,255.27,'z','','',''],
+[3129,'INV/2026/3625','2026-09-27',2242.50,292.50,'k','','',''],
+[3128,'R-88190','2026-09-26',5175.00,675.00,'r','حديد تسليح','الدرة 5','تحويل بنكي'],
+[3127,'INV/2026/5399','2026-09-26',3914.14,510.54,'z','','',''],
+[3126,'INV/2026/3604','2026-09-26',4485.00,585.00,'k','','',''],
+[3125,'INV/2026/5373','2026-09-24',4293.64,560.04,'z','','',''],
+[3124,'INV/2026/3561','2026-09-22',4485.00,585.00,'k','انترلوك','','آجل'],
+[3123,'INV/2026/5301','2026-09-21',2870.50,374.41,'z','خرسانة جاهزة','الدرة 3',''],
+[3122,'R-88102','2026-09-20',3450.00,450.00,'r','','',''],
+];
+let rows=raw.map(r=>({id:r[0],no:r[1],dt:r[2],am:r[3],vt:r[4],s:r[5],pd:r[6],pj:r[7],pm:r[8],up:'2026-12-08 22:0'+(r[0]%3),nt:''}));
+let orig=JSON.parse(JSON.stringify(rows));
+const COLS=[['id','رقم'],['no','الفاتورة'],['dt','التاريخ'],['am','مبلغ الفاتورة'],['vt','الضريبة'],['sup','المورد'],['pd','المنتج'],['pj','المشروع'],['pm','طريقة الدفع'],['up','وقت الرفع'],['nt','ملاحظات']];
+const SORTABLE=new Set(['id','no','dt','am','vt','sup','pd','pj','pm','up']);
+let sort={k:'',dir:1}, sel=new Set(), q='';
+const $=i=>document.getElementById(i);
+const money=n=>n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const val=(r,k)=>k==='sup'?SUP[r.s]:r[k];
+const selSup=()=>{const f=[...sel][0];return f==null?null:rows.find(r=>r.id===f).s};
+const isChg=(r,k)=>orig.find(o=>o.id===r.id)[k]!==r[k];
+
+// قائمة الترتيب في الجوال
+COLS.filter(c=>SORTABLE.has(c[0])).forEach(([k,l])=>$('ms').insertAdjacentHTML('beforeend',`<option value="${k}">${l}</option>`));
+$('ms').onchange=e=>{sort={k:e.target.value,dir:1};draw()};
+$('msd').onclick=()=>{if(sort.k){sort.dir*=-1;draw()}};
+
+function setSort(k){ if(sort.k===k){ if(sort.dir===1) sort.dir=-1; else sort={k:'',dir:1}; } else sort={k,dir:1}; draw(); }
+
+function draw(){
+  const ss=selSup();
+  let list=rows.filter(r=>!q||[r.no,SUP[r.s],r.pd,r.pj,r.pm,String(r.id)].join(' ').includes(q));
+  if(sort.k){const k=sort.k;list=[...list].sort((a,b)=>{let x=val(a,k),y=val(b,k);
+    const ex=x===''||x==null,ey=y===''||y==null; if(ex!==ey) return ex?1:-1; // الفارغ دائمًا في الأسفل
+    return (typeof x==='number'?x-y:String(x).localeCompare(String(y),'ar'))*sort.dir || (b.id-a.id);});}
+  // رأس الجدول
+  const visSel=list.filter(r=>!ss||r.s===ss);
+  const oneSup=new Set(list.map(r=>r.s)).size===1;
+  const allOn=visSel.length&&visSel.every(r=>sel.has(r.id));
+  $('hr').innerHTML=`<th class="ck"><input type="checkbox" class="cb" id="all" ${allOn?'checked':''} ${(!ss&&!oneSup)?'disabled title="تحديد الكل متاح عند البحث أو الترتيب بمورد واحد"':''}></th>`+
+    COLS.map(([k,l])=>SORTABLE.has(k)?`<th class="${sort.k===k?'sorted':''}"><button class="hb" data-k="${k}">${l} <span class="ar">${sort.k===k?(sort.dir===1?'▲':'▼'):'⇅'}</span></button></th>`:`<th><span style="display:block;padding:11px 9px">${l}</span></th>`).join('');
+  $('hr').querySelectorAll('.hb').forEach(b=>b.onclick=()=>setSort(b.dataset.k));
+  const all=$('all'); all.onchange=()=>{ if(all.checked){ (ss?visSel:list).forEach(r=>sel.add(r.id)); } else list.forEach(r=>sel.delete(r.id)); draw(); };
+  // شريحة الترتيب
+  const lbl=sort.k?COLS.find(c=>c[0]===sort.k)[1]:'';
+  $('chipWrap').innerHTML=sort.k?`<span class="sortchip">مرتب حسب: ${lbl} ${sort.dir===1?'▲ تصاعدي':'▼ تنازلي'} <button id="rs" title="إلغاء الترتيب">✕</button></span>`:'';
+  if(sort.k) $('rs').onclick=()=>{sort={k:'',dir:1};draw()};
+  $('ms').value=sort.k;
+  // الصفوف
+  const pill=(r,k,ph)=>{const v=r[k];return `<button class="deb ${v?'':'empty'} ${isChg(r,k)?'chg':''}">${v?v+' ✎':'+ '+ph+' ✎'}</button>`};
+  $('tb').innerHTML=list.map(r=>{const off=ss&&r.s!==ss, on=sel.has(r.id), ch=['pd','pj','pm'].some(k=>isChg(r,k));
+    return `<tr class="${on?'sel':''} ${off?'off':''} ${ch?'chg':''}">
+    <td class="ck"><input type="checkbox" class="cb" data-id="${r.id}" ${on?'checked':''} ${off?'disabled title="مورد مختلف — التعديل الجماعي لمورد واحد فقط"':''}></td>
+    <td class="c-id" data-l="رقم"><span class="idb">📄 ${r.id}</span></td>
+    <td class="c-no" data-l="الفاتورة">${r.no}</td><td class="c-dt" data-l="التاريخ">${r.dt}</td>
+    <td class="c-am" data-l="مبلغ الفاتورة">${money(r.am)}</td><td class="c-vt" data-l="الضريبة">${money(r.vt)}</td>
+    <td class="c-sup" data-l="المورد">${SUP[r.s]}</td>
+    <td data-l="المنتج">${pill(r,'pd','منتج')}</td><td data-l="المشروع">${pill(r,'pj','مشروع')}</td><td data-l="طريقة الدفع">${pill(r,'pm','طريقة الدفع')}</td>
+    <td class="c-up" data-l="وقت الرفع">${r.up}</td><td class="c-nt" data-l="ملاحظات"></td></tr>`}).join('');
+  $('tb').querySelectorAll('input.cb').forEach(c=>c.onchange=()=>{const id=+c.dataset.id; c.checked?sel.add(id):sel.delete(id); draw();});
+  $('nAll').textContent=rows.length;
+  // الشريط الجماعي
+  $('bulk').classList.toggle('on',sel.size>0);
+  $('nSel').textContent=sel.size===1?'فاتورة واحدة':sel.size===2?'فاتورتان':sel.size+' فواتير';
+  $('who').textContent=ss?SUP[ss]:'';
+  $('hint').innerHTML=ss?`التحديد مقصور على <b>${SUP[ss]}</b>؛ فواتير الموردين الآخرين باهتة ولا يمكن تحديدها. <a href="#" id="selV">تحديد كل فواتير هذا المورد</a>`:'اضغط عنوان أي عمود للترتيب (ضغطة ثانية تعكس الاتجاه، والثالثة تعيد الترتيب الافتراضي). حدّد فواتير مورد واحد لتعديلها معًا.';
+  if($('selV')) $('selV').onclick=e=>{e.preventDefault();rows.filter(r=>r.s===ss).forEach(r=>sel.add(r.id));draw();};
+  const n=rows.filter(r=>['pd','pj','pm'].some(k=>isChg(r,k))).length;
+  $('debar').classList.toggle('on',n>0); $('nChg').textContent=n===1?'فاتورة معدّلة':n===2?'فاتورتان معدّلتان':n+' فواتير معدّلة';
+}
+$('q').oninput=e=>{q=e.target.value.trim();draw()};
+$('clr').onclick=()=>{sel.clear();draw()};
+
+// نافذة التعديل الجماعي
+let cur='';
+const NAMES={pd:['📦 تحديد المنتج','المنتج (منتجات هذا المورد فقط)'],pj:['🏗 تحديد المشروع','المشروع (المشاريع النشطة)'],pm:['💳 تحديد طريقة الدفع','طريقة الدفع']};
+document.querySelectorAll('.bulk [data-f]').forEach(b=>b.onclick=()=>{
+  cur=b.dataset.f; const ss=selSup();
+  const opts=cur==='pd'?PROD[ss]:cur==='pj'?PROJ:PAY;
+  $('dT').textContent=NAMES[cur][0]+' — '+sel.size+' فواتير';
+  $('dL').textContent=NAMES[cur][1]+':';
+  $('dS').innerHTML='<option value="">— اختر —</option>'+opts.map(o=>`<option>${o}</option>`).join('')+'<option value="__clr">🧹 إفراغ الخانة</option>';
+  $('dN').textContent=cur==='pd'?'تظهر فقط منتجات «'+SUP[ss]+'» من قائمة ربط المنتجات بالموردين.':'';
+  prev(); $('dlg').showModal();
+});
+function prev(){
+  const v=$('dS').value, nv=v==='__clr'?'':v;
+  const L=rows.filter(r=>sel.has(r.id));
+  const rep=L.filter(r=>r[cur]&&r[cur]!==nv&&v).length;
+  $('dP').innerHTML=L.map(r=>`<div><span>${r.id} · ${r.no}</span><span>${!v?`<span class="same">${r[cur]||'فارغ'}</span>`:r[cur]===nv?`<span class="same">${r[cur]||'فارغ'} (بدون تغيير)</span>`:`${r[cur]?`<span class="old">${r[cur]}</span> ← `:''}<span class="nw">${nv||'فارغ'}</span>`}</span></div>`).join('');
+  $('dOk').disabled=!v;
+  $('dN').textContent=(cur==='pd'?'تظهر فقط منتجات «'+SUP[selSup()]+'». ':'')+(rep?`⚠️ ${rep} من الفواتير فيها قيمة مختلفة وستُستبدل. `:'')+'التغيير يظهر بالأصفر ولا يُحفظ في الإقرار إلا بعد «💾 حفظ التعديلات».';
+}
+$('dS').onchange=prev;
+$('dNo').onclick=()=>$('dlg').close();
+$('dOk').onclick=()=>{const v=$('dS').value,nv=v==='__clr'?'':v; rows.forEach(r=>{if(sel.has(r.id)) r[cur]=nv}); $('dlg').close(); toast('طُبّق على '+sel.size+' فواتير — اضغط «حفظ التعديلات» للحفظ'); draw();};
+$('save').onclick=()=>{orig=JSON.parse(JSON.stringify(rows));sel.clear();toast('(نموذج) حُفظت التعديلات في الإقرار');draw()};
+$('undo').onclick=()=>{rows=JSON.parse(JSON.stringify(orig));toast('تم التراجع');draw()};
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2600)}
+draw();
+</script>
+</body>
+</html>
