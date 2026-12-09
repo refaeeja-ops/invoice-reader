@@ -143,7 +143,7 @@
       if (k) say(`محاولة قراءة ${k + 1} لتحسين النتيجة…`);
       ocrBase = 0.1 + 0.8 * k / (PASSES.length + EAST_PASSES.length); ocrSpan = 0.8 / (PASSES.length + EAST_PASSES.length);
       const r = await run('ara+eng', PASSES[k]);
-      if (!deep && (good(r) || (k >= 1 && P.itemsOk(r)))) break;
+      if (!deep && (good(r) || k >= 1)) break; // سرعة: محاولتان على الأكثر في القراءة العادية (كل المحاولات في «إعادة القراءة»)
       if (!deep && eastern(runs[0].t) && k >= 1) break; // للأرقام الهندية ننتقل للنموذج المتخصص
     }
     if (runs.some(x => eastern(x.t)) && (deep || !runs.some(x => good(x.r)))) {
@@ -151,7 +151,7 @@
         say('وُجدت أرقام هندية، جارٍ قراءتها بنموذج متخصص…');
         ocrBase = 0.1 + 0.8 * (PASSES.length + k) / (PASSES.length + EAST_PASSES.length);
         const r = await run('Arabic+eng', EAST_PASSES[k]);
-        if (!deep && good(r)) break;
+        if (!deep) break; // سرعة: محاولة واحدة بالنموذج المتخصص في القراءة العادية
       }
     }
     runs.sort((a, b) => b.s - a.s);
@@ -413,10 +413,14 @@
       }
     }
     if (local) return { d: fin(local), pages: list.map(p => toUrl(p.canvas)), src: list, plines: list.map(p => [pdfLines(p.items)]) };
+    // قراءة سريعة: رمز QR الضريبي يعطي المورد والتاريخ والمبالغ، وقالب المورد يعطي رقم الفاتورة من مكانه، فلا حاجة لقراءة الصفحة كاملة
+    if (q && !deep) { const d0 = P.parseInvoice('', q), zk = zoneFor({ vendor_tax_number: d0.vendor_tax_number || '', vendor_name: d0.vendor_name || '' });
+      if (zk && zones[zk] && zones[zk].fields && zones[zk].fields.invoice_number) { say('رمز QR وقالب المورد: قراءة سريعة…'); d0._raw = ''; return { d: fin(d0), pages: list.map(p => toUrl(p.canvas)), src: list, plines: list.map(() => []) }; } }
     const texts = [], extras = [], plines = [];
     for (let i = 0; i < list.length; i++) {
       const p = list[i];
       if ((p.text || '').replace(/\s/g, '').length >= 40) { texts.push(p.text); plines.push([pdfLines(p.items)]); continue; }
+      if (q && !deep && i > 0) { texts.push(''); plines.push([]); continue; } // مع رمز QR تكفي قراءة الصفحة الأولى (المبالغ والمورد من الرمز)
       say(list.length > 1 ? `جارٍ قراءة الصفحة ${i + 1} من ${list.length}…` : 'جارٍ قراءة نص الفاتورة…');
       const o = await ocrPage(p.canvas, q, say);
       texts.push(o.best); plines.push(o.lines || []); if (list.length === 1) extras.push(...o.extra);
