@@ -4338,8 +4338,18 @@
   const manQ = []; let manBusy = false;
   const manWait = () => manQ.filter(q => q.st === 'wait');
   function manPush(o) { o.st = 'wait'; manQ.unshift(o); if (manQ.length > 40) manQ.length = 40; manDrawQ(); manRun(); }
+  let manNoMany = false;
   async function manRun() {
-    if (manBusy) return; const o = manWait().pop(); if (!o) return; manBusy = true; manDrawQ();
+    if (manBusy) return; const W = manWait(), o = W.pop(); if (!o) return; manBusy = true; manDrawQ();
+    // فواتير يدوية متتالية في الطابور: تُرسل معًا في طلب واحد (أسرع بكثير من طلب لكل فاتورة)
+    if (o.kind === 'inv' && !manNoMany && !(srv.ver && srv.ver < 20261213)) { const B = [o]; let sz = (o.body.b64 || '').length;
+      while (W.length && B.length < 8 && W[W.length - 1].kind === 'inv' && sz + (W[W.length - 1].body.b64 || '').length < 6e6) { const n = W.pop(); B.push(n); sz += (n.body.b64 || '').length; }
+      if (B.length > 1) {
+        try { const k = await gsPost({ action: 'invAddMany', items: B.map(q => q.body) }, { ms: 240000, noRetry: true }); if (!k || !k.many || !Array.isArray(k.results)) { if (k && !k.many && (k.ok === false || k.ok === undefined) && !/مسموح|الرمز/.test(k.error || '')) { manNoMany = true; manBusy = false; manRun(); return; } throw new Error(k && k.error || PR_OLD); } // كود خادم قديم: يرجع للحفظ واحدة واحدة
+          B.forEach((q, i) => { const r = k.results[i]; if (!r) { q.st = 'wait'; return; } if (r.ok) { q.st = 'ok'; q.res = 'InvID ' + idT(r.invId || r.serial) + (r.name ? ' · ' + r.name : ''); } else { q.st = 'bad'; q.res = (r.error || 'تعذّر الحفظ') + (r.code === 'tgt' ? ' (افتح ⚙️ الإعدادات)' : ''); } });
+          if (tabD.data) loadTab('d'); }
+        catch (e) { B.forEach(q => { q.st = 'bad'; q.res = (e && e.message) || 'تعذّر الحفظ'; }); }
+        manBusy = false; manDrawQ(); const f = $('prB') && $('prB').dataset.man; if (f && $('prDlg').open) manLive(f); manRun(); return; } }
     try {
       const k = await gsPost(o.body, { ms: 180000, noRetry: true });
       if (o.kind === 'inv') { if (!k || !k.manual) throw new Error(k && k.error || PR_OLD); if (!k.ok) throw Object.assign(new Error(k.error || 'تعذّر الحفظ'), { code: k.code });

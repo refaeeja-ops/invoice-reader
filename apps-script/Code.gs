@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261212;
+const CODE_VER = 20261213;
 const REF_SHEETS = ['SuppliersT', 'ProjectsT', 'ProductsT', 'SupplierProductT'];
 // ورقة بصمات الملفات (تُنشأ تلقائيًا): تمنع إرسال نفس ملف الفاتورة مرتين من أي جهاز أو مستخدم
 const HASH_SHEET = 'FileHashes', HASH_HEAD = ['FileHash', 'InvID', 'FilePath', 'EnteredBy', 'EnteredAt'];
@@ -712,7 +712,7 @@ function ensureCol_(sh, head, name) {
   head.push(name); sh.getRange(1, head.length).setValue(name);
 }
 
-function doPost(e) {
+function doPost(e) { FI_ST_MEMO_ = null;
   let body;
   try { body = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: 'بيانات غير صالحة' }); }
   if (!auth_(body.email, body.token)) return json_({ ok: false, error: 'هذا البريد غير مسموح له أو الرمز غير صحيح' });
@@ -787,6 +787,13 @@ function doPost(e) {
     if (body.action === 'invSet') return json_(invSet_(ss, body, who));
     if (body.action === 'invEdit') { try { return json_(invEdit_(ss, body, who)); } catch (er) { return json_({ ok: false, code: er && er.code || '', error: String(er && er.message || er) }); } } // تعديل بيانات فاتورة من صفحة الملف النهائي
     if (body.action === 'supAdd') { try { return json_(supAdd_(ss, body, who)); } catch (er) { return json_({ ok: false, code: er && er.code || '', error: String(er && er.message || er) }); } } // مورد جديد يدويًا
+    if (body.action === 'invAddMany') { // عدة فواتير يدوية في طلب واحد (أسرع: اتصال وقفل وفتح ملف مرة واحدة)
+      const t0 = Date.now(), items = Array.isArray(body.items) ? body.items.slice(0, 8) : [], results = [];
+      for (const it of items) { if (results.length && Date.now() - t0 > 90000) break;
+        let r; try { r = invAdd_(ss, it, who); } catch (er) { r = { ok: false, manual: 1, code: er && er.code || '', error: String(er && er.message || er) }; }
+        results.push(r); if (!r.ok && (r.code === 'tgt' || r.code === 'folders')) break; }
+      return json_({ ok: true, manual: 1, many: 1, results });
+    }
     if (body.action === 'invAdd') { try { return json_(invAdd_(ss, body, who)); } catch (er) { return json_({ ok: false, code: er && er.code || '', error: String(er && er.message || er) }); } } // فاتورة يدوية
     if (body.action === 'refSync') { try { return json_(refSync_(ss)); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // تحديث الموردين والمنتجات من ExpensesT
     if (body.action === 'prod') { let T; try { T = tgt_(ss); } catch (er) { return json_({ ok: false, code: 'tgt', error: er.message }); } return json_(prodOp_(T, body, who)); } // إضافة منتج أو تعديله أو ربطه بمورد (في الملف النهائي)
@@ -974,7 +981,12 @@ function cfgWrite_(ss, key, id, name, url, who) {
 const driveId_ = t => { t = str_(t); const m = t.match(/\/folders\/([A-Za-z0-9_-]{15,})/) || t.match(/\/d\/([A-Za-z0-9_-]{15,})/) || t.match(/[?&]id=([A-Za-z0-9_-]{15,})/); const id = m ? m[1] : t; return /^[A-Za-z0-9_-]{15,}$/.test(id) ? id : ''; };
 function folderOk_(id) { if (!id) return null; try { const f = DriveApp.getFolderById(id); return f.isTrashed() ? null : f; } catch (e) { return null; } }
 function bookOk_(id) { if (!id) return null; try { return SpreadsheetApp.openById(id); } catch (e) { return null; } }
-function fiState_(ss, lite, noMaster) { // lite: مجلد المصدر فقط (أسرع، لجلب الملفات ونقلها). noMaster: لا يُفتح ملف ExpensesT (الرفع: الرقم الأكبر يُقرأ من الذاكرة المؤقتة)
+let FI_ST_MEMO_ = null;
+function fiState_(ss, lite, noMaster) {
+  if (!lite && noMaster && FI_ST_MEMO_) return FI_ST_MEMO_; // نفس الطلب (عدة فواتير): المجلدات والملف النهائي لا تتغير، فلا نفتحها لكل فاتورة
+  const r = fiState0_(ss, lite, noMaster); if (!lite && noMaster && r.st.ready) FI_ST_MEMO_ = r; return r;
+}
+function fiState0_(ss, lite, noMaster) { // lite: مجلد المصدر فقط (أسرع، لجلب الملفات ونقلها). noMaster: لا يُفتح ملف ExpensesT (الرفع: الرقم الأكبر يُقرأ من الذاكرة المؤقتة)
   const c = cfgRead_(ss), s = c[CFG_SRC] || {}, d = c[CFG_DST] || {}, x = c[CFG_EXP] || {}, t = c[CFG_TGT] || {};
   const sf = folderOk_(s.id), df = lite ? null : folderOk_(d.id), bk = lite ? null : tgtTry_(ss); // InvoiceT في الملف النهائي (يُحدد برابط في الإعدادات)
   const st = {
@@ -1009,7 +1021,7 @@ function fiSet_(ss, b, who) {
   if (!local) cfgWrite_(ss, CFG_SRC, src, sf ? sf.getName() : '', sf ? sf.getUrl() : '', who);
   cfgWrite_(ss, CFG_DST, dst, df.getName(), df.getUrl(), who);
   if (bk) cfgWrite_(ss, CFG_EXP, exp, bk.getName(), bk.getUrl(), who);
-  if (tb) { const old = (cfgRead_(ss)[CFG_TGT] || {}).id; cfgWrite_(ss, CFG_TGT, tg, tb.getName(), tb.getUrl(), who); TGT_MEMO_ = null;
+  if (tb) { const old = (cfgRead_(ss)[CFG_TGT] || {}).id; cfgWrite_(ss, CFG_TGT, tg, tb.getName(), tb.getUrl(), who); TGT_MEMO_ = null; FI_ST_MEMO_ = null;
     if (old !== tg) log_(ss, [['تغيير الملف النهائي', 'من ' + (old || '—') + ' إلى ' + tb.getName() + ' (' + tg + ')']], 0, 0); }
   expUncache_(ss);
   return { ok: true, fi: 1, state: fiState_(ss).st, tgt: tc };
@@ -1996,13 +2008,20 @@ function invAdd_(ss, b, who) {
   const h = sv[0].map(str_), cs = hIdx_(h, 'SupID'), cn = hIdx_(h, 'SupfName'), cv = hIdx_(h, 'VATID');
   const s = sv.find((r, i) => i > 0 && str_(r[cs]) === sid); if (!sid || !s) return { ok: false, field: 'sup', error: 'اختر المورد من القائمة' };
   const short = vatShort_(s[cv]); if (short === null) return { ok: false, field: 'sup', error: 'الرقم الضريبي لهذا المورد في SuppliersT غير صالح. صحّحه أولًا' };
-  const L = declLists_(T), pj = str_(inv.Project), pd = str_(inv.Product);
-  if (pj && !L.projects.some(p => String(p.id) === pj)) return { ok: false, field: 'proj', error: 'المشروع غير موجود في ProjectsT' };
-  if (pd && (L.sup[Number(sid)] || []).map(String).indexOf(pd) < 0) return { ok: false, field: 'prod', error: 'المنتج ليس من منتجات هذا المورد. اربطه أولًا' };
+  const pj = str_(inv.Project), pd = str_(inv.Product);
+  { const bad = manRefBad_(T, sid, pj, pd); if (bad) return bad; } // أسرع: تُقرأ ProjectsT فقط إن اختير مشروع، وجداول المنتجات فقط إن اختير منتج
   const body = { id: 'manual-' + Utilities.getUuid().slice(0, 8), manual: true, nofile: !b.b64, b64: b.b64, mime: b.mime, ext: b.ext,
     inv: { InvoiceNo: str_(inv.InvoiceNo), Date: str_(inv.Date), Total: inv.Total, Vat: inv.Vat, Vendor: str_(s[cn]), VATID: String(short), Payment: str_(inv.Payment), Project: pj, Product: pd, Note: str_(inv.Note) } };
   const r = fiApprove_(ss, body, who);
   return Object.assign(r, { manual: 1 });
+}
+function manRefBad_(T, sid, pj, pd) {
+  if (pj) { const t = values_(sheet_(T, 'ProjectsT')), c = t.length ? hIdx_(t[0].map(str_), 'ProjectID') : -1;
+    if (c < 0 || !t.some((r, i) => i > 0 && str_(r[c]) === pj)) return { ok: false, field: 'proj', error: 'المشروع غير موجود في ProjectsT' }; }
+  if (pd) { const d = prodData_(T), by = {}; d.products.forEach(p => { by[p.id] = p; });
+    const tg = id => { const p = by[id]; return p && p.merge && p.merge !== id ? p.merge : id; };
+    if (!d.links.some(l => l.a && String(l.s) === sid && String(tg(l.p)) === pd)) return { ok: false, field: 'prod', error: 'المنتج ليس من منتجات هذا المورد. اربطه أولًا' }; }
+  return null;
 }
 // تعديل بيانات فاتورة موجودة في الملف النهائي (من صفحة «الملف النهائي»): نفس InvID ونفس الصف دائمًا، مع فحص البيانات الأساسية والتكرار. لا يُعاد تسمية ملفها
 function invEdit_(ss, b, who) {
