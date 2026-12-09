@@ -4851,7 +4851,8 @@
   { const c0 = cyOpen; cyOpen = (...a) => new Promise(ok => setGate(() => ok(c0(...a)))); } // الدمج والتفريغ يحتاجان كلمة مرور الإعدادات أيضًا (الإقرار يتحقق منها)
   pwExpired = () => { try { ['invoice-simple-set-ok', 'invoice-simple-set-tok'].forEach(k => sessionStorage.removeItem(k)); } catch { } setGate(() => toast('🔓 فُتحت الإعدادات. أعد المحاولة')); };
   document.querySelectorAll('[data-hmgo]').forEach(b => { b.onclick = () => { showTab(b.dataset.hmgo); window.scrollTo(0, 0); }; });
-  const hashTab = Object.keys(TABS).find(k => TABS[k][1] && TABS[k][1] === location.hash); if (!hashTab && !list.length) nvCur = 'add'; showTab(hashTab || 'i'); hmDevSync(true);
+  const hashTab = Object.keys(TABS).find(k => TABS[k][1] && TABS[k][1] === location.hash); if (!hashTab) nvCur = 'add'; showTab(hashTab || 'i'); hmDevSync(true);
+  if (!hashTab && GURL && gs) setTimeout(() => { if (!document.querySelector('dialog[open]')) prOpen('inv', {}); }, 300); // طلب المستخدم: يفتح التطبيق على نموذج الإدخال اليدوي افتراضيًا
   // قوائم «⋯» (details.more): تُغلق عند الضغط خارجها أو بعد اختيار بند منها
   document.addEventListener('click', e => { document.querySelectorAll('details.more[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.pop button, .pop label')) setTimeout(() => { d.open = false; }, 250); }); });
 
