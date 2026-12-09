@@ -545,6 +545,9 @@
   const mustMsg = m => { const o = m.filter(t => t !== DUP_M);
     return m.includes(DUP_M) ? '⛔ لا يمكن اعتمادها: فاتورة أخرى بنفس المورد ونفس رقم الفاتورة. عدّل رقمها أو احذفها' + (o.length ? '، واستكمل: ' + o.join('، ') : '') : '⛔ لا يمكن اعتمادها قبل استكمال: ' + o.join('، '); };
   function issues(x) { const c = memoOf().iss; if (!c.has(x)) c.set(x, issues0(x)); return c.get(x); }
+  // الضريبة بالأحمر إذا كانت نسبتها من المبلغ قبل الضريبة خارج 14%–16% (15% ± 1، طلب المستخدم 9 ديسمبر)
+  const vatOff = (t, v) => { t = n2(t); v = n2(v); return typeof t === 'number' && typeof v === 'number' && v > 0 && t > v && Math.abs(v / (t - v) - 0.15) > 0.01; };
+  const vatPct = (t, v) => { t = n2(t); v = n2(v); return typeof t === 'number' && typeof v === 'number' && t > v && v > 0 ? (v / (t - v) * 100).toFixed(1) + '%' : ''; };
   function issues0(x) {
     const w = [];
     const miss = F.filter(([k]) => k !== 'payment_method' && blank(x[k])).map(f => f[1]);
@@ -555,7 +558,7 @@
     if (!blank(x.tax_amount) && isFinite(V) && V <= 0) w.push('لا تُعتمد فاتورة بلا ضريبة (مبلغ الضريبة صفر).');
     if (!blank(x.total) && !blank(x.tax_amount) && isFinite(T) && isFinite(V) && V > 0) {
       if (V >= T) w.push('مبلغ الضريبة أكبر من الإجمالي أو يساويه.');
-      else if (T - V > 0 && Math.abs(V - (T - V) * 0.15) > Math.max(0.05, T * 0.002)) w.push(`الضريبة لا تساوي 15% (المتوقع تقريبًا ${money(Math.round(T / 1.15 * 0.15 * 100) / 100)}).`);
+      else if (vatOff(T, V)) w.push(`نسبة الضريبة ${vatPct(T, V)} وليست 15% (المتوقع تقريبًا ${money(Math.round(T / 1.15 * 0.15 * 100) / 100)}).`);
     }
     if (x.invoice_date && !/^\d{4}-\d{2}-\d{2}$/.test(x.invoice_date)) w.push('تاريخ الفاتورة غير واضح.');
     const tw = twinsOf(x);
@@ -602,7 +605,7 @@
     if (type === 'date') input = `<input type="date" ${attrs} value="${esc(/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '')}">`;
     else if (type === 'pay') input = `<select ${attrs}><option value="">اختر طريقة الدفع</option>${(blank(v) || PAYS.includes(v) ? PAYS : [v, ...PAYS]).map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
     else input = `<input ${attrs} value="${esc(type === 'num' && !blank(v) && isFinite(+v) ? money(v) : v)}"${type !== 'text' ? ' inputmode="decimal" class="num"' : ''} placeholder="${miss ? 'لم يُقرأ — أدخله' : ''}">`;
-    return `<div class="f f-${k}${miss ? ' miss' : ''}${x.mis && x.mis[k] ? ' mis' : ''}${(k === 'vendor_tax_number' || k === 'vendor_name') && noSup(x) ? ' nosup' : ''}${k === 'payment_method' && blank(v) ? ' nopay' : ''}${rv.cur[x.id] === k && isOpen(x.id) ? ' cur' : ''}"><span class="fh"><label for="f-${esc(x.id)}-${k}">${label}${locked(x, k) ? ' 🔒' : ''}</label></span>${input}${misHtml(x, k)}</div>`;
+    return `<div class="f f-${k}${miss ? ' miss' : ''}${x.mis && x.mis[k] ? ' mis' : ''}${k === 'tax_amount' && vatOff(x.total, x.tax_amount) ? ' vbad' : ''}${(k === 'vendor_tax_number' || k === 'vendor_name') && noSup(x) ? ' nosup' : ''}${k === 'payment_method' && blank(v) ? ' nopay' : ''}${rv.cur[x.id] === k && isOpen(x.id) ? ' cur' : ''}"><span class="fh"><label for="f-${esc(x.id)}-${k}">${label}${locked(x, k) ? ' 🔒' : ''}</label></span>${input}${misHtml(x, k)}</div>`;
   };
   // الموردون المسجلون في SuppliersT (أرقامهم المختصرة) من Google Sheet، لتنبيه المورد غير المسجل
   const SUPK = 'invoice-simple-sup-v1';
@@ -1010,7 +1013,7 @@
     const ns = noSup(x), nb = c.querySelector('.nosupbox'); if (nb) nb.innerHTML = noSupHtml(x);
     F.forEach(([k]) => { const el = $(`f-${x.id}-${k}`); if (!el) return; const f = el.closest('.f'), m = blank(x[k]) && k !== 'payment_method';
       if (k === 'vendor_tax_number' || k === 'vendor_name') f.classList.toggle('nosup', ns);
-      f.classList.toggle('miss', m); if (k === 'payment_method') f.classList.toggle('nopay', blank(x[k])); const pb = f.querySelector('.pkb'); if (pb) pb.classList.toggle('need', m);
+      f.classList.toggle('miss', m); if (k === 'tax_amount') f.classList.toggle('vbad', vatOff(x.total, x.tax_amount)); if (k === 'payment_method') f.classList.toggle('nopay', blank(x[k])); const pb = f.querySelector('.pkb'); if (pb) pb.classList.toggle('need', m);
       if (!(x.zsrc && x.zsrc[k])) { const zb = f.querySelector('.zb'); if (zb) zb.remove(); } });
     const nIss = list.filter(y => issues(y).length).length;
     $('sum').textContent = nIss ? `${nIss} فاتورة فيها ملاحظات أو بيانات ناقصة` : 'كل الفواتير مكتملة';
@@ -2739,7 +2742,7 @@
     const cp = '';
     const sc = ipdSrc(x, k), zb = sc ? `<em class="sic" title="${{ 's-doc': 'من الفاتورة', 's-tpl': 'من قالب المورد', 's-man': 'عدّلتها أنت' }[sc]}">${{ 's-doc': '📄', 's-tpl': '📐', 's-man': '✍️' }[sc]}</em>` : '';
     const has = tplHas(x, k), pk = k === 'project' ? '' : locked(x, k) ? '<span class="pkw lk">🔒 مرفوعة في الإقرار: لا تُصحَّح</span>' : `<button type="button" class="pkw" data-pick="${esc(x.id)}" data-pk="${k}" aria-label="حدّد مكان ${esc(lb)} على صورة الفاتورة وحدّث قالب المورد">⌖ حدّد على الصورة <small title="${has ? 'مكانها محفوظ في قالب المورد' : 'مكانها غير محفوظ في القالب'}">${has ? '✓' : '○'}</small></button>`;
-    return `<div class="f${k === 'vendor_name' || k === 'vendor_tax_number' ? ' w' : ''} ${sc}${x.mis && x.mis[k] ? ' mis' : ''}"><span class="fl"><label for="ipf-${k}">${esc(lb)}</label>${zb}<span class="fsp"></span>${cp}</span>${inp}${misHtml(x, k)}${pk}</div>`;
+    return `<div class="f${k === 'vendor_name' || k === 'vendor_tax_number' ? ' w' : ''} ${sc}${x.mis && x.mis[k] ? ' mis' : ''}${k === 'tax_amount' && vatOff(x.total, x.tax_amount) ? ' vbad' : ''}"><span class="fl"><label for="ipf-${k}">${esc(lb)}</label>${zb}<span class="fsp"></span>${cp}</span>${inp}${misHtml(x, k)}${pk}</div>`;
   }
   function ipdVendors(G, x) { // شريط علوي: قائمة منسدلة للموردين وبجانبها قائمة منسدلة لفواتير المورد المختار
     const gk = x ? (vKey(x) || '?') : '';
@@ -3998,7 +4001,7 @@
       if (E && i === E.id && !blank(v)) { const on = String(tabD.fo) === String(v); return `<td class="c-id" data-l="رقم"><button type="button" class="idb" data-dfid="${esc(v)}" aria-expanded="${on}" title="عرض ملف الفاتورة">${esc(idT(v))} <span aria-hidden="true">${on ? '▴' : '📄'}</span></button><button type="button" class="ieb" data-iedit="${esc(v)}" title="تعديل بيانات الفاتورة" aria-label="تعديل بيانات الفاتورة ${esc(idT(v))}">✏️</button></td>`; }
       if (E && i === E.sup) { const n = E.nm >= 0 ? r[E.nm] || v : v; return `<td class="sup c-sup" data-l="المورد" title="${esc(n)} · SupID ${esc(v)}"><span>${esc(n)}</span></td>`; }
       if (E && i === E.up) return `<td class="c-up" data-l="وقت الرفع"><small dir="ltr">${esc(blank(v) ? '' : String(v))}</small></td>`;
-      if (E && (i === E.am || i === E.vt)) return `<td class="n ${CK[i]}" data-l="${DL[i]}">${esc(blank(v) ? '' : money(v))}</td>`;
+      if (E && (i === E.am || i === E.vt)) { const bad = i === E.vt && vatOff(r[E.am], v); return `<td class="n ${CK[i]}${bad ? ' vbad' : ''}" data-l="${DL[i]}"${bad ? ` title="نسبة الضريبة ${vatPct(r[E.am], v)} وليست 15%"` : ''}>${esc(blank(v) ? '' : money(v))}</td>`; }
       if (E && i === E.nt) return `<td class="nt c-nt" data-l="ملاحظات">${blank(v) ? '' : `<button type="button" class="ntb" data-nt title="${esc(v)}">${esc(v)}</button>`}</td>`;
       if (E && (i === E.pj || i === E.pd || i === E.pm)) { const k = i === E.pj ? 'pj' : i === E.pd ? 'pd' : 'pm', nm = k === 'pm' ? String(v) : deName(j, k === 'pj', v), ch = deP[r[E.id]] && k in deP[r[E.id]];
         const L = { pj: ['المشروع', '＋ مشروع'], pd: ['المنتج', '＋ منتج'], pm: ['طريقة الدفع', '＋ طريقة الدفع'] }[k];
@@ -4408,9 +4411,10 @@
     // الضريبة الافتراضية = المبلغ × 15 ÷ 115، ما لم تعدّلها بنفسك
     let vatMan = !!ed; const num = v => { const t = P.normDigits(String(v || '')).replace(/[,\s]/g, ''); return t && !isNaN(+t) ? +t : NaN; };
     $('miT').oninput = () => { const t = num($('miT').value); if (!vatMan) $('miV').value = t > 0 ? (Math.round(t * 15 / 115 * 100) / 100).toFixed(2) : ''; };
-    $('miV').oninput = () => { vatMan = $('miV').value.trim() !== ''; };
+    const vChk = () => { const bad = vatOff(num($('miT').value), num($('miV').value)), l = $('miV').closest('label'); l.classList.toggle('vbad', bad); let h = l.querySelector('.vbh'); if (bad && !h) { h = document.createElement('small'); h.className = 'vbh'; l.appendChild(h); } if (h) { if (bad) h.textContent = `⚠ نسبة الضريبة ${vatPct(num($('miT').value), num($('miV').value))} وليست 15%`; else h.remove(); } };
+    $('miV').oninput = () => { vatMan = $('miV').value.trim() !== ''; vChk(); }; $('miT').addEventListener('input', vChk);
     $('miNo').oninput = () => { if (!ed) manLive('inv'); };
-    if (ed) { $('miNo').value = ed.InvoiceNo || ''; $('miD').value = ed.Date || ''; $('miT').value = ed.Total ?? ''; $('miV').value = ed.Vat ?? ''; $('miJ').value = ed.Project || ''; $('miM').value = ed.Payment || ''; $('miN').value = ed.Note || ''; fillP(ed.Product || ''); }
+    if (ed) { $('miNo').value = ed.InvoiceNo || ''; $('miD').value = ed.Date || ''; $('miT').value = ed.Total ?? ''; $('miV').value = ed.Vat ?? ''; $('miJ').value = ed.Project || ''; $('miM').value = ed.Payment || ''; $('miN').value = ed.Note || ''; fillP(ed.Product || ''); vChk(); }
     else fillP();
     setTimeout(() => (ed ? $('miNo') : o.sup ? $('miNo') : $('miQ')).focus(), 30);
     const read = () => ({ SupID: $('miS').value, InvoiceNo: P.normDigits($('miNo').value || '').trim(), Date: $('miD').value, Total: num($('miT').value), Vat: num($('miV').value), Product: PD.value, Project: $('miJ').value, Payment: $('miM').value, Note: $('miN').value.trim() });
