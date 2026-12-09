@@ -4202,7 +4202,7 @@
     if (prP) return prP; prP = prLoad0().finally(() => { prP = null; }); return prP;
   }
   async function prLoad0() {
-    const k = await gsPost({ action: 'prodLists' }, { noRetry: true });
+    const k = await gsPost({ action: 'prodLists' }, { noRetry: true, ms: 30000 });
     if (!k || !k.prod) throw new Error(k && k.error && !/غير معروف/.test(k.error) ? k.error : PR_OLD);
     if (!k.ok) throw new Error(k.error || 'تعذّرت القراءة'); prApply(k); PR.at = Date.now();
     try { localStorage.setItem(PRK, JSON.stringify(PR)); } catch { }
@@ -4226,9 +4226,13 @@
     if (!GURL || !gs) { toast('اربط التطبيق بالإقرار أولًا (البريد والرمز)'); return; }
     prCtx = Object.assign({ mode }, o || {}); const d = $('prDlg');
     $('prT').textContent = o && o.edit ? '✏️ تعديل بيانات الفاتورة' : { add: '＋ منتج جديد', edit: '✏ تعديل منتج', link: '🔗 ربط منتج بمورد', sup: '＋ مورد جديد', inv: '＋ فاتورة يدوية' }[mode];
+    if ((mode === 'inv' || mode === 'sup') && srv.ver && srvOld()) { $('prB').innerHTML = `<p class="tnote bad">⛔ كود الإقرار قديم (${esc(srv.ver)}): الإدخال اليدوي يحتاج Code.gs الجديد. الصقه في «نموذج الفواتير» وانشر نسخة جديدة (New version)، ثم حدّث هذه الصفحة.</p><div class="vdb"><button type="button" data-prx>إغلاق</button></div>`; d.showModal(); return; }
     if (PR && PR.sups && PR.sups.length) { d.showModal(); prForm(mode); if (!PR.at || Date.now() - PR.at > 120000) prLoad().catch(e => console.warn(e)); return; } // فتح فوري من النسخة المحفوظة
-    $('prB').innerHTML = '<p class="tnote">جارٍ التحميل من الملف النهائي…</p>'; d.showModal();
-    prLoad().then(() => prForm(mode)).catch(e => { $('prB').innerHTML = `<p class="tnote bad">⚠ ${esc((e && e.message) || 'تعذّر الاتصال بالإقرار')}</p>`; });
+    const t0 = Date.now(), tk = setInterval(() => { const el = $('prWait'); if (el) el.textContent = Math.round((Date.now() - t0) / 1000) + ' ث'; else clearInterval(tk); }, 1000);
+    $('prB').innerHTML = '<p class="tnote">جارٍ تحميل قوائم الموردين والمنتجات من الملف النهائي… <b id="prWait">0 ث</b><br><small>أول مرة فقط، ثم يفتح النموذج فورًا. الحد الأقصى 30 ثانية.</small></p><div class="vdb"><button type="button" data-prx>إغلاق</button></div>'; d.showModal();
+    prLoad().then(() => { clearInterval(tk); if (d.open && prCtx.mode === mode) prForm(mode); }).catch(e => { clearInterval(tk); const m = (e && e.message) || 'تعذّر الاتصال بالإقرار';
+      $('prB').innerHTML = `<p class="tnote bad">⚠ ${esc(m)}</p><p class="tnote">${/مهلة/.test(m) ? 'الملف النهائي لم يرد خلال 30 ثانية. ' : ''}تأكد أنك لصقت Code.gs الجديد في «نموذج الفواتير» ونشرت نسخة جديدة (New version)، وأن رابط الملف النهائي محدد في ⚙️ الإعدادات. ثم أعد المحاولة.</p><div class="vdb"><button type="button" class="vgo" id="prRetry">🔄 إعادة المحاولة</button><button type="button" data-prx>إغلاق</button></div>`;
+      $('prRetry').onclick = () => prOpen(mode, o); });
   }
   function prForm(mode, note) {
     const o = prCtx, B = $('prB');
