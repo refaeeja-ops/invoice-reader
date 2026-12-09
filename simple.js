@@ -3924,9 +3924,63 @@
       o.data = j; if (t === 'd' && j.lists) { if (j.lists.pays) setPays(j.lists.pays); setDeclProjects(j.lists.projects); } drawTab(t);
     } catch (e) { $(o.note).className = 'tnote bad'; $(o.note).textContent = '⚠ ' + ((e && e.message) || 'تعذّر الاتصال بالإقرار'); }
   }
+  // ---------- فلاتر الملف النهائي: الفترة (ربع سنة أو بين تاريخين) والبحث المتقدم (قرار المستخدم 9 ديسمبر) ----------
+  const DFK = 'invoice-simple-dflt-v1', DF_IDS = ['dfQ', 'dfD1', 'dfD2', 'dfS', 'dfNo', 'dfId', 'dfA1', 'dfA2', 'dfP', 'dfPr', 'dfPm', 'dfSrc', 'dfMiss'];
+  let dfMode = ''; try { const o = JSON.parse(localStorage.getItem(DFK) || 'null'); if (o) { dfMode = o.m || ''; setTimeout(() => { DF_IDS.forEach(id => { if (o[id] != null && $(id)) $(id).dataset.want = o[id]; }); }, 0); } } catch { }
+  const dfV = id => { const e = $(id); return e ? String(e.value || e.dataset.want || '').trim() : ''; };
+  const dfSave = () => { const o = { m: dfMode }; DF_IDS.forEach(id => { o[id] = dfV(id); }); try { localStorage.setItem(DFK, JSON.stringify(o)); } catch { } };
+  const dfQOf = d => /^\d{4}-\d{2}/.test(d) ? 'Q' + Math.ceil(+d.slice(5, 7) / 3) + '-' + d.slice(0, 4) : '';
+  const dfNum = v => { const t = typeof v === 'number' ? v : +String(v ?? '').replace(/,/g, ''); return isFinite(t) ? t : NaN; };
+  function dfFill(j, E) { // قوائم الفلاتر من بيانات الملف النهائي نفسها
+    const sel = (id, opts, first) => { const e = $(id), cur = e.value || e.dataset.want || ''; e.innerHTML = `<option value="">${first}</option>` + opts.map(([v, t]) => `<option value="${esc(v)}"${String(v) === cur ? ' selected' : ''}>${esc(t)}</option>`).join(''); if (cur && opts.some(([v]) => String(v) === cur)) e.value = cur; delete e.dataset.want; };
+    const qs = [...new Set(j.rows.map(r => dfQOf(String(r[E.dt] || ''))).filter(Boolean))].sort((a, b) => (b.slice(3) + b[1]).localeCompare(a.slice(3) + a[1]));
+    { const e = $('dfQ'), cur = e.value || e.dataset.want || qs[0] || ''; e.innerHTML = qs.map(q => `<option${q === cur ? ' selected' : ''}>${q}</option>`).join(''); delete e.dataset.want; }
+    ['dfD1', 'dfD2', 'dfNo', 'dfId', 'dfA1', 'dfA2'].forEach(id => { const e = $(id); if (e.dataset.want != null) { e.value = e.dataset.want; delete e.dataset.want; } });
+    const sups = new Map(); if (E.sup >= 0) j.rows.forEach(r => { const id = String(r[E.sup] ?? ''); if (id && !sups.has(id)) sups.set(id, E.nm >= 0 ? r[E.nm] || id : id); });
+    sel('dfS', [...sups].sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'ar')), 'كل الموردين');
+    sel('dfP', (j.lists.projects || []).slice().sort((a, b) => a.id - b.id).map(p => [p.id, p.name]), 'كل المشاريع');
+    sel('dfPr', (j.lists.products || []).slice().sort((a, b) => a.name.localeCompare(b.name, 'ar')).map(p => [p.id, p.name]), 'كل المنتجات');
+    sel('dfPm', [...new Set(j.rows.map(r => String(E.pm >= 0 ? r[E.pm] ?? '' : '').trim()).filter(Boolean))].map(v => [v, v]), 'الكل');
+    ['dfSrc', 'dfMiss'].forEach(id => { const e = $(id); if (e.dataset.want != null) { e.value = e.dataset.want; delete e.dataset.want; } });
+    $('dfM').querySelectorAll('[data-dfm]').forEach(b => b.setAttribute('aria-pressed', b.dataset.dfm === dfMode)); $('dfQW').hidden = dfMode !== 'q'; document.querySelectorAll('.dfRW').forEach(x => { x.hidden = dfMode !== 'r'; });
+  }
+  function dfRows(j, E, rows) {
+    if (!E) return rows; const f = {}; DF_IDS.forEach(id => { f[id] = dfV(id); }); const ex = hI(j, 'InvExpID');
+    return rows.filter(r => { const d = String(r[E.dt] || '').slice(0, 10);
+      if (dfMode === 'q' && f.dfQ && dfQOf(d) !== f.dfQ) return false;
+      if (dfMode === 'r') { if (f.dfD1 && !(d >= f.dfD1)) return false; if (f.dfD2 && !(d && d <= f.dfD2)) return false; }
+      if (f.dfS && String(r[E.sup] ?? '') !== f.dfS) return false;
+      if (f.dfNo && !tq(r[E.no]).replace(/\s/g, '').includes(tq(P.normDigits(f.dfNo)).replace(/\s/g, ''))) return false;
+      if (f.dfId && String(r[E.id] ?? '') !== P.normDigits(f.dfId)) return false;
+      const a = dfNum(r[E.am]); if (f.dfA1 && !(a >= dfNum(P.normDigits(f.dfA1)))) return false; if (f.dfA2 && !(a <= dfNum(P.normDigits(f.dfA2)))) return false;
+      if (f.dfP && String(r[E.pj] ?? '') !== f.dfP) return false; if (f.dfPr && String(r[E.pd] ?? '') !== f.dfPr) return false;
+      if (f.dfPm && String(E.pm >= 0 ? r[E.pm] ?? '' : '').trim() !== f.dfPm) return false;
+      if (f.dfSrc && ex >= 0 && (f.dfSrc === 'as') !== !blank(r[ex])) return false;
+      if (f.dfMiss === 'pj' && !blank(r[E.pj])) return false; if (f.dfMiss === 'pr' && !blank(r[E.pd])) return false;
+      return true; });
+  }
+  function dfUi(j, E, rows) {
+    const ch = [], L = (id, t) => ch.push([id, t]), opt = id => { const e = $(id); return e && e.selectedOptions[0] ? e.selectedOptions[0].textContent : dfV(id); };
+    if (dfMode === 'q') L('m', 'ربع السنة: ' + dfV('dfQ')); if (dfMode === 'r' && (dfV('dfD1') || dfV('dfD2'))) L('m', `من ${dfV('dfD1') || 'البداية'} إلى ${dfV('dfD2') || 'اليوم'}`);
+    if (dfV('dfS')) L('dfS', 'المورد: ' + opt('dfS')); if (dfV('dfNo')) L('dfNo', 'رقم الفاتورة: ' + dfV('dfNo')); if (dfV('dfId')) L('dfId', 'InvID: ' + dfV('dfId'));
+    if (dfV('dfA1') || dfV('dfA2')) L('amt', `المبلغ ${dfV('dfA1') || 0} – ${dfV('dfA2') || '∞'}`); if (dfV('dfP')) L('dfP', 'المشروع: ' + opt('dfP')); if (dfV('dfPr')) L('dfPr', 'المنتج: ' + opt('dfPr'));
+    if (dfV('dfPm')) L('dfPm', 'الدفع: ' + dfV('dfPm')); if (dfV('dfSrc')) L('dfSrc', dfV('dfSrc') === 'as' ? 'من AppSheet' : 'من التطبيق'); if (dfV('dfMiss')) L('dfMiss', dfV('dfMiss') === 'pj' ? 'بلا مشروع' : 'بلا منتج');
+    if (tq($('dQ').value).trim()) L('dQ', 'بحث: ' + $('dQ').value.trim());
+    $('dfCh').innerHTML = ch.map(([k, t]) => `<span class="dfch">${esc(t)}<button type="button" data-dfx="${k}" aria-label="إزالة الفلتر">✕</button></span>`).join('') + (ch.length > 1 ? '<button type="button" data-dfx="all">مسح كل الفلاتر</button>' : '');
+    if (!ch.length) { $('dfSum').innerHTML = ''; return; }
+    const A = rows.reduce((s, r) => s + (dfNum(r[E.am]) || 0), 0), T = rows.reduce((s, r) => s + (dfNum(r[E.vt]) || 0), 0), ds = rows.map(r => String(r[E.dt] || '').slice(0, 10)).filter(Boolean).sort();
+    $('dfSum').innerHTML = `<span>الظاهر: <b>${rows.length}</b> من ${j.rows.length}</span><span>مجموع المبالغ <b>${money(A)}</b></span><span>مجموع الضريبة <b>${money(T)}</b></span>${ds.length ? `<span>من <b>${ds[0]}</b> إلى <b>${ds[ds.length - 1]}</b></span>` : ''}`;
+  }
+  $('dfM').addEventListener('click', e => { const b = e.target.closest('[data-dfm]'); if (!b) return; dfMode = b.dataset.dfm; dfSave(); drawTab('d'); });
+  $('dfAdvB').onclick = () => { const h = !$('dfAdv').hidden; $('dfAdv').hidden = h; $('dfAdvB').setAttribute('aria-expanded', String(!h)); };
+  $('dFlt').addEventListener('input', e => { if (e.target.closest('#dfAdv,.dfr')) { dfSave(); drawTab('d'); } });
+  $('dFlt').addEventListener('click', e => { const b = e.target.closest('[data-dfx]'); if (!b) return; const k = b.dataset.dfx, clr = id => { $(id).value = ''; };
+    if (k === 'all') { DF_IDS.filter(id => id !== 'dfQ').forEach(clr); $('dQ').value = ''; dfMode = ''; } else if (k === 'm') dfMode = ''; else if (k === 'amt') { clr('dfA1'); clr('dfA2'); } else clr(k);
+    dfSave(); drawTab('d'); });
   function drawTab(t) {
     const o = t === 'd' ? tabD : tabS, j = o.data; if (!j) return;
-    const q = tq($(o.Q).value).trim(), rows = q ? j.rows.filter(r => r.some(v => tq(v).includes(q))) : j.rows;
+    const q = tq($(o.Q).value).trim(); let rows = q ? j.rows.filter(r => r.some(v => tq(v).includes(q))) : j.rows;
+    { const E0 = t === 'd' && j.lists ? deCols(j) : null; if (E0) { dfFill(j, E0); rows = dfRows(j, E0, rows); dfUi(j, E0, rows); } }
     $(o.N).textContent = `(${j.total != null ? j.total : j.rows.length})`;
     $(o.note).className = 'tnote';
     $(o.note).textContent = (j.old ? 'تعرض أعمدة مختصرة: لعرض كل الأعمدة الصق Code.gs الجديد في الإقرار وانشر نسخة جديدة (New version). ' : '') + (t === 'd' && j.total > j.rows.length ? `يُعرض أحدث ${j.rows.length} من ${j.total} صف، والبحث فيها فقط. ` : '') + (q ? `نتائج البحث: ${rows.length}` : '');
@@ -4168,8 +4222,8 @@
   }
   function prForm(mode, note) {
     const o = prCtx, B = $('prB');
-    if (mode === 'sup') return manSup(B);
-    if (mode === 'inv') return manInv(B, o);
+    if (mode === 'sup' || mode === 'inv') { B.dataset.man = mode; MAN_F[mode](B, o); manDrawQ(); return; }
+    delete B.dataset.man; manDrawQ();
     if (mode === 'add') {
       B.innerHTML = `<label class="f"><span>اسم المنتج</span><input type="text" id="prName" autocomplete="off" maxlength="120" placeholder="مثال: لوحات توزيع"></label><div id="prM"></div>
         ${o.sup ? `<label class="prck"><input type="checkbox" id="prLk" checked> اربطه بالمورد «${esc(prS(o.sup))}»${o.inv ? ' واختره لهذه الفاتورة' : ''}</label>` : ''}
@@ -4219,23 +4273,80 @@
       catch (e) { M.innerHTML = prMsg('⚠ ' + e.message, 'bad'); } };
   }
   // ---------- الإدخال اليدوي (قرار المستخدم 9 ديسمبر): القوائم تعرض الأسماء وتُخزَّن الأرقام، وكل رقم جديد = أكبر رقم + 1 ----------
+  // الحفظ في الخلفية: يُفرَّغ النموذج فورًا لسجل آخر، والسجلات تُحفظ واحدًا بعد واحد، والإقرار يعيد فحص التكرار عند الحفظ
+  const MAN_T = { inv: '＋ فاتورة يدوية', sup: '＋ مورد جديد', add: '＋ منتج جديد', link: '🔗 ربط منتج بمورد' };
   const manTabs = cur => `<div class="seg mant">${[['inv', '＋ فاتورة'], ['sup', '＋ مورد'], ['add', '＋ منتج'], ['link', '🔗 ربط']].map(([m, t]) => `<button type="button" data-man="${m}" aria-pressed="${m === cur}">${t}</button>`).join('')}</div>`;
+  const manQ = []; let manBusy = false;
+  const manWait = () => manQ.filter(q => q.st === 'wait');
+  function manPush(o) { o.st = 'wait'; manQ.unshift(o); if (manQ.length > 40) manQ.length = 40; manDrawQ(); manRun(); }
+  async function manRun() {
+    if (manBusy) return; const o = manWait().pop(); if (!o) return; manBusy = true; manDrawQ();
+    try {
+      const k = await gsPost(o.body, { ms: 180000, noRetry: true });
+      if (o.kind === 'inv') { if (!k || !k.manual) throw new Error(k && k.error || PR_OLD); if (!k.ok) throw Object.assign(new Error(k.error || 'تعذّر الحفظ'), { code: k.code });
+        o.res = 'InvID ' + idT(k.invId || k.serial) + (k.name ? ' · ' + k.name : ''); if (tabD.data) loadTab('d'); }
+      else if (o.kind === 'sup') { if (!k || !k.ok) throw new Error(k && k.error || PR_OLD); o.res = 'SupID ' + k.supId; if (PR) PR.sups.push({ id: k.supId, name: k.name, vat: k.vat }); supSync(); if (tabS.data) loadTab('s'); }
+      else { if (!k || !k.prod) throw new Error(k && k.error && !/غير معروف/.test(k.error) ? k.error : PR_OLD); if (!k.ok) throw new Error(k.error || 'تعذّر الحفظ'); prApply(k); prAfter(k); o.res = o.kind === 'add' ? 'ProductID ' + k.id : '✓'; }
+      o.st = 'ok';
+    } catch (e) { o.st = 'bad'; o.res = (e && e.message) || 'تعذّر الحفظ'; if (e && e.code === 'tgt') o.res += ' (افتح ⚙️ الإعدادات)'; }
+    manBusy = false; manDrawQ(); const f = $('prB') && $('prB').dataset.man; if (f && $('prDlg').open) manLive(f); manRun();
+  }
+  function manDrawQ() {
+    const w = manWait().length, el = $('manQ');
+    if (el) el.innerHTML = !manQ.length || !$('prB').dataset.man ? '' : `<h3>الحفظ في الخلفية${w ? ` <small>(${w} قيد الحفظ)</small>` : ''}</h3><ul>${manQ.map(q => `<li class="${q.st}">${q.st === 'wait' ? '⏳' : q.st === 'ok' ? '✓' : '⛔'} ${esc(q.lbl)}<span>${q.st === 'wait' ? 'يُحفظ في الملف النهائي…' : esc(q.res || '')}</span></li>`).join('')}</ul>`;
+    const p = $('manPill'); if (p) { p.hidden = !w || $('prDlg').open; p.textContent = `⏳ يُحفظ في الخلفية: ${w}`; }
+  }
+  const manBad = (ids, t) => { document.querySelectorAll('#prB .bad').forEach(x => x.classList.remove('bad')); ids.forEach(i => { const e = $(i); if (e) e.closest('label').classList.add('bad'); }); $('prM').innerHTML = t ? prMsg(t, 'bad') : ''; return !t; };
+  const manQd = (kind, f) => manQ.find(q => q.kind === kind && q.st !== 'bad' && f(q));
+  // فحص التكرار أثناء الكتابة (من القوائم المحمّلة ومن طابور الحفظ)
+  function manLive(m) {
+    if (!$('prM')) return true;
+    if (m === 'sup') { const v = P.normDigits($('msV').value || '').replace(/\D/g, ''), k = v.slice(0, 10), n = prKey($('msN').value);
+      const d = k.length === 10 && (PR.sups.find(s => String(s.vat || '') === k) || manQd('sup', q => q.vat === k));
+      if (d) return manBad(['msV'], `⛔ يوجد مورد بنفس الرقم الضريبي: «${d.name}»${d.id ? ' (SupID ' + d.id + ')' : ' في طابور الحفظ'}`);
+      const dn = n && (PR.sups.find(s => prKey(s.name) === n) || manQd('sup', q => prKey(q.name) === n)); return dn ? manBad(['msN'], `⛔ يوجد مورد بنفس الاسم${dn.id ? ': SupID ' + dn.id : ' في طابور الحفظ'}`) : manBad([], ''); }
+    if (m === 'add') { const n = prKey($('mpN').value), d = n && (PR.products.find(p => prKey(p.name) === n) || manQd('add', q => prKey(q.name) === n));
+      return d ? manBad(['mpN'], `⛔ يوجد منتج بنفس الاسم: «${d.name}»${d.id ? ' (ProductID ' + d.id + ')' : ' في طابور الحفظ'}`) : manBad([], ''); }
+    if (m === 'link') { const s = +$('mlS').value, p = +$('mlP').value; if (!s || !p) return manBad([], '');
+      const r = PR.links.find(x => x.s === s && x.p === p);
+      if ((r && r.a) || manQd('link', q => q.s === s && q.p === p)) return manBad(['mlP'], `⛔ «${prN(p)}» مربوط بـ «${prS(s)}» من قبل`);
+      $('prM').innerHTML = r ? prMsg('يوجد ربط سابق موقوف (Active = FALSE): سيُعاد تفعيله بدل إضافة صف جديد.', 'inf') : ''; document.querySelectorAll('#prB .bad').forEach(x => x.classList.remove('bad')); return true; }
+    if (m === 'inv') { const s = $('miS').value, no = prKey(P.normDigits($('miNo').value || '')); if (!s || !no) return manBad([], '');
+      const j = tabD.data, E = j && j.lists && deCols(j), r = E && j.rows.find(x => String(x[E.sup]) === s && prKey(P.normDigits(String(x[E.no] ?? ''))) === no);
+      const q = manQd('inv', q => q.sup === s && q.no === no);
+      return r || q ? manBad(['miNo'], `⛔ مكررة: لهذا المورد فاتورة بنفس الرقم ${r ? 'في الملف النهائي برقم InvID ' + idT(r[E.id]) : 'في طابور الحفظ'}`) : manBad([], ''); }
+    return true;
+  }
+  const manFoot = (btn, note) => `<div id="prM"></div><p class="tnote">${note}</p><div class="vdb"><button type="button" class="vgo" id="prOk">${btn}</button><button type="button" data-prx>إغلاق</button></div>`;
   function manSup(B) {
-    B.innerHTML = manTabs('sup') + `<label class="f"><span>اسم المورد</span><input type="text" id="msN" maxlength="150" autocomplete="off"></label>
-      <label class="f"><span>الرقم الضريبي (15 رقمًا)</span><input type="text" id="msV" dir="ltr" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="3xxxxxxxxxxxxx3"></label><div id="prM"></div>
-      <p class="tnote">يُخزَّن في SuppliersT: SupID = أكبر رقم + 1، و VATID = أول 10 أرقام، و Active = TRUE. لا يُضاف إن وُجد مورد بنفس الرقم الضريبي أو الاسم.</p>
-      <div class="vdb"><button type="button" class="vgo" id="prOk">إضافة المورد</button><button type="button" data-prx>إلغاء</button></div>`;
-    const ok = $('prOk'), M = $('prM'); $('msN').focus();
-    ok.onclick = async () => { const name = $('msN').value.trim(), vat = P.normDigits($('msV').value || '').replace(/\D/g, '');
-      if (!name) { M.innerHTML = prMsg('⚠ اكتب اسم المورد', 'bad'); return; }
-      if (!/^3\d{13}3$/.test(vat)) { M.innerHTML = prMsg('⚠ الرقم الضريبي 15 رقمًا، يبدأ بـ 3 وينتهي بـ 3', 'bad'); return; }
-      if (P.blockedVat(vat)) { M.innerHTML = prMsg('⚠ هذا الرقم الضريبي رقمنا كمشترٍ، ولا يُقبل لمورد', 'bad'); return; }
-      const t = ok.textContent; ok.disabled = true; ok.textContent = '⏳ جارٍ الحفظ…';
-      try { const k = await gsPost({ action: 'supAdd', name, vat }, { noRetry: true }); if (!k || !k.ok) throw new Error(k && k.error || PR_OLD);
-        PR.sups.push({ id: k.supId, name: k.name, vat: k.vat }); supSync();
-        B.innerHTML = manTabs('sup') + prMsg('✓ ' + k.msg) + `<div class="vdb"><button type="button" class="vgo" data-man="inv" data-msup="${k.supId}">＋ فاتورة لهذا المورد</button><button type="button" data-man="link" data-msup="${k.supId}">🔗 ربط منتج به</button><button type="button" data-prx>إغلاق</button></div>`;
-        if (tabS.data) loadTab('s');
-      } catch (e) { M.innerHTML = prMsg('⚠ ' + e.message, 'bad'); ok.disabled = false; ok.textContent = t; } };
+    B.innerHTML = manTabs('sup') + `<label class="f"><span>اسم المورد *</span><input type="text" id="msN" maxlength="150" autocomplete="off"></label>
+      <label class="f"><span>الرقم الضريبي (15 رقمًا) *</span><input type="text" id="msV" dir="ltr" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="3xxxxxxxxxxxxx3"></label>`
+      + manFoot('حفظ وإضافة غيره', 'يُخزَّن في SuppliersT: SupID = أكبر رقم + 1، و VATID = أول 10 أرقام، و Active = TRUE. يُرفض إن وُجد مورد بنفس الرقم الضريبي أو الاسم.');
+    $('msN').oninput = $('msV').oninput = () => manLive('sup'); $('msN').focus();
+    $('prOk').onclick = () => { const name = $('msN').value.trim(), vat = P.normDigits($('msV').value || '').replace(/\D/g, '');
+      if (!name) return manBad(['msN'], '⚠ اكتب اسم المورد');
+      if (!/^3\d{13}3$/.test(vat)) return manBad(['msV'], '⚠ الرقم الضريبي 15 رقمًا، يبدأ بـ 3 وينتهي بـ 3');
+      if (P.blockedVat(vat)) return manBad(['msV'], '⚠ هذا الرقم الضريبي رقمنا كمشترٍ، ولا يُقبل لمورد');
+      if (!manLive('sup')) return;
+      manPush({ kind: 'sup', name, vat: vat.slice(0, 10), lbl: 'مورد: ' + name, body: { action: 'supAdd', name, vat } });
+      $('msN').value = $('msV').value = ''; $('prM').innerHTML = ''; $('msN').focus(); };
+  }
+  function manProd(B) {
+    B.innerHTML = manTabs('add') + `<label class="f"><span>اسم المنتج *</span><input type="text" id="mpN" maxlength="120" autocomplete="off" placeholder="مثال: لوحات توزيع"></label>`
+      + manFoot('حفظ وإضافة غيره', 'ProductID = أكبر رقم + 1، و Active = FALSE. يُرفض إن وُجد منتج بنفس الاسم (مع تجاهل المسافات والهمزات والتاء المربوطة).');
+    $('mpN').oninput = () => manLive('add'); $('mpN').onkeydown = e => { if (e.key === 'Enter') $('prOk').click(); }; $('mpN').focus();
+    $('prOk').onclick = () => { const name = $('mpN').value.trim().replace(/\s+/g, ' '); if (!name) return manBad(['mpN'], '⚠ اكتب اسم المنتج'); if (!manLive('add')) return;
+      manPush({ kind: 'add', name, lbl: 'منتج: ' + name, body: { action: 'prod', op: 'add', name, linkSup: '' } }); $('mpN').value = ''; $('prM').innerHTML = ''; $('mpN').focus(); };
+  }
+  function manLink(B, o) {
+    const ss = PR.sups.slice().sort((a, b) => a.name.localeCompare(b.name, 'ar')), ps = PR.products.slice().sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+    B.innerHTML = manTabs('link') + `<label class="f"><span>المورد *</span><select id="mlS"><option value="">اختر المورد</option>${ss.map(x => `<option value="${x.id}"${x.id === o.sup ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+      <label class="f"><span>المنتج *</span><input type="search" id="mlQ" placeholder="ابحث في المنتجات…" autocomplete="off"><select id="mlP"><option value="">اختر المنتج</option></select></label>`
+      + manFoot('ربط وإضافة غيره', 'يُرفض إن كان المنتج نفسه مربوطًا بالمورد نفسه. رقم الربط = أكبر رقم + 1.');
+    const fill = () => { const q = prKey($('mlQ').value), cur = $('mlP').value; $('mlP').innerHTML = '<option value="">اختر المنتج</option>' + ps.filter(p => !q || prKey(p.name).includes(q)).map(p => `<option value="${p.id}"${String(p.id) === cur ? ' selected' : ''}>${esc(p.name)}</option>`).join(''); manLive('link'); };
+    $('mlQ').oninput = fill; $('mlS').onchange = $('mlP').onchange = () => manLive('link'); fill();
+    $('prOk').onclick = () => { const s = +$('mlS').value, p = +$('mlP').value; if (!s || !p) return manBad([!s && 'mlS', !p && 'mlP'].filter(Boolean), '⚠ اختر المورد والمنتج'); if (!manLive('link')) return;
+      manPush({ kind: 'link', s, p, lbl: `ربط: ${prN(p)} ← ${prS(s)}`, body: { action: 'prod', op: 'link', sup: s, pid: p, active: true } }); $('mlP').value = ''; $('mlQ').value = ''; fill(); };
   }
   function manInv(B, o) {
     const L = PR.lists || {}, pjs = (L.projects || []).filter(p => p.active && +p.id >= 0 && +p.id <= 99), sups = PR.sups.slice().sort((a, b) => a.name.localeCompare(b.name, 'ar'));
@@ -4249,34 +4360,33 @@
       <label class="f"><span>المشروع</span><select id="miJ"><option value="">بدون مشروع</option>${pjs.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></label>
       <label class="f"><span>طريقة الدفع (PayType)</span><select id="miM"><option value="">بدون</option>${PAYS.map(v => `<option>${esc(v)}</option>`).join('')}</select></label>
       <label class="f mw"><span>ملاحظات</span><input type="text" id="miN" maxlength="300" autocomplete="off"></label>
-      <label class="f mw"><span>ملف الفاتورة (اختياري: PDF أو صورة)</span><input type="file" id="miF" accept="application/pdf,image/*"></label></div>
-      <div id="prM"></div><p class="tnote" id="miS2">يُخزَّن رقم المورد (SupID) ورقم المنتج ورقم المشروع. InvID = أكبر رقم في الملف النهائي + 1. يُرفض إن كانت مكررة (نفس المورد ورقم الفاتورة).</p>
-      <div class="vdb"><button type="button" class="vgo" id="prOk">حفظ في الملف النهائي</button><button type="button" data-prx>إلغاء</button></div>`;
-    const S = $('miS'), Q = $('miQ'), PD = $('miP'), ok = $('prOk'), M = $('prM');
+      <label class="f mw"><span>ملف الفاتورة (اختياري: PDF أو صورة)</span><input type="file" id="miF" accept="application/pdf,image/*"></label></div>`
+      + manFoot('حفظ وإضافة غيرها', 'يُخزَّن رقم المورد (SupID) ورقم المنتج ورقم المشروع. InvID = أكبر رقم في الملف النهائي + 1 عند الحفظ. يبقى المورد والتاريخ والمشروع بعد الحفظ لتسهيل إدخال فاتورة أخرى.');
+    const S = $('miS'), Q = $('miQ'), PD = $('miP');
     const fillS = () => { const q = prKey(Q.value), cur = S.value || String(o.sup || '');
       S.innerHTML = '<option value="">اختر المورد</option>' + sups.filter(x => !q || prKey(x.name).includes(q) || String(x.vat || '').includes(q)).map(x => `<option value="${x.id}"${String(x.id) === cur ? ' selected' : ''}>${esc(x.name)}${x.vat ? ' · ' + esc(x.vat) : ''}</option>`).join(''); fillP(); };
-    const fillP = () => { const sid = +S.value, mine = PR.links.filter(x => x.s === sid && x.a).map(x => x.p);
-      PD.innerHTML = !sid ? '<option value="">اختر المورد أولًا</option>' : `<option value="">بدون منتج</option>${PR.products.filter(p => mine.includes(p.id)).sort((a, b) => a.name.localeCompare(b.name, 'ar')).map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}` + (sid && !mine.length ? '<option value="" disabled>لا منتجات مربوطة بهذا المورد</option>' : ''); };
-    Q.oninput = fillS; S.onchange = fillP; fillS(); (o.sup ? $('miNo') : Q).focus();
-    ok.onclick = async () => {
+    const fillP = () => { const sid = +S.value, mine = PR.links.filter(x => x.s === sid && x.a).map(x => x.p), cur = PD.value;
+      PD.innerHTML = !sid ? '<option value="">اختر المورد أولًا</option>' : `<option value="">بدون منتج</option>${PR.products.filter(p => mine.includes(p.id)).sort((a, b) => a.name.localeCompare(b.name, 'ar')).map(p => `<option value="${p.id}"${String(p.id) === cur ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}` + (sid && !mine.length ? '<option value="" disabled>لا منتجات مربوطة بهذا المورد</option>' : ''); manLive('inv'); };
+    Q.oninput = fillS; S.onchange = fillP; $('miNo').oninput = () => manLive('inv'); fillS(); (o.sup ? $('miNo') : Q).focus();
+    $('prOk').onclick = async () => {
       const num = v => { const t = P.normDigits(String(v || '')).replace(/[,\s]/g, ''); return t && !isNaN(+t) ? +t : NaN; };
       const inv = { SupID: S.value, InvoiceNo: P.normDigits($('miNo').value || '').trim(), Date: $('miD').value, Total: num($('miT').value), Vat: num($('miV').value), Product: PD.value, Project: $('miJ').value, Payment: $('miM').value, Note: $('miN').value.trim() };
-      const miss = [!inv.SupID && 'المورد', !inv.InvoiceNo && 'رقم الفاتورة', !inv.Date && 'التاريخ', !(inv.Total > 0) && 'مبلغ الفاتورة', !(inv.Vat > 0) && 'الضريبة'].filter(Boolean);
-      if (miss.length) { M.innerHTML = prMsg('⚠ ناقص أو غير صحيح: ' + miss.join('، '), 'bad'); return; }
-      if (inv.Vat >= inv.Total) { M.innerHTML = prMsg('⚠ الضريبة أكبر من مبلغ الفاتورة أو تساويه', 'bad'); return; }
+      const miss = [[!inv.SupID, 'miS'], [!inv.InvoiceNo, 'miNo'], [!inv.Date, 'miD'], [!(inv.Total > 0), 'miT'], [!(inv.Vat > 0), 'miV']].filter(x => x[0]).map(x => x[1]);
+      if (miss.length) return manBad(miss, '⚠ ناقص أو غير صحيح: الخانات الحمراء');
+      if (inv.Vat >= inv.Total) return manBad(['miV'], '⚠ الضريبة أكبر من مبلغ الفاتورة أو تساويه');
+      if (!manLive('inv')) return;
       const body = { action: 'invAdd', inv }, f = $('miF').files[0];
-      if (f) { if (f.size > 15e6) { M.innerHTML = prMsg('⚠ الملف أكبر من 15 ميغابايت', 'bad'); return; }
+      if (f) { if (f.size > 15e6) return manBad(['miF'], '⚠ الملف أكبر من 15 ميغابايت');
         const b = new Uint8Array(await f.arrayBuffer()); let bin = ''; for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
         body.b64 = btoa(bin); body.mime = f.type || 'application/pdf'; body.ext = (f.name.match(/\.([a-z0-9]+)$/i) || [, 'pdf'])[1].toLowerCase(); }
-      const t = ok.textContent; ok.disabled = true; ok.textContent = '⏳ جارٍ الحفظ في الملف النهائي…';
-      try { const k = await gsPost(body, { ms: 180000, noRetry: true }); if (!k || !k.manual) throw new Error(k && k.error || PR_OLD);
-        if (!k.ok) { if (k.code === 'tgt') { $('prDlg').close(); setGate(() => fiOpen('⚠ ' + k.error, false)); return; } throw new Error(k.error || 'تعذّر الحفظ'); }
-        B.innerHTML = manTabs('inv') + prMsg(`✓ حُفظت الفاتورة في الملف النهائي برقم InvID ${idT(k.invId || k.serial)}${k.name ? ' وملفها «' + k.name + '»' : ' (بدون ملف)'}`) + '<div class="vdb"><button type="button" class="vgo" data-man="inv">＋ فاتورة أخرى</button><button type="button" data-prx>إغلاق</button></div>';
-        if (tabD.data) loadTab('d');
-      } catch (e) { M.innerHTML = prMsg('⚠ ' + e.message, 'bad'); ok.disabled = false; ok.textContent = t; } };
+      manPush({ kind: 'inv', sup: inv.SupID, no: prKey(inv.InvoiceNo), lbl: `فاتورة ${inv.InvoiceNo} · ${prS(inv.SupID)}`, body });
+      ['miNo', 'miT', 'miV', 'miN', 'miF'].forEach(id => { $(id).value = ''; }); PD.value = ''; $('prM').innerHTML = ''; $('miNo').focus(); };
   }
-  $('prDlg').addEventListener('click', e => { const b = e.target.closest('[data-man]'); if (!b) return; const m = b.dataset.man, sup = b.dataset.msup ? +b.dataset.msup : null;
-    prCtx = { mode: m, sup }; $('prT').textContent = { add: '＋ منتج جديد', link: '🔗 ربط منتج بمورد', sup: '＋ مورد جديد', inv: '＋ فاتورة يدوية' }[m]; prForm(m); });
+  const MAN_F = { inv: manInv, sup: manSup, add: manProd, link: manLink };
+  $('prDlg').addEventListener('click', e => { const b = e.target.closest('button[data-man]'); if (!b) return; const m = b.dataset.man, sup = b.dataset.msup ? +b.dataset.msup : null;
+    prCtx = { mode: m, sup }; $('prT').textContent = MAN_T[m]; $('prB').dataset.man = m; MAN_F[m]($('prB'), prCtx); manDrawQ(); });
+  $('prDlg').addEventListener('close', () => { delete $('prB').dataset.man; manDrawQ(); });
+  $('manPill').onclick = () => prOpen('inv', {});
   function prEdit(note) {
     const id = prCtx.pid, B = $('prEB'); if (!B) return; const p = id && PR.products.find(x => x.id === id); if (!p) { B.innerHTML = ''; return; }
     const ls = PR.links.filter(x => x.p === id), free = PR.sups.filter(s => !ls.some(x => x.s === s.id && x.a)).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
@@ -4359,7 +4469,7 @@
   // تصدير جدول الإقرار كما يظهر (بعد البحث) إلى ملف Excel: نفس الأعمدة، والأسماء بدل الأرقام
   $('dXl').onclick = () => {
     const j = tabD.data, E = j && j.lists ? deCols(j) : null; if (!j || !j.rows.length) { toast('لا توجد بيانات للتصدير'); return; }
-    const q = tq($('dQ').value).trim(), rows = q ? j.rows.filter(r => r.some(v => tq(v).includes(q))) : j.rows;
+    const q = tq($('dQ').value).trim(), rows = dfRows(j, E, q ? j.rows.filter(r => r.some(v => tq(v).includes(q))) : j.rows); // الصفوف الظاهرة بعد الفلاتر فقط
     const num = v => { const n = typeof v === 'number' ? v : /^-?[\d.,]+$/.test(String(v ?? '').trim()) ? +String(v).replace(/,/g, '') : NaN; return isNaN(n) ? (v ?? '') : n; };
     let head, body, widths;
     if (E) {
