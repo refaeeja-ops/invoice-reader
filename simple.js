@@ -1289,7 +1289,7 @@
     status((done ? (done > 1 ? `انتهت القراءة: ${done} فواتير. راجع الخانات الحمراء وأكملها.` : 'تمت القراءة. راجع الخانات وأكمل الناقص.') : '') + tt);
   }
   $('pick').addEventListener('change', e => { addFiles(e.target.files, false, 'files'); e.target.value = ''; });
-  $('dir').addEventListener('change', e => { addFiles(e.target.files, false, 'dir'); e.target.value = ''; });
+  $('dir').addEventListener('change', e => { const n = e.target.files ? e.target.files.length : 0; if (!n) toast('لم يصل أي ملف من المجلد. على الآيباد: «🗂 من الملفات» ← افتح المجلد ← «تحديد» ← اختر كل الملفات'); else addFiles(e.target.files, false, 'dir'); e.target.value = ''; const m = $('filesMenu'); if (m) { m.hidden = true; $('filesBtn').setAttribute('aria-expanded', 'false'); } });
   $('cam').addEventListener('change', e => { addFiles(e.target.files, true); e.target.value = ''; });
   const drop = $('drop');
   // مساحة اللصق: صورة أو PDF من الحافظة (⌘V / Ctrl+V، أو لصق على الآيباد)
