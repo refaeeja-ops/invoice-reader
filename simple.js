@@ -261,9 +261,9 @@
 
   // ---------- القراءة السحابية (Gemini المجاني عبر الإقرار) ----------
   // الصور تُرسل إلى سكربت الإقرار، وهو يرسلها إلى Gemini بالمفتاح المحفوظ عنده. إن تعذّرت نرجع للقراءة داخل المتصفح.
-  const AIK = 'invoice-simple-ai-v1';
+  const AIK = 'invoice-simple-ai-v2'; // القراءة السحابية (Gemini) متوقفة افتراضيًا بطلب المستخدم 9 ديسمبر، وتعمل فقط إذا شغّلها من «الإعداد»
   const ai = { off: false, state: '', model: '', pauseUntil: 0, n: 0 };
-  try { ai.off = localStorage.getItem(AIK) === 'off'; } catch { }
+  ai.off = true; try { ai.off = localStorage.getItem(AIK) !== 'on'; localStorage.removeItem('invoice-simple-ai-v1'); } catch { }
   const aiReady = () => !ai.off && gs && GURL && ai.state !== 'nokey' && ai.state !== 'old' && ai.state !== 'badkey' && Date.now() >= ai.pauseUntil;
   function jpeg64(c, max) {
     const r = Math.min(1, max / Math.max(c.width, c.height));
