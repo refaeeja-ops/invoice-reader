@@ -568,7 +568,7 @@ function doGet(e) {
 }
 
 // تبويبات التطبيق (قراءة فقط): kind = 'decl' (InvoiceT، الأحدث أولًا، حتى 500 صف) أو 'sup' (SuppliersT)
-function tabData_(ss, kind) {
+function tabData_(ss, kind, since) {
   const tz = Session.getScriptTimeZone(), fmt = v => v instanceof Date ? Utilities.formatDate(v, tz, Utilities.formatDate(v, tz, 'HH:mm') === '00:00' ? 'yyyy-MM-dd' : 'yyyy-MM-dd HH:mm') : v; // وقت الرفع يظهر بالساعة
   const nonEmpty = r => r.some(v => v !== '' && v != null);
   const s = values_(sheet_(ss, 'SuppliersT'));
@@ -576,10 +576,13 @@ function tabData_(ss, kind) {
   const t = values_(sheet_(ss, 'InvoiceT')); if (!t.length) return { ok: true, tab: 1, title: ss.getName(), head: [], rows: [], total: 0 };
   const h = t[0].map(str_), si = h.indexOf('SupID'), ii = h.indexOf('InvID'), names = {};
   if (s.length) { const sh = s[0].map(str_), a = sh.indexOf('SupID'), n = sh.indexOf('SupfName'); if (a >= 0 && n >= 0) s.slice(1).forEach(r => { names[str_(r[a])] = r[n]; }); }
-  let rows = t.slice(1).filter(nonEmpty); const total = rows.length;
+  let rows = t.slice(1).filter(nonEmpty); const total = rows.length; let older = 0;
+  // آخر 6 أشهر فقط عند الفتح (since = yyyy-MM-dd من التطبيق)، والأقدم عند الطلب. الفاتورة بلا تاريخ تُعرض دائمًا
+  const di = h.indexOf('InvDate') >= 0 ? h.indexOf('InvDate') : h.indexOf('Date');
+  if (since && di >= 0 && /^\d{4}-\d{2}-\d{2}$/.test(since)) rows = rows.filter(r => { const v = r[di], d = v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : str_(v).slice(0, 10); if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d < since) { older++; return false; } return true; });
   if (ii >= 0) rows.sort((x, y) => (Number(y[ii]) || 0) - (Number(x[ii]) || 0));
   rows = rows.slice(0, 8000).map(r => { const o = r.map(fmt); if (si >= 0) o.push(names[str_(r[si])] || ''); return o; });
-  return { ok: true, tab: 1, title: ss.getName(), head: si >= 0 ? h.concat(['اسم المورد']) : h, rows, total, lists: declLists_(ss) };
+  return { ok: true, tab: 1, title: ss.getName(), head: si >= 0 ? h.concat(['اسم المورد']) : h, rows, total, older, since: older ? since : '', lists: declLists_(ss) };
 }
 // قوائم المشاريع والمنتجات ومنتجات كل مورد (لتعديل المشروع والمنتج من تبويب «الإقرار»)
 function declLists_(ss) {
@@ -738,7 +741,7 @@ function doPost(e) {
   const tgtRd = f => { try { return json_(f(tgt_(SpreadsheetApp.getActiveSpreadsheet()))); } catch (er) { return json_({ ok: false, tab: 1, code: er && er.code || '', error: String(er && er.message || er) }); } };
   if (body.action === 'sup') return tgtRd(T => supVats_(T));
   if (body.action === 'projects') return tgtRd(T => { const L = declLists_(T); return { ok: true, projects: L.projects, pays: L.pays }; }); // قائمة المشاريع (ProjectsT) وطرق الدفع (PayType)
-  if (body.action === 'tabData') return tgtRd(T => tabData_(T, body.kind));
+  if (body.action === 'tabData') return tgtRd(T => tabData_(T, body.kind, body.since));
   if (body.action === 'prodLists') return tgtRd(T => prodLists_(T)); // المنتجات والموردون والربط (قراءة فقط)
   if (body.action === 'setupCheck') { try { return json_(setupCheck_(SpreadsheetApp.getActiveSpreadsheet())); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // فحص الإعداد (قراءة فقط)
   if (body.action === 'fiQueueGet') { try { return json_(fiQueueGet_(SpreadsheetApp.getActiveSpreadsheet(), body)); } catch (er) { return json_({ ok: false, fi: 1, error: String(er && er.message || er) }); } } // طابور الرفع: قراءة فقط

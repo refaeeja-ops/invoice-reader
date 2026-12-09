@@ -667,15 +667,15 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <body>
 <header class="top">
   <h1>قراءة الفواتير</h1>
-  <p>أضف الفواتير، راجعها واعتمدها، ثم ارفعها إلى الملف النهائي مباشرة.</p>
+  <p>أضف الفواتير، راجعها واعتمدها، ثم ارفعها إلى الإقرار مباشرة.</p>
 </header>
 <nav class="topnav" id="topNav" aria-label="أقسام التطبيق">
   <button type="button" data-nv="add">➕ إضافة فواتير</button>
   <button type="button" data-nv="rev">📝 المراجعة والاعتماد <i class="nvb" id="nvRev"></i></button>
-  <button type="button" data-nv="up">⬆ الرفع إلى الملف النهائي <i class="nvb" id="nvUp"></i></button>
-  <button type="button" data-nv="fin">📊 الملف النهائي</button>
+  <button type="button" data-nv="up">⬆ الرفع إلى الإقرار <i class="nvb" id="nvUp"></i></button>
+  <button type="button" data-nv="fin">📊 الإقرار</button>
   <button type="button" data-nv="set">⚙️ الإعدادات</button>
-  <span class="nvf" id="nvFile" title="الملف النهائي الذي يكتب فيه التطبيق"></span>
+  <span class="nvf" id="nvFile" title="الإقرار الذي يكتب فيه التطبيق"></span>
 </nav>
 <main>
   <section class="slip hm" id="hmSec" aria-labelledby="hmT">
@@ -700,7 +700,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
       <div class="pzhelp" id="pzHelp" role="alert" hidden></div>
     </div>
     <p class="ailine" id="aiLine" hidden></p>
-    <p class="ficfgl" hidden><button type="button" class="lnkb" id="fiCfg">⚙️ المجلدات والملف النهائي</button></p>
+    <p class="ficfgl" hidden><button type="button" class="lnkb" id="fiCfg">⚙️ المجلدات والإقرار</button></p>
     <div class="prog" id="prog"><div class="bar"><i id="barI"></i></div></div>
     <div class="status" id="status" role="status" aria-live="polite"></div>
     <div class="upsum" id="upSum" hidden aria-live="polite"></div>
@@ -716,7 +716,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     <div id="lbar" class="lbar" hidden aria-label="تجميع وترتيب الفواتير"></div>
     <div id="ltot" class="ltot" hidden></div>
     <div id="list"></div>
-    <div class="bdel"><button type="button" class="del" id="bdBtn">🗑 حذف ما لم يُرفع إلى الملف النهائي…</button></div>
+    <div class="bdel"><button type="button" class="del" id="bdBtn">🗑 حذف ما لم يُرفع إلى الإقرار…</button></div>
     <div id="bdBox" class="delask" role="alert" hidden></div>
   </section>
   <section class="slip" id="zSec" hidden aria-labelledby="zT">
@@ -733,8 +733,8 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     <div class="thd"><h2>فواتير مقروءة لم تُنقل إلى الإقرار <span id="uN"></span></h2><span class="tact"><input type="search" id="uQ" placeholder="بحث: رقم، مورد، مبلغ" aria-label="بحث"><button type="button" class="ipdopen" id="uRev">📋 مراجعتها</button></span></div>
     <p class="tnote">الفاتورة تُنقل إلى الإقرار (InvoiceT) تلقائيًا عند اعتمادها، وتفاصيلها الأخرى إلى ورقة «تفاصيل الفواتير». اضغط أي صف لفتحها في لوحة المراجعة.</p><div class="twrap" id="uT"></div>
   </section>
-  <section class="slip tsec" id="dSec" aria-label="الملف النهائي">
-    <div class="thd"><h2>الملف النهائي <small>(InvoiceT)</small> <span id="dN"></span></h2><span class="tact"><input type="search" id="dQ" placeholder="بحث في الملف النهائي" aria-label="بحث"><button type="button" id="dMan" class="primary">＋ إدخال يدوي</button><button type="button" id="dRe">🔄 تحديث</button><button type="button" id="dOrdB">⇅ ترتيب الأعمدة</button><button type="button" id="dXl" class="primary">⬇ تنزيل Excel</button></span></div>
+  <section class="slip tsec" id="dSec" aria-label="الإقرار">
+    <div class="thd"><h2>الإقرار <small>(InvoiceT)</small> <span id="dN"></span></h2><span class="tact"><input type="search" id="dQ" placeholder="بحث في الإقرار" aria-label="بحث"><button type="button" id="dMan" class="primary">＋ إدخال يدوي</button><button type="button" id="dRe">🔄 تحديث</button><button type="button" id="dOrdB">⇅ ترتيب الأعمدة</button><button type="button" id="dXl" class="primary">⬇ تنزيل Excel</button></span></div>
     <div class="dflt" id="dFlt">
       <div class="dfr"><div><small>الفترة</small><div class="seg" id="dfM"><button type="button" data-dfm="" aria-pressed="true">الكل</button><button type="button" data-dfm="q" aria-pressed="false">ربع سنة</button><button type="button" data-dfm="r" aria-pressed="false">بين تاريخين</button></div></div>
         <label class="f" id="dfQW" hidden><span>ربع السنة</span><select id="dfQ"></select></label>
@@ -828,7 +828,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     </div>
     <label for="fiDst"><b>مجلد الفواتير المعتمدة (الوجهة في Drive)</b><small>كل فاتورة معتمدة، مهما كان مصدرها، تُحفظ فيه باسم «الرقم الضريبي-InvID» داخل مجلد ربع تاريخها (مثل Q3-2026)، ويُنشأ مجلد الربع عند الحاجة</small></label>
     <input id="fiDst" dir="ltr" autocomplete="off" placeholder="https://drive.google.com/drive/folders/…"><small id="fiDstS"></small>
-    <label for="fiTgt"><b>الملف النهائي (ExpensesT أو نسخة منه)</b><small>يرفع التطبيق الفواتير إلى InvoiceT في هذا الملف مباشرة: يُفحص التكرار فيه، ورقم InvID = أكبر رقم فيه + 1. ومنه تُقرأ قوائم الموردين والمنتجات والمشاريع وطرق الدفع. جرّب أولًا على نسخة من ExpensesT</small></label>
+    <label for="fiTgt"><b>الإقرار (ExpensesT أو نسخة منه)</b><small>يرفع التطبيق الفواتير إلى InvoiceT في هذا الملف مباشرة: يُفحص التكرار فيه، ورقم InvID = أكبر رقم فيه + 1. ومنه تُقرأ قوائم الموردين والمنتجات والمشاريع وطرق الدفع. جرّب أولًا على نسخة من ExpensesT</small></label>
     <input id="fiTgt" dir="ltr" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…"><small id="fiTgtS"></small>
     <div class="fibtns"><button class="primary" id="fiSave">حفظ</button><button type="button" id="fiClose">إلغاء</button></div>
     
@@ -872,7 +872,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612091523'; window.APP_VERSION = V;
+(function () { var V = '202612091525'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -885,13 +885,13 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612091523"></script>
-<script src="parse.js?v=202612091523"></script>
-<script src="export.js?v=202612091523"></script>
-<script src="digits.js?v=202612091523"></script>
-<script src="split.js?v=202612091523"></script>
-<script src="simple.js?v=202612091523"></script>
-<script src="search-select.js?v=202612091523"></script>
+<script src="config.js?v=202612091525"></script>
+<script src="parse.js?v=202612091525"></script>
+<script src="export.js?v=202612091525"></script>
+<script src="digits.js?v=202612091525"></script>
+<script src="split.js?v=202612091525"></script>
+<script src="simple.js?v=202612091525"></script>
+<script src="search-select.js?v=202612091525"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
