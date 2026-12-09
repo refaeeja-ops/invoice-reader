@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261209;
+const CODE_VER = 20261210;
 const REF_SHEETS = ['SuppliersT', 'ProjectsT', 'ProductsT', 'SupplierProductT'];
 // ورقة بصمات الملفات (تُنشأ تلقائيًا): تمنع إرسال نفس ملف الفاتورة مرتين من أي جهاز أو مستخدم
 const HASH_SHEET = 'FileHashes', HASH_HEAD = ['FileHash', 'InvID', 'FilePath', 'EnteredBy', 'EnteredAt'];
@@ -735,6 +735,7 @@ function doPost(e) {
       try { const f = { fiSet: fiSet_, fiApprove: fiApprove_, fiReject: fiReject_, fiDone: fiDone_, fiUndo: fiUndo_, fiOrganize: fiOrganize_ }[body.action]; return json_(f(ss, body, who)); }
       catch (er) { return json_({ ok: false, fi: 1, error: String(er && er.message || er) }); }
     }
+    if (body.action === 'cyRen') { try { return json_(cyRen_(ss)); } catch (er) { return json_({ ok: false, cy: 1, error: String(er && er.message || er) }); } } // إعادة تسمية ملفات الوجهة بعد الدمج/التراجع (لا تحتاج كلمة المرور: تنفّذ ما سُجّل فقط)
     if (/^cy(Diff|Merge|Undo|Clear)$/.test(body.action || '')) { // إغلاق الدورة (داخل القفل)
       const C = CacheService.getScriptCache(); if (body.action !== 'cyDiff') C.put('CY_BUSY', body.action, 360);
       try { const f = { cyDiff: cyDiff_, cyMerge: cyMerge_, cyUndo: cyUndo_, cyClear: cyClear_ }[body.action]; return json_(f(ss, body, who)); }
@@ -764,7 +765,8 @@ function doPost(e) {
 
 
 function zonesGet_(ss1) { const z = zonesRead_(ss1); let cycle = ''; try { cycle = (cfgRead_(ss1)[CY_CFG_CYCLE] || {}).id || ''; } catch (e) { }
-  return { ok: true, ver: CODE_VER, title: ss1.getName(), zones: z.zones, deleted: z.deleted, ai: !!aiKey_(), cycle }; }
+  let mb = ''; try { const L = cyState_().last; if (L && L.batch) mb = L.batch + (L.undone ? '-U' : ''); } catch (e) { } // آخر دمج: تستبدل الأجهزة الأرقام المؤقتة بالنهائية (أو تعيدها بعد التراجع)
+  return { ok: true, ver: CODE_VER, title: ss1.getName(), zones: z.zones, deleted: z.deleted, ai: !!aiKey_(), cycle, mb }; }
 
 // ---------- القراءة السحابية (Gemini، المستوى المجاني) ----------
 // المفتاح يُحفظ في خصائص السكربت (لا يظهر في الإقرار ولا في التطبيق). التطبيق يرسل صور الفاتورة إلى هنا، وهنا تُرسل إلى Gemini.
@@ -880,6 +882,18 @@ function aiRead_(body) {
 const CFG_SHEET = 'إعدادات التطبيق', CFG_HEAD = ['الإعداد', 'المعرّف', 'الاسم', 'الرابط', 'آخر تحديث', 'بواسطة'];
 const CFG_SRC = 'مجلد الفواتير الجديدة', CFG_DST = 'مجلد الفواتير المقروءة', CFG_EXP = 'ملف أرقام الفواتير (InvoiceT)';
 const REJ_FOLDER = 'مرفوضة', FI_LAST = 'FI_SERIAL_LAST', FI_RED = '#f4cccc';
+// الرقم المؤقت (قرار المستخدم 9 ديسمبر، «الحل الوسط»): عند الرفع تأخذ الفاتورة رقمًا مؤقتًا يُحفظ في عمود InvID نفسه = 9000000 + N
+// ويظهر «م-N» (واسم الملف «الرقم الضريبي المختصر-مN»). رقم InvID النهائي يُعطى عند الدمج فقط: أكبر رقم في ExpensesT + 1، فلا يتكرر أبدًا.
+// العدّاد في خصائص السكربت لا يرجع أبدًا (لا يُعاد رقم فاتورة محذوفة أو مسحوبة)، ويستمر بعد «بدء دورة جديدة»
+const TMP_BASE = 9000000, TMP_LAST = 'TMP_INV_LAST';
+const isTmp_ = n => Number(n) >= TMP_BASE;
+const idLbl_ = n => isTmp_(n) ? 'م' + (Number(n) - TMP_BASE) : String(n); // في اسم الملف
+const idTxt_ = n => isTmp_(n) ? 'م-' + (Number(n) - TMP_BASE) : String(n); // للعرض في الرسائل
+function tmpNext_(invV) {
+  let t = Number(PropertiesService.getScriptProperties().getProperty(TMP_LAST) || 0) || 0; const c = invV && invV.length ? hIdx_(invV[0].map(str_), 'InvID') : -1;
+  if (c >= 0) invV.slice(1).forEach(r => { const n = Number(str_(r[c])); if (isTmp_(n) && n - TMP_BASE > t) t = n - TMP_BASE; });
+  return TMP_BASE + t + 1;
+}
 const FI_COLS = { ser: 'التسلسلي', url: 'ملف الوجهة', dup: 'مشابهة للفاتورة' };
 function cfgSheet_(ss) {
   let sh = sheet_(ss, CFG_SHEET);
@@ -1051,7 +1065,7 @@ function fiApprove_(ss, b, who) {
     const has = n => n > 0 && ci >= 0 && invV.some((x, i) => i > 0 && Number(str_(x[ci])) === n);
     let n = oldInv && has(oldInv) ? oldInv : 0;
     if (!n && has(en) && (ownRow_(invV, en, id, vatDigits_(e.vat), e.no, S.bk, supV) || (one && arch()[id] === en))) n = en;
-    if (!n) return { ok: false, fi: 1, code: 'edit', error: 'لم أجد سجل هذه الفاتورة في InvoiceT' + (en ? ' (InvID ' + en + ')' : '') + '، فلم يُحفظ التعديل ولم يُنشأ سجل جديد. تأكد أن صفها موجود في الإقرار' };
+    if (!n) return { ok: false, fi: 1, code: 'edit', error: 'لم أجد سجل هذه الفاتورة في InvoiceT' + (en ? ' (InvID ' + idTxt_(en) + ')' : '') + '، فلم يُحفظ التعديل ولم يُنشأ سجل جديد. تأكد أن صفها موجود في الإقرار' };
     serial = n; edit = { n, changed: vatDigits_(e.vat) !== vat || invKey_(e.no) !== invKey_(inv.InvoiceNo) };
   }
   // ليست تعديلًا ورقمها السابق لم يعد في InvoiceT (حُذف صفها): تُضاف كفاتورة جديدة برقم جديد بعد أكبر رقم
@@ -1059,16 +1073,14 @@ function fiApprove_(ss, b, who) {
   const own = edit ? edit.n : oldInv || (serial && !isNew ? serial : 0);
   // بعد الرفع إلى الإقرار: لا يتغير رقم الفاتورة ولا المورد ولا التاريخ (قاعدة المستخدم 7 ديسمبر)
   { const ln = edit ? edit.n : serial && !isNew ? serial : 0, ch = ln ? lockedCh_(invV, ln, inv, vat, supV) : [];
-    if (ch.length) return { ok: false, fi: 1, code: 'locked', locked: ch, error: 'الفاتورة مرفوعة في الإقرار (InvID ' + ln + '): لا يُسمح بتغيير ' + ch.join(' ولا ') + '. أعد القيمة السابقة، أو احذف الفاتورة من الإقرار ثم ارفعها من جديد' }; }
-  if (!serial) {
-    let em; try { em = expMax_(ss); } catch (e) { return { ok: false, fi: 1, code: e.code || 'exp', error: e.message || String(e) }; }
-    serial = Math.max(serialMax_(S.bk, invV), em) + 1; isNew = true; } // أكبر InvID في الملفين (نموذج الفواتير و ExpensesT) + 1، حتى لا يتكرر اسم الملف في مجلد الوجهة
+    if (ch.length) return { ok: false, fi: 1, code: 'locked', locked: ch, error: 'الفاتورة مرفوعة في الإقرار (InvID ' + idTxt_(ln) + '): لا يُسمح بتغيير ' + ch.join(' ولا ') + '. أعد القيمة السابقة، أو احذف الفاتورة من الإقرار ثم ارفعها من جديد' }; }
+  if (!serial) { serial = tmpNext_(invV); isNew = true; } // رقم مؤقت (م-N) بلا قراءة ExpensesT؛ الرقم النهائي عند الدمج
   let dups = edit && !edit.changed ? [] : fiDups_(S.bk, vat, inv.InvoiceNo, invV, own, supV); // التعديل يُفحص تكراره فقط إن تغيّر رقم الفاتورة أو الرقم الضريبي
   if (!one && !(edit && !edit.changed)) dups = dups.concat(fiDups_(ss, vat, inv.InvoiceNo, null, own)).filter((v, i, a) => a.indexOf(v) === i);
   // مكررة (نفس المورد ونفس رقم الفاتورة): لا تُعتمد في كل الأحوال، ولا يُحجز لها رقم ولا يُنشأ لها ملف. نُرجع تفاصيل الأصلية وملفها
-  if (dups.length) return { ok: false, fi: 1, code: 'dup', dupOf: dups, orig: dups.slice(0, 3).map(n => origInfo_(ss, S.bk, invV, Number(n), supV)), error: 'مكررة: نفس المورد ونفس رقم الفاتورة موجودة في الإقرار برقم ' + dups.join('، ') };
+  if (dups.length) return { ok: false, fi: 1, code: 'dup', dupOf: dups, orig: dups.slice(0, 3).map(n => origInfo_(ss, S.bk, invV, Number(n), supV)), error: 'مكررة: نفس المورد ونفس رقم الفاتورة موجودة في الإقرار برقم ' + dups.map(idTxt_).join('، ') };
   const ext = (String(b.ext || '').match(/^\.[a-z0-9]{2,5}$/i) || ['.pdf'])[0].toLowerCase();
-  const nameOf = n => (vat.length === 15 && vatShort_(vat) !== null ? String(vatShort_(vat)) : 'بدون') + '-' + n + ext; // الرقم الضريبي المختصر (10 أرقام) - InvID
+  const nameOf = n => (vat.length === 15 && vatShort_(vat) !== null ? String(vatShort_(vat)) : 'بدون') + '-' + idLbl_(n) + ext; // الرقم الضريبي المختصر (10 أرقام) - InvID (أو مN للرقم المؤقت)
   let name = b.nofile ? '' : nameOf(serial);
   // الملف في مجلد ربع تاريخ الفاتورة داخل مجلد الوجهة: نُعيد تسمية النسخة السابقة (وننقلها إن تغيّر الربع)، وإلا ننشئ نسخة جديدة
   let file = null, created = false, oldName = '', oldParent = null, qd = null;
@@ -1102,7 +1114,7 @@ function fiApprove_(ss, b, who) {
     det.getRange(res.row, DC.file + 1, 1, 2).setValues([[name, serial]]);
   }
   det.getRange(res.row, 1, 1, DET_HEAD.length).setBackground(dups.length ? FI_RED : null);
-  if (isNew) P.setProperty(FI_LAST, String(serial));
+  if (isNew) { if (isTmp_(serial)) P.setProperty(TMP_LAST, String(serial - TMP_BASE)); else P.setProperty(FI_LAST, String(serial)); }
   return { ok: true, fi: 1, serial, name, url: file ? file.getUrl() : '', dupOf: dups, note, row: res.row, invId: res.invId };
 }
 // ما تغيّر من الخانات المقفلة بعد الرفع: رقم الفاتورة، المورد (الرقم الضريبي)، التاريخ. صف InvoiceT برقم n مقارنةً بقيم الفاتورة الآن
@@ -1267,7 +1279,7 @@ function showFolders() {
   const ui = SpreadsheetApp.getUi(), S = fiState_(SpreadsheetApp.getActiveSpreadsheet()).st;
   const line = (t, x) => t + ': ' + (x.set ? (x.ok ? x.name + ' ✓' : (x.name || '') + ' ✗ غير موجود أو لا يمكن الوصول إليه') : 'لم يُحدد بعد');
   let next = '';
-  try { const bk = fiState_(SpreadsheetApp.getActiveSpreadsheet()).bk; if (bk) next = '\nالرقم التالي (InvID): ' + (Math.max(serialMax_(bk), expMax_(bk, true)) + 1); } catch (e) { next = '\n' + (e && e.message || e); }
+  try { const bk = fiState_(SpreadsheetApp.getActiveSpreadsheet()).bk; if (bk) { next = '\nالرقم المؤقت التالي عند الرفع: ' + idTxt_(tmpNext_(values_(sheet_(bk, 'InvoiceT')))); try { next += '\nأكبر InvID في ExpensesT الآن (الأرقام النهائية تبدأ بعده عند الدمج): ' + expMax_(bk, true); } catch (e2) { } } } catch (e) { next = '\n' + (e && e.message || e); }
   ui.alert('رفع جديد', [line(CFG_SRC, S.src), line(CFG_DST, S.dst), line(CFG_EXP, S.exp)].join('\n') + next + '\n\nتعديل المجلدات يكون من زر «⚙️» بجانب «رفع جديد» في التطبيق.', ui.ButtonSet.OK);
 }
 
@@ -1329,7 +1341,8 @@ function cyInfo_(ss) {
   qs.forEach(o => { o.total = Math.round(o.total * 100) / 100; o.vat = Math.round(o.vat * 100) / 100; });
   const st = cyState_(), c = cfgRead_(ss), f = c[CY_CFG_FOLDER] || {}, cy = c[CY_CFG_CYCLE] || {};
   const last = st.last && !st.last.undone && !st.last.cleared ? st.last : null;
-  return { ok: true, cy: 1, quarters: qs, noDate, backup: st.bk || null, last, cycle: cy.id || '', cycleName: cy.name || '', folder: f.id ? { id: f.id, name: f.name } : null, exp: !!(c[CFG_EXP] || {}).id };
+  let ren = 0; try { ren = cyRenLeft_(ss); } catch (e) { }
+  return { ok: true, cy: 1, quarters: qs, noDate, backup: st.bk || null, last, ren, cycle: cy.id || '', cycleName: cy.name || '', folder: f.id ? { id: f.id, name: f.name } : null, exp: !!(c[CFG_EXP] || {}).id };
 }
 
 // المجلد المخصص للنسخ: من الإعدادات، وإلا يُنشأ «نسخ الإقرار الاحتياطية» بجانب ملف ExpensesT
@@ -1441,11 +1454,11 @@ function cyPlan_(ss, xb, quarters) {
   const dAll = {}, dKeys = {}; let maxD = 0;
   const cm = cyC_(DI, CY_MERGED), cr = cyC_(DI, INV_VER_COL), newInv = {};
   DI.v.slice(1).forEach((r, i) => {
-    const n = cyInt_(cyG_(DI, r, 'InvID')); if (!(n > 0)) return; dAll[n] = 1; if (n > maxD) maxD = n;
+    const n = cyInt_(cyG_(DI, r, 'InvID')); if (!(n > 0)) return; dAll[n] = 1; if (n > maxD && !isTmp_(n)) maxD = n; // الأرقام المؤقتة لا تدخل في حساب الرقم النهائي
     const s = cyInt_(cyG_(DI, r, 'SupID')), v = s != null ? (dVat[s] != null ? dVat[s] : eSupVat[supOf(s)]) : null, k = invKey_(cyG_(DI, r, 'InvoiceNo')), key = v != null && k ? v + '|' + k : '';
     if (key) dKeys[key] = 1;
     const q = cyQ_(cyG_(DI, r, 'InvDate')); if (!Q[q] || (cm >= 0 && str_(r[cm]))) return;
-    const base = Object.assign(info(DI, r, Object.assign({}, eSN, dSN), Object.assign({}, ePN, dPN2), Object.assign({}, ePJ, dPJ), dPC, () => v), { key: n, row: i + 2, q, no: str_(cyG_(DI, r, 'InvoiceNo')), date: dKey_(cyG_(DI, r, 'InvDate')), total: cyNum_(cyG_(DI, r, 'Invamount')), vat: cyNum_(cyG_(DI, r, 'InvVat')), sup: s, vatNo: v, ik: key });
+    const base = Object.assign(info(DI, r, Object.assign({}, eSN, dSN), Object.assign({}, ePN, dPN2), Object.assign({}, ePJ, dPJ), dPC, () => v), { key: n, row: i + 2, q, up: str_(cyG_(DI, r, INV_UP_COL)), no: str_(cyG_(DI, r, 'InvoiceNo')), date: dKey_(cyG_(DI, r, 'InvDate')), total: cyNum_(cyG_(DI, r, 'Invamount')), vat: cyNum_(cyG_(DI, r, 'InvVat')), sup: s, vatNo: v, ik: key });
     if (cr >= 0 && str_(r[cr]) === HELD_TXT_) { P.held.push(n); return; }
     const er = eInv[n], hit0 = key ? eKey[key] : null;
     const twin = key ? newInv[key] : null; // نفس الفاتورة مرتين في الإقرار: تُدمج الأولى فقط
@@ -1477,21 +1490,21 @@ function cyPlan_(ss, xb, quarters) {
 function cyOut_(P) {
   const strip = a => a.map(o => { const c = Object.assign({}, o); delete c.r; delete c.row; return c; });
   const cnt = (a, k) => a.filter(o => o.kind === k).length;
-  const need = P.inv.filter(o => o.kind === 'differ' || o.kind === 'clash').map(o => o.key); // المكررة لا تُدمج أبدًا (بلا قرار)
-  return { quarters: P.quarters, inv: strip(P.inv), expOnly: P.expOnly, sup: strip(P.sup), prod: strip(P.prod), link: strip(P.link).filter(o => o.kind !== 'expOnly'), linkExpOnly: cnt(P.link, 'expOnly'), held: P.held, need,
+  const need = P.inv.filter(o => o.kind === 'differ').map(o => o.key); // المكررة لا تُدمج أبدًا، والمتعارضة تأخذ رقمًا جديدًا تلقائيًا (بلا قرار)
+  return { quarters: P.quarters, inv: strip(P.inv), expOnly: P.expOnly, sup: strip(P.sup), prod: strip(P.prod), link: strip(P.link).filter(o => o.kind !== 'expOnly'), linkExpOnly: cnt(P.link, 'expOnly'), held: P.held, need, maxInv: P.maxInv,
     count: { inv: { new: cnt(P.inv, 'new'), equal: cnt(P.inv, 'equal'), differ: cnt(P.inv, 'differ'), dup: cnt(P.inv, 'dup'), clash: cnt(P.inv, 'clash'), expOnly: P.expOnly.length },
       sup: { new: cnt(P.sup, 'new'), map: cnt(P.sup, 'map'), differ: cnt(P.sup, 'differ'), expOnly: cnt(P.sup, 'expOnly') },
       prod: { new: cnt(P.prod, 'new'), map: cnt(P.prod, 'map'), differ: cnt(P.prod, 'differ'), expOnly: cnt(P.prod, 'expOnly') },
       link: { new: cnt(P.link, 'new'), differ: cnt(P.link, 'differ'), expOnly: cnt(P.link, 'expOnly') } } };
 }
-const CY_KIND_ = { new: 'في الإقرار فقط', equal: 'في الملفين ومتطابقة', differ: 'في الملفين مع اختلاف', dup: 'مكررة (لا تُدمج)', clash: 'تعارض رقم', map: 'موجود برقم آخر', expOnly: 'في ExpensesT فقط' };
+const CY_KIND_ = { new: 'في الإقرار فقط (رقم نهائي عند الدمج إن كان مؤقتًا)', equal: 'في الملفين ومتطابقة', differ: 'في الملفين مع اختلاف', dup: 'مكررة (لا تُدمج)', clash: 'تعارض رقم', map: 'موجود برقم آخر', expOnly: 'في ExpensesT فقط' };
 function cyDiffSheet_(ss, P) {
   let sh = sheet_(ss, CY_DIFF); if (!sh) { sh = ss.insertSheet(CY_DIFF); if (sh.setRightToLeft) sh.setRightToLeft(true); }
   const W = 15, rows = [['الأرباع: ' + P.quarters.join('، '), 'الوقت: ' + cyStamp_()], ['النوع', 'الورقة', 'المفتاح', 'الحقل', 'في الإقرار', 'في ExpensesT', 'ملاحظة / الإجراء', 'المورد', 'الرقم الضريبي', 'التاريخ', 'المبلغ', 'الضريبة', 'المنتج', 'المشروع', 'طريقة الدفع', 'ملاحظات']];
   const ex = o => o && o.no != null ? [o.supName || '', o.vatNo == null ? '' : String(o.vatNo), o.date || '', o.total == null ? '' : o.total, o.tax == null ? (o.vat == null ? '' : o.vat) : o.tax, o.prod || '', o.proj || '', o.pay || '', o.note || ''] : [];
   const put = (sheet, o) => { const k = CY_KIND_[o.kind] || o.kind;
-    if (o.diffs && o.diffs.length) o.diffs.forEach(d => rows.push([k, sheet, String(o.key), d.f, d.d, d.e, o.note || ''].concat(ex(o))));
-    else rows.push([k, sheet, String(o.key), '', o.name || (o.no ? 'فاتورة ' + o.no : ''), o.other ? 'فاتورة ' + o.other.no + ' · ' + (o.other.supName || '') + ' · ' + (o.other.date || '') + ' · ' + (o.other.total == null ? '' : o.other.total) : '', o.note || (o.to != null ? '→ ' + o.to : '')].concat(ex(o))); };
+    if (o.diffs && o.diffs.length) o.diffs.forEach(d => rows.push([k, sheet, sheet === 'InvoiceT' ? idTxt_(o.key) : String(o.key), d.f, d.d, d.e, o.note || ''].concat(ex(o))));
+    else rows.push([k, sheet, sheet === 'InvoiceT' ? idTxt_(o.key) : String(o.key), '', o.name || (o.no ? 'فاتورة ' + o.no : ''), o.other ? 'فاتورة ' + o.other.no + ' · ' + (o.other.supName || '') + ' · ' + (o.other.date || '') + ' · ' + (o.other.total == null ? '' : o.other.total) : '', o.note || (o.to != null ? '→ ' + o.to : '')].concat(ex(o))); };
   P.inv.forEach(o => put('InvoiceT', o)); P.expOnly.forEach(o => put('InvoiceT', Object.assign({ kind: 'expOnly' }, o, { name: 'فاتورة ' + o.no })));
   P.sup.forEach(o => put('SuppliersT', o)); P.prod.forEach(o => put('ProductsT', o)); P.link.filter(o => o.kind !== 'expOnly').forEach(o => put('SupplierProductT', o));
   const full = rows.map(r => { r = r.slice(0, W); while (r.length < W) r.push(''); return r.map(v => safe_(v)); });
@@ -1531,9 +1544,9 @@ function cyMerge_(ss, b, who) {
     return { ok: false, cy: 1, code: 'backup', error: 'اعمل نسخة احتياطية جديدة لهذه الأرباع أولًا (النسخة صالحة ' + CY_BK_HOURS + ' ساعة)' };
   try { DriveApp.getFileById(bk.exp.id).getName(); DriveApp.getFileById(bk.decl.id).getName(); } catch (e) { return { ok: false, cy: 1, code: 'backup', error: 'لم أجد ملفات النسخة الاحتياطية. اعمل نسخة جديدة' }; }
   const xb = cyExp_(ss), P = cyPlan_(ss, xb, qs);
-  if (P.held.length) return { ok: false, cy: 1, error: 'في الأرباع المختارة فواتير «قيد المراجعة» في الإقرار (InvID ' + P.held.join('، ') + '): اعتمدها أو احذفها أولًا' };
+  if (P.held.length) return { ok: false, cy: 1, error: 'في الأرباع المختارة فواتير «قيد المراجعة» في الإقرار (InvID ' + P.held.map(idTxt_).join('، ') + '): اعتمدها أو احذفها أولًا' };
   // كل فرق يحتاج قرارًا: إن ظهر فرق جديد لم يره المستخدم نتوقف ونطلب مراجعة التقرير من جديد
-  const miss = P.inv.filter(o => (o.kind === 'differ' && !/^(exp|decl)$/.test(dec[o.key] || ''))  || (o.kind === 'clash' && !/^(renum|skip)$/.test(dec[o.key] || '')));
+  const miss = P.inv.filter(o => o.kind === 'differ' && !/^(exp|decl)$/.test(dec[o.key] || ''));
   if (miss.length) return Object.assign({ ok: false, cy: 1, code: 'redo', error: 'تغيّرت الفروق أو ينقص قرار لـ ' + miss.length + ' فاتورة (InvID ' + miss.slice(0, 10).map(o => o.key).join('، ') + '). راجع التقرير من جديد' }, cyOut_(P));
   const batch = 'M-' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd-HHmmss'), now = new Date(), log = [], D = P.D, E = P.E;
   const L = (sheet, act, key, det, old, q, inv) => log.push([batch, now, who, sheet, act, String(key), det || '', old ? JSON.stringify(old) : '', q || '', inv || '']);
@@ -1564,6 +1577,13 @@ function cyMerge_(ss, b, who) {
   const DI = D.InvoiceT, EI = E.InvoiceT; [CY_MERGED, CY_BATCH, CY_NOTE].forEach(n => { if (cyC_(DI, n) < 0) ensureCol_(DI.sh, DI.h, n); });
   if (cyC_(EI, INV_URL_COL) < 0) ensureCol_(EI.sh, EI.h, INV_URL_COL);
   let next = P.maxInv; const renum = {}, mark = [], invRows = [], upd = [];
+  // الأرقام النهائية: كل فاتورة برقم مؤقت + كل فاتورة رقمها مأخوذ في ExpensesT لفاتورة أخرى (تعارض)، مرتبة بتاريخ الفاتورة ثم وقت الرفع،
+  // تأخذ أرقامًا متتالية بعد أكبر رقم في الملفين. يُكتب العمود كله مرة واحدة، وتُعاد تسمية الملفات بعد ذلك على دفعات (cyRen_)
+  const fin = {}, ord = x => x || '9999';
+  P.inv.filter(o => o.kind === 'clash' || (o.kind === 'new' && isTmp_(o.key)))
+    .sort((a, b) => ord(a.date) < ord(b.date) ? -1 : ord(a.date) > ord(b.date) ? 1 : ord(a.up) < ord(b.up) ? -1 : ord(a.up) > ord(b.up) ? 1 : a.key - b.key)
+    .forEach(o => { fin[o.key] = ++next; });
+  const jobs = cyRenumAll_(ss, DI, P.inv.filter(o => fin[o.key]).map(o => ({ o, n: fin[o.key] })));
   const eRow = {}; EI.v.slice(1).forEach((r, i) => { const n = cyInt_(cyG_(EI, r, 'InvID')); if (n > 0) eRow[n] = i + 2; });
   const dPC = cyProdCol_(DI), ePC = cyProdCol_(EI);
   const toExp = (r, n) => { const x = cyObj_(DI, r, CY_SKIP_COLS.filter(c => c !== INV_URL_COL)); x.invid = n; x.supid = cyG_(DI, r, 'SupID');
@@ -1577,9 +1597,8 @@ function cyMerge_(ss, b, who) {
       mark.push([o, 'حُدّثت في ExpensesT بقيم الإقرار']); L('InvoiceT', 'تحديث بقيم الإقرار', o.key, Object.keys(old).join('، '), old, o.q, o.key); return;
     }
     if (o.kind === 'dup') { mark.push([o, 'لم تُضف: مكررة للفاتورة InvID ' + o.with.join('، ') + (o.note === 'مكررة في الإقرار' ? ' في الإقرار (أُضيفت مرة واحدة)' : ' في ExpensesT')]); L('InvoiceT', 'تخطٍ (مكررة)', o.key, 'مكررة لـ InvID ' + o.with.join('، '), null, o.q, o.key); return; }
-    if (o.kind === 'clash' && d === 'skip') { L('InvoiceT', 'تأجيل (تعارض رقم)', o.key, 'بقيت في الإقرار دون دمج', null, o.q, o.key); return; }
     let n = o.key;
-    if (o.kind === 'clash') { n = ++next; renum[o.key] = n; cyRenum_(ss, DI, o, n); L('InvoiceT', 'رقم جديد (تعارض)', o.key, 'InvID ' + o.key + ' → ' + n, null, o.q, n); }
+    if (fin[o.key]) { n = fin[o.key]; renum[o.key] = n; L('InvoiceT', o.kind === 'clash' ? 'رقم جديد (تعارض)' : 'رقم نهائي', o.key, 'InvID ' + idTxt_(o.key) + ' → ' + n, null, o.q, n); }
     invRows.push(toExp(DI.v[o.row - 1], n)); mark.push([Object.assign({}, o, { key: n }), 'أُضيفت إلى ExpensesT']);
     L('InvoiceT', 'إضافة', n, o.no + ' · ' + o.date, null, o.q, n);
   });
@@ -1591,24 +1610,47 @@ function cyMerge_(ss, b, who) {
   if (mark.length) { const nR = DI.v.length - 1, col = c => DI.v.slice(1).map(r => [r[c - 1] === undefined ? '' : r[c - 1]]), M0 = col(cM), B0 = col(cB), N0 = col(cN); // عمود كامل بكتابة واحدة (أسرع)
     mark.forEach(([o, note]) => { M0[o.row - 2] = [now]; B0[o.row - 2] = [batch]; N0[o.row - 2] = [note]; });
     [[cM, M0], [cB, B0], [cN, N0]].forEach(([c, v]) => DI.sh.getRange(2, c, nR, 1).setValues(v)); }
+  jobs.forEach(j => L('ملفات الوجهة', CY_REN, j.fid, '-' + j.from + ' → -' + j.to, { from: j.from, to: j.to }, j.q, j.n));
   if (log.length) { const sh = cyLogSheet_(ss); sh.getRange(sh.getLastRow() + 1, 1, log.length, CY_LOG_HEAD.length).setValues(log.map(r => r.map((v, i) => i === 1 ? v : safe_(v)))); }
   SpreadsheetApp.flush(); expUncache_(ss); supUncache_(ss); supUncache_(xb);
   // 7) التحقق: كل فاتورة عُلّمت (عدا المتخطاة) موجودة في ExpensesT بنفس الفاتورة، والمجاميع
   const V = cyVerify_(ss, xb, batch);
   st.last = { batch, at: now.toISOString(), quarters: qs, by: who, added: { inv: invRows.length, sup: supRows.length, prod: prodRows.length, link: linkRows.length }, updated: upd.length ? P.inv.filter(o => o.kind === 'differ' && dec[o.key] === 'decl').length : 0,
-    skipped: P.inv.filter(o => o.kind === 'dup' || (o.kind === 'clash' && dec[o.key] === 'skip')).length, renum, verified: V.ok, verify: V };
+    skipped: P.inv.filter(o => o.kind === 'dup').length, renum: Object.keys(renum).length, verified: V.ok, verify: V }; // جدول الأرقام في «سجل الدمج» (خصائص السكربت محدودة الحجم)
   cySave_(st);
-  return { ok: true, cy: 1, last: st.last };
+  return { ok: true, cy: 1, last: st.last, renum, ren: jobs.length };
 }
-// تعارض رقم: الفاتورة في الإقرار تأخذ رقمًا جديدًا، ويتبعه اسم ملفها في مجلد الوجهة و InvFile و «تفاصيل الفواتير»
-function cyRenum_(ss, DI, o, n) {
-  const r = DI.v[o.row - 1], ci = cyC_(DI, 'InvID'), cf = cyC_(DI, INV_FILE_COL), cu = cyC_(DI, INV_URL_COL);
-  DI.sh.getRange(o.row, ci + 1).setValue(n); r[ci] = n;
-  const url = cu >= 0 ? str_(r[cu]) : '', fid = driveId_(url);
-  if (fid) { try { const f = DriveApp.getFileById(fid), nm = f.getName().replace(new RegExp('-' + o.key + '(\\.[A-Za-z0-9]+)?$'), '-' + n + '$1'); if (nm !== f.getName()) f.setName(nm);
-    if (cf >= 0) { const p = str_(r[cf]).replace(/[^/]*$/, '') + nm; DI.sh.getRange(o.row, cf + 1).setValue(safe_(p)); r[cf] = p; } } catch (e) { } }
-  const det = sheet_(ss, DET_SHEET); if (det) { const v = values_(det); for (let i = 1; i < v.length; i++) if (Number(str_(v[i][DC.inv])) === o.key) det.getRange(i + 1, DC.inv + 1).setValue(n); }
+// أرقام جديدة لعدة فواتير في الإقرار دفعة واحدة (الرقم النهائي للمؤقتة، أو رقم جديد للمتعارضة، أو العكس عند التراجع):
+// عمود InvID ومسار الملف InvFile في InvoiceT، و«تفاصيل الفواتير»، بكتابة واحدة لكل عمود. يُرجع قائمة الملفات التي يُعاد تسميتها لاحقًا
+const CY_REN = 'إعادة تسمية ملف', CY_REN_OK = 'أُعيدت تسمية الملف', CY_REN_BAD = 'تعذّرت إعادة تسمية الملف', CY_REN_NO = 'أُلغيت إعادة التسمية';
+const cyReLbl_ = (t, from, to) => String(t).replace(new RegExp('-' + idLbl_(from) + '(\\.[A-Za-z0-9]+)?$'), '-' + idLbl_(to) + '$1');
+function cyRenumAll_(ss, DI, list) {
+  if (!list.length) return [];
+  const ci = cyC_(DI, 'InvID'), cf = cyC_(DI, INV_FILE_COL), cu = cyC_(DI, INV_URL_COL), map = {}, jobs = [];
+  list.forEach(({ o, n }) => { const r = DI.v[o.row - 1]; map[o.key] = n; r[ci] = n;
+    if (cf >= 0 && str_(r[cf])) r[cf] = cyReLbl_(str_(r[cf]), o.key, n);
+    const fid = cu >= 0 ? driveId_(str_(r[cu])) : ''; if (fid) jobs.push({ fid, from: idLbl_(o.key), to: idLbl_(n), q: o.q, n }); });
+  const col = c => DI.sh.getRange(2, c + 1, DI.v.length - 1, 1).setValues(DI.v.slice(1).map(r => [r[c] === undefined ? '' : r[c]]));
+  col(ci); if (cf >= 0) col(cf);
+  const det = sheet_(ss, DET_SHEET); if (det) { const v = values_(det); let ch = 0;
+    const out = v.slice(1).map(r => { const k = Number(str_(r[DC.inv])), n = map[k], x = r.slice(0, 4); if (n == null) return x; ch++;
+      x[DC.inv] = n; if (Number(str_(x[DC.ser])) === k) x[DC.ser] = n; if (str_(x[DC.file])) x[DC.file] = cyReLbl_(str_(x[DC.file]), k, n); return x; });
+    if (ch) det.getRange(2, 1, out.length, 4).setValues(out); }
+  return jobs;
 }
+// إعادة تسمية ملفات الوجهة بعد الدمج أو التراجع، على دفعات (حتى لا يتجاوز Apps Script حدّ الوقت). رابط الملف لا يتغير، فلا يضيع شيء إن توقفت
+function cyRen_(ss) {
+  const sh = sheet_(ss, CY_LOG); if (!sh) return { ok: true, cy: 1, done: 0, left: 0, bad: 0 };
+  const v = values_(sh), t0 = Date.now(), idx = []; let done = 0, bad = 0;
+  v.forEach((r, i) => { if (i && str_(r[4]) === CY_REN) idx.push(i); });
+  for (const i of idx) { if (Date.now() - t0 > 25000) break;
+    const r = v[i]; let o = {}; try { o = JSON.parse(str_(r[7])); } catch (e) { } let st = CY_REN_OK;
+    try { const f = DriveApp.getFileById(str_(r[5])), nm = f.getName(), to = nm.replace(new RegExp('-' + o.from + '(\\.[A-Za-z0-9]+)?$'), '-' + o.to + '$1');
+      if (to !== nm) f.setName(to); else if (!new RegExp('-' + o.to + '(\\.[A-Za-z0-9]+)?$').test(nm)) st = CY_REN_BAD; } catch (e) { st = CY_REN_BAD; }
+    sh.getRange(i + 1, 5).setValue(st); done++; if (st === CY_REN_BAD) bad++; }
+  return { ok: true, cy: 1, done, bad, left: idx.length - done };
+}
+const cyRenLeft_ = ss => { const sh = sheet_(ss, CY_LOG); return sh ? values_(sh).filter((r, i) => i && str_(r[4]) === CY_REN).length : 0; };
 function cyVerify_(ss, xb, batch) {
   const DI = cyTab_(ss, 'InvoiceT'), EI = cyTab_(xb, 'InvoiceT'), ES = cyTab_(xb, 'SuppliersT'), DS = cyTab_(ss, 'SuppliersT');
   const vatE = {}, vatD = {}; ES.v.slice(1).forEach(r => { vatE[cyInt_(cyG_(ES, r, 'SupID'))] = vatShort_(cyG_(ES, r, 'VATID')); }); DS.v.slice(1).forEach(r => { vatD[cyInt_(cyG_(DS, r, 'SupID'))] = vatShort_(cyG_(DS, r, 'VATID')); });
@@ -1642,10 +1684,20 @@ function cyUndo_(ss, b, who) {
   const DI = cyTab_(ss, 'InvoiceT'), cB = cyC_(DI, CY_BATCH); let un = 0;
   if (cB >= 0 && DI.v.length > 1) { const hit = DI.v.map(r => str_(r[cB]) === batch); un = hit.filter(Boolean).length - (hit[0] ? 1 : 0);
     if (un) [CY_MERGED, CY_BATCH, CY_NOTE].forEach(n => { const c = cyC_(DI, n); if (c < 0) return; DI.sh.getRange(2, c + 1, DI.v.length - 1, 1).setValues(DI.v.slice(1).map((r, i) => [hit[i + 1] ? '' : r[c] === undefined ? '' : r[c]])); }); }
-  const sh = cyLogSheet_(ss); sh.getRange(sh.getLastRow() + 1, 1, 1, CY_LOG_HEAD.length).setValues([[batch, new Date(), who, 'الكل', 'تراجع عن الدمج', batch, 'حُذف ' + del + ' صفًا من ExpensesT، وأُعيدت ' + rest + ' قيمة، وأُلغي تعليم ' + un + ' فاتورة', '', last.quarters.join('، '), '']]);
   const renum = lg.slice(1).filter(r => str_(r[0]) === batch && str_(r[4]) === 'رقم جديد (تعارض)').map(r => ({ from: str_(r[5]), to: str_(r[9]) })); // أرقام تغيّرت عند الدمج وتبقى كما هي بعد التراجع
+  // الأرقام النهائية تعود مؤقتة (قرار المستخدم 9 ديسمبر)، وتعود أسماء ملفاتها؛ إعادة التسمية التي لم تتم بعد تُلغى
+  const back = {}, fin = {}; lg.slice(1).forEach(r => { if (str_(r[0]) === batch && str_(r[4]) === 'رقم نهائي') { back[cyInt_(r[9])] = cyInt_(r[5]); fin[cyInt_(r[9])] = 1; } });
+  let jobs = []; const lgSh = sheet_(ss, CY_LOG);
+  if (Object.keys(back).length) { const ci2 = cyC_(DI, 'InvID'), L2 = [];
+    DI.v.forEach((r, i) => { const n = i ? cyInt_(r[ci2]) : null; if (n != null && back[n] != null) L2.push({ o: { key: n, row: i + 1, q: cyQ_(cyG_(DI, r, 'InvDate')) }, n: back[n] }); });
+    jobs = cyRenumAll_(ss, DI, L2);
+    lg.forEach((r, i) => { if (i && str_(r[0]) === batch && str_(r[4]) === CY_REN && fin[cyInt_(r[9])]) lgSh.getRange(i + 1, 5).setValue(CY_REN_NO); }); }
+  const back2 = {}; Object.keys(back).forEach(k => { back2[k] = back[k]; });
+  const sh = cyLogSheet_(ss);
+  if (jobs.length) sh.getRange(sh.getLastRow() + 1, 1, jobs.length, CY_LOG_HEAD.length).setValues(jobs.map(j => [batch, new Date(), who, 'ملفات الوجهة', CY_REN, j.fid, '-' + j.from + ' → -' + j.to, JSON.stringify({ from: j.from, to: j.to }), j.q, j.n]));
+  sh.getRange(sh.getLastRow() + 1, 1, 1, CY_LOG_HEAD.length).setValues([[batch, new Date(), who, 'الكل', 'تراجع عن الدمج', batch, 'حُذف ' + del + ' صفًا من ExpensesT، وأُعيدت ' + rest + ' قيمة، وأُلغي تعليم ' + un + ' فاتورة', '', last.quarters.join('، '), '']]);
   last.undone = new Date().toISOString(); cySave_(st); SpreadsheetApp.flush(); expUncache_(ss); supUncache_(xb);
-  return { ok: true, cy: 1, removed: del, restored: rest, unmarked: un, renum };
+  return { ok: true, cy: 1, removed: del, restored: rest, unmarked: un, renum, back: back2, ren: jobs.length };
 }
 // بدء دورة جديدة: نسخة احتياطية ثانية، ثم تُحذف من InvoiceT في الإقرار الفواتير المدموجة فقط (بعد التأكد من وجودها في ExpensesT)،
 // وتُحدَّث SuppliersT و ProductsT و SupplierProductT من ExpensesT. الأوراق الأخرى ومجلد الوجهة لا تُمس
@@ -1677,9 +1729,12 @@ function cyClear_(ss, b, who) {
 function cyMine_(ss, b) {
   const want = {}; (b.ids || []).slice(0, 5000).forEach(n => { const x = cyInt_(n); if (x) want[x] = 1; });
   const lg = values_(sheet_(ss, CY_LOG)).slice(1), gone = {}, ren = {};
-  lg.forEach(r => { if (str_(r[4]) === 'حُذفت (دورة جديدة)') gone[cyInt_(r[9])] = 1; else if (str_(r[4]) === 'رقم جديد (تعارض)') ren[cyInt_(r[5])] = cyInt_(r[9]); });
-  const out = Object.keys(want).map(Number).filter(n => gone[n] || (ren[n] && gone[ren[n]])); // رقم قديم تغيّر عند الدمج (تعارض) يُعرف من السجل
-  return { ok: true, cy: 1, merged: out };
+  const undone = {}; lg.forEach(r => { if (str_(r[4]) === 'تراجع عن الدمج') undone[str_(r[5])] = 1; });
+  lg.forEach(r => { const a = str_(r[4]); if (a === 'حُذفت (دورة جديدة)') gone[cyInt_(r[9])] = 1; else if (a === 'رقم جديد (تعارض)' || (a === 'رقم نهائي' && !undone[str_(r[0])])) ren[cyInt_(r[5])] = cyInt_(r[9]); });
+  const out = Object.keys(want).map(Number).filter(n => gone[n] || (ren[n] && gone[ren[n]])); // رقم قديم أو مؤقت تغيّر عند الدمج يُعرف من السجل
+  // الأرقام المؤقتة التي يحفظها الجهاز: رقمها النهائي الآن (0 = ما زالت مؤقتة، أو تراجعنا عن دمجها)
+  const tmp = {}; (b.tmp || []).slice(0, 5000).forEach(t => { t = cyInt_(t); if (t && isTmp_(t)) tmp[t] = ren[t] || 0; });
+  return { ok: true, cy: 1, merged: out, tmp };
 }
 // هل دُمجت هذه الفاتورة (InvID) في ExpensesT؟ من صفها في InvoiceT، أو من «سجل الدمج» بعد حذفها من الإقرار
 function cyIsMerged_(ss, n, invV) {
