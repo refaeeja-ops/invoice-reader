@@ -344,6 +344,19 @@ details.more .pop button,details.more .pop label{width:100%;text-align:start;jus
 .ficfgl{margin:6px 0 0;text-align:center}.lnkb{border:0;background:none;color:var(--blue);text-decoration:underline;min-height:40px;padding:4px 8px;font-size:14px}
 .lhead .gssend{font-size:14px;min-height:40px;border-color:var(--ok);color:var(--ok);font-weight:700}
 .tabs{display:flex;gap:6px;background:var(--paper);border-radius:8px;padding:6px;box-shadow:0 1px 0 var(--cardline)}
+/* الأزرار العلوية بدل صفحة الخطوات والتبويبات (قرار المستخدم 9 ديسمبر) */
+main>nav.tabs,#hmSec,#cyBar{display:none!important}
+.topnav+main{margin-top:0}
+.topnav{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:1200px;margin:-64px auto 14px;padding:8px max(2vw,10px);background:var(--paper);border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+body.tab-d .topnav,body.tab-s .topnav{max-width:min(1600px,100%)}
+.topnav button{display:inline-flex;align-items:center;gap:6px;min-height:46px;padding:6px 14px;border:2px solid var(--blue);border-radius:10px;background:#fff;color:var(--blue);font:inherit;font-weight:700;font-size:15px;cursor:pointer}
+.topnav button[aria-current=page]{background:var(--blue);color:#fff}
+.topnav .nvb{font-style:normal;min-width:22px;padding:0 6px;border-radius:11px;background:#a10f0f;color:#fff;font-size:13px;line-height:22px;text-align:center}.topnav .nvb:empty{display:none}
+.topnav button[aria-current=page] .nvb{background:#fff;color:var(--blue)}
+.topnav .nvf{margin-inline-start:auto;font-size:13px;color:var(--lbl)}.topnav .nvf.bad{color:#a10f0f;font-weight:700}
+body.nv-add main>section[aria-labelledby=lT]{display:none!important}
+body.nv-rev #upSec,body.nv-up #upSec{display:none!important}
+@media(max-width:700px){.topnav button{flex:1 1 45%;justify-content:center;font-size:14px;padding:6px 8px}.topnav .nvf{flex-basis:100%;margin:0}}
 .tabs button{flex:1;border:0;font-weight:700;font-size:16px}
 .tabs button[aria-selected=true]{background:var(--blue);color:#fff}
 /* 🏠 الخطوات */
@@ -398,6 +411,9 @@ button.hmli{cursor:pointer}button.hmli:hover{border-color:var(--blue)}
 .hmtools{display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--cardline);padding-top:12px;margin-top:4px}
 .hmtools button{flex:1 1 auto}
 .setf{display:flex;gap:8px;flex-wrap:wrap}.setf input{flex:1 1 160px;font:inherit;font-size:16px;min-height:44px;border:1.5px solid var(--line);border-radius:6px;padding:6px 10px}
+.mant{margin:0 0 12px;flex-wrap:wrap}.mang{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.mang .mw{grid-column:1/-1}@media(max-width:600px){.mang{grid-template-columns:1fr}}#sSync{display:none}
+.f.mis input,.f.mis select{border:2px solid #c00000!important;background:#fff0f0!important;color:#8a0000}.f.mis label{color:#a10f0f}.misb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px;padding:6px 8px;border-radius:8px;background:#fdecec;border:1px solid #e3a3a3}.misb small{flex-basis:100%;color:#8a0000;font-weight:700}.misb button{min-height:34px;padding:2px 10px;font-size:13px}
+.chkl{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}.chkl li{padding:8px 10px;border-radius:8px;background:#eef7ee;color:#14532d}.chkl li.bad{background:#fdecec;color:#a10f0f;font-weight:700}.chkl small{display:block;font-weight:400;color:#333}
 .seth{display:grid;gap:8px}.seth button{display:grid;justify-items:start;text-align:start;gap:2px;padding:10px 14px}.seth small{color:var(--mute);font-weight:400}
 .hmdevn{font-size:14px;color:var(--mute)}.hmdevn input{font:inherit;font-size:16px;min-height:40px;border:1.5px solid var(--line);border-radius:6px;padding:4px 8px}
 #setMsg.bad{color:var(--stamp);font-weight:700}
@@ -638,8 +654,16 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <body>
 <header class="top">
   <h1>قراءة الفواتير</h1>
-  <p>أضف الفواتير، راجعها واعتمدها، ارفعها إلى الإقرار، ثم ادمج كل ربع سنة في ExpensesT.</p>
+  <p>أضف الفواتير، راجعها واعتمدها، ثم ارفعها إلى الملف النهائي مباشرة.</p>
 </header>
+<nav class="topnav" id="topNav" aria-label="أقسام التطبيق">
+  <button type="button" data-nv="add">➕ إضافة فواتير</button>
+  <button type="button" data-nv="rev">📝 المراجعة والاعتماد <i class="nvb" id="nvRev"></i></button>
+  <button type="button" data-nv="up">⬆ الرفع إلى الملف النهائي <i class="nvb" id="nvUp"></i></button>
+  <button type="button" data-nv="fin">📊 الملف النهائي</button>
+  <button type="button" data-nv="set">⚙️ الإعدادات</button>
+  <span class="nvf" id="nvFile" title="الملف النهائي الذي يكتب فيه التطبيق"></span>
+</nav>
 <main>
   <section class="slip hm" id="hmSec" aria-labelledby="hmT">
     <div class="hmtop"><h2 id="hmT">خطوات العمل</h2><span class="note">اتبع الخطوات بالترتيب. اضغط رقم الخطوة لعرض فواتيرها، واضغط الفاتورة لمراجعتها.</span><button type="button" id="hmPill" class="hmpill" data-hm="cur" title="العودة إلى الخطوة المطلوبة الآن"></button></div>
@@ -658,12 +682,13 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
           <label class="btn">📄 اختيار ملفات<input id="pick" type="file" accept="image/*,application/pdf" multiple></label>
           <label class="btn">📂 اختيار مجلد كامل<input id="dir" type="file" webkitdirectory multiple></label></div></details>
         <button type="button" class="btn" id="fiBtn">☁️ رفع جديد</button>
+        <button type="button" class="btn" id="manBtn">✍️ إدخال يدوي</button>
       </div>
       <div class="pz" id="pz" contenteditable="true" role="textbox" inputmode="none" spellcheck="false" aria-label="مساحة لصق الفاتورة: الصق هنا صورة أو ملف PDF، أو اسحب الملف وأفلته"></div>
       <div class="pzhelp" id="pzHelp" role="alert" hidden></div>
     </div>
     <p class="ailine" id="aiLine" hidden></p>
-    <p class="ficfgl"><button type="button" class="lnkb" id="fiCfg">⚙️ إعدادات مجلدات «رفع جديد» ومجلد الوجهة</button></p>
+    <p class="ficfgl"><button type="button" class="lnkb" id="fiCfg">⚙️ المجلدات والملف النهائي</button></p>
     <div class="prog" id="prog"><div class="bar"><i id="barI"></i></div></div>
     <div class="status" id="status" role="status" aria-live="polite"></div>
     <div class="upsum" id="upSum" hidden aria-live="polite"></div>
@@ -679,7 +704,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     <div id="lbar" class="lbar" hidden aria-label="تجميع وترتيب الفواتير"></div>
     <div id="ltot" class="ltot" hidden></div>
     <div id="list"></div>
-    <div class="bdel"><button type="button" class="del" id="bdBtn">🗑 حذف ما لم يُرفع إلى الإقرار…</button></div>
+    <div class="bdel"><button type="button" class="del" id="bdBtn">🗑 حذف ما لم يُرفع إلى الملف النهائي…</button></div>
     <div id="bdBox" class="delask" role="alert" hidden></div>
   </section>
   <section class="slip" id="zSec" hidden aria-labelledby="zT">
@@ -696,12 +721,12 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     <div class="thd"><h2>فواتير مقروءة لم تُنقل إلى الإقرار <span id="uN"></span></h2><span class="tact"><input type="search" id="uQ" placeholder="بحث: رقم، مورد، مبلغ" aria-label="بحث"><button type="button" class="ipdopen" id="uRev">📋 مراجعتها</button></span></div>
     <p class="tnote">الفاتورة تُنقل إلى الإقرار (InvoiceT) تلقائيًا عند اعتمادها، وتفاصيلها الأخرى إلى ورقة «تفاصيل الفواتير». اضغط أي صف لفتحها في لوحة المراجعة.</p><div class="twrap" id="uT"></div>
   </section>
-  <section class="slip tsec" id="dSec" aria-label="الإقرار">
-    <div class="thd"><h2>الإقرار <small>(InvoiceT)</small> <span id="dN"></span></h2><span class="tact"><input type="search" id="dQ" placeholder="بحث في الإقرار" aria-label="بحث"><button type="button" id="dRe">🔄 تحديث</button><button type="button" id="dOrdB">⇅ ترتيب الأعمدة</button><button type="button" id="dXl" class="primary">⬇ تنزيل Excel</button></span></div>
+  <section class="slip tsec" id="dSec" aria-label="الملف النهائي">
+    <div class="thd"><h2>الملف النهائي <small>(InvoiceT)</small> <span id="dN"></span></h2><span class="tact"><input type="search" id="dQ" placeholder="بحث في الملف النهائي" aria-label="بحث"><button type="button" id="dMan" class="primary">＋ إدخال يدوي</button><button type="button" id="dRe">🔄 تحديث</button><button type="button" id="dOrdB">⇅ ترتيب الأعمدة</button><button type="button" id="dXl" class="primary">⬇ تنزيل Excel</button></span></div>
     <p class="tnote" id="dNote"></p><div class="dsortw" id="dSortW"></div><div class="dbulk" id="dBulk" hidden><b id="dBulkN"></b><span class="dbwho" id="dBulkW"></span><button type="button" class="lnkb" id="dBulkAll"></button><span class="dbsp"></span><button type="button" data-bk="pd">📦 المنتج</button><button type="button" data-bk="pj">🏗 المشروع</button><button type="button" data-bk="pm">💳 طريقة الدفع</button><button type="button" class="dbx" id="dBulkClr">✕ إلغاء التحديد</button></div><div class="debar" id="deBar" hidden><b id="deBarT"></b><span><button type="button" id="deSaveAll" class="vgo">💾 حفظ التعديلات</button><button type="button" id="deUndoAll">تراجع عن التعديلات</button></span></div><div class="twrap" id="dT"></div>
   </section>
   <section class="slip tsec" id="sSec" aria-label="قائمة الموردين">
-    <div class="thd"><h2>قائمة الموردين <small>(SuppliersT)</small> <span id="sN"></span></h2><span class="tact"><input type="search" id="sQ" placeholder="بحث: اسم أو رقم ضريبي" aria-label="بحث"><button type="button" id="sPrNew">＋ منتج جديد</button><button type="button" id="sPrEd">✏ تعديل منتج</button><button type="button" id="sRe">🔄 تحديث</button><button type="button" id="sSync" title="يستبدل SuppliersT و ProductsT و SupplierProductT في «نموذج الفواتير» بنسختها في ExpensesT">⬇ تحديث الموردين والمنتجات من ExpensesT</button></span></div>
+    <div class="thd"><h2>قائمة الموردين <small>(SuppliersT)</small> <span id="sN"></span></h2><span class="tact"><input type="search" id="sQ" placeholder="بحث: اسم أو رقم ضريبي" aria-label="بحث"><button type="button" id="sSupNew">＋ مورد جديد</button><button type="button" id="sPrNew">＋ منتج جديد</button><button type="button" id="sPrEd">✏ تعديل منتج</button><button type="button" id="sRe">🔄 تحديث</button><button type="button" id="sSync" title="يستبدل SuppliersT و ProductsT و SupplierProductT في «نموذج الفواتير» بنسختها في ExpensesT">⬇ تحديث الموردين والمنتجات من ExpensesT</button></span></div>
     <p class="tnote" id="sNote"></p><div class="twrap" id="sT"></div>
   </section>
 </main>
@@ -773,8 +798,8 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     </div>
     <label for="fiDst"><b>مجلد الفواتير المعتمدة (الوجهة في Drive)</b><small>كل فاتورة معتمدة، مهما كان مصدرها، تُحفظ فيه باسم «الرقم الضريبي-InvID» داخل مجلد ربع تاريخها (مثل Q3-2026)، ويُنشأ مجلد الربع عند الحاجة</small></label>
     <input id="fiDst" dir="ltr" autocomplete="off" placeholder="https://drive.google.com/drive/folders/…"><small id="fiDstS"></small>
-    <label for="fiExp"><b>ملف ExpensesT (قاعدة البيانات الرئيسية)</b><small>لازم للرفع: رقم InvID = أكبر رقم في InvoiceT في الملفين («نموذج الفواتير» و ExpensesT) + 1، وإن تعذّرت قراءته يتوقف الرفع. ومنه أيضًا تُحدَّث SuppliersT و ProductsT و SupplierProductT. لا يُفحص فيه التكرار</small></label>
-    <input id="fiExp" dir="ltr" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…"><small id="fiExpS"></small>
+    <label for="fiTgt"><b>الملف النهائي (ExpensesT أو نسخة منه)</b><small>يرفع التطبيق الفواتير إلى InvoiceT في هذا الملف مباشرة: يُفحص التكرار فيه، ورقم InvID = أكبر رقم فيه + 1. ومنه تُقرأ قوائم الموردين والمنتجات والمشاريع وطرق الدفع. جرّب أولًا على نسخة من ExpensesT</small></label>
+    <input id="fiTgt" dir="ltr" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…"><small id="fiTgtS"></small>
     <div class="fibtns"><button class="primary" id="fiSave">حفظ</button><button type="button" id="fiClose">إلغاء</button></div>
     
   </form>
@@ -816,7 +841,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612090737'; window.APP_VERSION = V;
+(function () { var V = '202612091320'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -829,12 +854,12 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612090737"></script>
-<script src="parse.js?v=202612090737"></script>
-<script src="export.js?v=202612090737"></script>
-<script src="digits.js?v=202612090737"></script>
-<script src="split.js?v=202612090737"></script>
-<script src="simple.js?v=202612090737"></script>
+<script src="config.js?v=202612091320"></script>
+<script src="parse.js?v=202612091320"></script>
+<script src="export.js?v=202612091320"></script>
+<script src="digits.js?v=202612091320"></script>
+<script src="split.js?v=202612091320"></script>
+<script src="simple.js?v=202612091320"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

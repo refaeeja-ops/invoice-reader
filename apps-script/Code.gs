@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261211;
+const CODE_VER = 20261212;
 const REF_SHEETS = ['SuppliersT', 'ProjectsT', 'ProductsT', 'SupplierProductT'];
 // ورقة بصمات الملفات (تُنشأ تلقائيًا): تمنع إرسال نفس ملف الفاتورة مرتين من أي جهاز أو مستخدم
 const HASH_SHEET = 'FileHashes', HASH_HEAD = ['FileHash', 'InvID', 'FilePath', 'EnteredBy', 'EnteredAt'];
@@ -131,6 +131,7 @@ function onOpen() {
     .addItem('القراءة السحابية: إيقاف', 'removeAiKey')
     .addSeparator()
     .addItem('رفع جديد: عرض المجلدات والرقم التالي', 'showFolders')
+    .addItem('🧹 حذف فواتير «نموذج الفواتير» القديمة (بعد نسخة احتياطية)', 'clearOldInvoices')
     .addItem('ترتيب مجلد الوجهة حسب الأرباع (QN-YYYY)', 'organizeFolders')
     .addItem('إغلاق الدورة: عرض آخر دمج ونسخة احتياطية', 'cyShowMenu')
     .addItem('🔒 كلمة مرور إعدادات التطبيق', 'setSettingsPw')
@@ -206,7 +207,9 @@ function detSheet_(ss) {
   if (!sh) { sh = ss.insertSheet(DET_SHEET); sh.getRange(1, 1, 1, DET_HEAD.length).setValues([DET_HEAD]).setFontWeight('bold'); sh.setFrozenRows(1); if (sh.setRightToLeft) sh.setRightToLeft(true); }
   return sh;
 }
-function detRow_(det, id, v) { v = v || values_(det); for (let i = 1; i < v.length; i++) if (str_(v[i][DC.id]) === id) return { row: i + 1, r: v[i] }; return null; }
+function detRow_(det, id, v, tag) { v = v || values_(det); for (let i = v.length - 1; i >= 1; i--) if (str_(v[i][DC.id]) === id) { if (tag && !str_(v[i][DC.st]).endsWith(tag)) return null; return { row: i + 1, r: v[i] }; } return null; }
+// صفوف «تفاصيل الفواتير» التي تخص الملف النهائي الحالي فقط: حالتها تنتهي بعلامة الملف (تغيير الرابط في الإعدادات لا يخلط أرقام ملفين)
+const tagOf_ = B => B ? '@' + B.getId().slice(-6) : '';
 function detByInv_(ss, invId) { const det = sheet_(ss, DET_SHEET); if (!det) return null; const v = values_(det); for (let i = v.length - 1; i >= 1; i--) if (Number(str_(v[i][DC.inv])) === invId) return { row: i + 1, r: v[i] }; return null; }
 // list: فواتير التطبيق [{id, InvoiceNo, Date, Total, Vat, Vendor, VATID, Payment, Project, Product, Note, File, Verified, Deleted, DeleteReason, Serial, Url, Dup, Sent}]
 // Sent: آخر قيم أرسلها التطبيق لهذه الفاتورة (طريقة الدفع، المشروع، المنتج، الملاحظات): ما لم يتغير منها في التطبيق لا يستبدل تعديلًا تم في الإقرار
@@ -221,7 +224,7 @@ function archLinks_(ss) {
 }
 // البيانات الأساسية التي لا تُعتمد فاتورة بدونها (قاعدة المستخدم): رقم الفاتورة، التاريخ، المبلغ، الضريبة (لا فاتورة بلا ضريبة)، اسم المورد ورقمه الضريبي.
 // يمكن الاعتماد بدون: طريقة الدفع، المشروع، المنتج، الملاحظات
-function reqMiss_(d) {
+function reqMiss_(d, loose) {
   const m = [], n = v => { const x = Number(String(v == null ? '' : v).replace(/,/g, '')); return v === '' || v == null || !isFinite(x) ? null : x; };
   const t = n(d.Total), v = n(d.Vat), vat = vatDigits_(d.VATID);
   if (!str_(d.InvoiceNo)) m.push('رقم الفاتورة');
@@ -230,23 +233,28 @@ function reqMiss_(d) {
   if (!(v > 0)) m.push('مبلغ الضريبة'); else if (t > 0 && v >= t) m.push('مبلغ الضريبة (أكبر من مبلغ الفاتورة أو يساويه)');
   if (!str_(d.Vendor)) m.push('اسم المورد');
   if (vat && BLOCKED_VAT_.indexOf(Number(vat.slice(0, 10))) >= 0) m.push('الرقم الضريبي للمورد (' + vat + ' رقمنا كمشترٍ وليس رقم المورد)');
-  else if (!/^3\d{13}3$/.test(vat) || vatShort_(vat) === null) m.push('الرقم الضريبي للمورد');
+  else if (!(loose ? /^3\d{9}$/.test(vat) || /^3\d{13}3$/.test(vat) : /^3\d{13}3$/.test(vat)) || vatShort_(vat) === null) m.push('الرقم الضريبي للمورد');
   return m;
 }
 function commit_(ss, list, who, opt) {
   opt = opt || {};
-  const invSh = sheet_(ss, 'InvoiceT'), supSh = sheet_(ss, 'SuppliersT');
-  if (!invSh || !supSh) throw new Error('لم أجد ورقة InvoiceT أو SuppliersT');
+  // opt.book: الملف النهائي (ExpensesT أو نسخته) الذي يكتب فيه التطبيق مباشرة (قرار المستخدم 9 ديسمبر). لا تُضاف فيه أعمدة جديدة أبدًا
+  const B = opt.book && opt.book.getId() !== ss.getId() ? opt.book : null, tag = tagOf_(B), bk = B || ss;
+  const invSh = sheet_(bk, 'InvoiceT'), supSh = sheet_(bk, 'SuppliersT');
+  if (!invSh || !supSh) throw new Error('لم أجد ورقة InvoiceT أو SuppliersT في «' + bk.getName() + '»');
   const det = detSheet_(ss), dv = opt.dv || values_(det), now = new Date(); // opt.dv/iv/sv/arch: جداول قرأها المستدعي (تفادي قراءتها مرة أخرى)
   // الموردون: المطابقة بالرقم الضريبي المختصر، والجديد برقم Max(SupID)+1
   const sv = opt.sv && opt.sv.length ? opt.sv : values_(supSh), sh = sv[0].map(str_);
-  ['SupID', 'SupfName', 'VATID', 'Active', 'EnteredBy'].forEach(n => { if (hIdx_(sh, n) < 0) ensureCol_(supSh, sh, n); });
+  if (B) { const m = ['SupID', 'SupfName', 'VATID'].filter(n => hIdx_(sh, n) < 0); if (m.length) throw new Error('أعمدة ناقصة في SuppliersT بالملف النهائي: ' + m.join('، ')); }
+  else ['SupID', 'SupfName', 'VATID', 'Active', 'EnteredBy'].forEach(n => { if (hIdx_(sh, n) < 0) ensureCol_(supSh, sh, n); });
   const S = n => hIdx_(sh, n), supByVat = {}; let maxSup = 0;
   sv.slice(1).forEach(r => { const id = Number(r[S('SupID')]); if (id > maxSup) maxSup = id; const n = vatShort_(r[S('VATID')]); if (n !== null && supByVat[n] === undefined) supByVat[n] = r[S('SupID')]; });
   // InvoiceT
   const iv = opt.iv && opt.iv.length ? opt.iv : values_(invSh), ih = iv[0].map(str_);
-  ['InvID', 'InvoiceNo', 'SupID', 'InvDate', 'Invamount', 'InvVat', 'Paymethod', 'EnteredBy', 'InvNote', 'RevDate', 'VATID', 'ProjectID', INV_VER_COL, INV_FILE_COL, INV_URL_COL, INV_UP_COL].forEach(n => { if (hIdx_(ih, n) < 0) ensureCol_(invSh, ih, n); });
+  if (B) { const m = ['InvID', 'InvoiceNo', 'SupID', 'InvDate', 'Invamount', 'InvVat'].filter(n => hIdx_(ih, n) < 0); if (m.length) throw new Error('أعمدة ناقصة في InvoiceT بالملف النهائي: ' + m.join('، ')); }
+  else ['InvID', 'InvoiceNo', 'SupID', 'InvDate', 'Invamount', 'InvVat', 'Paymethod', 'EnteredBy', 'InvNote', 'RevDate', 'VATID', 'ProjectID', INV_VER_COL, INV_FILE_COL, INV_URL_COL, INV_UP_COL].forEach(n => { if (hIdx_(ih, n) < 0) ensureCol_(invSh, ih, n); });
   const I = n => hIdx_(ih, n), PD = hIdx_(ih, 'Product') >= 0 ? hIdx_(ih, 'Product') : hIdx_(ih, 'ProductID');
+  const PT = B && I('PayType') >= 0 ? I('PayType') : I('Paymethod'); // طريقة الدفع: عمود PayType في الملف النهائي (قرار المستخدم)
   const rowById = {}, existing = {}, used = {}; let maxInv = 0;
   iv.slice(1).forEach((r, k) => { const id = Number(r[I('InvID')]); if (id > maxInv) maxInv = id; if (id > 0) { used[id] = 1; rowById[id] = k + 2; } if (str_(r[I('InvoiceNo')])) existing[str_(r[I('SupID')]) + '|' + invKey_(r[I('InvoiceNo')])] = id; });
   // InvID = أكبر InvID في InvoiceT (نموذج الفواتير) + 1 فقط (قاعدة المستخدم 7 ديسمبر): لا أرقام محجوزة للمحذوفة
@@ -259,12 +267,12 @@ function commit_(ss, list, who, opt) {
   const delRow = ir => { invSh.deleteRow(ir); iv.splice(ir - 1, 1); Object.keys(rowById).forEach(k => { if (rowById[k] === ir) delete rowById[k]; else if (rowById[k] > ir) rowById[k]--; }); };
   (list || []).forEach(d => {
     const id = str_(d.id); if (!id) return;
-    const dr = detRow_(det, id, dv); let invId = dr ? Number(str_(dr.r[DC.inv])) : 0, ir = invId ? rowById[invId] || 0 : 0;
+    const dr = detRow_(det, id, dv, tag); let invId = dr ? Number(str_(dr.r[DC.inv])) : 0, ir = invId ? rowById[invId] || 0 : 0;
     const vat = vatDigits_(d.VATID), sk = vatShort_(vat), no = str_(d.InvoiceNo);
     let sup = sk !== null ? supByVat[sk] : undefined; const key0 = sup !== undefined && sup !== '' ? str_(sup) + '|' + invKey_(no) : '';
     // اعتُمدت قبل الحفظ المباشر (لا صف لها في «تفاصيل الفواتير»): نبحث عن صفها عبر الأرشيف، ثم برقمها التسلسلي
     if (opt.own && rowById[opt.own] && invId !== opt.own) { invId = opt.own; ir = rowById[opt.own]; } // تعديل: صفها نفسه (تحقق منه fiApprove_)
-    else if (!dr) {
+    else if (!dr && !B) {
       if (arch === null) arch = opt.arch || archLinks_(ss);
       const a = arch[id], sr = Number(d.Serial) || 0;
       if (a && mine(a, id, key0)) { invId = a; ir = rowById[a]; }
@@ -272,14 +280,15 @@ function commit_(ss, list, who, opt) {
     }
     const detPut = (st, row) => { // صف «تفاصيل الفواتير»
       const keep = (k, v) => v !== undefined && v !== null ? v : dr ? dr.r[k] : '';
+      if (row) row[DC.st] = str_(row[DC.st]) + tag; st = st + tag;
       const drow = row || [invId, id, keep(DC.file, d.File === undefined ? undefined : safe_(d.File)), keep(DC.ser, d.Serial), keep(DC.url, d.Url), keep(DC.dup, d.Dup), st, who, now];
       if (dr) { det.getRange(dr.row, 1, 1, DET_HEAD.length).setValues([drow]); dv[dr.row - 1] = drow; return dr.row; }
       const n = Math.max(det.getLastRow(), 1) + 1; det.getRange(n, 1, 1, DET_HEAD.length).setValues([drow]); dv.push(drow); return n;
     };
     const why = d.DeleteReason ? ': ' + safe_(String(d.DeleteReason).slice(0, 300)) : '';
     if (d.Deleted) { // حذف فاتورة نُقلت سابقًا: يُحذف صفها من InvoiceT، ويبقى رقمها محجوزًا في التفاصيل
-      if (!invId) { if (dr) det.getRange(dr.row, DC.st + 1, 1, 3).setValues([['محذوفة' + why, who, now]]); out.push({ id, gone: true }); return; }
-      if (ir && !fromApp(iv[ir - 1])) { // صف لم يُدخله التطبيق: لا نحذفه، ونخبر المستخدم
+      if (!invId) { if (dr) det.getRange(dr.row, DC.st + 1, 1, 3).setValues([['محذوفة' + why + tag, who, now]]); out.push({ id, gone: true }); return; }
+      if (ir && !(B ? !!dr : fromApp(iv[ir - 1]))) { // صف لم يُدخله التطبيق: لا نحذفه، ونخبر المستخدم
         const row = detPut('محذوفة في التطبيق، وصفها باقٍ في InvoiceT' + why);
         out.push({ id, invId, kept: true, row, note: 'InvID ' + invId + ' لم يُدخلها التطبيق فلم تُحذف من InvoiceT: احذفها يدويًا إن أردت' });
         lines.push(['فاتورة محذوفة', 'InvID ' + invId + ' حُذفت في التطبيق وبقي صفها في InvoiceT (لم يُدخله التطبيق)']); return;
@@ -289,15 +298,16 @@ function commit_(ss, list, who, opt) {
       out.push({ id, invId, deleted: !!ir, removed: true, row }); lines.push(['فاتورة محذوفة', 'InvID ' + invId + (ir ? ' حُذفت من InvoiceT' : ' لم تكن في InvoiceT') + (d.DeleteReason ? ' (' + d.DeleteReason + ')' : '')]); return;
     }
     if (!d.Verified) { // أُلغي اعتمادها في التطبيق: تبقى في InvoiceT بحالة «قيد المراجعة» حتى تُعتمد من جديد
-      if (ir) { invSh.getRange(ir, I(INV_VER_COL) + 1).setValue(HELD_TXT_); iv[ir - 1][I(INV_VER_COL)] = HELD_TXT_; out.push({ id, invId, held: true }); }
+      if (ir && I(INV_VER_COL) >= 0) { invSh.getRange(ir, I(INV_VER_COL) + 1).setValue(HELD_TXT_); iv[ir - 1][I(INV_VER_COL)] = HELD_TXT_; out.push({ id, invId, held: true }); }
       else out.push({ id, wait: true, skipped: 'غير معتمدة: تُنقل عند اعتمادها' });
       return;
     }
-    const miss = reqMiss_(d); if (miss.length) { out.push({ id, skipped: 'بيانات أساسية ناقصة: ' + miss.join('، ') }); return; }
+    const miss = reqMiss_(d, opt.loose); if (miss.length) { out.push({ id, skipped: 'بيانات أساسية ناقصة: ' + miss.join('، ') }); return; }
     if (sk === null) { const bl = vat && BLOCKED_VAT_.indexOf(Number(vat.slice(0, 10))) >= 0; out.push({ id, skipped: bl ? 'الرقم الضريبي ' + vat + ' ليس رقم المورد (رقمنا كمشترٍ)' : 'رقم ضريبي غير صالح «' + (vat || 'فارغ') + '»' }); return; }
     if (sup === undefined || sup === '') {
       sup = ++maxSup; const row = sh.map(() => '');
-      row[S('SupID')] = sup; row[S('SupfName')] = str_(d.Vendor) || 'مورد بدون اسم'; row[S('VATID')] = sk; row[S('Active')] = true; row[S('EnteredBy')] = 'by application >> ' + who;
+      const sp = (n, v) => { if (S(n) >= 0) row[S(n)] = v; };
+      sp('SupID', sup); sp('SupfName', str_(d.Vendor) || 'مورد بدون اسم'); sp('VATID', sk); sp('Active', true); sp('EnteredBy', B ? who : 'by application >> ' + who); if (B) sp('RegDate', now);
       const r0 = supSh.getLastRow() + 1; supSh.getRange(r0, S('VATID') + 1).setNumberFormat('0'); supSh.getRange(r0, 1, 1, sh.length).setValues([row]);
       supByVat[sk] = sup; supLines.push(['مورد جديد', 'SupID ' + sup + ': ' + row[S('SupfName')] + ' | ' + sk]);
     }
@@ -309,27 +319,34 @@ function commit_(ss, list, who, opt) {
     const sent = d.Sent && typeof d.Sent === 'object' ? d.Sent : null, same = k => !!sent && String(sent[k] == null ? '' : sent[k]) === String(d[k] == null ? '' : d[k]);
     // الحقول التي يمكن تعديلها في الإقرار: عند التحديث لا نكتبها إن لم تتغير في التطبيق منذ آخر نقل
     const put = (row, upd) => {
-      row[I('InvoiceNo')] = no; row[I('SupID')] = sup; row[I('InvDate')] = date; row[I('Invamount')] = num_(d.Total); row[I('InvVat')] = num_(d.Vat);
-      if (!upd || !same('Payment')) row[I('Paymethod')] = safe_(d.Payment);
-      if (!upd || !same('Note')) row[I('InvNote')] = safe_(d.Note);
-      if (!upd || !same('Project')) row[I('ProjectID')] = /^\d+$/.test(pj) ? Number(pj) : safe_(pj);
-      row[I('RevDate')] = now; row[I('VATID')] = vat; row[I(INV_VER_COL)] = 'مدقق';
-      if (d.Url !== undefined) { row[I(INV_FILE_COL)] = d.File ? safe_((d.Folder ? d.Folder + '/' : '') + d.File) : ''; row[I(INV_URL_COL)] = /^https:\/\//.test(str_(d.Url)) ? str_(d.Url) : ''; } // مكان ملف الفاتورة ورابطه
+      const w = (n, v) => { const c = I(n); if (c >= 0) row[c] = v; }; // يُكتب العمود الموجود فقط
+      w('InvoiceNo', no); w('SupID', sup); w('InvDate', date); w('Invamount', num_(d.Total)); w('InvVat', num_(d.Vat));
+      if ((!upd || !same('Payment')) && PT >= 0) row[PT] = safe_(d.Payment);
+      if (!upd || !same('Note')) w('InvNote', safe_(d.Note));
+      if (!upd || !same('Project')) w('ProjectID', /^\d+$/.test(pj) ? Number(pj) : safe_(pj));
+      w('RevDate', now); if (!B) { w('VATID', vat); w(INV_VER_COL, 'مدقق'); }
+      if (B) { // مثل صفوف AppSheet: الحالة والمراجعة صحيحة، وتاريخ الإدخال، و«سداد فوري» يُكتب مبلغه وتاريخه في الدفع
+        w('InvStatus', true); w('InvRevstatus', true); if (!upd) w('InvEnteryDate', now);
+        if (str_(d.Payment) === 'سداد فوري' && (!upd || !same('Payment'))) { w('PAyAmount', num_(d.Total)); w('PayDate', date); } }
+      if (d.Url !== undefined) { w(INV_FILE_COL, d.File ? safe_((d.Folder ? d.Folder + '/' : '') + d.File) : ''); w(INV_URL_COL, /^https:\/\//.test(str_(d.Url)) ? str_(d.Url) : ''); } // مكان ملف الفاتورة ورابطه
       if (PD >= 0 && d.Product !== undefined && d.Product !== '' && (!upd || !same('Product'))) row[PD] = Number(d.Product) || d.Product;
     };
-    const fmt = rowNo => { invSh.getRange(rowNo, I('InvoiceNo') + 1).setNumberFormat('@'); invSh.getRange(rowNo, I('VATID') + 1).setNumberFormat('@');
+    const fmt = rowNo => { invSh.getRange(rowNo, I('InvoiceNo') + 1).setNumberFormat('@'); if (I('VATID') >= 0) invSh.getRange(rowNo, I('VATID') + 1).setNumberFormat('@');
       ['Invamount', 'InvVat'].forEach(n => { if (I(n) >= 0) invSh.getRange(rowNo, I(n) + 1).setNumberFormat('#,##0.00'); }); }; // فاصلة الآلاف ورقمان عشريان
     let nid, rowNo;
     if (ir) { // تحديث: تُكتب الخانات التي تغيّرت فقط (لا تُمس المعادلات ولا الأعمدة الأخرى)
       nid = invId; rowNo = ir; const old = iv[ir - 1], row = old.slice(); while (row.length < ih.length) row.push(''); put(row, true);
-      const nf = {}; nf[I('InvoiceNo')] = '@'; nf[I('VATID')] = '@'; ['Invamount', 'InvVat'].forEach(n => { if (I(n) >= 0) nf[I(n)] = '#,##0.00'; });
+      const nf = {}; nf[I('InvoiceNo')] = '@'; if (I('VATID') >= 0) nf[I('VATID')] = '@'; ['Invamount', 'InvVat'].forEach(n => { if (I(n) >= 0) nf[I(n)] = '#,##0.00'; });
       row.forEach((v, c) => { const o = old[c] === undefined ? '' : old[c]; const ch = v instanceof Date && o instanceof Date ? v.getTime() !== o.getTime() : v !== o;
         if (ch) { const rg = invSh.getRange(rowNo, c + 1); if (nf[c]) rg.setNumberFormat(nf[c]); rg.setValue(v); } });
       iv[ir - 1] = row; Object.keys(existing).forEach(k => { if (existing[k] === nid) delete existing[k]; }); existing[key] = nid;
     } else {
       const ser = opt.serialOk ? Number(d.Serial) || 0 : 0; nid = ser > 0 && !used[ser] ? ser : nextId(); // الرقم الذي حسبه الخادم فقط، لا رقم من التطبيق
+      if (B) { // الملف النهائي يكتب فيه AppSheet أيضًا: يُقرأ أكبر InvID من جديد لحظة الكتابة، والرقم = أكبر رقم + 1
+        const lr = invSh.getLastRow(); let fm = 0; if (lr > 1) invSh.getRange(2, I('InvID') + 1, lr - 1, 1).getValues().forEach(r => { const n = Number(str_(r[0])); if (isFinite(n) && n > fm) fm = n; });
+        nid = fm + 1; }
       if (nid > maxInv) maxInv = nid; used[nid] = 1;
-      const row = ih.map(() => ''); row[I('InvID')] = nid; row[I('EnteredBy')] = 'application >> ' + who; put(row, false);
+      const row = ih.map(() => ''); row[I('InvID')] = nid; if (I('EnteredBy') >= 0) row[I('EnteredBy')] = B ? who : 'application >> ' + who; put(row, false);
       if (I(INV_UP_COL) >= 0) row[I(INV_UP_COL)] = now; // وقت الرفع إلى الإقرار: يُكتب مرة واحدة عند إنشاء السجل
       rowNo = invSh.getLastRow() + 1; fmt(rowNo); if (I(INV_UP_COL) >= 0) invSh.getRange(rowNo, I(INV_UP_COL) + 1).setNumberFormat('yyyy-mm-dd hh:mm'); invSh.getRange(rowNo, 1, 1, ih.length).setValues([row]); iv.push(row); rowById[nid] = rowNo; existing[key] = nid;
     }
@@ -339,6 +356,7 @@ function commit_(ss, list, who, opt) {
   });
   const nNew = out.filter(o => o.invId && !o.updated && !o.removed && !o.kept && !o.held && !o.dup).length;
   if (lines.length || supLines.length) log_(ss, supLines.concat(lines), nNew, supLines.length);
+  if (B && supLines.length) supUncache_(B);
   return out;
 }
 // ملخص للتطبيق
@@ -533,18 +551,18 @@ const dupKey_ = (sup, no, date) => str_(sup) === '' ? '|' + invKey_(no) + '|' + 
 function doGet(e) {
   const p = (e && e.parameter) || {};
   if (!auth_(p.email, p.token)) return json_({ ok: false, error: 'هذا البريد غير مسموح له أو الرمز غير صحيح' });
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = SpreadsheetApp.getActiveSpreadsheet(), T = tgtTry_(ss) || ss; // البيانات المرجعية من الملف النهائي
   if (p.action === 'hashes') return json_({ ok: true, hashes: hashes_(ss) });
-  if (p.action === 'sup') return json_(supVats_(ss));
+  if (p.action === 'sup') return json_(supVats_(T));
   if (p.action === 'zones') { const z = zonesRead_(ss); return json_({ ok: true, title: ss.getName(), zones: z.zones, deleted: z.deleted, ai: !!aiKey_() }); }
   const out = { ok: true, title: ss.getName(), sheets: {}, hashes: hashes_(ss) };
-  REF_SHEETS.forEach(n => { out.sheets[n] = values_(sheet_(ss, n)).map(r => r.map(v => v instanceof Date ? Utilities.formatDate(v, 'GMT', 'yyyy-MM-dd') : v)); });
-  const inv = values_(sheet_(ss, 'InvoiceT'));
+  REF_SHEETS.forEach(n => { out.sheets[n] = values_(sheet_(T, n)).map(r => r.map(v => v instanceof Date ? Utilities.formatDate(v, 'GMT', 'yyyy-MM-dd') : v)); });
+  const inv = values_(sheet_(T, 'InvoiceT'));
   if (inv.length) {
     const h = inv[0].map(str_), iId = h.indexOf('InvID'), iNo = h.indexOf('InvoiceNo'), iSup = h.indexOf('SupID');
     out.sheets.InvoiceT = [['InvID', 'InvoiceNo', 'SupID']].concat(inv.slice(1).filter(r => r[iNo] !== '').map(r => [r[iId], r[iNo], r[iSup]]));
   }
-  const vr = values_(sheet_(ss, 'VatReport'));
+  const vr = values_(sheet_(T, 'VatReport'));
   out.sheets.VatReport = vr.length ? [vr[0]] : [];
   return json_(out);
 }
@@ -560,7 +578,7 @@ function tabData_(ss, kind) {
   if (s.length) { const sh = s[0].map(str_), a = sh.indexOf('SupID'), n = sh.indexOf('SupfName'); if (a >= 0 && n >= 0) s.slice(1).forEach(r => { names[str_(r[a])] = r[n]; }); }
   let rows = t.slice(1).filter(nonEmpty); const total = rows.length;
   if (ii >= 0) rows.sort((x, y) => (Number(y[ii]) || 0) - (Number(x[ii]) || 0));
-  rows = rows.slice(0, 500).map(r => { const o = r.map(fmt); if (si >= 0) o.push(names[str_(r[si])] || ''); return o; });
+  rows = rows.slice(0, 3000).map(r => { const o = r.map(fmt); if (si >= 0) o.push(names[str_(r[si])] || ''); return o; });
   return { ok: true, tab: 1, title: ss.getName(), head: si >= 0 ? h.concat(['اسم المورد']) : h, rows, total, lists: declLists_(ss) };
 }
 // قوائم المشاريع والمنتجات ومنتجات كل مورد (لتعديل المشروع والمنتج من تبويب «الإقرار»)
@@ -572,7 +590,10 @@ function declLists_(ss) {
   const byId = {}; all.forEach(p => { byId[p.id] = p; });
   const tgt = id => { const p = byId[id]; return p && p.merge && p.merge !== id ? p.merge : id; };
   const sup = {}; rd('SupplierProductT').forEach(r => { if (no(r.active)) return; const s = int(r.supid), p = int(r.productid); if (s == null || p == null) return; const t = tgt(p); (sup[s] = sup[s] || []); if (sup[s].indexOf(t) < 0) sup[s].push(t); });
-  return { projects, products: all.filter(p => !p.merge || p.merge === p.id).map(p => ({ id: p.id, name: p.name })), sup };
+  // طرق الدفع = القيم الموجودة في عمود PayType في الملف النهائي (قرار المستخدم)، الأكثر استخدامًا أولًا
+  const cnt = {}; { const t = values_(sheet_(ss, 'InvoiceT')); if (t.length) { const c = hIdx_(t[0].map(str_), 'PayType'); if (c >= 0) t.slice(1).forEach(r => { const v = str_(r[c]); if (v) cnt[v] = (cnt[v] || 0) + 1; }); } }
+  const pays = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]);
+  return { projects, products: all.filter(p => !p.merge || p.merge === p.id).map(p => ({ id: p.id, name: p.name })), sup, pays };
 }
 // ---------- المنتجات وربطها بالموردين (ProductsT و SupplierProductT) ----------
 // توحيد اسم المنتج للمقارنة: المسافات (وبعد «و»)، حالة الأحرف، الهمزات، التاء المربوطة، الألف المقصورة، التشكيل والتطويل
@@ -598,7 +619,7 @@ function prodLists_(ss) {
 }
 // op: add {name, linkSup?} | edit {id, name, active} | link {sup, pid, active}  — داخل القفل
 function prodOp_(ss, b, who) {
-  const d = prodData_(ss), by = 'by application >> ' + who, msgs = [];
+  const d = prodData_(ss), by = who, msgs = [];
   if (!d.P.sh) return { ok: false, error: 'لا توجد ورقة ProductsT في الإقرار' };
   const dup = (name, except) => d.products.find(p => p.id !== except && prodKey_(p.name) === prodKey_(name));
   const cleanName = v => String(v == null ? '' : v).trim().replace(/\s+/g, ' ');
@@ -606,22 +627,25 @@ function prodOp_(ss, b, who) {
     if (!d.sups.some(x => x.id === s)) throw new Error('المورد غير موجود في SuppliersT');
     if (!d.products.some(x => x.id === p)) throw new Error('المنتج غير موجود في ProductsT');
     if (!d.L.sh) throw new Error('لا توجد ورقة SupplierProductT في الإقرار');
-    const L = d.L; ['SupID', 'ProductID', 'Active', 'EnteredBy'].forEach(n => { if (hIdx_(L.h, n) < 0) ensureCol_(L.sh, L.h, n); });
-    const c = n => hIdx_(L.h, n) + 1, ex = d.links.find(x => x.s === s && x.p === p);
-    if (ex) { if (ex.a === a) return a ? 'مربوط مسبقًا، لم يتغيّر شيء' : 'لم يتغيّر شيء';
-      L.sh.getRange(ex.row, c('Active')).setValue(a); L.sh.getRange(ex.row, c('EnteredBy')).setValue(by); ex.a = a; return a ? 'أُعيد تفعيل الربط' : 'أُوقف الربط'; }
+    const L = d.L, c = n => hIdx_(L.h, n) + 1, ex = d.links.find(x => x.s === s && x.p === p); // لا تُضاف أعمدة في الملف النهائي
+    const setC = (r, n, v) => { if (c(n) > 0) L.sh.getRange(r, c(n)).setValue(v); };
+    if (ex) { if (ex.a === a) throw Object.assign(new Error(a ? 'المنتج مربوط بهذا المورد مسبقًا' : 'لم يتغيّر شيء'), { dupLink: true });
+      if (c('Active') < 1) throw new Error('لا يوجد عمود Active في SupplierProductT لإيقاف الربط');
+      setC(ex.row, 'Active', a); setC(ex.row, 'EnteredBy', by); ex.a = a; return a ? 'أُعيد تفعيل الربط' : 'أُوقف الربط'; }
     if (!a) return 'لم يتغيّر شيء';
-    const row = L.h.map(() => ''); row[c('SupID') - 1] = s; row[c('ProductID') - 1] = p; row[c('Active') - 1] = true; row[c('EnteredBy') - 1] = by;
-    L.sh.getRange(L.sh.getLastRow() + 1, 1, 1, row.length).setValues([row]); d.links.push({ s, p, a: true, row: L.sh.getLastRow() }); return 'رُبط المنتج بالمورد';
+    const row = L.h.map(() => ''), put = (n, v) => { if (c(n) > 0) row[c(n) - 1] = v; };
+    put('SupID', s); put('ProductID', p); put('Active', true); put('EnteredBy', by);
+    let lid = 0; if (c('ID') > 0) { lid = L.t.slice(1).reduce((m, r) => Math.max(m, Number(str_(r[c('ID') - 1])) || 0), 0) + 1; put('ID', lid); } // رقم الربط = أكبر رقم + 1
+    const at = L.sh.getLastRow() + 1; L.sh.getRange(at, 1, 1, row.length).setValues([row]); L.t.push(row); d.links.push({ s, p, a: true, row: at }); return 'رُبط المنتج بالمورد' + (lid ? ' (رقم الربط ' + lid + ')' : '');
   };
-  const P = d.P; ['ProductID', 'ProductName', 'Active', 'EnteredBy'].forEach(n => { if (hIdx_(P.h, n) < 0) ensureCol_(P.sh, P.h, n); });
-  const pc = n => hIdx_(P.h, n) + 1;
+  const P = d.P, pc = n => hIdx_(P.h, n) + 1;
+  if (pc('ProductID') < 1 || pc('ProductName') < 1) return { ok: false, error: 'ينقص ProductsT عمود ProductID أو ProductName' };
   try {
     if (b.op === 'add') {
       const name = cleanName(b.name); if (!name || name.length > 120) return { ok: false, error: 'اكتب اسم المنتج' };
       const h = dup(name); if (h) return { ok: false, code: 'dup', dupId: h.id, error: 'الاسم مستخدم سابقًا: «' + h.name + '» (رقم ' + h.id + ')' };
       const id = d.products.reduce((m, p) => Math.max(m, p.id), 0) + 1, row = P.h.map(() => '');
-      row[pc('ProductID') - 1] = id; row[pc('ProductName') - 1] = name; row[pc('Active') - 1] = false; row[pc('EnteredBy') - 1] = by;
+      row[pc('ProductID') - 1] = id; row[pc('ProductName') - 1] = name; if (pc('Active') > 0) row[pc('Active') - 1] = false; if (pc('EnteredBy') > 0) row[pc('EnteredBy') - 1] = by;
       P.sh.getRange(P.sh.getLastRow() + 1, 1, 1, row.length).setValues([row]); d.products.push({ id, name, active: false });
       msgs.push('أُضيف المنتج «' + name + '» برقم ' + id);
       if (b.linkSup != null && b.linkSup !== '') msgs.push(link(Number(b.linkSup), id, true));
@@ -631,19 +655,20 @@ function prodOp_(ss, b, who) {
       const id = Number(b.id), p = d.products.find(x => x.id === id); if (!p) return { ok: false, error: 'المنتج غير موجود في ProductsT' };
       const name = cleanName(b.name); if (!name || name.length > 120) return { ok: false, error: 'اكتب اسم المنتج' };
       const h = dup(name, id); if (h) return { ok: false, code: 'dup', dupId: h.id, error: 'الاسم مستخدم لمنتج آخر: «' + h.name + '» (رقم ' + h.id + ')' };
-      P.sh.getRange(p.row, pc('ProductName')).setValue(name); P.sh.getRange(p.row, pc('Active')).setValue(!!b.active); P.sh.getRange(p.row, pc('EnteredBy')).setValue(by);
+      P.sh.getRange(p.row, pc('ProductName')).setValue(name); if (pc('Active') > 0) P.sh.getRange(p.row, pc('Active')).setValue(!!b.active); if (pc('EnteredBy') > 0) P.sh.getRange(p.row, pc('EnteredBy')).setValue(by);
       SpreadsheetApp.flush(); return Object.assign(prodLists_(ss), { id, msg: 'حُفظ تعديل المنتج (رقمه لم يتغيّر)' });
     }
     if (b.op === 'link') {
       const m = link(Number(b.sup), Number(b.pid), b.active !== false);
       SpreadsheetApp.flush(); return Object.assign(prodLists_(ss), { id: Number(b.pid), msg: m });
     }
-  } catch (er) { return { ok: false, error: String(er && er.message || er) }; }
+  } catch (er) { return { ok: false, code: er && er.dupLink ? 'dupLink' : '', error: String(er && er.message || er) }; }
   return { ok: false, error: 'طلب غير معروف' };
 }
 // تعديل مشروع أو منتج فاتورة في InvoiceT (ونفس الفاتورة في VatReport إن وُجدت) — داخل القفل
-function invSet_(ss, body, who) {
+function invSet_(ss0, body, who) {
   const id = Number(body.invId); if (!id) return { ok: false, error: 'رقم الفاتورة غير صحيح' };
+  let ss; try { ss = tgt_(ss0); } catch (e) { return { ok: false, code: 'tgt', error: e.message }; } // التعديل في الملف النهائي (ومنه صفوف AppSheet: قرار المستخدم)
   const L = declLists_(ss), set = {};
   if ('projectId' in body) { const v = body.projectId === '' || body.projectId == null ? '' : Number(body.projectId); if (v !== '' && !L.projects.some(p => p.id === v)) return { ok: false, error: 'المشروع غير موجود في ProjectsT' }; set.project = v; }
   if ('productId' in body) { const v = body.productId === '' || body.productId == null ? '' : Number(body.productId); if (v !== '' && !L.products.some(p => p.id === v)) return { ok: false, error: 'المنتج غير موجود في ProductsT' }; set.product = v; }
@@ -653,29 +678,28 @@ function invSet_(ss, body, who) {
   const upd = (sh, vat) => {
     const t = values_(sh); if (!t.length) return 0; const h = t[0].map(str_), ci = hIdx_(h, 'InvID'); if (ci < 0) return 0;
     const ri = t.findIndex((r, i) => i > 0 && Number(r[ci]) === id); if (ri < 0) return 0;
-    if (!vat) { const cm = hIdx_(h, CY_MERGED); if (cm >= 0 && str_(t[ri][cm])) return -1; } // دُمجت في ExpensesT: لا تعديل
     const put = (c, v) => { if (c >= 0) sh.getRange(ri + 1, c + 1).setValue(v); };
     const pji = hIdx_(h, 'ProjectID');
     if ('project' in set) { put(pji, set.project); if (vat) { if (/^productname$/i.test(h[pji + 1] || '')) put(pji + 1, pjName); else put(hIdx_(h, 'ProjectName'), pjName); } }
-    if ('pay' in set) put(hIdx_(h, 'Paymethod'), safe_(set.pay));
+    if ('pay' in set) put(hIdx_(h, 'PayType') >= 0 ? hIdx_(h, 'PayType') : hIdx_(h, 'Paymethod'), safe_(set.pay));
     if ('product' in set) {
       put(hIdx_(h, 'Product'), set.product); put(hIdx_(h, 'ProductID'), set.product);
       if (vat) h.forEach((k, i) => { if (/^productname$/i.test(k) && i !== pji + 1) put(i, pdName); });
     }
     return 1;
   };
-  const inv = sheet_(ss, 'InvoiceT'), u0 = inv ? upd(inv, false) : 0; if (u0 === -1) return { ok: false, code: 'merged', error: CY_LOCKED_MSG }; if (!u0) return { ok: false, error: 'لم أجد الفاتورة ' + id + ' في InvoiceT' + (cyIsMerged_(ss, id) ? '. ' + CY_LOCKED_MSG : '') };
-  const vr = sheet_(ss, 'VatReport'); const v = vr ? upd(vr, true) : 0;
-  const dr = detByInv_(ss, id), appId = dr ? str_(dr.r[DC.id]) : ''; // لتحديث الفاتورة نفسها داخل التطبيق
+  const inv = sheet_(ss, 'InvoiceT'), u0 = inv ? upd(inv, false) : 0; if (!u0) return { ok: false, error: 'لم أجد الفاتورة ' + id + ' في InvoiceT بالملف النهائي' };
+  const v = 0; // VatReport في الملف النهائي معادلات يديرها AppSheet: لا نكتب فيها
+  const appId = '';
   return { ok: true, invId: id, vat: !!v, app: !!appId, appId, pay: 'pay' in set };
 }
 
 // أرقام الموردين المختصرة في SuppliersT فقط (لتنبيه «مورد غير مسجل») بدل كل الجداول المرجعية
 function supVats_(ss) {
   const t = values_(sheet_(ss, 'SuppliersT')); if (!t.length) return { ok: true, vats: [] };
-  const c = hIdx_(t[0].map(str_), 'VATID'); if (c < 0) return { ok: true, vats: [] };
-  const out = {}; t.slice(1).forEach(r => { const n = vatShort_(r[c]); if (n !== null) out[n] = 1; });
-  return { ok: true, vats: Object.keys(out) };
+  const h = t[0].map(str_), c = hIdx_(h, 'VATID'), cn = hIdx_(h, 'SupfName'), ci = hIdx_(h, 'SupID'); if (c < 0) return { ok: true, vats: [] };
+  const out = {}, names = {}, ids = {}; t.slice(1).forEach(r => { const n = vatShort_(r[c]); if (n !== null) { out[n] = 1; if (cn >= 0 && names[n] === undefined) names[n] = str_(r[cn]); if (ci >= 0 && ids[n] === undefined) ids[n] = str_(r[ci]); } });
+  return { ok: true, vats: Object.keys(out), names, ids };
 }
 // التطبيق يرسل الفواتير المعتمدة: POST {email, token, invoices:[...]}
 // يضيف عمودًا في نهاية الترويسة إن لم يكن موجودًا (مثل VATID)
@@ -703,14 +727,19 @@ function doPost(e) {
   if (body.action === 'zonesGet') return json_(zonesGet_(SpreadsheetApp.getActiveSpreadsheet())); // cycle: رقم الدورة الحالية (بعد «بدء دورة جديدة» تنظف الأجهزة الأخرى سجلاتها)
   if (body.action === 'boot') { // طلب واحد عند فتح التطبيق بدل عدة طلبات: القوالب + المشاريع + أرقام الموردين (قراءة فقط)
     const ss1 = SpreadsheetApp.getActiveSpreadsheet(), parts = {}, one = (k, f) => { try { parts[k] = f(); } catch (er) { parts[k] = null; } };
-    one('zonesGet', () => zonesGet_(ss1)); one('projects', () => ({ ok: true, projects: declLists_(ss1).projects })); one('sup', () => supVats_(ss1));
-    return json_({ ok: true, boot: 1, ver: CODE_VER, parts }); }
+    let T1 = null, te = ''; try { T1 = tgt_(ss1); } catch (er) { te = er.message; }
+    one('zonesGet', () => zonesGet_(ss1));
+    if (T1) { one('projects', () => { const L = declLists_(T1); return { ok: true, projects: L.projects, pays: L.pays }; }); one('sup', () => supVats_(T1)); }
+    return json_({ ok: true, boot: 1, ver: CODE_VER, parts, tgt: { ok: !!T1, name: T1 ? T1.getName() : '', url: T1 ? T1.getUrl() : '', error: te } }); }
   if (body.action === 'dev') { try { return json_(devSync_(body, who)); } catch (er) { return json_({ ok: false, dev: 1, error: String(er && er.message || er) }); } } // الأجهزة: فواتير لم تُرفع في كل جهاز
   if (body.action === 'setPw') { try { return json_(setPw_(body, who)); } catch (er) { return json_({ ok: false, setpw: 1, error: String(er && er.message || er) }); } } // كلمة مرور إعدادات التطبيق
-  if (body.action === 'sup') return json_(supVats_(SpreadsheetApp.getActiveSpreadsheet()));
-  if (body.action === 'projects') { try { return json_({ ok: true, projects: declLists_(SpreadsheetApp.getActiveSpreadsheet()).projects }); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // قائمة المشاريع (ProjectsT) لبطاقات الفواتير
-  if (body.action === 'tabData') { try { return json_(tabData_(SpreadsheetApp.getActiveSpreadsheet(), body.kind)); } catch (er) { return json_({ ok: false, tab: 1, error: String(er && er.message || er) }); } }
-  if (body.action === 'prodLists') { try { return json_(prodLists_(SpreadsheetApp.getActiveSpreadsheet())); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // المنتجات والموردون والربط (قراءة فقط)
+  // القراءة من الملف النهائي (الرابط في الإعدادات). بلا رابط: رسالة واضحة code 'tgt'
+  const tgtRd = f => { try { return json_(f(tgt_(SpreadsheetApp.getActiveSpreadsheet()))); } catch (er) { return json_({ ok: false, tab: 1, code: er && er.code || '', error: String(er && er.message || er) }); } };
+  if (body.action === 'sup') return tgtRd(T => supVats_(T));
+  if (body.action === 'projects') return tgtRd(T => { const L = declLists_(T); return { ok: true, projects: L.projects, pays: L.pays }; }); // قائمة المشاريع (ProjectsT) وطرق الدفع (PayType)
+  if (body.action === 'tabData') return tgtRd(T => tabData_(T, body.kind));
+  if (body.action === 'prodLists') return tgtRd(T => prodLists_(T)); // المنتجات والموردون والربط (قراءة فقط)
+  if (body.action === 'setupCheck') { try { return json_(setupCheck_(SpreadsheetApp.getActiveSpreadsheet())); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // فحص الإعداد (قراءة فقط)
   if (body.action === 'fiQueueGet') { try { return json_(fiQueueGet_(SpreadsheetApp.getActiveSpreadsheet(), body)); } catch (er) { return json_({ ok: false, fi: 1, error: String(er && er.message || er) }); } } // طابور الرفع: قراءة فقط
   if (body.action === 'cyInfo' || body.action === 'cyMine') { try { const ss2 = SpreadsheetApp.getActiveSpreadsheet(); return json_(body.action === 'cyInfo' ? cyInfo_(ss2) : cyMine_(ss2, body)); } catch (er) { return json_({ ok: false, cy: 1, error: String(er && er.message || er) }); } } // إغلاق الدورة: قراءة فقط
   if (body.action === 'invCheck') { try { return json_(invCheck_(SpreadsheetApp.getActiveSpreadsheet(), body)); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // قراءة فقط
@@ -752,8 +781,10 @@ function doPost(e) {
       return json_({ ok: true, fi: 1, many: 1, results });
     }
     if (body.action === 'invSet') return json_(invSet_(ss, body, who));
+    if (body.action === 'supAdd') { try { return json_(supAdd_(ss, body, who)); } catch (er) { return json_({ ok: false, code: er && er.code || '', error: String(er && er.message || er) }); } } // مورد جديد يدويًا
+    if (body.action === 'invAdd') { try { return json_(invAdd_(ss, body, who)); } catch (er) { return json_({ ok: false, code: er && er.code || '', error: String(er && er.message || er) }); } } // فاتورة يدوية
     if (body.action === 'refSync') { try { return json_(refSync_(ss)); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // تحديث الموردين والمنتجات من ExpensesT
-    if (body.action === 'prod') return json_(prodOp_(ss, body, who)); // إضافة منتج أو تعديله أو ربطه بمورد
+    if (body.action === 'prod') { let T; try { T = tgt_(ss); } catch (er) { return json_({ ok: false, code: 'tgt', error: er.message }); } return json_(prodOp_(T, body, who)); } // إضافة منتج أو تعديله أو ربطه بمورد (في الملف النهائي)
     if (body.action === 'appInvoices') { // الحفظ المباشر في InvoiceT + «تفاصيل الفواتير»
       try { const results = commit_(ss, body.invoices, who); return json_({ ok: true, direct: true, results, copy: { msg: commitMsg_(results) }, ver: true }); }
       catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); }
@@ -883,6 +914,30 @@ function aiRead_(body) {
 // المرفوضة تُنقل إلى مجلد فرعي «مرفوضة» داخل مجلد المصدر، والملف المصدر يُنقل لسلة Drive بعد نسخ كل فواتيره.
 const CFG_SHEET = 'إعدادات التطبيق', CFG_HEAD = ['الإعداد', 'المعرّف', 'الاسم', 'الرابط', 'آخر تحديث', 'بواسطة'];
 const CFG_SRC = 'مجلد الفواتير الجديدة', CFG_DST = 'مجلد الفواتير المقروءة', CFG_EXP = 'ملف أرقام الفواتير (InvoiceT)';
+// الملف النهائي الذي يكتب فيه التطبيق مباشرة (ExpensesT الأصلي أو نسخة منه للتجربة): يحدده المستخدم برابط في الإعدادات (قرار 9 ديسمبر)
+const CFG_TGT = 'الملف النهائي (يكتب فيه التطبيق)';
+const TGT_NEED_ = { InvoiceT: ['InvID', 'InvoiceNo', 'SupID', 'InvDate', 'Invamount', 'InvVat'], SuppliersT: ['SupID', 'SupfName', 'VATID'], ProductsT: ['ProductID', 'ProductName'], SupplierProductT: ['SupID', 'ProductID'], ProjectsT: ['ProjectID', 'ProjectName'] };
+let TGT_MEMO_ = null;
+function tgtErr_(m) { return Object.assign(new Error(m), { code: 'tgt' }); }
+// يفتح الملف النهائي أو يرمي خطأ واضحًا (code: 'tgt'): لا كتابة ولا قراءة قبل تحديده
+function tgt_(ss) {
+  if (TGT_MEMO_) return TGT_MEMO_;
+  const x = cfgRead_(ss)[CFG_TGT] || {};
+  if (!x.id) throw tgtErr_('لم يُحدَّد الملف النهائي بعد: الصق رابطه في ⚙️ الإعدادات ← «المجلدات والملف النهائي»');
+  const b = bookOk_(x.id); if (!b) throw tgtErr_('تعذّر فتح الملف النهائي «' + (x.name || x.id) + '». تأكد من الرابط وأن حساب «نموذج الفواتير» يستطيع تعديله');
+  if (b.getId() === ss.getId()) throw tgtErr_('الملف النهائي لا يمكن أن يكون «نموذج الفواتير» نفسه');
+  return (TGT_MEMO_ = b);
+}
+function tgtTry_(ss) { try { return tgt_(ss); } catch (e) { return null; } }
+// فحص الملف النهائي: الأوراق والأعمدة المطلوبة
+function tgtCheck_(b) {
+  const miss = [], info = {};
+  Object.keys(TGT_NEED_).forEach(n => { const sh = sheet_(b, n); if (!sh) { miss.push('ورقة ' + n); return; }
+    const h = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0].map(str_); TGT_NEED_[n].forEach(c => { if (hIdx_(h, c) < 0) miss.push(n + '.' + c); });
+    if (n === 'InvoiceT') { info.payType = hIdx_(h, 'PayType') >= 0; info.fileCol = hIdx_(h, INV_URL_COL) >= 0; } });
+  if (!miss.length) { const v = values_(sheet_(b, 'InvoiceT')); info.rows = Math.max(v.length - 1, 0); info.maxInv = serialMax_(b, v); }
+  return { ok: !miss.length, miss, info, name: b.getName(), url: b.getUrl() };
+}
 const REJ_FOLDER = 'مرفوضة', FI_LAST = 'FI_SERIAL_LAST', FI_RED = '#f4cccc';
 // الرقم المؤقت (قرار المستخدم 9 ديسمبر، «الحل الوسط»): عند الرفع تأخذ الفاتورة رقمًا مؤقتًا يُحفظ في عمود InvID نفسه = 9000000 + N
 // ويظهر «م-N» (واسم الملف «الرقم الضريبي المختصر-مN»). رقم InvID النهائي يُعطى عند الدمج فقط: أكبر رقم في ExpensesT + 1، فلا يتكرر أبدًا.
@@ -915,24 +970,30 @@ const driveId_ = t => { t = str_(t); const m = t.match(/\/folders\/([A-Za-z0-9_-
 function folderOk_(id) { if (!id) return null; try { const f = DriveApp.getFolderById(id); return f.isTrashed() ? null : f; } catch (e) { return null; } }
 function bookOk_(id) { if (!id) return null; try { return SpreadsheetApp.openById(id); } catch (e) { return null; } }
 function fiState_(ss, lite, noMaster) { // lite: مجلد المصدر فقط (أسرع، لجلب الملفات ونقلها). noMaster: لا يُفتح ملف ExpensesT (الرفع: الرقم الأكبر يُقرأ من الذاكرة المؤقتة)
-  const c = cfgRead_(ss), s = c[CFG_SRC] || {}, d = c[CFG_DST] || {}, x = c[CFG_EXP] || {};
-  const sf = folderOk_(s.id), df = lite ? null : folderOk_(d.id), bk = lite ? null : ss; // InvoiceT ورقمه من «نموذج الفواتير» فقط (أُلغي الارتباط بـ InvoiceT في ExpensesT)
+  const c = cfgRead_(ss), s = c[CFG_SRC] || {}, d = c[CFG_DST] || {}, x = c[CFG_EXP] || {}, t = c[CFG_TGT] || {};
+  const sf = folderOk_(s.id), df = lite ? null : folderOk_(d.id), bk = lite ? null : tgtTry_(ss); // InvoiceT في الملف النهائي (يُحدد برابط في الإعدادات)
   const st = {
     src: { set: !!s.id, ok: !!sf, name: sf ? sf.getName() : s.name || '', url: sf ? sf.getUrl() : '' },
     dst: { set: !!d.id, ok: !!df, name: df ? df.getName() : d.name || '', url: df ? df.getUrl() : '' },
-    exp: { set: true, ok: true, name: ss.getName(), url: ss.getUrl() },
+    exp: { set: !!t.id, ok: !!bk, name: bk ? bk.getName() : t.name || '', url: bk ? bk.getUrl() : '' },
+    tgt: { set: !!t.id, ok: lite ? !!t.id : !!bk, name: bk ? bk.getName() : t.name || '', url: bk ? bk.getUrl() : '' },
     master: (() => { const m = lite || noMaster || !x.id ? null : bookOk_(x.id); return { set: !!x.id, ok: !!m, name: m ? m.getName() : x.name || '', url: m ? m.getUrl() : '' }; })() // ExpensesT: مصدر تحديث SuppliersT و ProductsT و SupplierProductT فقط
   };
   st.same = !!(s.id && s.id === d.id);
   if (lite) st.lite = true;
   // جاهز للاعتماد: مجلد الوجهة وملف الأرقام (لكل الفواتير مهما كان مصدرها). مجلد المصدر يلزم فقط لجلب «رفع جديد» من Drive
-  st.ready = st.dst.ok && !st.same; st.srcReady = st.ready && st.src.ok;
+  st.ready = st.dst.ok && !st.same && (lite || !!bk); st.srcReady = st.dst.ok && !st.same && st.src.ok;
   return { st, sf, df, bk };
 }
 function fiSet_(ss, b, who) {
   // local/expOnly: مجلد المصدر على كمبيوتر المستخدم، فنحفظ مجلد الوجهة (Drive) وملف الأرقام فقط. بلا مصدر: الرفع العادي فقط
   const local = !!(b.local || b.expOnly);
-  const err = {}, src = local ? '' : driveId_(b.src), dst = driveId_(b.dst), exp = driveId_(b.exp);
+  const err = {}, src = local ? '' : driveId_(b.src), dst = driveId_(b.dst), exp = driveId_(b.exp), tg = driveId_(b.tgt);
+  let tb = null, tc = null;
+  if (tg) { tb = bookOk_(tg); if (!tb) err.tgt = 'لم أستطع فتح هذا الملف (تأكد من الرابط وأن حساب «نموذج الفواتير» يستطيع تعديله)';
+    else if (tb.getId() === ss.getId()) err.tgt = 'هذا «نموذج الفواتير» نفسه: الصق رابط الملف النهائي (ExpensesT أو نسخة منه)';
+    else { tc = tgtCheck_(tb); if (!tc.ok) err.tgt = 'ينقص الملف: ' + tc.miss.join('، '); } }
+  else if (!(cfgRead_(ss)[CFG_TGT] || {}).id) err.tgt = 'الصق رابط الملف النهائي';
   const sf = src ? folderOk_(src) : null, df = folderOk_(dst), bk = exp ? bookOk_(exp) : null;
   if (src && !sf) err.src = 'لم أستطع فتح هذا المجلد (تأكد من الرابط وأن حساب الإقرار يستطيع الوصول إليه)';
   if (!df) err.dst = dst ? 'لم أستطع فتح هذا المجلد (تأكد من الرابط وأن حساب الإقرار يستطيع الوصول إليه)' : 'الصق رابط مجلد الوجهة';
@@ -943,8 +1004,10 @@ function fiSet_(ss, b, who) {
   if (!local) cfgWrite_(ss, CFG_SRC, src, sf ? sf.getName() : '', sf ? sf.getUrl() : '', who);
   cfgWrite_(ss, CFG_DST, dst, df.getName(), df.getUrl(), who);
   if (bk) cfgWrite_(ss, CFG_EXP, exp, bk.getName(), bk.getUrl(), who);
+  if (tb) { const old = (cfgRead_(ss)[CFG_TGT] || {}).id; cfgWrite_(ss, CFG_TGT, tg, tb.getName(), tb.getUrl(), who); TGT_MEMO_ = null;
+    if (old !== tg) log_(ss, [['تغيير الملف النهائي', 'من ' + (old || '—') + ' إلى ' + tb.getName() + ' (' + tg + ')']], 0, 0); }
   expUncache_(ss);
-  return { ok: true, fi: 1, state: fiState_(ss).st };
+  return { ok: true, fi: 1, state: fiState_(ss).st, tgt: tc };
 }
 const FI_TYPES_ = /^(application\/pdf|image\/(jpeg|png|webp|gif|bmp|heic|heif))$/i;
 function fiList_(ss) {
@@ -1004,14 +1067,14 @@ function fiDups_(book, vat, no, invV, skip, supV) {
 // التحقق من وجود الفواتير المعتمدة في InvoiceT: بالرقم الضريبي (عبر SuppliersT) ورقم الفاتورة معًا. قراءة فقط
 function invCheck_(ss, b) {
   const items = Array.isArray(b.items) ? b.items.slice(0, 5000) : [];
-  const bk = ss; // InvoiceT في «نموذج الفواتير»
+  let bk; try { bk = tgt_(ss); } catch (e) { return { ok: false, code: 'tgt', error: e.message }; } // InvoiceT في الملف النهائي
   const sv = supFor_(bk, items.map(it => it.vat)), iv = values_(sheet_(bk, 'InvoiceT'));
   if (!iv.length) return { ok: false, error: 'لم أجد ورقة InvoiceT' };
   const sup = {}; if (sv.length) { const sh = sv[0].map(str_), cs = hIdx_(sh, 'SupID'), cv = hIdx_(sh, 'VATID'); if (cs >= 0 && cv >= 0) sv.slice(1).forEach(r => { const v = vatShort_(r[cv]); if (v !== null) sup[str_(r[cs])] = v; }); }
   const ih = iv[0].map(str_), ci = hIdx_(ih, 'InvID'), cn = hIdx_(ih, 'InvoiceNo'), cp = hIdx_(ih, 'SupID'), cu = hIdx_(ih, INV_URL_COL), cu2 = hIdx_(ih, 'InvFileUrl'), have = {}, url = {};
   iv.slice(1).forEach(r => { const v = sup[str_(r[cp])], k = invKey_(r[cn]), n = str_(r[ci]); if (v != null && k) (have[v + '|' + k] = have[v + '|' + k] || []).push(n); [cu, cu2].forEach(c => { if (c >= 0 && !url[n] && /^https?:/.test(str_(r[c]))) url[n] = str_(r[c]); }); });
   // الفواتير التي دُمجت في ExpensesT ثم حُذفت من الإقرار عند «بدء دورة جديدة»: من «سجل الدمج» (مع الأرقام التي تغيّرت بسبب تعارض)
-  const gone = {}, ren = {}, gk = {}; { const lg = sheet_(bk, CY_LOG); if (lg) values_(lg).slice(1).forEach(r => { if (str_(r[4]) === 'حُذفت (دورة جديدة)') { gone[str_(r[9])] = 1; if (/\|/.test(str_(r[7]))) gk[str_(r[7])] = str_(r[9]); } else if (str_(r[4]) === 'رقم جديد (تعارض)') ren[str_(r[5])] = str_(r[9]); }); }
+  const gone = {}, ren = {}, gk = {}; { const lg = sheet_(ss, CY_LOG); if (lg) values_(lg).slice(1).forEach(r => { if (str_(r[4]) === 'حُذفت (دورة جديدة)') { gone[str_(r[9])] = 1; if (/\|/.test(str_(r[7]))) gk[str_(r[7])] = str_(r[9]); } else if (str_(r[4]) === 'رقم جديد (تعارض)') ren[str_(r[5])] = str_(r[9]); }); }
   const found = {}, missing = [], files = {}, merged = {}, mergedKey = {};
   items.forEach(it => { const v = vatShort_(vatDigits_(it.vat)), k = invKey_(it.no), hit = v !== null && k ? have[v + '|' + k] : null, n = str_(it.inv);
     if (hit) { found[str_(it.id)] = hit; const u = hit.map(n => url[n]).find(Boolean); if (u) files[str_(it.id)] = u; }
@@ -1041,20 +1104,22 @@ function origInfo_(ss, book, invV, n, supV) {
 // b.b64: الملف من التطبيق؛ وإلا b.srcId: ملف في مجلد المصدر في Drive. b.nofile: لا ملف محفوظ لهذه الفاتورة (تُعتمد بلا نسخة)
 function fiApprove_(ss, b, who) {
   const S = fiState_(ss, false, true);
-  if (!S.st.ready) return { ok: false, fi: 1, code: 'folders', state: S.st, error: 'حدّد مجلد الوجهة في Drive من ⚙ إعدادات «رفع جديد»' };
+  if (!S.bk) { try { tgt_(ss); } catch (e) { return { ok: false, fi: 1, code: 'tgt', state: S.st, error: e.message }; } }
+  if (!S.st.ready) return { ok: false, fi: 1, code: 'folders', state: S.st, error: 'حدّد مجلد الوجهة في Drive من ⚙️ الإعدادات' };
   const id = str_(b.id), inv = b.inv || {}; if (!id) return { ok: false, fi: 1, error: 'فاتورة بلا معرّف' };
+  const tag = tagOf_(S.bk);
   const vat = vatDigits_(inv.VATID);
-  { const miss = reqMiss_(inv); if (miss.length) return { ok: false, fi: 1, code: 'missing', missing: miss, error: 'لا تُعتمد الفاتورة قبل استكمال: ' + miss.join('، ') }; }
+  { const miss = reqMiss_(inv, !!b.manual); if (miss.length) return { ok: false, fi: 1, code: 'missing', missing: miss, error: 'لا تُعتمد الفاتورة قبل استكمال: ' + miss.join('، ') }; }
   if (vat && BLOCKED_VAT_.indexOf(Number(vat.slice(0, 10))) >= 0) return { ok: false, fi: 1, error: 'الرقم الضريبي ' + vat + ' ليس رقم المورد (رقمنا كمشترٍ). صحّحه ثم اعتمد الفاتورة' };
   // كل جدول يُقرأ مرة واحدة فقط في هذا الاعتماد
-  const det = detSheet_(ss), dv = values_(det), old = detRow_(det, id, dv), oldInv = old ? Number(str_(old.r[DC.inv])) : 0;
+  const det = detSheet_(ss), dv = values_(det), old = detRow_(det, id, dv, tag); let oldInv = old ? Number(str_(old.r[DC.inv])) : 0;
   const one = S.bk.getId() === ss.getId(), supV = supFor_(S.bk, [inv.VATID]);
   let archC = null; const arch = () => archC || (archC = one ? archLinks_(ss) : {}); // الأرشيف «فواتير التطبيق» يُقرأ فقط عند الحاجة (فواتير قديمة بلا صف في «تفاصيل الفواتير»)
   const invSh = sheet_(S.bk, 'InvoiceT'); if (!invSh) return { ok: false, fi: 1, error: 'لم أجد ورقة InvoiceT في الملف «' + S.bk.getName() + '»' };
   const invV = values_(invSh);
-  { const mn = oldInv || (b.edit && Number(b.edit.invId)) || 0; if (mn && cyIsMerged_(ss, mn, invV)) return { ok: false, fi: 1, code: 'merged', error: CY_LOCKED_MSG }; } // دُمجت في ExpensesT
+  if (oldInv && !ownRow_(invV, oldInv, id, vat, inv.InvoiceNo, S.bk, supV) && !(b.edit && ownRow_(invV, oldInv, id, vatDigits_(b.edit.vat), b.edit.no, S.bk, supV))) oldInv = 0; // الصف بهذا الرقم ليس صف هذه الفاتورة
   // اعتُمدت سابقًا: نفس رقمها. وإلا الرقم التالي بعد أكبر رقم في InvoiceT وفي الأرقام المحجوزة في «تفاصيل الفواتير»
-  let serial = old && str_(old.r[DC.ser]) ? Number(str_(old.r[DC.ser])) : oldInv, isNew = false;
+  let serial = oldInv, isNew = false;
   const P = PropertiesService.getScriptProperties();
   // InvID لا يُدخل يدويًا أبدًا: الرقم الذي يرسله التطبيق يُقبل فقط إن كان صف هذه الفاتورة نفسها في InvoiceT (اعتُمدت قبل ورقة «تفاصيل الفواتير»)
   if (!serial && Number(b.serial) > 0 && ownRow_(invV, Number(b.serial), id, vat, inv.InvoiceNo, S.bk, supV)) serial = Number(b.serial);
@@ -1076,13 +1141,12 @@ function fiApprove_(ss, b, who) {
   // بعد الرفع إلى الإقرار: لا يتغير رقم الفاتورة ولا المورد ولا التاريخ (قاعدة المستخدم 7 ديسمبر)
   { const ln = edit ? edit.n : serial && !isNew ? serial : 0, ch = ln ? lockedCh_(invV, ln, inv, vat, supV) : [];
     if (ch.length) return { ok: false, fi: 1, code: 'locked', locked: ch, error: 'الفاتورة مرفوعة في الإقرار (InvID ' + idTxt_(ln) + '): لا يُسمح بتغيير ' + ch.join(' ولا ') + '. أعد القيمة السابقة، أو احذف الفاتورة من الإقرار ثم ارفعها من جديد' }; }
-  if (!serial) { serial = tmpNext_(invV); isNew = true; } // رقم مؤقت (م-N) بلا قراءة ExpensesT؛ الرقم النهائي عند الدمج
+  if (!serial) { serial = serialMax_(S.bk, invV) + 1; isNew = true; } // InvID = أكبر رقم في الملف النهائي + 1 (يُقرأ مرة أخرى لحظة الكتابة داخل القفل)
   let dups = edit && !edit.changed ? [] : fiDups_(S.bk, vat, inv.InvoiceNo, invV, own, supV); // التعديل يُفحص تكراره فقط إن تغيّر رقم الفاتورة أو الرقم الضريبي
-  if (!one && !(edit && !edit.changed)) dups = dups.concat(fiDups_(ss, vat, inv.InvoiceNo, null, own)).filter((v, i, a) => a.indexOf(v) === i);
   // مكررة (نفس المورد ونفس رقم الفاتورة): لا تُعتمد في كل الأحوال، ولا يُحجز لها رقم ولا يُنشأ لها ملف. نُرجع تفاصيل الأصلية وملفها
-  if (dups.length) return { ok: false, fi: 1, code: 'dup', dupOf: dups, orig: dups.slice(0, 3).map(n => origInfo_(ss, S.bk, invV, Number(n), supV)), error: 'مكررة: نفس المورد ونفس رقم الفاتورة موجودة في الإقرار برقم ' + dups.map(idTxt_).join('، ') };
+  if (dups.length) return { ok: false, fi: 1, code: 'dup', dupOf: dups, orig: dups.slice(0, 3).map(n => origInfo_(ss, S.bk, invV, Number(n), supV)), error: 'مكررة: نفس المورد ونفس رقم الفاتورة موجودة في الملف النهائي برقم ' + dups.map(idTxt_).join('، ') };
   const ext = (String(b.ext || '').match(/^\.[a-z0-9]{2,5}$/i) || ['.pdf'])[0].toLowerCase();
-  const nameOf = n => (vat.length === 15 && vatShort_(vat) !== null ? String(vatShort_(vat)) : 'بدون') + '-' + idLbl_(n) + ext; // الرقم الضريبي المختصر (10 أرقام) - InvID (أو مN للرقم المؤقت)
+  const nameOf = n => (vatShort_(vat) !== null ? String(vatShort_(vat)) : 'بدون') + '-' + idLbl_(n) + ext; // الرقم الضريبي المختصر (10 أرقام) - InvID (أو مN للرقم المؤقت)
   let name = b.nofile ? '' : nameOf(serial);
   // الملف في مجلد ربع تاريخ الفاتورة داخل مجلد الوجهة: نُعيد تسمية النسخة السابقة (وننقلها إن تغيّر الربع)، وإلا ننشئ نسخة جديدة
   let file = null, created = false, oldName = '', oldParent = null, qd = null;
@@ -1099,25 +1163,29 @@ function fiApprove_(ss, b, who) {
     }
     created = true;
   }
-  if (!file && !edit) return { ok: false, fi: 1, code: 'nofile', error: 'لا يوجد ملف لهذه الفاتورة، والفاتورة لا تُعتمد بلا ملف. أعد رفع ملفها ثم اعتمدها' }; // لا اعتماد بلا ملف (تعديل سجل قديم بلا ملف مسموح حتى لا تتعطل بياناته)
+  if (!file && !edit && !b.manual) return { ok: false, fi: 1, code: 'nofile', error: 'لا يوجد ملف لهذه الفاتورة، والفاتورة لا تُعتمد بلا ملف. أعد رفع ملفها ثم اعتمدها' }; // لا اعتماد بلا ملف (تعديل سجل قديم بلا ملف مسموح حتى لا تتعطل بياناته)
   const undoFile = () => { try { if (created) file.setTrashed(true); else if (file) { if (oldName && file.getName() !== oldName) file.setName(oldName); if (oldParent) file.moveTo(oldParent); } } catch (e) { }
     try { if (qd && qd.made && !qd.f.getFiles().hasNext()) qd.f.setTrashed(true); } catch (e) { } }; // مجلد ربع أُنشئ لهذه الفاتورة فقط
   const note = dups.length ? 'مشابهة للفاتورة رقم ' + dups.join('، ') : '';
   const d = Object.assign({}, inv, { id, File: name || inv.File || '', Verified: true, Deleted: false, Serial: serial, Url: file ? file.getUrl() : undefined, Folder: file && qd ? qd.f.getName() : '', Dup: dups.join('، '), Sent: b.sent || null });
   if (note && String(d.Note || '').indexOf(note) < 0) d.Note = [d.Note, note].filter(Boolean).join(' | ');
   let res;
-  try { res = commit_(ss, [d], who, one ? { serialOk: true, iv: invV, sv: supV, dv, arch: archC || undefined, own: edit ? edit.n : 0 } : { serialOk: true, own: edit ? edit.n : 0 })[0] || {}; } catch (e) { undoFile(); throw e; }
+  try { res = commit_(ss, [d], who, { book: S.bk, serialOk: true, iv: invV, sv: supV, dv, own: edit ? edit.n : 0, loose: !!b.manual })[0] || {}; } catch (e) { undoFile(); throw e; }
   if (!res.invId) { undoFile(); return { ok: false, fi: 1, error: res.skipped || 'تعذّر تسجيل الفاتورة في الإقرار' }; }
   if (edit && res.invId !== edit.n) { undoFile(); return { ok: false, fi: 1, error: 'لم يُحفظ التعديل: InvID لا يتغير (' + edit.n + ')' }; }
   // الرقم النهائي = InvID في InvoiceT (قد يختلف إن كان للفاتورة صف سابق برقم آخر): اسم الملف يتبعه دائمًا
   if (res.invId !== serial) {
     serial = res.invId; isNew = false;
-    if (file && name && created) { name = nameOf(serial); try { file.setName(name); } catch (e) { } invFileSet_(ss, res.invRow, (qd ? qd.f.getName() + '/' : '') + name, file.getUrl()); }
+    if (file && name && created) { name = nameOf(serial); try { file.setName(name); } catch (e) { } invFileSet_(S.bk, res.invRow, (qd ? qd.f.getName() + '/' : '') + name, file.getUrl()); }
     det.getRange(res.row, DC.file + 1, 1, 2).setValues([[name, serial]]);
   }
   det.getRange(res.row, 1, 1, DET_HEAD.length).setBackground(dups.length ? FI_RED : null);
-  if (isNew) { if (isTmp_(serial)) P.setProperty(TMP_LAST, String(serial - TMP_BASE)); else P.setProperty(FI_LAST, String(serial)); }
-  return { ok: true, fi: 1, serial, name, url: file ? file.getUrl() : '', dupOf: dups, note, row: res.row, invId: res.invId };
+  if (isNew) P.setProperty(FI_LAST, String(serial));
+  // تحديث اسم المورد في SuppliersT بالاسم المكتوب في الفاتورة (يختاره المستخدم في المراجعة)
+  let nameUpd = '';
+  if (b.updName && str_(inv.Vendor)) { try { const sh = sheet_(S.bk, 'SuppliersT'), sv = values_(sh), h = sv[0].map(str_), cs = hIdx_(h, 'SupID'), cn = hIdx_(h, 'SupfName'), cv = hIdx_(h, 'VATID'), k = vatShort_(vat);
+    const i = sv.findIndex((r, j) => j > 0 && vatShort_(r[cv]) === k); if (i > 0 && cn >= 0 && str_(sv[i][cn]) !== str_(inv.Vendor)) { sh.getRange(i + 1, cn + 1).setValue(safe_(str_(inv.Vendor))); supUncache_(S.bk); nameUpd = str_(inv.Vendor); log_(ss, [['اسم مورد', 'SupID ' + sv[i][cs] + ': «' + str_(sv[i][cn]) + '» ← «' + nameUpd + '»']], 0, 0); } } catch (e) { } }
+  return { ok: true, fi: 1, serial, name, url: file ? file.getUrl() : '', dupOf: dups, note, row: res.row, invId: res.invId, nameUpd };
 }
 // ما تغيّر من الخانات المقفلة بعد الرفع: رقم الفاتورة، المورد (الرقم الضريبي)، التاريخ. صف InvoiceT برقم n مقارنةً بقيم الفاتورة الآن
 function lockedCh_(invV, n, inv, vat, supV) {
@@ -1172,11 +1240,13 @@ const NODATE_FOLDER = 'NoDates';
 // عمودا InvoiceT لملف الفاتورة: «المجلد/اسم الملف» ورابط الملف في Drive
 const INV_UP_COL = 'UploadedAt'; // وقت الرفع إلى الإقرار (طلب المستخدم 8 ديسمبر)
 const INV_FILE_COL = 'InvFile', INV_URL_COL = 'InvFileDoc'; // رابط الملف في InvFileDoc (قاعدة المستخدم 7 ديسمبر)؛ InvFileUrl القديم يُقرأ فقط
-function invFileSet_(ss, invRow, path, url, cache) { // cache: يُعاد استخدامه لعدة صفوف (يقرأ صف العناوين مرة واحدة فقط)
+// book: الملف الذي فيه InvoiceT. كل عمود يُكتب باسمه وحده (كان يكتب خانتين متجاورتين فيقع المسار في InvExpID). لا تُضاف أعمدة في الملف النهائي
+function invFileSet_(book, invRow, path, url, cache) { // cache: يُعاد استخدامه لعدة صفوف (يقرأ صف العناوين مرة واحدة فقط)
   if (!invRow) return; const c = cache || {};
-  if (!c.sh) { c.sh = sheet_(ss, 'InvoiceT'); if (!c.sh) return; const h = c.sh.getRange(1, 1, 1, Math.max(c.sh.getLastColumn(), 1)).getValues()[0].map(str_);
-    [INV_FILE_COL, INV_URL_COL].forEach(n => { if (hIdx_(h, n) < 0) ensureCol_(c.sh, h, n); }); c.cf = hIdx_(h, INV_FILE_COL) + 1; c.cu = hIdx_(h, INV_URL_COL) + 1; }
-  c.sh.getRange(invRow, Math.min(c.cf, c.cu), 1, 2).setValues([c.cf < c.cu ? [safe_(path), url || ''] : [url || '', safe_(path)]]);
+  if (!c.sh) { c.sh = sheet_(book, 'InvoiceT'); if (!c.sh) return; const h = c.sh.getRange(1, 1, 1, Math.max(c.sh.getLastColumn(), 1)).getValues()[0].map(str_);
+    c.cf = hIdx_(h, INV_FILE_COL) + 1; c.cu = hIdx_(h, INV_URL_COL) + 1; }
+  if (c.cf > 0) c.sh.getRange(invRow, c.cf).setValue(safe_(path));
+  if (c.cu > 0) c.sh.getRange(invRow, c.cu).setValue(url || '');
 }
 function qName_(date) { const m = /^(\d{4})-(\d{2})-\d{2}$/.exec(str_(date)); return m && +m[2] >= 1 && +m[2] <= 12 ? 'Q' + Math.ceil(+m[2] / 3) + '-' + m[1] : ''; }
 function subFolder_(parent, name) { const it = parent.getFoldersByName(name); if (it.hasNext()) return { f: it.next(), made: false }; return { f: parent.createFolder(name), made: true }; }
@@ -1189,7 +1259,8 @@ function fiOrganize_(ss, ms) {
   const S = fiState_(ss); if (!S.df) return { ok: false, fi: 1, code: 'folders', state: S.st, error: 'حدّد مجلد الوجهة في Drive من ⚙ إعدادات «رفع جديد»' };
   const t0 = Date.now(), byFile = {}, dates = {};
   values_(detSheet_(ss)).slice(1).forEach(r => { const id = driveId_(r[DC.url]), n = Number(str_(r[DC.inv])); if (id && n) byFile[id] = n; });
-  const rows = {}, iv = values_(sheet_(ss, 'InvoiceT')); if (iv.length) { const h = iv[0].map(str_), ci = hIdx_(h, 'InvID'), cd = hIdx_(h, 'InvDate'), cu = hIdx_(h, INV_URL_COL), cu2 = hIdx_(h, 'InvFileUrl');
+  if (!S.bk) return { ok: false, fi: 1, code: 'tgt', state: S.st, error: 'حدّد الملف النهائي من ⚙️ الإعدادات' };
+  const rows = {}, iv = values_(sheet_(S.bk, 'InvoiceT')); if (iv.length) { const h = iv[0].map(str_), ci = hIdx_(h, 'InvID'), cd = hIdx_(h, 'InvDate'), cu = hIdx_(h, INV_URL_COL), cu2 = hIdx_(h, 'InvFileUrl');
     iv.slice(1).forEach((r, k) => { const n = Number(str_(r[ci])), d = r[cd]; if (n) rows[n] = k + 2; if (n) dates[n] = d instanceof Date ? Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd') : str_(d);
       [cu, cu2].forEach(c => { const u = c >= 0 ? driveId_(r[c]) : ''; if (n && u && !byFile[u]) byFile[u] = n; }); }); }
   // ربط الملف بفاتورته: «تفاصيل الفواتير» ثم رابط InvFileUrl ثم اسم الملف «الرقم الضريبي-InvID» (ملفات اعتُمدت قبل «تفاصيل الفواتير»)
@@ -1204,16 +1275,16 @@ function fiOrganize_(ss, ms) {
     const n = invOf(f);
     if (!n) { out.unknown++; continue; } // ملف لا تُعرف فاتورته: يبقى مكانه في مجلد الوجهة ولا يُنقل أبدًا
     const q = qName_(dates[n] || '');
-    if (q) { if (!qs[q]) { qs[q] = subFolder_(S.df, q).f; out.folders.push(q); } f.moveTo(qs[q]); out.moved++; invFileSet_(ss, rows[n], q + '/' + f.getName(), f.getUrl(), fc); done[n] = 1; }
-    else { if (!nd) nd = subFolder_(S.sf || S.df, NODATE_FOLDER).f; f.moveTo(nd); out.noDates++; invFileSet_(ss, rows[n], NODATE_FOLDER + '/' + f.getName(), f.getUrl(), fc); done[n] = 1; } // فاتورة بلا تاريخ
+    if (q) { if (!qs[q]) { qs[q] = subFolder_(S.df, q).f; out.folders.push(q); } f.moveTo(qs[q]); out.moved++; invFileSet_(S.bk, rows[n], q + '/' + f.getName(), f.getUrl(), fc); done[n] = 1; }
+    else { if (!nd) nd = subFolder_(S.sf || S.df, NODATE_FOLDER).f; f.moveTo(nd); out.noDates++; invFileSet_(S.bk, rows[n], NODATE_FOLDER + '/' + f.getName(), f.getUrl(), fc); done[n] = 1; } // فاتورة بلا تاريخ
   }
   // تعبئة عمودي الملف في InvoiceT للفواتير التي ملفها في مجلد ربع ولم يُكتب مكانه بعد
   out.filled = 0; const ih = iv.length ? iv[0].map(str_) : [], cf = hIdx_(ih, INV_FILE_COL), ci2 = hIdx_(ih, 'InvID');
   const empty = {}; if (iv.length) iv.slice(1).forEach(r => { const n = Number(str_(r[ci2])); if (n && (cf < 0 || !str_(r[cf]))) empty[n] = 1; });
   Object.keys(byFile).forEach(fid => { const n = byFile[fid]; if (!empty[n] || done[n] || !rows[n]) return; if (Date.now() - t0 > ms) { out.left++; return; }
     let f = null; try { f = DriveApp.getFileById(fid); if (f.isTrashed()) f = null; } catch (e) { f = null; }
-    if (!f) { invFileSet_(ss, rows[n], 'لا يوجد ملف', '', fc); return; } // يُكتب مرة واحدة فلا يُعاد فحصه في كل ترتيب
-    const p = parentOf_(f), pn = p && p.getId() !== S.df.getId() ? p.getName() + '/' : ''; invFileSet_(ss, rows[n], pn + f.getName(), f.getUrl(), fc); out.filled++; });
+    if (!f) { invFileSet_(S.bk, rows[n], 'لا يوجد ملف', '', fc); return; } // يُكتب مرة واحدة فلا يُعاد فحصه في كل ترتيب
+    const p = parentOf_(f), pn = p && p.getId() !== S.df.getId() ? p.getName() + '/' : ''; invFileSet_(S.bk, rows[n], pn + f.getName(), f.getUrl(), fc); out.filled++; });
   out.where = S.sf ? 'مجلد المصدر' : 'مجلد الوجهة';
   out.msg = (out.back ? 'أُعيد ' + out.back + ' ملف من مجلد ' + NODATE_FOLDER + ' إلى مجلد الوجهة. ' : '') + (out.moved || out.noDates ? 'نُقل ' + out.moved + ' ملف إلى مجلدات الأرباع' + (out.folders.length ? ' (' + out.folders.sort().join('، ') + ')' : '') + (out.noDates ? '، و' + out.noDates + ' ملف بلا تاريخ إلى مجلد ' + NODATE_FOLDER + ' داخل ' + out.where : '') : 'لا توجد ملفات خارج مجلدات الأرباع في مجلد الوجهة') + (out.filled ? '. وكُتب مكان ' + out.filled + ' ملف ورابطه في InvoiceT' : '') + (out.unknown ? '. و' + out.unknown + ' ملف لم تُعرف فاتورته فبقي مكانه في مجلد الوجهة' : '') + (out.left ? '. بقي ' + out.left + ' للدفعة التالية' : '');
   return out;
@@ -1246,26 +1317,26 @@ function fiDone_(ss, b) {
 }
 // تراجع عن اعتماد فاتورة: تُحذف النسخة، ويُعاد الملف المصدر، ويُعاد الرقم إن كان آخر رقم أُعطي
 function fiUndo_(ss, b, who) {
-  const det = detSheet_(ss), o = detRow_(det, str_(b.id)), P = PropertiesService.getScriptProperties();
-  { const mn = o ? Number(str_(o.r[DC.inv])) : Number(b.serial) || 0; if (mn && cyIsMerged_(ss, mn)) return { ok: false, fi: 1, code: 'merged', error: CY_LOCKED_MSG }; } // دُمجت في ExpensesT
+  let T; try { T = tgt_(ss); } catch (e) { return { ok: false, fi: 1, code: 'tgt', error: e.message }; }
+  const det = detSheet_(ss), o = detRow_(det, str_(b.id), null, tagOf_(T)), P = PropertiesService.getScriptProperties();
   if (!o && b.keep) { // اعتُمدت قبل «تفاصيل الفواتير»: نجد صفها في InvoiceT عبر الأرشيف أو رقمها التسلسلي ونحذفه
     const fid = driveId_(b.url || ''); if (fid) { try { DriveApp.getFileById(fid).setTrashed(true); } catch (e) { } }
-    const r = commit_(ss, [Object.assign({}, b.inv || {}, { id: str_(b.id), Serial: Number(b.serial) || '', Deleted: true, DeleteReason: b.why || '' })], who || '')[0] || {};
+    const r = commit_(ss, [Object.assign({}, b.inv || {}, { id: str_(b.id), Serial: Number(b.serial) || '', Deleted: true, DeleteReason: b.why || '' })], who || '', { book: T })[0] || {};
     if (b.restore) srcBack_(ss, b);
     return { ok: true, fi: 1, invId: r.invId || '', kept: !!r.kept, note: r.note || '' };
   }
   if (o) {
     const fid = driveId_(o.r[DC.url]); if (fid) { try { DriveApp.getFileById(fid).setTrashed(true); } catch (e) { } }
     if (b.keep) { // حذف فاتورة اعتُمدت سابقًا: تُحذف من InvoiceT ومن مجلد الوجهة، ويبقى رقمها محجوزًا في «تفاصيل الفواتير»
-      const r = commit_(ss, [{ id: str_(b.id), Deleted: true, DeleteReason: b.why || '' }], who || '')[0] || {};
+      const r = commit_(ss, [{ id: str_(b.id), Deleted: true, DeleteReason: b.why || '' }], who || '', { book: T })[0] || {};
       det.getRange(o.row, DC.url + 1).setValue(''); det.getRange(o.row, 1, 1, DET_HEAD.length).setBackground(null);
       if (b.restore) srcBack_(ss, b);
       return { ok: true, fi: 1, invId: r.invId || '', kept: !!r.kept, note: r.note || '' };
     }
     // تراجع فوري بعد الاعتماد: يُحذف صفها من InvoiceT ومن التفاصيل، ويُعاد الرقم إن كان آخر رقم أُعطي
-    const inv = Number(str_(o.r[DC.inv])), invSh = sheet_(ss, 'InvoiceT');
-    if (inv && invSh) { const v = values_(invSh), h = v[0].map(str_), ci = hIdx_(h, 'InvID'), ce = hIdx_(h, 'EnteredBy');
-      for (let i = v.length - 1; i > 0; i--) if (Number(str_(v[i][ci])) === inv && /^application/.test(str_(v[i][ce]))) { invSh.deleteRow(i + 1); break; } }
+    const inv = Number(str_(o.r[DC.inv])), invSh = sheet_(T, 'InvoiceT');
+    if (inv && invSh) { const v = values_(invSh), h = v[0].map(str_), ci = hIdx_(h, 'InvID'); // صف هذه الفاتورة (يعرفه «تفاصيل الفواتير» بعلامة الملف النهائي)
+      for (let i = v.length - 1; i > 0; i--) if (Number(str_(v[i][ci])) === inv) { invSh.deleteRow(i + 1); break; } }
     const s = Number(str_(o.r[DC.ser])); if (s && Number(P.getProperty(FI_LAST) || 0) === s) P.setProperty(FI_LAST, String(s - 1));
     det.deleteRow(o.row);
   }
@@ -1889,4 +1960,78 @@ function fiQueueRun() {
 function enableBgUpload() {
   ScriptApp.getProjectTriggers(); DriveApp.getRootFolder().getName();
   SpreadsheetApp.getUi().alert('✓ الرفع في الخلفية مفعّل. فواتير مجلد Drive تُرفع الآن على الخادم حتى لو أُغلق الآيباد.');
+}
+
+
+// ======================================================================================
+// ---------- الإدخال اليدوي في الملف النهائي (قرار المستخدم 9 ديسمبر): مورد جديد، فاتورة يدوية ----------
+// القوائم في التطبيق تعرض الأسماء ويُخزَّن الرقم. كل رقم جديد = أكبر رقم موجود + 1، يُحسب داخل القفل لحظة الكتابة
+// ======================================================================================
+function supAdd_(ss, b, who) {
+  const T = tgt_(ss), sh = sheet_(T, 'SuppliersT'); if (!sh) return { ok: false, error: 'لا توجد ورقة SuppliersT في الملف النهائي' };
+  const name = String(b.name == null ? '' : b.name).trim().replace(/\s+/g, ' '), vat = vatDigits_(normD_(b.vat));
+  if (!name || name.length > 150) return { ok: false, field: 'name', error: 'اكتب اسم المورد' };
+  if (vat && BLOCKED_VAT_.indexOf(Number(vat.slice(0, 10))) >= 0) return { ok: false, field: 'vat', error: 'هذا الرقم الضريبي رقمنا كمشترٍ، ولا يُقبل لمورد' };
+  if (!/^3\d{13}3$/.test(vat) || vatShort_(vat) === null) return { ok: false, field: 'vat', error: 'الرقم الضريبي 15 رقمًا، يبدأ بـ 3 وينتهي بـ 3' };
+  supUncache_(T); const v = values_(sh), h = v[0].map(str_), c = n => hIdx_(h, n);
+  if (c('SupID') < 0 || c('SupfName') < 0 || c('VATID') < 0) return { ok: false, error: 'ينقص SuppliersT عمود SupID أو SupfName أو VATID' };
+  const k = vatShort_(vat), nk = nameKey_(name);
+  const d = v.slice(1).find(r => vatShort_(r[c('VATID')]) === k || (str_(r[c('SupfName')]) && nameKey_(r[c('SupfName')]) === nk));
+  if (d) return { ok: false, code: 'dup', supId: str_(d[c('SupID')]), error: 'المورد موجود: «' + str_(d[c('SupfName')]) + '» برقم SupID ' + str_(d[c('SupID')]) + '. لا يُضاف مرة أخرى' };
+  const id = v.slice(1).reduce((m, r) => Math.max(m, Number(str_(r[c('SupID')])) || 0), 0) + 1, row = h.map(() => ''), put = (n, x) => { if (c(n) >= 0) row[c(n)] = x; };
+  put('SupID', id); put('SupfName', safe_(name)); put('VATID', k); put('Active', true); put('RegDate', new Date()); put('EnteredBy', who);
+  const r0 = sh.getLastRow() + 1; sh.getRange(r0, c('VATID') + 1).setNumberFormat('0'); sh.getRange(r0, 1, 1, h.length).setValues([row]); supUncache_(T);
+  log_(ss, [['مورد جديد (يدوي)', 'SupID ' + id + ': ' + name + ' | ' + k]], 0, 1);
+  return { ok: true, supId: id, name, vat: String(k), msg: 'أُضيف المورد «' + name + '» برقم SupID ' + id + ' (أكبر رقم ' + (id - 1) + ' + 1)' };
+}
+// فاتورة يدوية: المورد يُختار من القائمة (SupID)، والملف اختياري. تمر بنفس قواعد الرفع: البيانات الأساسية، والتكرار، والرقم، ونسخ الملف
+function invAdd_(ss, b, who) {
+  const T = tgt_(ss), inv = b.inv || {}, sid = str_(inv.SupID);
+  const sv = values_(sheet_(T, 'SuppliersT')); if (!sv.length) return { ok: false, error: 'لا توجد ورقة SuppliersT في الملف النهائي' };
+  const h = sv[0].map(str_), cs = hIdx_(h, 'SupID'), cn = hIdx_(h, 'SupfName'), cv = hIdx_(h, 'VATID');
+  const s = sv.find((r, i) => i > 0 && str_(r[cs]) === sid); if (!sid || !s) return { ok: false, field: 'sup', error: 'اختر المورد من القائمة' };
+  const short = vatShort_(s[cv]); if (short === null) return { ok: false, field: 'sup', error: 'الرقم الضريبي لهذا المورد في SuppliersT غير صالح. صحّحه أولًا' };
+  const L = declLists_(T), pj = str_(inv.Project), pd = str_(inv.Product);
+  if (pj && !L.projects.some(p => String(p.id) === pj)) return { ok: false, field: 'proj', error: 'المشروع غير موجود في ProjectsT' };
+  if (pd && (L.sup[Number(sid)] || []).map(String).indexOf(pd) < 0) return { ok: false, field: 'prod', error: 'المنتج ليس من منتجات هذا المورد. اربطه أولًا' };
+  const body = { id: 'manual-' + Utilities.getUuid().slice(0, 8), manual: true, nofile: !b.b64, b64: b.b64, mime: b.mime, ext: b.ext,
+    inv: { InvoiceNo: str_(inv.InvoiceNo), Date: str_(inv.Date), Total: inv.Total, Vat: inv.Vat, Vendor: str_(s[cn]), VATID: String(short), Payment: str_(inv.Payment), Project: pj, Product: pd, Note: str_(inv.Note) } };
+  const r = fiApprove_(ss, body, who);
+  return Object.assign(r, { manual: 1 });
+}
+// فحص الإعداد (قراءة فقط): ما يلزم ليعمل التطبيق، وما ينقص وأين يُصلح
+function setupCheck_(ss) {
+  const out = [], add = (ok, t, fix) => out.push({ ok: !!ok, t, fix: fix || '' }), P = PropertiesService.getScriptProperties(), c = cfgRead_(ss);
+  add(true, 'نسخة كود الخادم: ' + CODE_VER);
+  let T = null; try { T = tgt_(ss); } catch (e) { add(false, e.message, 'الإعدادات ← المجلدات والملف النهائي'); }
+  if (T) { const k = tgtCheck_(T);
+    add(k.ok, 'الملف النهائي: ' + k.name + (k.ok ? ' (InvoiceT فيها ' + k.info.rows + ' فاتورة، وأكبر InvID ' + k.info.maxInv + ')' : '. ينقص: ' + k.miss.join('، ')), k.ok ? '' : 'أصلح الملف أو اختر ملفًا آخر من الإعدادات');
+    if (k.ok) { add(k.info.payType, k.info.payType ? 'عمود PayType موجود، وقائمة طرق الدفع من قيمه' : 'لا يوجد عمود PayType في InvoiceT: تُكتب طريقة الدفع في Paymethod');
+      add(k.info.fileCol, k.info.fileCol ? 'عمود InvFileDoc موجود، ويُكتب فيه رابط ملف الفاتورة' : 'لا يوجد عمود InvFileDoc في InvoiceT: لن يُكتب رابط الملف'); } }
+  const d = folderOk_((c[CFG_DST] || {}).id); add(!!d, d ? 'مجلد الوجهة: ' + d.getName() + ' (مجلدات الأرباع تُنشأ تلقائيًا)' : 'مجلد الوجهة غير محدد أو لا يمكن فتحه', 'الإعدادات ← المجلدات والملف النهائي');
+  const sid = (c[CFG_SRC] || {}).id; if (sid) { const s = folderOk_(sid); add(!!s, s ? 'مجلد المصدر في Drive: ' + s.getName() : 'مجلد المصدر في Drive لا يمكن فتحه', 'الإعدادات ← المجلدات والملف النهائي'); } else add(true, 'مجلد المصدر في Drive غير محدد (اختياري)');
+  const pw = !!P.getProperty('SET_PW'); add(pw, pw ? 'كلمة مرور الإعدادات مضبوطة' : 'كلمة مرور الإعدادات غير مضبوطة', 'من قائمة «قارئ الفواتير» ← «🔒 كلمة مرور إعدادات التطبيق»');
+  const ai = !!aiKey_(); add(ai, ai ? 'القراءة السحابية مفعّلة (مفتاح Gemini المجاني)' : 'القراءة السحابية غير مفعّلة: القراءة على الجهاز فقط', 'من قائمة «قارئ الفواتير» ← «القراءة السحابية: وضع مفتاح Gemini المجاني»');
+  let trig = true; try { ScriptApp.getProjectTriggers(); } catch (e) { trig = false; }
+  add(trig, trig ? 'الرفع في الخلفية مسموح' : 'الرفع في الخلفية غير مفعّل', 'من قائمة «قارئ الفواتير» ← «⏱ تفعيل الرفع في الخلفية»');
+  const old = values_(sheet_(ss, 'InvoiceT')).length - 1;
+  if (old > 0) add(false, 'في «نموذج الفواتير» ' + old + ' فاتورة قديمة من الطريقة السابقة', 'من قائمة «قارئ الفواتير» ← «🧹 حذف فواتير «نموذج الفواتير» القديمة»');
+  return { ok: true, items: out, ver: CODE_VER };
+}
+// قرار المستخدم (البند 10): حذف فواتير «نموذج الفواتير» القديمة بعد نسخة احتياطية كاملة من الملف. لا يمس الملف النهائي
+function clearOldInvoices() {
+  const ui = SpreadsheetApp.getUi(), ss = SpreadsheetApp.getActiveSpreadsheet(), sh = sheet_(ss, 'InvoiceT');
+  const n = sh ? Math.max(sh.getLastRow() - 1, 0) : 0;
+  if (!n) { ui.alert('لا توجد فواتير في InvoiceT في «نموذج الفواتير».'); return; }
+  if (ui.alert('حذف الفواتير القديمة', 'ستُحذف ' + n + ' فاتورة من InvoiceT في «نموذج الفواتير»، وتُفرَّغ ورقة «تفاصيل الفواتير». قبل ذلك تُحفظ نسخة كاملة من الملف في Drive. لا يُمس الملف النهائي ولا ملفات الفواتير في مجلد الوجهة. متابعة؟', ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(30000)) { ui.alert('الإقرار مشغول الآن، أعد المحاولة بعد لحظات'); return; }
+  try {
+    const f = DriveApp.getFileById(ss.getId()), p = parentOf_(f), name = ss.getName() + ' - نسخة قبل حذف الفواتير القديمة ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HHmm');
+    const cp = p ? f.makeCopy(name, p) : f.makeCopy(name); const ck = sheet_(SpreadsheetApp.openById(cp.getId()), 'InvoiceT');
+    if (!ck || ck.getLastRow() - 1 !== n) { ui.alert('تعذّر التحقق من النسخة الاحتياطية، فلم يُحذف شيء.'); return; }
+    sh.deleteRows(2, n);
+    const det = sheet_(ss, DET_SHEET); if (det && det.getLastRow() > 1) det.deleteRows(2, det.getLastRow() - 1);
+    log_(ss, [['حذف الفواتير القديمة', n + ' فاتورة. النسخة الاحتياطية: ' + name]], 0, 0);
+    ui.alert('✓ حُذفت ' + n + ' فاتورة. النسخة الاحتياطية: «' + name + '» (' + cp.getUrl() + ')');
+  } finally { lock.releaseLock(); }
 }
