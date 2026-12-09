@@ -84,7 +84,7 @@
     cur = sel; const host = sel.closest('dialog') || document.body; if (P.parentNode !== host) host.appendChild(P);
     P.firstChild.value = ''; hi = Math.max(0, sel.selectedIndex); P.hidden = false; draw(); place();
     W.get(sel).b.setAttribute('aria-expanded', 'true');
-    const many = sel.options.length > 7, touch = matchMedia('(pointer:coarse)').matches;
+    const force = sel.hasAttribute('data-ssq'), many = force || sel.options.length > 7, touch = !force && matchMedia('(pointer:coarse)').matches; // data-ssq: خانة البحث دائمًا وتأخذ المؤشر
     P.firstChild.hidden = !many; // القوائم القصيرة بلا خانة بحث
     if (many && !touch) P.firstChild.focus(); else (P.querySelector('.ssl .on') || P.querySelector('.ssl button') || P.firstChild).focus({ preventScroll: true });
   }

@@ -456,7 +456,7 @@
   const saveTrash = () => { try { localStorage.setItem(TK, JSON.stringify(trash)); } catch { toast('مساحة المتصفح ممتلئة'); } };
   const trOpen = {}; let trAsk = null, delAsk = null;
   let saveT = 0, dupIdx = null;
-  const save = () => { clearTimeout(saveT); saveT = 0; dupIdx = null; memoReset(); try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { toast('مساحة المتصفح ممتلئة: أزل الفواتير المعتمدة من تبويب «المعتمدة» (🧹)'); } devSoon(); };
+  const save = () => { clearTimeout(saveT); saveT = 0; dupIdx = null; memoReset(); try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { toast('مساحة المتصفح ممتلئة: أزل الفواتير المعتمدة من تبويب «المعتمدة» (🧹)'); } devSoon(); try { upSoon(); } catch { } };
   // بعد كل تغيير يخبر الجهاز الإقرار بعدد فواتيره غير المرفوعة (بعد 5 ثوانٍ، ولا يُرسل إن لم يتغير شيء)، أيًّا كان التبويب المفتوح
   function devSoon() { clearTimeout(devSoon.t); devSoon.t = setTimeout(() => { try { hmDevSync(false); } catch { } }, 5000); }
   // أثناء الكتابة في الخانات: الحفظ بعد توقف الكتابة بثلث ثانية (وفورًا عند إغلاق الصفحة أو الانتقال لتطبيق آخر)
@@ -3263,7 +3263,7 @@
     save(); if (hit) draw();
   }
   function upDraw() {
-    if (curTab === 'h') hmDraw();
+    if (curTab === 'h') hmDraw(); try { nvSync(); } catch { }
     const el = $('upBox'); if (!el || !up) return;
     const P0 = list.filter(x => pendUp(x) && !x.upQd).sort(upOrder), QD = list.filter(x => pendUp(x) && x.upQd).length;
     el.hidden = !isVerTab() || (!P0.length && !QD && !up.rep && !up.busy); if (el.hidden) return;
@@ -3316,6 +3316,13 @@
     finally { upQBusy = false; upQTick(); }
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => upQPoll(), 1200); }); setTimeout(() => upQPoll(), 6000);
+  // الاعتماد يرفع الفاتورة إلى الإقرار مباشرة في الخلفية (قرار المستخدم 9 ديسمبر): لا مرحلة «جاهزة للرفع»
+  let upSoonT = 0;
+  function upSoon(ms) { clearTimeout(upSoonT); upSoonT = setTimeout(() => {
+    if (up.busy) { upSoon(4000); return; } if (!GURL || !gs || !navigator.onLine || document.hidden) return; if (srv.ver == null) { gsPost({ action: 'zonesGet' }, { ms: 30000, noRetry: true }).then(j => { if (j && j.ok) { srvVer(j.ver); upSoon(500); } }).catch(e => console.warn(e)); return; } if (srvOld()) return; // بلا نوافذ تنبيه في الرفع التلقائي
+    const xs = list.filter(x => pendUp(x) && !x.upQd && !x.upErr && !upWarnLive(x) && !must(x).length && !edA[x.id]); if (!xs.length) return;
+    xs.forEach(x => up.sel.add(x.id)); upRun().catch(e => console.warn(e)); }, ms || 2500); }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) upSoon(3000); }); addEventListener('online', () => upSoon(3000)); setTimeout(() => upSoon(8000), 0);
   async function upRun(auto) {
     if (up.busy || !fiNeed()) return; if (!(await srvVerOk())) return;
     const xs = list.filter(x => up.sel.has(x.id) && pendUp(x) && !x.upQd).sort(upOrder); if (!xs.length) { upQSet(null); return; }
@@ -3383,7 +3390,7 @@
     const gone = (xs || []).filter(x => list.includes(x) && x.verified && upl(x) && !edA[x.id] && !syncPending(x) && (!x.drv || x.drvGone)); if (!gone.length) return;
     const old = list.slice(); for (let i = list.length - 1; i >= 0; i--) if (gone.includes(list[i])) list.splice(i, 1);
     save(); draw(); if (ipd.open) ipdDraw();
-    undoBar(`أُزيلت ${gone.length} فاتورة من التطبيق بعد رفعها إلى الإقرار (تجدها في «📊 الإقرار»)`, () => { list.length = 0; list.push(...old); save(); draw(); if (ipd.open) ipdDraw(); },
+    undoBar(`أُزيلت ${gone.length} فاتورة من التطبيق بعد رفعها إلى الإقرار (تجدها في «🔎 البحث والتقارير»)`, () => { list.length = 0; list.push(...old); save(); draw(); if (ipd.open) ipdDraw(); },
       () => { gone.forEach(x => { delete rvPages[x.id]; delete rrS[x.id]; IMG.del(x.id); }); });
   }
   document.addEventListener('click', e => {
@@ -3876,23 +3883,34 @@
   }
   // ---------- الأزرار العلوية: إضافة / المراجعة والاعتماد / الرفع / الإقرار / الإعدادات ----------
   let nvCur = '';
-  const NV_TAB = { add: 'i', rev: 'i', up: 'v', fin: 'd' };
+  const NV_TAB = { add: 'i', rev: 'i', up: 'v', fin: 'd', upd: 'd' }; // upd = «② تحديث الإقرار»، fin = «🔎 البحث والتقارير» (للعرض فقط)
   function nvSet(k) { nvCur = k; Object.keys(NV_TAB).forEach(n => document.body.classList.toggle('nv-' + n, n === k)); nvSync(); }
-  function nvFromTab(t) { const k = t === 'i' ? (nvCur === 'add' ? 'add' : 'rev') : t === 'v' ? 'up' : t === 'd' ? 'fin' : ''; nvSet(k); }
+  function nvFromTab(t) { const k = t === 'i' ? (nvCur === 'add' ? 'add' : 'rev') : t === 'v' ? 'up' : t === 'd' ? (nvCur === 'upd' ? 'upd' : 'fin') : ''; nvSet(k); }
   function nvGo(k) {
     if (k === 'set') { setGate(setHub); return; }
     const t = NV_TAB[k]; if (!t) return;
-    if (curTab === 'd' && t !== 'd' && deUnsaved()) { deLeave(() => nvGo(k)); return; }
-    nvCur = k; showTab(t, true); nvSet(k); window.scrollTo(0, 0);
+    if ((curTab === 'd' && t !== 'd' || nvCur === 'upd' && k === 'fin') && deUnsaved()) { deLeave(() => nvGo(k)); return; }
+    nvCur = k; showTab(t, true); nvSet(k); if (t === 'd' && tabD.data) drawTab('d'); window.scrollTo(0, 0);
     if (k === 'add') setTimeout(() => { const u = $('upSec'); if (u) u.scrollIntoView({ block: 'start', behavior: 'auto' }); }, 30);
   }
   function nvSync() {
-    try { document.querySelectorAll('#topNav [data-nv]').forEach(b => { if (b.dataset.nv === nvCur) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    try { const top = nvCur === 'upd' || nvCur === 'up' ? 'rev' : nvCur; document.querySelectorAll('#topNav [data-nv]').forEach(b => { if (b.dataset.nv === top) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+      document.querySelectorAll('#rvSt [data-rvs]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.rvs === (nvCur === 'upd' ? 'upd' : 'rev'))));
       const nr = list.filter(x => !x.verified).length, nu = list.filter(x => pendUp(x) && !x.upQd).length;
-      $('nvRev').textContent = nr || ''; $('nvUp').textContent = nu || '';
+      $('nvRev').textContent = nr || ''; $('rvN1').textContent = nr || '';
+      { // حالة الرفع في الخلفية بعد الاعتماد
+        const el = $('rvBg'), qd = list.filter(x => pendUp(x) && x.upQd).length, stuck = list.filter(x => pendUp(x) && !x.upQd && (x.upErr || upWarnLive(x) || must(x).length)).length, wait = nu - stuck;
+        const parts = [up.busy ? esc(up.prog || '⏳ تُرفع الفواتير المعتمدة إلى الإقرار في الخلفية…') : wait ? `⏳ ${wait} معتمدة تنتظر الرفع إلى الإقرار` : '', qd ? `⏱ ${qd} في طابور الرفع على الخادم` : '', stuck ? `<b>⚠ ${stuck} معتمدة لم تُرفع وتحتاج تدخلك</b>` : ''].filter(Boolean);
+        el.hidden = !parts.length && nvCur !== 'up'; el.className = 'rvbg' + (stuck ? ' bad' : '');
+        el.innerHTML = parts.join(' · ') + (nvCur === 'up' ? ' <button type="button" class="lnkb" data-rvs="rev">← رجوع إلى تحت المراجعة</button>' : nu ? ' <button type="button" class="lnkb" data-rvs="up">عرض المعتمدة التي لم تُرفع</button>' : ''); }
       const f = $('nvFile'), t = tgtInfo; if (f && t) { f.className = 'nvf' + (t.ok ? '' : ' bad'); f.innerHTML = t.ok ? `الإقرار: ${t.url ? `<a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.name)}</a>` : esc(t.name)}` : '⚠ الإقرار غير محدد أو لا يُفتح: افتح ⚙️ الإعدادات'; } } catch (e) { }
   }
   $('topNav').addEventListener('click', e => { const b = e.target.closest('[data-nv]'); if (b) nvGo(b.dataset.nv); });
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-rvs]'); if (b) nvGo(b.dataset.rvs); });
+  // «📄 رفع ملفات»: قائمة مصادر (الصور، الملفات، مجلد Drive، مجلد كامل)
+  $('filesBtn').onclick = () => { const m = $('filesMenu'), on = m.hidden; m.hidden = !on; $('filesBtn').setAttribute('aria-expanded', String(on)); };
+  $('pickImg').addEventListener('change', e => { addFiles(e.target.files, false, 'files'); e.target.value = ''; $('filesMenu').hidden = true; $('filesBtn').setAttribute('aria-expanded', 'false'); });
+  $('pick').addEventListener('change', () => { $('filesMenu').hidden = true; $('filesBtn').setAttribute('aria-expanded', 'false'); });
   Object.keys(TABS).forEach(k => { $(TABS[k][0]).onclick = () => { showTab(k); window.scrollTo(0, 0); }; });
   let popNav = false;
   addEventListener('popstate', () => { if (location.hash === '#review') return; const k = Object.keys(TABS).find(t => TABS[t][1] && TABS[t][1] === location.hash) || 'h'; if (k !== curTab) { popNav = true; try { showTab(k); } finally { popNav = false; } window.scrollTo(0, 0); } });
@@ -4031,7 +4049,20 @@
       return `<td class="c-sp" data-l="المنتجات">${ps.map(n => `<span class="prchip">${esc(n)}</span>`).join('')}${sid ? `<button type="button" class="slk" data-sl="${esc(sid)}">🔗 ربط بمنتج</button>` : ''}</td>`; };
     $(o.T).innerHTML = `<table class="tt${E ? ' dt' : ''}"><thead><tr>${ckTh}${cols.map(i => E ? thH(i) : `<th>${esc(hd(i))}</th>`).join('')}${si >= 0 ? '<th>المنتجات</th>' : ''}</tr></thead><tbody>${R.slice(0, 500).map(r => `<tr${E ? trC(r) : ''}>${E ? ckTd(r) : ''}${cols.map(i => cell(r, i)).join('')}${si >= 0 ? spCell(r) : ''}</tr>` + (E && String(tabD.fo) === String(r[E.id]) ? dfPanel(j, E, r, cols.length + 1) : '')).join('') || `<tr><td class="tempty" colspan="${cols.length + (si >= 0 ? 1 : 0) + (E ? 1 : 0) || 1}">${q ? 'لا نتائج لهذا البحث' : 'لا توجد بيانات'}</td></tr>`}</tbody></table>`;
     if (t === 'd') { deBar(); dSortUi(E); dBulkBar(j, E, RS); tabD.rowsShown = E ? RS.map(r => String(r[E.id])) : []; }
+    if (t === 'd' && E && nvCur === 'fin' && dRep !== 't') dRepDraw(j, E, rows);
   }
+  // 🔎 البحث والتقارير: ملخصات حسب المورد / ربع السنة والمشروع / المنتج (من الفواتير الظاهرة حسب الفلاتر)
+  let dRep = 't';
+  function dRepDraw(j, E, rows) {
+    const nm = r => E.nm >= 0 ? r[E.nm] || r[E.sup] : r[E.sup], pjN = v => blank(v) ? 'بلا مشروع' : deName(j, true, v), prN = v => blank(v) ? 'بلا منتج' : deName(j, false, v);
+    const key = dRep === 's' ? r => String(nm(r) || '—') : dRep === 'p' ? r => prN(r[E.pd]) : r => (dfQOf(String(r[E.dt] || '').slice(0, 10)) || 'بلا تاريخ') + ' · ' + pjN(r[E.pj]);
+    const G = new Map(); rows.forEach(r => { const k = key(r), g = G.get(k) || { n: 0, a: 0, v: 0 }; g.n++; g.a += dfNum(r[E.am]) || 0; g.v += dfNum(r[E.vt]) || 0; G.set(k, g); });
+    const L = [...G].sort(dRep === 'q' ? (a, b) => { const p = s => s.replace(/^Q(\d)-(\d{4}).*/, '$2$1'); return p(b[0]).localeCompare(p(a[0])) || a[0].localeCompare(b[0], 'ar'); } : (a, b) => b[1].a - a[1].a);
+    const T = L.reduce((s, [, g]) => ({ n: s.n + g.n, a: s.a + g.a, v: s.v + g.v }), { n: 0, a: 0, v: 0 });
+    const H = { s: 'المورد', q: 'ربع السنة · المشروع', p: 'المنتج' }[dRep];
+    $('dT').innerHTML = `<table class="tt"><thead><tr><th>${H}</th><th>عدد الفواتير</th><th>مجموع المبالغ</th><th>مجموع الضريبة</th><th>قبل الضريبة</th></tr></thead><tbody>${L.map(([k, g]) => `<tr><td>${esc(k)}</td><td class="n">${g.n}</td><td class="n">${money(g.a)}</td><td class="n">${money(g.v)}</td><td class="n">${money(g.a - g.v)}</td></tr>`).join('') || '<tr><td class="tempty" colspan="5">لا فواتير بهذه الفلاتر</td></tr>'}</tbody>${L.length ? `<tfoot><tr><th>الإجمالي</th><th class="n">${T.n}</th><th class="n">${money(T.a)}</th><th class="n">${money(T.v)}</th><th class="n">${money(T.a - T.v)}</th></tr></tfoot>` : ''}</table>`;
+    $('dSortW').innerHTML = ''; }
+  $('dRep').addEventListener('click', e => { const b = e.target.closest('[data-drep]'); if (!b) return; dRep = b.dataset.drep; $('dRep').querySelectorAll('[data-drep]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); drawTab('d'); });
   // ملف الفاتورة من مجلد الوجهة: نافذة تحت سطرها عند الضغط على رقمها (InvFileDoc، معاينة Drive)
   const driveIdOf = u => { const m = String(u || '').match(/\/d\/([\w-]{20,})/) || String(u || '').match(/[?&]id=([\w-]{20,})/); return m ? m[1] : ''; };
   function dfPanel(j, E, r, n) {
