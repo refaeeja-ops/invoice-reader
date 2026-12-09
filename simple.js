@@ -735,7 +735,7 @@
   });
   // ---------- التدقيق: مدقق / غير مدقق (اللون على الزر فقط) ----------
   const verSeg = x => x.verified
-    ? `<span class="vst"><span class="vok">${upl(x) ? '☁ تم الرفع في الإقرار' + (upId(x) ? ' · رقم ' + esc(idT(upId(x))) : '') : '✓ معتمدة · بانتظار الرفع إلى الإقرار'}</span></span>`
+    ? `<span class="vst"><span class="vok">${upl(x) ? '☁ تم الرفع في الإقرار' + (upId(x) ? ' · رقم ' + esc(idT(upId(x))) : '') : (x.upQd ? '⏱ معتمدة · في طابور الرفع على الخادم (تُرفع حتى لو أُغلق الجهاز)' : '✓ معتمدة · بانتظار الرفع إلى الإقرار')}</span></span>`
     : `<span class="vst"><button type="button" class="vgo" data-ver="${esc(x.id)}" data-v="1">✓ اعتمد البيانات؟</button></span>`;
   // صندوق حوار مستقل يشرح ما سيحدث قبل الاعتماد أو التراجع عنه
   function verAsk(x, v) {
@@ -842,7 +842,7 @@
   if (vw.mode !== 'cards') vw.mode = 'rows';
   let rowOpen = null; // في عرض الصفوف: فاتورة مفتوحة كبطاقة كاملة في مكانها (من «فتح الفاتورة في القائمة»)
   // صف مختصر: المورد ورقم الفاتورة، التاريخ، المبلغ، الضريبة، الحالة. الضغط يفتحه في صفحة المراجعة مع الصورة
-  const rowChip = x => x.verified ? (!upl(x) ? (upWarnLive(x) ? (upWarnLive(x).merged ? '<span class="chip bad">⚠ مدموجة سابقًا؟</span>' : '<span class="chip bad">⚠ مكررة في الإقرار؟</span>') : x.upErr ? '<span class="chip bad">⚠ تعذّر الرفع</span>' : '<span class="chip w">⏳ بانتظار الرفع</span>')
+  const rowChip = x => x.verified ? (!upl(x) ? (upWarnLive(x) ? (upWarnLive(x).merged ? '<span class="chip bad">⚠ مدموجة سابقًا؟</span>' : '<span class="chip bad">⚠ مكررة في الإقرار؟</span>') : x.upErr ? '<span class="chip bad">⚠ تعذّر الرفع</span>' : x.upQd ? '<span class="chip w">⏱ في طابور الرفع على الخادم</span>' : '<span class="chip w">⏳ بانتظار الرفع</span>')
       : x.srvMerged ? '<span class="chip ok">🏁 مدموجة في ExpensesT</span>' : x.srvMiss ? '<span class="chip bad">⛔ ليست في الإقرار</span>' : x.drvCopy && x.drvCopy.nofile ? '<span class="chip w">☁ بلا ملف</span>' : `<span class="chip ok">☁ في الإقرار${upId(x) ? ' ' + esc(idT(upId(x))) : ''}</span>`)
     : upl(x) ? `<span class="chip w">☁ في الإقرار${upId(x) ? ' ' + esc(idT(upId(x))) : ''} · عُدّلت</span>` // مرفوعة ثم أُلغي اعتمادها: سجلها باقٍ في الإقرار حتى تُعتمد من جديد
     : dupLive(x) || twinsOf(x).length ? '<span class="chip bad">⛔ مكررة</span>' : must(x).length ? '<span class="chip bad">⛔ ناقصة</span>' : issues(x).length ? '<span class="chip w">ملاحظات</span>' : '<span class="chip n">جاهزة</span>';
@@ -2944,7 +2944,7 @@
   const drvAll = () => list.concat(trash);
   const srvOn = () => !!(gs && GURL);
   // نسخة Code.gs المنشورة: إن كانت أقدم مما يحتاجه التطبيق يتوقف الرفع والدمج (حتى لا تُرقَّم الفواتير بالطريقة القديمة)
-  const SRV_REQ = 20261210, srv = { ver: null };
+  const SRV_REQ = 20261210, SRV_BG = 20261211, srv = { ver: null };
   const SRV_MSG = '⛔ كود الإقرار (Code.gs) أقدم من هذه النسخة من التطبيق، فأوقفت الرفع والدمج حتى لا تُرقَّم الفواتير بالطريقة القديمة. الصق Code.gs الجديد في Apps Script، ثم Deploy ← Manage deployments ← Edit ← Version: New version ← Deploy، ثم حدّث هذه الصفحة.';
   function srvVer(v) { srv.ver = Number(v) || 0; try { localStorage.setItem('invoice-simple-srvver', String(srv.ver)); } catch { } if (curTab === 'h') hmDraw(); }
   const srvOld = () => srv.ver != null && srv.ver < SRV_REQ;
@@ -3108,7 +3108,7 @@
   async function bdCodeOk(v) { const t = P.normDigits(String(v || '')).replace(/\s/g, ''); if (!t) return false;
     try { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('invoice-bulkdel:' + t)); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('') === BD_HASH; } catch { return false; } }
   let bd = null; // { rev: bool, pend: bool }
-  const bdBusy = x => !!(edA[x.id] || ipd.pend.has(x.id) || syncPending(x));
+  const bdBusy = x => !!(edA[x.id] || ipd.pend.has(x.id) || syncPending(x) || x.upQd); // في طابور الرفع على الخادم: لا تُحذف
   const bdOk = x => !upl(x) && !x.drvCopy && !x.sentInvId && !bdBusy(x);
   function bdSets() {
     const all = list.filter(x => !upl(x) && !x.drvCopy && !x.sentInvId), rev = all.filter(x => !x.verified && !bdBusy(x)), pend = all.filter(x => x.verified && !bdBusy(x));
@@ -3236,13 +3236,14 @@
   function upDraw() {
     if (curTab === 'h') hmDraw();
     const el = $('upBox'); if (!el || !up) return;
-    const P0 = list.filter(pendUp).sort(upOrder);
-    el.hidden = !isVerTab() || (!P0.length && !up.rep && !up.busy); if (el.hidden) return;
+    const P0 = list.filter(x => pendUp(x) && !x.upQd).sort(upOrder), QD = list.filter(x => pendUp(x) && x.upQd).length;
+    el.hidden = !isVerTab() || (!P0.length && !QD && !up.rep && !up.busy); if (el.hidden) return;
     up.sel.forEach(id => { if (!P0.some(x => x.id === id)) up.sel.delete(id); });
     const old = P0.filter(x => upDays(x) > 2).length, n = up.sel.size;
     const item = x => { const w = upWarnLive(x), m = must(x);
       return `<label class="upi"><input type="checkbox" data-upsel="${esc(x.id)}"${up.sel.has(x.id) ? ' checked' : ''}${up.busy ? ' disabled' : ''}><span><b>${esc(vLabel(x))}</b> · رقم <bdi>${esc(x.invoice_number || '—')}</bdi> · ${esc(dOf(x) || 'بلا تاريخ')} · ${esc(money(x.total))}${w ? ` <em class="bad">⚠ ${w.merged ? 'دُمجت فاتورة بنفس المورد والرقم في ExpensesT' : 'تبدو مكررة لـ'} InvID ${esc(w.ids.join('، '))}</em>` : ''}${x.upErr ? ` <em class="bad">⚠ ${esc(x.upErr)}</em>` : ''}${m.length ? ` <em class="bad">${esc(mustMsg(m))}</em>` : ''}</span></label>`; };
     el.innerHTML = `<div class="uph"><b>${P0.length ? `⬆ بانتظار الرفع إلى الإقرار: ${P0.length} فاتورة` : '✓ لا توجد فواتير معتمدة بانتظار الرفع'}</b>${P0.length && !up.busy ? `<button type="button" id="upTog">${up.open ? '▴ إخفاء القائمة' : '☑ اختيار ورفع…'}</button>` : ''}</div>
+      ${QD ? `<p class="upprog">⏱ ${QD} فاتورة من مجلد Drive في طابور الرفع على الخادم: تُرفع حتى لو أغلقت الآيباد، وتظهر نتيجتها هنا عند الرجوع. <button type="button" class="lnkb" id="upQChk">تحديث الآن</button></p>` : ''}
       ${old ? `<p class="dupn">⚠ ${old} فاتورة معتمدة منذ أكثر من يومين ولم تُرفع بعد. ملفاتها محفوظة في هذا المتصفح فقط حتى ترفعها.</p>` : ''}
       ${up.busy ? `<p class="upprog" role="status">${esc(up.prog)}</p>` : ''}
       ${up.open && P0.length && !up.busy ? `<div class="upl">${P0.map(item).join('')}</div>
@@ -3265,9 +3266,29 @@
     upQSet({ ids, n: (q.n || 0) + 1 }); ids.forEach(id => up.sel.add(id)); toast(`⏳ استئناف رفع ${ids.length} فاتورة إلى الإقرار من حيث توقف…`); upRun(true); }
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (up.busy) upHid = true; return; } if (up.busy) upWake(true); else setTimeout(upResume, 1500); });
   addEventListener('online', () => setTimeout(upResume, 1500)); setTimeout(upResume, 5000); // بعد إعادة فتح الصفحة
+  // نتائج طابور الرفع على الخادم: تُطبَّق على الفواتير كما لو رُفعت من هنا (رقمها، ملفها، أو رفضها لأنها مكررة)
+  let upQT = null, upQBusy = false;
+  function upQTick() { clearTimeout(upQT); if (list.concat(trash).some(x => x.upQd)) upQT = setTimeout(() => upQPoll(), 20000); }
+  async function upQPoll(loud) {
+    const xs = list.concat(trash).filter(x => x.upQd); if (!xs.length || upQBusy || !gs || document.hidden) return; upQBusy = true;
+    try { const j = await fiCall({ action: 'fiQueueGet', ids: xs.map(x => x.id) }, 60000); if (!j.ok) throw new Error(j.error || 'تعذّر');
+      let n = 0, d = 0, b = 0; const srcs = new Set();
+      xs.forEach(x => { const q = j.res && j.res[x.id];
+        if (!q) { if (Date.now() - Date.parse(x.upQd.at) > 864e5) { delete x.upQd; x.upErr = 'لم أجدها في طابور الرفع على الخادم: ارفعها من جديد'; b++; } return; } // ضاعت من الطابور: تعود بانتظار الرفع
+        if (q.st === 'بانتظار' || !q.res) return; delete x.upQd;
+        try { drvFin(x, q.res, false); drvSent(x); delete x.upErr; delete x.upWarn; if (!x.deletedAt) delete x.vNote; n++; if (x.drv && x.drv.src) srcs.add(x.drv.src); }
+        catch (e) { if (e && e.dup) { const o = dupLive(Object.assign({}, x, { verified: false })); x.verified = false; delete x.upWarn; x.vNote = `⛔ لم تُرفع: مكررة للفاتورة رقم ${o ? o.ids.map(idT).join('، ') : ''} في الإقرار. عدّل رقمها أو احذفها`; d++; }
+          else { x.upErr = (e && e.message) || 'تعذّر الرفع على الخادم'; b++; } } });
+      if (n || d || b) { save(); saveTrash(); draw(); if (ipd.open) ipdDraw(); srcs.forEach(s => drvSettle(s));
+        toast([n ? `☁ رُفعت ${n} فاتورة على الخادم` : '', d ? `⛔ ${d} مكررة عادت للمراجعة` : '', b ? `⚠ تعذّر رفع ${b}` : ''].filter(Boolean).join(' · ')); }
+      else if (loud) toast(`⏱ ما زالت ${xs.length} فاتورة في طابور الخادم${j.wait ? ` (${j.wait} بانتظار الرفع هناك)` : ''}`);
+    } catch (e) { console.warn(e); if (loud) toast('⚠ ' + ((e && e.message) || 'تعذّر الاتصال بالإقرار')); }
+    finally { upQBusy = false; upQTick(); }
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => upQPoll(), 1200); }); setTimeout(() => upQPoll(), 6000);
   async function upRun(auto) {
     if (up.busy || !fiNeed()) return; if (!(await srvVerOk())) return;
-    const xs = list.filter(x => up.sel.has(x.id) && pendUp(x)).sort(upOrder); if (!xs.length) { upQSet(null); return; }
+    const xs = list.filter(x => up.sel.has(x.id) && pendUp(x) && !x.upQd).sort(upOrder); if (!xs.length) { upQSet(null); return; }
     up.busy = true; up.ask = false; up.rep = ''; const ok = [], dups = [], bad = [], skip = [], retry = []; let stop = '';
     upQSet({ ids: xs.map(x => x.id), n: auto ? ((upQ() || {}).n || 1) : 0 }); upHid = false; upWake(true);
     drvAll().forEach(y => { if (y.drvCopy) y.drvCopy.fresh = false; });
@@ -3278,7 +3299,14 @@
       if (e && e.dup) { const o = dupLive(Object.assign({}, x, { verified: false })); x.verified = false; delete x.upWarn; x.vNote = `⛔ لم تُرفع: مكررة للفاتورة رقم ${o ? o.ids.join('، ') : ''} في الإقرار. عدّل رقمها أو احذفها`; dups.push(x); up.sel.delete(x.id); }
       else { x.upErr = (e && e.message) || 'تعذّر الاتصال بالإقرار'; bad.push(x); if (e && (e.code === 'folders' || e.code === 'exp' || e.code === 'pw') || !navigator.onLine) stop = x.upErr; } };
     const win = x => { upQDone(x); drvSent(x); delete x.upErr; delete x.upWarn; delete x.vNote; ok.push(x); up.sel.delete(x.id); };
-    const todo = xs.slice();
+    const todo = xs.slice(); let bgN = 0, bgErr = '';
+    // فواتير مجلد Drive الجديدة: تُوضع في طابور الرفع على الخادم (يرفعها المؤقت حتى لو أُغلق الآيباد)
+    const bg = srv.ver >= SRV_BG ? todo.filter(x => x.drv && !x.drv.local && x.drv.src && (x.drv.parts || 1) <= 1 && !x.drvCopy && !x.srvKey && !x.sentInvId && !must(x).length) : [];
+    if (bg.length) { up.prog = `⏳ جارٍ وضع ${bg.length} فاتورة من مجلد Drive في طابور الرفع على الخادم…`; upDraw();
+      try { const its = []; for (const x of bg) its.push((await drvPrep(x)).body);
+        const j = await fiCall({ action: 'fiQueue', items: its }, 120000); if (!j.ok) throw Object.assign(new Error(j.error || 'تعذّر'), { code: j.code });
+        const at = new Date().toISOString(); bg.forEach(x => { x.upQd = { at }; delete x.upErr; upQDone(x); up.sel.delete(x.id); todo.splice(todo.indexOf(x), 1); }); bgN = bg.length; save(); upQTick(); }
+      catch (e) { console.warn(e); bgErr = (e && e.message) || ''; } } // تعذّر الطابور: تُرفع من هنا كالمعتاد
     for (;;) {
     while (todo.length) {
       // حتى 3 فواتير في طلب واحد (أسرع: اتصال وقفل واحد بدل ثلاثة). الإقرار يطبّق القواعد نفسها على كل فاتورة وبالترتيب نفسه
@@ -3309,19 +3337,20 @@
     const srcs = [...new Set(ok.filter(x => x.drv).map(x => x.drv.src))]; srcs.forEach(s => drvSettle(s)); // يُحذف ملف المصدر بعد رفع كل فواتيره
     const ids = ok.map(upId).filter(Boolean).map(Number).filter(n => n > 0).sort((a, b) => a - b);
     up.busy = false; up.prog = '';
-    up.rep = [ok.length ? `<p>☁ رُفعت ${ok.length} فاتورة إلى الإقرار${ids.length ? ` (الأرقام <bdi>${idT(ids[0])}${ids.length > 1 ? ' إلى ' + idT(ids[ids.length - 1]) : ''}</bdi>)` : ''}، وحُفظت ملفاتها في مجلدات الربع.</p>` : '',
+    up.rep = [bgN ? `<p>⏱ وُضعت ${bgN} فاتورة من مجلد Drive في طابور الرفع على الخادم: تُرفع حتى لو أغلقت الآيباد أو غادرت الصفحة، وتظهر نتيجتها هنا عند رجوعك.</p>` : '', bgErr ? `<p class="bad">⚠ لم يعمل الرفع في الخلفية فرُفعت من هنا: ${esc(bgErr)}</p>` : '', ok.length ? `<p>☁ رُفعت ${ok.length} فاتورة إلى الإقرار${ids.length ? ` (الأرقام <bdi>${idT(ids[0])}${ids.length > 1 ? ' إلى ' + idT(ids[ids.length - 1]) : ''}</bdi>)` : ''}، وحُفظت ملفاتها في مجلدات الربع.</p>` : '',
       dups.length ? `<p class="bad">⛔ رُفضت ${dups.length} مكررة وعادت «تحت المراجعة»: ${dups.map(x => esc(x.invoice_number || '')).join('، ')}</p>` : '',
       bad.length ? `<p class="bad">⚠ تعذّر رفع ${bad.length} وبقيت بانتظار الرفع: ${esc(bad[0].upErr || '')}</p>` : '',
       skip.length ? `<p class="bad">توقف الرفع، وبقيت ${skip.length} فاتورة بانتظار الرفع: ${esc(stop)}</p>` : ''].join('') || '<p>لم يُرفع شيء.</p>';
     save(); draw(); if (ipd.open) ipdDraw();
-    toast(ok.length ? `☁ رُفعت ${ok.length} فاتورة إلى الإقرار${dups.length + bad.length + skip.length ? ` · لم تُرفع ${dups.length + bad.length + skip.length}` : ''}` : '⚠ لم تُرفع أي فاتورة');
+    if (bgN && !ok.length) toast(`⏱ وُضعت ${bgN} فاتورة في طابور الرفع على الخادم`); else toast(ok.length ? `☁ رُفعت ${ok.length} فاتورة إلى الإقرار${dups.length + bad.length + skip.length ? ` · لم تُرفع ${dups.length + bad.length + skip.length}` : ''}` : '⚠ لم تُرفع أي فاتورة');
     if (dups.length === 1 && !ok.length) dupShow(dups[0]);
     if (stop) toast('⛔ توقف الرفع: ' + stop);
   }
   document.addEventListener('click', e => {
-    const b = e.target.closest('#upTog,#upAll,#upNone,#upGo,#upRepX'); if (!b || up.busy) return;
+    const b = e.target.closest('#upTog,#upAll,#upNone,#upGo,#upRepX,#upQChk'); if (!b || up.busy) return;
+    if (b.id === 'upQChk') { upQPoll(true); return; }
     if (b.id === 'upTog') { up.open = !up.open; up.ask = false; if (up.open && !up.sel.size) list.filter(pendUp).forEach(x => { if (!x.upErr && !upWarnLive(x) && !must(x).length) up.sel.add(x.id); }); upDraw(); return; }
-    if (b.id === 'upAll') { list.filter(pendUp).forEach(x => up.sel.add(x.id)); up.ask = false; upDraw(); return; }
+    if (b.id === 'upAll') { list.filter(x => pendUp(x) && !x.upQd).forEach(x => up.sel.add(x.id)); up.ask = false; upDraw(); return; }
     if (b.id === 'upNone') { up.sel.clear(); up.ask = false; upDraw(); return; }
     if (b.id === 'upRepX') { up.rep = ''; upDraw(); return; }
     if (!up.ask) { up.ask = true; upDraw(); setTimeout(() => { if (up.ask && !up.busy) { up.ask = false; upDraw(); } }, 6000); return; }
@@ -4227,7 +4256,7 @@
     return (cy.other && cy.other.length ? `<p class="dupn">بدأت دورة جديدة في الإقرار، وفي هذا الجهاز ${cy.other.length} فاتورة دُمجت وحُذفت من الإقرار. <button type="button" class="del" data-hm="cyother">إزالتها من هذا الجهاز</button></p>` : '')
       + (hm.last ? `<p>دُمج <b>${esc(hm.last.quarters.join('، '))}</b> في ${esc(String(hm.last.at || '').slice(0, 10))}${hm.last.verified ? ' وتم التحقق ✓' : ''}. راجع ExpensesT، ثم فرّغ. ويمكن التراجع عن الدمج قبل التفريغ.</p><div class="hmb"><button type="button" class="del" data-hm="clr">🧹 تفريغ وبدء دورة جديدة…</button><button type="button" data-hm="cy">↩ عرض الدمج أو التراجع عنه</button></div>` : '');
   }
-  const hmChip = x => x.srvMerged ? chip('🏁 مدموجة', 'ok') : x.srvMiss && upl(x) ? chip('⛔ ليست في الإقرار', 'bad') : x.verified ? (upl(x) ? chip(`☁ في الإقرار${upId(x) ? ' ' + esc(idT(upId(x))) : ''}`, 'ok') : x.upErr ? chip('⚠ تعذّر رفعها', 'bad') : chip('⏳ بانتظار الرفع', 'w'))
+  const hmChip = x => x.srvMerged ? chip('🏁 مدموجة', 'ok') : x.srvMiss && upl(x) ? chip('⛔ ليست في الإقرار', 'bad') : x.verified ? (upl(x) ? chip(`☁ في الإقرار${upId(x) ? ' ' + esc(idT(upId(x))) : ''}`, 'ok') : x.upErr ? chip('⚠ تعذّر رفعها', 'bad') : x.upQd ? chip('⏱ في طابور الخادم', 'w') : chip('⏳ بانتظار الرفع', 'w'))
     : must(x).includes(DUP_M) || dupLive(x) ? chip('⛔ مكررة', 'bad') : must(x).length ? chip('⛔ ناقصة', 'bad') : issues(x).length || upWarnLive(x) ? chip('⚠ ملاحظات', 'w') : chip('✓ سليمة', 'n');
   function hmList(i, D) {
     if (i === 0) { const xs = D.split.concat(D.reading); if (!xs.length) return '';

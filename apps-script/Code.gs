@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261210;
+const CODE_VER = 20261211;
 const REF_SHEETS = ['SuppliersT', 'ProjectsT', 'ProductsT', 'SupplierProductT'];
 // ورقة بصمات الملفات (تُنشأ تلقائيًا): تمنع إرسال نفس ملف الفاتورة مرتين من أي جهاز أو مستخدم
 const HASH_SHEET = 'FileHashes', HASH_HEAD = ['FileHash', 'InvID', 'FilePath', 'EnteredBy', 'EnteredAt'];
@@ -134,6 +134,7 @@ function onOpen() {
     .addItem('ترتيب مجلد الوجهة حسب الأرباع (QN-YYYY)', 'organizeFolders')
     .addItem('إغلاق الدورة: عرض آخر دمج ونسخة احتياطية', 'cyShowMenu')
     .addItem('🔒 كلمة مرور إعدادات التطبيق', 'setSettingsPw')
+    .addItem('⏱ تفعيل الرفع في الخلفية (مرة واحدة)', 'enableBgUpload')
     .addSeparator()
     .addItem('طريقة الإعداد', 'showHelp')
     .addToUi();
@@ -710,6 +711,7 @@ function doPost(e) {
   if (body.action === 'projects') { try { return json_({ ok: true, projects: declLists_(SpreadsheetApp.getActiveSpreadsheet()).projects }); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // قائمة المشاريع (ProjectsT) لبطاقات الفواتير
   if (body.action === 'tabData') { try { return json_(tabData_(SpreadsheetApp.getActiveSpreadsheet(), body.kind)); } catch (er) { return json_({ ok: false, tab: 1, error: String(er && er.message || er) }); } }
   if (body.action === 'prodLists') { try { return json_(prodLists_(SpreadsheetApp.getActiveSpreadsheet())); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // المنتجات والموردون والربط (قراءة فقط)
+  if (body.action === 'fiQueueGet') { try { return json_(fiQueueGet_(SpreadsheetApp.getActiveSpreadsheet(), body)); } catch (er) { return json_({ ok: false, fi: 1, error: String(er && er.message || er) }); } } // طابور الرفع: قراءة فقط
   if (body.action === 'cyInfo' || body.action === 'cyMine') { try { const ss2 = SpreadsheetApp.getActiveSpreadsheet(); return json_(body.action === 'cyInfo' ? cyInfo_(ss2) : cyMine_(ss2, body)); } catch (er) { return json_({ ok: false, cy: 1, error: String(er && er.message || er) }); } } // إغلاق الدورة: قراءة فقط
   if (body.action === 'invCheck') { try { return json_(invCheck_(SpreadsheetApp.getActiveSpreadsheet(), body)); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // قراءة فقط
   if (/^fi(State|List|File)$/.test(body.action || '')) { // «رفع جديد»: قراءة فقط، بلا قفل
@@ -731,8 +733,8 @@ function doPost(e) {
     return json_({ ok: false, busy: true, fi: /^fi/.test(body.action || '') ? 1 : undefined, cy: /^cy/.test(body.action || '') ? 1 : undefined, error: cyb ? 'الإقرار يدمج الآن (إغلاق الدورة). أعد المحاولة بعد دقيقة' : 'الإقرار مشغول بطلب آخر الآن. أعد المحاولة بعد لحظات' }); }
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    if (/^fi(Set|Approve|Reject|Done|Undo|Organize)$/.test(body.action || '')) {
-      try { const f = { fiSet: fiSet_, fiApprove: fiApprove_, fiReject: fiReject_, fiDone: fiDone_, fiUndo: fiUndo_, fiOrganize: fiOrganize_ }[body.action]; return json_(f(ss, body, who)); }
+    if (/^fi(Set|Approve|Reject|Done|Undo|Organize|Queue)$/.test(body.action || '')) {
+      try { const f = { fiSet: fiSet_, fiApprove: fiApprove_, fiReject: fiReject_, fiDone: fiDone_, fiUndo: fiUndo_, fiOrganize: fiOrganize_, fiQueue: fiQueue_ }[body.action]; return json_(f(ss, body, who)); }
       catch (er) { return json_({ ok: false, fi: 1, error: String(er && er.message || er) }); }
     }
     if (body.action === 'cyRen') { try { return json_(cyRen_(ss)); } catch (er) { return json_({ ok: false, cy: 1, error: String(er && er.message || er) }); } } // إعادة تسمية ملفات الوجهة بعد الدمج/التراجع (لا تحتاج كلمة المرور: تنفّذ ما سُجّل فقط)
@@ -1810,4 +1812,68 @@ function setSettingsPw() {
   try { MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'قارئ الفواتير: عُيّنت كلمة مرور الإعدادات', 'عُيّنت كلمة مرور جديدة لإعدادات تطبيق قارئ الفواتير. إن أُدخلت خطأ أكثر من 3 مرات تصلك على هذا البريد.'); mail = '\nأُرسل بريد تأكيد إلى ' + Session.getEffectiveUser().getEmail() + '.'; }
   catch (e) { mail = '\n⚠ تعذّر إرسال البريد: ' + (e && e.message || e); }
   ui.alert('✓ حُفظت كلمة مرور الإعدادات.' + mail);
+}
+
+// ======================================================================================
+// ---------- الرفع في الخلفية على الخادم (طلب المستخدم 9 ديسمبر) ----------
+// فواتير مجلد Drive لا يحتاج رفعها إلى الآيباد: التطبيق يضعها في ورقة «طابور الرفع»، ومؤقت Apps Script (كل دقيقة) يرفعها واحدة واحدة
+// بقواعد fiApprove نفسها (رقم مؤقت، ملف في مجلد الربع، رفض المكررة)، حتى لو أُغلق الآيباد. القفل يُؤخذ لكل فاتورة وحدها فلا يتعطل التطبيق.
+// المؤقت يُحذف وحده عندما يفرغ الطابور. يحتاج موافقة المالك مرة واحدة على صلاحية المؤقتات (القائمة: «⏱ تفعيل الرفع في الخلفية»)
+// ======================================================================================
+const UQ_SHEET = 'طابور الرفع', UQ_HEAD = ['معرّف التطبيق', 'الطلب', 'الحالة', 'النتيجة', 'أُضيفت', 'بواسطة', 'عولجت'];
+const UQ_WAIT = 'بانتظار', UQ_OK = 'تم', UQ_BAD = 'لم تُرفع';
+function uqSheet_(ss) {
+  let sh = sheet_(ss, UQ_SHEET);
+  if (!sh) { sh = ss.insertSheet(UQ_SHEET); sh.getRange(1, 1, 1, UQ_HEAD.length).setValues([UQ_HEAD]).setFontWeight('bold'); if (sh.setFrozenRows) sh.setFrozenRows(1); if (sh.setRightToLeft) sh.setRightToLeft(true); }
+  return sh;
+}
+function uqTrig_(on) {
+  const t = ScriptApp.getProjectTriggers().filter(x => x.getHandlerFunction() === 'fiQueueRun');
+  if (on && !t.length) ScriptApp.newTrigger('fiQueueRun').timeBased().everyMinutes(1).create();
+  if (!on) t.forEach(x => ScriptApp.deleteTrigger(x));
+}
+// إضافة فواتير إلى الطابور (داخل القفل). فواتير Drive فقط: لا ملف مرفق في الطلب
+function fiQueue_(ss, b, who) {
+  const items = (Array.isArray(b.items) ? b.items : []).slice(0, 300).filter(it => it && str_(it.id) && !it.b64 && str_(it.srcId));
+  if (!items.length) return { ok: false, fi: 1, error: 'لا توجد فواتير من مجلد Drive لإضافتها إلى طابور الرفع' };
+  try { uqTrig_(true); } catch (e) { return { ok: false, fi: 1, code: 'trig', error: 'الرفع في الخلفية غير مفعّل بعد: افتح الإقرار، ومن قائمة «قارئ الفواتير» اختر «⏱ تفعيل الرفع في الخلفية» ووافق على الصلاحية مرة واحدة' }; }
+  const sh = uqSheet_(ss), v = values_(sh), ids = {}, old = Date.now() - 7 * 864e5; items.forEach(it => { ids[str_(it.id)] = 1; });
+  // الطلب الأحدث لنفس الفاتورة يحل محل القديم الذي لم يُعالج، والمعالَجة منذ أكثر من 7 أيام تُحذف
+  for (let i = v.length - 1; i >= 1; i--) { const st = str_(v[i][2]), at = v[i][6] instanceof Date ? v[i][6].getTime() : 0;
+    if ((ids[str_(v[i][0])] && st === UQ_WAIT) || (st !== UQ_WAIT && at && at < old)) sh.deleteRow(i + 1); }
+  const now = new Date();
+  sh.getRange(sh.getLastRow() + 1, 1, items.length, UQ_HEAD.length).setValues(items.map(it => [str_(it.id), JSON.stringify(Object.assign({}, it, { action: 'fiApprove' })), UQ_WAIT, '', now, who || '', '']));
+  return { ok: true, fi: 1, queued: items.length };
+}
+// نتائج الطابور لفواتير هذا الجهاز (قراءة فقط)
+function fiQueueGet_(ss, b) {
+  const want = {}; (b.ids || []).slice(0, 2000).forEach(i => { want[str_(i)] = 1; });
+  const sh = sheet_(ss, UQ_SHEET), out = {}; let wait = 0; if (!sh) return { ok: true, fi: 1, res: out, wait };
+  values_(sh).slice(1).forEach(r => { const id = str_(r[0]), st = str_(r[2]); if (st === UQ_WAIT) wait++; if (!want[id]) return;
+    let res = null; try { res = st === UQ_WAIT ? null : JSON.parse(str_(r[3])); } catch (e) { res = { ok: false, fi: 1, error: 'نتيجة غير مقروءة' }; }
+    out[id] = { st, res }; }); // الأحدث يغلب (الصفوف مرتبة بوقت الإضافة)
+  return { ok: true, fi: 1, res: out, wait };
+}
+// يشغّله المؤقت كل دقيقة: يرفع الفواتير المنتظرة واحدة واحدة حتى 4.5 دقائق، والقفل يُترك بين كل فاتورة وأخرى
+function fiQueueRun() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet(), t0 = Date.now(), lock = LockService.getScriptLock();
+  while (Date.now() - t0 < 270000) {
+    if (!lock.tryLock(20000)) break; let more = false;
+    try {
+      const sh = sheet_(ss, UQ_SHEET); if (!sh) break;
+      const v = values_(sh), i = v.findIndex((r, k) => k > 0 && str_(r[2]) === UQ_WAIT); if (i < 0) break;
+      let body = null, r; try { body = JSON.parse(str_(v[i][1])); } catch (e) { }
+      try { r = body ? fiApprove_(ss, body, str_(v[i][5])) : { ok: false, fi: 1, error: 'طلب تالف في طابور الرفع' }; } catch (e) { r = { ok: false, fi: 1, error: String(e && e.message || e) }; }
+      r = r || { ok: false, fi: 1, error: 'لا نتيجة' }; delete r.state;
+      sh.getRange(i + 1, 3, 1, 2).setValues([[r.ok ? UQ_OK : UQ_BAD, JSON.stringify(r).slice(0, 45000)]]); sh.getRange(i + 1, 7).setValue(new Date()); SpreadsheetApp.flush();
+      more = v.some((x, k) => k > 0 && k !== i && str_(x[2]) === UQ_WAIT);
+    } finally { lock.releaseLock(); }
+    if (!more) break;
+  }
+  try { const sh = sheet_(ss, UQ_SHEET); if (!sh || !values_(sh).some((r, k) => k > 0 && str_(r[2]) === UQ_WAIT)) uqTrig_(false); } catch (e) { }
+}
+// من القائمة مرة واحدة: موافقة المالك على صلاحية المؤقتات (و Drive)
+function enableBgUpload() {
+  ScriptApp.getProjectTriggers(); DriveApp.getRootFolder().getName();
+  SpreadsheetApp.getUi().alert('✓ الرفع في الخلفية مفعّل. فواتير مجلد Drive تُرفع الآن على الخادم حتى لو أُغلق الآيباد.');
 }
