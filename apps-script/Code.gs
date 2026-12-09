@@ -568,7 +568,13 @@ function doGet(e) {
 }
 
 // تبويبات التطبيق (قراءة فقط): kind = 'decl' (InvoiceT، الأحدث أولًا، حتى 500 صف) أو 'sup' (SuppliersT)
-function tabData_(ss, kind, since) {
+function tabData_(ss, kind, since, stamp) {
+  // النسخة المحلية في التطبيق: إن لم يتغير الملف النهائي منذ آخر تحميل (وقت آخر تعديل في Drive، ويشمل تعديلات AppSheet) لا نُرسل شيئًا
+  let st = ''; try { st = DriveApp.getFileById(ss.getId()).getLastUpdated().getTime() + '|' + (kind || '') + '|' + (since || ''); } catch (e) { }
+  if (stamp && st && stamp === st) return { ok: true, tab: 1, same: 1, stamp: st };
+  const r = tabData0_(ss, kind, since); if (r && r.ok) r.stamp = st; return r;
+}
+function tabData0_(ss, kind, since) {
   const tz = Session.getScriptTimeZone(), fmt = v => v instanceof Date ? Utilities.formatDate(v, tz, Utilities.formatDate(v, tz, 'HH:mm') === '00:00' ? 'yyyy-MM-dd' : 'yyyy-MM-dd HH:mm') : v; // وقت الرفع يظهر بالساعة
   const nonEmpty = r => r.some(v => v !== '' && v != null);
   const s = values_(sheet_(ss, 'SuppliersT'));
@@ -741,7 +747,7 @@ function doPost(e) { FI_ST_MEMO_ = null;
   const tgtRd = f => { try { return json_(f(tgt_(SpreadsheetApp.getActiveSpreadsheet()))); } catch (er) { return json_({ ok: false, tab: 1, code: er && er.code || '', error: String(er && er.message || er) }); } };
   if (body.action === 'sup') return tgtRd(T => supVats_(T));
   if (body.action === 'projects') return tgtRd(T => { const L = declLists_(T); return { ok: true, projects: L.projects, pays: L.pays }; }); // قائمة المشاريع (ProjectsT) وطرق الدفع (PayType)
-  if (body.action === 'tabData') return tgtRd(T => tabData_(T, body.kind, body.since));
+  if (body.action === 'tabData') return tgtRd(T => tabData_(T, body.kind, body.since, body.stamp));
   if (body.action === 'prodLists') return tgtRd(T => prodLists_(T)); // المنتجات والموردون والربط (قراءة فقط)
   if (body.action === 'setupCheck') { try { return json_(setupCheck_(SpreadsheetApp.getActiveSpreadsheet())); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // فحص الإعداد (قراءة فقط)
   if (body.action === 'fiQueueGet') { try { return json_(fiQueueGet_(SpreadsheetApp.getActiveSpreadsheet(), body)); } catch (er) { return json_({ ok: false, fi: 1, error: String(er && er.message || er) }); } } // طابور الرفع: قراءة فقط

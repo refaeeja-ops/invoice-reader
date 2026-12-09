@@ -3938,12 +3938,24 @@
   // الإقرار: عند الفتح تُحمَّل فواتير آخر 6 أشهر فقط، والأقدم عند الطلب (طلب المستخدم 9 ديسمبر)
   const dSince = () => { const d = new Date(); d.setMonth(d.getMonth() - 6); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   function dLoadAll() { if (tabD.all) return; const go = () => { tabD.all = true; loadTab('d'); }; if (deIn.size) { toast('⏳ انتظر انتهاء الحفظ في الخلفية'); return; } deUnsaved() ? deLeave(go) : go(); }
-  async function loadTab(t) {
+  // نسخة محلية من جدول الإقرار والموردين على الجهاز (IndexedDB): تُعرض فورًا، ثم يُسأل الخادم هل تغيّر الملف (يرد «لم يتغير» بلا بيانات)
+  const TC = { db: null, open() { return this.db || (this.db = new Promise(ok => { try { const r = indexedDB.open('invoice-simple-cache', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); } catch { ok(null); } })); },
+    async get(k) { const d = await this.open(); if (!d) return null; return new Promise(ok => { try { const q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); } catch { ok(null); } }); },
+    async put(k, v) { const d = await this.open(); if (!d) return; try { d.transaction('kv', 'readwrite').objectStore('kv').put(v, k); } catch (e) { console.warn(e); } } };
+  const tcKey = t => (t === 'd' ? 'decl' : 'sup') + '|' + (t === 'd' ? (tabD.all ? 'all' : dSince()) : '');
+  async function loadTab(t, force) {
     const o = t === 'd' ? tabD : tabS;
     if (!GURL || !gs) { $(o.note).textContent = 'اربط التطبيق بالإقرار أولًا (البريد والرمز) لعرض هذا التبويب.'; $(o.note).className = 'tnote bad'; return; }
-    $(o.note).className = 'tnote'; $(o.note).textContent = 'جارٍ التحميل من الإقرار…'; $(o.T).innerHTML = '';
+    let stamp = '';
+    if (!o.data && !force) { const c = await TC.get(tcKey(t)); // أول فتح: النسخة المحلية فورًا
+      if (c && c.j && c.j.ok) { o.data = c.j; stamp = c.stamp || ''; if (t === 'd' && c.j.lists) { if (c.j.lists.pays) setPays(c.j.lists.pays); setDeclProjects(c.j.lists.projects); } drawTab(t); } }
+    if (!stamp) { $(o.note).className = 'tnote'; $(o.note).textContent = 'جارٍ التحميل من الإقرار…'; if (!o.data) $(o.T).innerHTML = ''; }
+    else { const n = $(o.note); n.className = 'tnote'; n.insertAdjacentText('afterbegin', '⚡ من النسخة المحلية، وجارٍ التحقق من التحديثات… '); }
     try {
-      let j = await gsPost(Object.assign({ action: 'tabData', kind: o.kind }, t === 'd' && !tabD.all ? { since: dSince() } : {}), { noRetry: false });
+      const k0 = tcKey(t);
+      let j = await gsPost(Object.assign({ action: 'tabData', kind: o.kind }, t === 'd' && !tabD.all ? { since: dSince() } : {}, stamp ? { stamp } : {}), { noRetry: false });
+      if (j && j.same && o.data) { drawTab(t); return; } // لم يتغير شيء: تبقى النسخة المحلية
+      if (j && j.ok && j.tab && j.stamp && !j.old) TC.put(k0, { j, stamp: j.stamp, at: Date.now() });
       if (!j || !j.tab) { // كود الإقرار القديم: نقرأ الجداول المرجعية بالطريقة السابقة
         const r = await fetch(GURL + (GURL.includes('?') ? '&' : '?') + 'email=' + encodeURIComponent(gs.email) + '&token=' + encodeURIComponent(gs.token), { redirect: 'follow' });
         const k = await r.json(); if (!k.ok) throw new Error(k.error || 'تعذّر القراءة');
@@ -4600,7 +4612,7 @@
   $('dT').addEventListener('click', e => { const n = e.target.closest('[data-nt]'); if (n) { n.classList.toggle('open'); return; } const h = e.target.closest('[data-sk]'); if (h) { dSetSort(h.dataset.sk); const x = document.querySelector(`#dT [data-sk="${h.dataset.sk}"]`); if (x) x.focus(); return; } const b = e.target.closest('[data-de]'); if (b) deOpen(b.dataset.de, b.dataset.dk); });
   $('deOk').onclick = deSave; $('deNo').onclick = () => $('deDlg').close();
   $('dQ').addEventListener('input', () => drawTab('d')); $('sQ').addEventListener('input', () => drawTab('s'));
-  $('dRe').onclick = () => deIn.size ? toast('⏳ انتظر انتهاء الحفظ في الخلفية ثم حدّث') : deUnsaved() ? deLeave(() => loadTab('d')) : loadTab('d'); $('sRe').onclick = () => loadTab('s');
+  $('dRe').onclick = () => deIn.size ? toast('⏳ انتظر انتهاء الحفظ في الخلفية ثم حدّث') : deUnsaved() ? deLeave(() => loadTab('d', true)) : loadTab('d', true); $('sRe').onclick = () => loadTab('s', true);
   // تحديث SuppliersT و ProductsT و SupplierProductT في «نموذج الفواتير» من ExpensesT (ضغطتان للتأكيد)
   $('sSync').onclick = async () => {
     const b = $('sSync'); if (b.disabled) return;
