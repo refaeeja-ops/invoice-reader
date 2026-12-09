@@ -3251,17 +3251,35 @@
         <small>تُرفع بترتيب تاريخ الفاتورة (الأقدم أولًا). لكل فاتورة: رقم مؤقت (م-N) ويأخذ رقم InvID النهائي عند الدمج في ExpensesT، ويُحفظ ملفها في مجلد الربع في مجلد الوجهة، وتُكتب في InvoiceT ورابط ملفها في InvFileDoc. المكررة (نفس الرقم الضريبي ونفس رقم الفاتورة في الإقرار) تُرفض وتعود «تحت المراجعة».</small>` : ''}
       ${up.rep ? `<div class="uprep" role="status">${up.rep}<button type="button" class="lnkb" id="upRepX">إغلاق</button></div>` : ''}`;
   }
-  async function upRun() {
+  // استمرار الرفع على الآيباد (قرار المستخدم 9 ديسمبر): Safari يوقف الصفحة عند قفل الشاشة أو مغادرتها، فـ
+  // (1) الشاشة تبقى مضاءة أثناء الرفع (Wake Lock)، (2) قائمة الدفعة تُحفظ ويُستأنف الرفع تلقائيًا عند الرجوع أو إعادة فتح الصفحة.
+  // إعادة إرسال فاتورة انقطع طلبها آمنة: الإقرار يعرفها بمعرّفها فتأخذ رقمها وملفها نفسيهما
+  const UPQ = 'invoice-simple-upq-v1'; let upWL = null, upHid = false;
+  async function upWake(on) { try { if (on && 'wakeLock' in navigator && !document.hidden && !upWL) { upWL = await navigator.wakeLock.request('screen'); upWL.addEventListener('release', () => { upWL = null; }); } else if (!on && upWL) { const w = upWL; upWL = null; await w.release(); } } catch (e) { console.warn(e); } }
+  const upQ = () => { try { return JSON.parse(localStorage.getItem(UPQ) || 'null'); } catch { return null; } };
+  const upQSet = q => { try { if (q && q.ids && q.ids.length) localStorage.setItem(UPQ, JSON.stringify(q)); else localStorage.removeItem(UPQ); } catch { } };
+  const upQDone = x => { const q = upQ(); if (q) upQSet(Object.assign(q, { ids: q.ids.filter(i => i !== x.id) })); };
+  const upVisible = () => document.hidden ? new Promise(ok => { const f = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', f); ok(); } }; document.addEventListener('visibilitychange', f); }) : Promise.resolve();
+  function upResume() { const q = upQ(); if (!q || up.busy || !gs || document.hidden) return; if ((q.n || 0) >= 3) { upQSet(null); return; }
+    const ids = q.ids.filter(id => list.some(x => x.id === id && pendUp(x))); if (!ids.length) { upQSet(null); return; }
+    upQSet({ ids, n: (q.n || 0) + 1 }); ids.forEach(id => up.sel.add(id)); toast(`⏳ استئناف رفع ${ids.length} فاتورة إلى الإقرار من حيث توقف…`); upRun(true); }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (up.busy) upHid = true; return; } if (up.busy) upWake(true); else setTimeout(upResume, 1500); });
+  addEventListener('online', () => setTimeout(upResume, 1500)); setTimeout(upResume, 5000); // بعد إعادة فتح الصفحة
+  async function upRun(auto) {
     if (up.busy || !fiNeed()) return; if (!(await srvVerOk())) return;
-    const xs = list.filter(x => up.sel.has(x.id) && pendUp(x)).sort(upOrder); if (!xs.length) return;
-    up.busy = true; up.ask = false; up.rep = ''; const ok = [], dups = [], bad = [], skip = []; let stop = '';
+    const xs = list.filter(x => up.sel.has(x.id) && pendUp(x)).sort(upOrder); if (!xs.length) { upQSet(null); return; }
+    up.busy = true; up.ask = false; up.rep = ''; const ok = [], dups = [], bad = [], skip = [], retry = []; let stop = '';
+    upQSet({ ids: xs.map(x => x.id), n: auto ? ((upQ() || {}).n || 1) : 0 }); upHid = false; upWake(true);
     drvAll().forEach(y => { if (y.drvCopy) y.drvCopy.fresh = false; });
     const many = srv.ver >= 20261209, N = xs.length; let done = 0;
     const fail = (x, e) => { console.warn(e);
+      if (!(e && (e.dup || e.code)) && (upHid || document.hidden || !navigator.onLine) && (x._rt || 0) < 2) { x._rt = (x._rt || 0) + 1; retry.push(x); return; } // انقطع بسبب القفل أو الخلفية: يُعاد إرساله عند الرجوع
+      upQDone(x);
       if (e && e.dup) { const o = dupLive(Object.assign({}, x, { verified: false })); x.verified = false; delete x.upWarn; x.vNote = `⛔ لم تُرفع: مكررة للفاتورة رقم ${o ? o.ids.join('، ') : ''} في الإقرار. عدّل رقمها أو احذفها`; dups.push(x); up.sel.delete(x.id); }
       else { x.upErr = (e && e.message) || 'تعذّر الاتصال بالإقرار'; bad.push(x); if (e && (e.code === 'folders' || e.code === 'exp' || e.code === 'pw') || !navigator.onLine) stop = x.upErr; } };
-    const win = x => { drvSent(x); delete x.upErr; delete x.upWarn; delete x.vNote; ok.push(x); up.sel.delete(x.id); };
+    const win = x => { upQDone(x); drvSent(x); delete x.upErr; delete x.upWarn; delete x.vNote; ok.push(x); up.sel.delete(x.id); };
     const todo = xs.slice();
+    for (;;) {
     while (todo.length) {
       // حتى 3 فواتير في طلب واحد (أسرع: اتصال وقفل واحد بدل ثلاثة). الإقرار يطبّق القواعد نفسها على كل فاتورة وبالترتيب نفسه
       const grp = []; let size = 0;
@@ -3281,6 +3299,13 @@
         try { drvFin(g.x, r, g.P0.had); win(g.x); } catch (e) { fail(g.x, e); } });
       done += J ? J.results.length : grp.length; save();
     }
+    if (!retry.length) break;
+    // الشاشة قُفلت أو الصفحة في الخلفية: ننتظر الرجوع (والاتصال) ثم نكمل الباقي
+    up.prog = `⏸ توقف الرفع مؤقتًا (الشاشة مقفلة أو الصفحة في الخلفية). سيُستأنف تلقائيًا: بقي ${retry.length + todo.length}`; upDraw();
+    await upVisible(); if (!navigator.onLine) await new Promise(ok => addEventListener('online', ok, { once: true }));
+    upHid = false; upWake(true); done -= retry.length; todo.unshift(...retry.splice(0));
+    }
+    xs.forEach(x => { delete x._rt; }); upQSet(null); upWake(false);
     const srcs = [...new Set(ok.filter(x => x.drv).map(x => x.drv.src))]; srcs.forEach(s => drvSettle(s)); // يُحذف ملف المصدر بعد رفع كل فواتيره
     const ids = ok.map(upId).filter(Boolean).map(Number).filter(n => n > 0).sort((a, b) => a - b);
     up.busy = false; up.prog = '';
