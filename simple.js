@@ -3800,7 +3800,7 @@
     } catch (er) { $('fiWarn').hidden = false; $('fiWarn').textContent = '⚠ ' + er.message; }
     finally { b.disabled = false; b.textContent = 'حفظ'; }
   });
-  function fiBtn() { const b = $('fiBtn'); b.disabled = fi.busy; b.textContent = fi.busy ? '☁️ جارٍ الجلب…' : '☁️ رفع جديد'; }
+  function fiBtn() { const b = $('fiBtn'); b.disabled = fi.busy; b.textContent = fi.busy ? '☁️ جارٍ الجلب…' : fiMode === 'local' ? '💻 من مجلد الكمبيوتر' : '☁️ من مجلد Drive'; }
   async function fiRun() {
     if (fi.busy || !fiNeed()) return;
     fi.busy = true; fiBtn();
@@ -3809,7 +3809,7 @@
       status('جارٍ فحص مجلدات «رفع جديد»…');
       const j = await fiCall({ action: 'fiList' });
       if (!j.ok) throw new Error(j.error || 'تعذّر قراءة المجلد');
-      if (!j.files) { status(''); fiOpen(j.state && j.state.ready && !j.state.src.ok ? '⚠ لجلب «رفع جديد» من Drive الصق رابط مجلد الفواتير الجديدة (المصدر).' : null, true); return; }
+      if (!j.files) { fiNoSrc(); return; }
       await drvPending();
       const known = new Set(drvAll().map(y => y.drv && y.drv.src)
       .concat(        queue.map(q => q.drv && q.drv.src), curJob && curJob.drv ? [curJob.drv.src] : []).filter(Boolean));
@@ -3837,7 +3837,7 @@
     const H = {}, bad = [];
     for (const k of ['src']) { try { H[k] = await locDir(k); if (!(await locAlive(H[k]))) bad.push(`لم أجد ${LNAME[k]} «${H[k].name}» (ربما نُقل أو حُذف)`); } catch (e) { bad.push(e.message); } }
     if (!bad.length) { const j = await fiCall({ action: 'fiState' }); if (!j.state || !j.state.ready) bad.push('لم يُحدد مجلد الوجهة في Drive'); } // الفواتير المعتمدة تُحفظ دائمًا في مجلد الوجهة في Drive
-    if (bad.length) { status(''); const first = !(await FH.get('src')); fiOpen(first ? '' : '⚠ ' + bad.join('، ') + '. حدّث بيانات المجلدات ثم احفظ.', true); return; }
+    if (bad.length) { fiNoSrc(bad.join('، ')); return; }
     status('جارٍ قراءة مجلد «' + H.src.name + '»…');
     await drvPending();
     const known = drvKnown(), files = [];
@@ -3852,7 +3852,9 @@
     files.sort((a, b) => a.lastModified - b.lastModified);
     addFiles(files, false, 'drive'); ipdOpen(); toast(`أُضيف ${files.length} ملف من «${H.src.name}» للقراءة`);
   }
-  $('fiBtn').onclick = fiRun;
+  // مجلد Drive يُحدَّد ويُغيَّر من الإعدادات فقط (طلب المستخدم 9 ديسمبر)
+  function fiNoSrc(why) { status('⚠ ' + (why ? why + '. ' : 'لم يُحدد مجلد Drive للفواتير الجديدة. ') + 'حدّده من ⚙️ الإعدادات ← «📁 المجلدات والملف النهائي».', true); toast('حدّد مجلد Drive من ⚙️ الإعدادات'); }
+  $('fiBtn').onclick = fiRun; fiBtn();
   $('fiCfg').onclick = () => fiOpen(null, false);
 
   // ---------- التبويبات: الفواتير / لم تُنقل / الإقرار / الموردون / قوالب الموردين ----------
