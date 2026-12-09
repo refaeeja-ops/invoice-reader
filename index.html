@@ -416,6 +416,7 @@ button.hmli{cursor:pointer}button.hmli:hover{border-color:var(--blue)}
 .dflt{display:grid;gap:8px;margin:8px 0}.dfr{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.dfr small{display:block;font-size:13px;color:var(--lbl)}.dflt .seg button{min-height:42px}.dflt label.f{display:grid;gap:2px}.dflt label.f span{font-size:13px;color:var(--lbl)}.dflt input,.dflt select{min-height:42px}#dfAdvB{min-height:42px}.dfadv{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:8px;border:1px dashed #b9c2d6;border-radius:10px;padding:10px}.dfchips{display:flex;flex-wrap:wrap;gap:6px}.dfchips:empty,.dfsum:empty{display:none}.dfch{display:inline-flex;align-items:center;gap:4px;background:#eef2ff;color:#1a3bb8;border-radius:18px;padding:2px 4px 2px 12px;font-weight:600;font-size:14px}.dfch button{border:0;background:transparent;color:inherit;min-width:30px;min-height:30px;cursor:pointer}.dfsum{display:flex;flex-wrap:wrap;gap:4px 18px;background:#141b2d;color:#fff;border-radius:10px;padding:8px 14px}.dfsum b{font-variant-numeric:tabular-nums}
 .manq:empty{display:none}.manq{border-top:1px solid #d5dbe8;margin-top:12px;padding-top:8px}.manq h3{margin:0 0 6px;font-size:15px}.manq ul{list-style:none;margin:0;padding:0;display:grid;gap:5px;max-height:180px;overflow:auto}.manq li{display:flex;gap:8px;align-items:center;font-size:14px;padding:6px 10px;border-radius:8px;background:#eef2ff}.manq li.ok{background:#e9f7ee;color:#14632f}.manq li.bad{background:#fdecec;color:#a10f0f}.manq li span{margin-inline-start:auto;font-size:13px}.manpill{position:fixed;bottom:16px;left:16px;z-index:40;background:#141b2d;color:#fff;border:0;border-radius:24px;padding:10px 16px;box-shadow:0 4px 16px rgba(0,0,0,.3);font:inherit;font-size:14px;cursor:pointer}#prB label.bad input,#prB label.bad select{border:2px solid #c00000;background:#fff0f0}
 .addb{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:560px;margin:0 auto}.addb .btn{display:flex;align-items:center;justify-content:center;min-height:52px;font-size:16px;font-weight:700;margin:0}.addb .btn.primary{grid-column:1/-1;min-height:60px;font-size:18px}.addh{text-align:center;font-size:13px;color:var(--lbl);margin:10px 0 0}@media(hover:none),(pointer:coarse){.addb .dirb,#pz{display:none!important}.addh{display:none}.addb #manBtn{grid-column:1/-1}}
+.sc{position:relative}.sc input[type=search]{width:100%}.sc input.picked{font-weight:700;border-color:#1a7a3a;background:#f0faf3}.scl{position:absolute;inset-inline:0;top:100%;z-index:5;max-height:260px;overflow:auto;background:#fff;border:1px solid #b9c2d6;border-radius:9px;box-shadow:0 6px 18px rgba(0,0,0,.18);margin-top:2px}.scl button{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:start;border:0;border-bottom:1px solid #eef0f5;background:#fff;color:#141b2d;padding:10px 12px;min-height:44px;font:inherit;cursor:pointer}.scl button.on,.scl button:hover{background:#eef2ff}.scl small{color:#5a6478;direction:ltr}.scl p{margin:0;padding:10px 12px;color:#5a6478}.ieb{border:0;background:transparent;min-width:36px;min-height:36px;cursor:pointer;font-size:16px;margin-inline-start:2px}.ieb:hover{background:#eef2ff;border-radius:8px}
 .chkl{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}.chkl li{padding:8px 10px;border-radius:8px;background:#eef7ee;color:#14532d}.chkl li.bad{background:#fdecec;color:#a10f0f;font-weight:700}.chkl small{display:block;font-weight:400;color:#333}
 .seth{display:grid;gap:8px}.seth button{display:grid;justify-items:start;text-align:start;gap:2px;padding:10px 14px}.seth small{color:var(--mute);font-weight:400}
 .hmdevn{font-size:14px;color:var(--mute)}.hmdevn input{font:inherit;font-size:16px;min-height:40px;border:1.5px solid var(--line);border-radius:6px;padding:4px 8px}
@@ -862,7 +863,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612091428'; window.APP_VERSION = V;
+(function () { var V = '202612091454'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -875,12 +876,12 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612091428"></script>
-<script src="parse.js?v=202612091428"></script>
-<script src="export.js?v=202612091428"></script>
-<script src="digits.js?v=202612091428"></script>
-<script src="split.js?v=202612091428"></script>
-<script src="simple.js?v=202612091428"></script>
+<script src="config.js?v=202612091454"></script>
+<script src="parse.js?v=202612091454"></script>
+<script src="export.js?v=202612091454"></script>
+<script src="digits.js?v=202612091454"></script>
+<script src="split.js?v=202612091454"></script>
+<script src="simple.js?v=202612091454"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

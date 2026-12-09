@@ -498,7 +498,7 @@
 
   // ---------- طريقة الدفع: قائمة ثابتة، وأي قيمة مقروءة تُحوَّل لأقرب خيار ----------
   // طريقة الدفع = قيم عمود PayType في الملف النهائي (قرار المستخدم 9 ديسمبر). القيمة المقروءة من الفاتورة لا تُستعمل إلا إن طابقت قيمة منها
-  const PAYK = 'invoice-simple-pays-v1', PAYS = ['سداد فوري', 'من رصيد'];
+  const PAYK = 'invoice-simple-pays-v2', PAYS = ['نقدي', 'بطاقة', 'حوالة', 'كاش', 'مدين']; // من عمود Paymethod في الملف النهائي + «مدين» (قرار المستخدم 9 ديسمبر)
   try { const a = JSON.parse(localStorage.getItem(PAYK) || 'null'); if (Array.isArray(a) && a.length) PAYS.splice(0, PAYS.length, ...a); } catch { }
   function setPays(a) { a = (Array.isArray(a) ? a : []).map(v => String(v ?? '').trim()).filter(v => v && !/^\d+$/.test(v)); if (!a.length || a.join('|') === PAYS.join('|')) return; PAYS.splice(0, PAYS.length, ...a); try { localStorage.setItem(PAYK, JSON.stringify(a)); } catch { } }
   const payNorm = v => { const t = String(v ?? '').trim(); return PAYS.includes(t) ? t : ''; };
@@ -3995,7 +3995,7 @@
     const val = (r, i) => { const p = E && deP[r[E.id]]; return p && i === E.pj && 'pj' in p ? p.pj : p && i === E.pd && 'pd' in p ? p.pd : p && i === E.pm && 'pm' in p ? p.pm : r[i]; };
     const CK = E ? { [E.id]: 'c-id', [E.no]: 'c-no', [E.dt]: 'c-dt', [E.am]: 'c-am', [E.vt]: 'c-vt', [E.sup]: 'c-sup', [E.pd]: 'c-pd', [E.pj]: 'c-pj', [E.pm]: 'c-pm', [E.up]: 'c-up', [E.nt]: 'c-nt' } : {};
     const cell = (r, i) => { const v = val(r, i);
-      if (E && i === E.id && !blank(v)) { const on = String(tabD.fo) === String(v); return `<td class="c-id" data-l="رقم"><button type="button" class="idb" data-dfid="${esc(v)}" aria-expanded="${on}" title="عرض ملف الفاتورة">${esc(idT(v))} <span aria-hidden="true">${on ? '▴' : '📄'}</span></button></td>`; }
+      if (E && i === E.id && !blank(v)) { const on = String(tabD.fo) === String(v); return `<td class="c-id" data-l="رقم"><button type="button" class="idb" data-dfid="${esc(v)}" aria-expanded="${on}" title="عرض ملف الفاتورة">${esc(idT(v))} <span aria-hidden="true">${on ? '▴' : '📄'}</span></button><button type="button" class="ieb" data-iedit="${esc(v)}" title="تعديل بيانات الفاتورة" aria-label="تعديل بيانات الفاتورة ${esc(idT(v))}">✏️</button></td>`; }
       if (E && i === E.sup) { const n = E.nm >= 0 ? r[E.nm] || v : v; return `<td class="sup c-sup" data-l="المورد" title="${esc(n)} · SupID ${esc(v)}"><span>${esc(n)}</span></td>`; }
       if (E && i === E.up) return `<td class="c-up" data-l="وقت الرفع"><small dir="ltr">${esc(blank(v) ? '' : String(v))}</small></td>`;
       if (E && (i === E.am || i === E.vt)) return `<td class="n ${CK[i]}" data-l="${DL[i]}">${esc(blank(v) ? '' : money(v))}</td>`;
@@ -4145,7 +4145,7 @@
     $('dbDlg').close(); drawTab('d'); toast(`طُبّق على ${n} ${n === 1 ? 'فاتورة' : 'فواتير'}. اضغط «💾 حفظ التعديلات» للحفظ في الإقرار`);
   };
   const hI = (j, n) => j.head.findIndex(h => String(h).toLowerCase() === n.toLowerCase());
-  function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); const dt = hI(j, 'InvDate') >= 0 ? hI(j, 'InvDate') : hI(j, 'Date'); return id < 0 ? null : { id, pj, pd, dt, am: hI(j, 'Invamount'), vt: hI(j, 'invVat'), nt: hI(j, 'InvNote'), sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد'), pm: hI(j, 'PayType') >= 0 ? hI(j, 'PayType') : hI(j, 'Paymethod'), up: hI(j, 'InvEnteryDate') >= 0 ? hI(j, 'InvEnteryDate') : hI(j, 'UploadedAt') >= 0 ? hI(j, 'UploadedAt') : hI(j, 'RevDate'), fu: hI(j, 'InvFileDoc') >= 0 ? hI(j, 'InvFileDoc') : hI(j, 'InvFileUrl'), ff: hI(j, 'InvFile') }; }
+  function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); const dt = hI(j, 'InvDate') >= 0 ? hI(j, 'InvDate') : hI(j, 'Date'); return id < 0 ? null : { id, pj, pd, dt, am: hI(j, 'Invamount'), vt: hI(j, 'invVat'), nt: hI(j, 'InvNote'), sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد'), pm: hI(j, 'Paymethod'), up: hI(j, 'InvEnteryDate') >= 0 ? hI(j, 'InvEnteryDate') : hI(j, 'UploadedAt') >= 0 ? hI(j, 'UploadedAt') : hI(j, 'RevDate'), fu: hI(j, 'InvFileDoc') >= 0 ? hI(j, 'InvFileDoc') : hI(j, 'InvFileUrl'), ff: hI(j, 'InvFile') }; }
   function deName(j, isPj, v) { if (blank(v)) return ''; const a = isPj ? j.lists.projects : j.lists.products, x = a.find(p => String(p.id) === String(v)); return x ? x.name : String(v); }
   function deOpen(invId, k) {
     if (deIn.has(String(invId))) { toast('⏳ هذه الفاتورة قيد الحفظ في الإقرار، انتظر حتى ينتهي'); return; }
@@ -4195,10 +4195,17 @@
     PR = { products: k.products || [], sups: k.sups || [], links: k.links || [], lists: k.lists || (PR && PR.lists) || null }; if (k.lists && k.lists.pays) setPays(k.lists.pays);
     if (k.lists) { if (tabD.data) tabD.data.lists = k.lists; if (tabS.data) tabS.data.lists = k.lists; }
   }
-  async function prLoad() {
+  const PRK = 'invoice-simple-pr-v1';
+  try { const c = JSON.parse(localStorage.getItem(PRK) || 'null'); if (c && c.sups) PR = c; } catch { }
+  let prP = null;
+  async function prLoad() { // القوائم تُحفظ على الجهاز فيفتح النموذج فورًا، وتُحدَّث من الملف النهائي في الخلفية
+    if (prP) return prP; prP = prLoad0().finally(() => { prP = null; }); return prP;
+  }
+  async function prLoad0() {
     const k = await gsPost({ action: 'prodLists' }, { noRetry: true });
     if (!k || !k.prod) throw new Error(k && k.error && !/غير معروف/.test(k.error) ? k.error : PR_OLD);
-    if (!k.ok) throw new Error(k.error || 'تعذّرت القراءة'); prApply(k);
+    if (!k.ok) throw new Error(k.error || 'تعذّرت القراءة'); prApply(k); PR.at = Date.now();
+    try { localStorage.setItem(PRK, JSON.stringify(PR)); } catch { }
   }
   async function prSend(body, btn) {
     const t = btn.textContent; btn.disabled = true; btn.textContent = '⏳ جارٍ الحفظ في الإقرار…';
@@ -4218,13 +4225,15 @@
   function prOpen(mode, o) {
     if (!GURL || !gs) { toast('اربط التطبيق بالإقرار أولًا (البريد والرمز)'); return; }
     prCtx = Object.assign({ mode }, o || {}); const d = $('prDlg');
-    $('prT').textContent = { add: '＋ منتج جديد', edit: '✏ تعديل منتج', link: '🔗 ربط منتج بمورد', sup: '＋ مورد جديد', inv: '＋ فاتورة يدوية' }[mode];
-    $('prB').innerHTML = '<p class="tnote">جارٍ التحميل من الإقرار…</p>'; d.showModal();
+    $('prT').textContent = o && o.edit ? '✏️ تعديل بيانات الفاتورة' : { add: '＋ منتج جديد', edit: '✏ تعديل منتج', link: '🔗 ربط منتج بمورد', sup: '＋ مورد جديد', inv: '＋ فاتورة يدوية' }[mode];
+    if (PR && PR.sups && PR.sups.length) { d.showModal(); prForm(mode); if (!PR.at || Date.now() - PR.at > 120000) prLoad().catch(e => console.warn(e)); return; } // فتح فوري من النسخة المحفوظة
+    $('prB').innerHTML = '<p class="tnote">جارٍ التحميل من الملف النهائي…</p>'; d.showModal();
     prLoad().then(() => prForm(mode)).catch(e => { $('prB').innerHTML = `<p class="tnote bad">⚠ ${esc((e && e.message) || 'تعذّر الاتصال بالإقرار')}</p>`; });
   }
   function prForm(mode, note) {
     const o = prCtx, B = $('prB');
-    if (mode === 'sup' || mode === 'inv') { B.dataset.man = mode; MAN_F[mode](B, o); manDrawQ(); return; }
+    if ((mode === 'sup' || mode === 'inv') && !o.edit) { B.dataset.man = mode; MAN_F[mode](B, o); manDrawQ(); return; }
+    if (mode === 'inv') { delete B.dataset.man; manDrawQ(); manInv(B, o); return; }
     delete B.dataset.man; manDrawQ();
     if (mode === 'add') {
       B.innerHTML = `<label class="f"><span>اسم المنتج</span><input type="text" id="prName" autocomplete="off" maxlength="120" placeholder="مثال: لوحات توزيع"></label><div id="prM"></div>
@@ -4350,39 +4359,71 @@
     $('prOk').onclick = () => { const s = +$('mlS').value, p = +$('mlP').value; if (!s || !p) return manBad([!s && 'mlS', !p && 'mlP'].filter(Boolean), '⚠ اختر المورد والمنتج'); if (!manLive('link')) return;
       manPush({ kind: 'link', s, p, lbl: `ربط: ${prN(p)} ← ${prS(s)}`, body: { action: 'prod', op: 'link', sup: s, pid: p, active: true } }); $('mlP').value = ''; $('mlQ').value = ''; fill(); };
   }
+  // قائمة موردين قابلة للبحث: خانة واحدة تكتب فيها جزءًا من الاسم أو الرقم الضريبي، وتظهر تحتها النتائج (يُخزَّن SupID)
+  function supCombo(box, sups, cur, onPick) {
+    box.innerHTML = `<input type="search" id="miQ" placeholder="اكتب اسم المورد أو رقمه الضريبي…" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="miL"><input type="hidden" id="miS"><div class="scl" id="miL" role="listbox" hidden></div>`;
+    const Q = $('miQ'), S = $('miS'), Lb = $('miL'); let hi = 0, shown = [];
+    const set = (s, quiet) => { S.value = s ? String(s.id) : ''; Q.value = s ? s.name : ''; Q.classList.toggle('picked', !!s); Lb.hidden = true; Q.setAttribute('aria-expanded', 'false'); if (!quiet) onPick(s); };
+    const draw = () => { const q = prKey(Q.value); shown = sups.filter(x => !q || prKey(x.name).includes(q) || String(x.vat || '').includes(q.replace(/\D/g, '') || '§')).slice(0, 60); hi = Math.min(hi, Math.max(0, shown.length - 1));
+      Lb.innerHTML = shown.length ? shown.map((x, i) => `<button type="button" role="option" data-sc="${x.id}"${i === hi ? ' class="on" aria-selected="true"' : ''}>${esc(x.name)}<small>${esc(x.vat || '')}</small></button>`).join('') : '<p>لا يوجد مورد بهذا الاسم. أضفه من «＋ مورد».</p>';
+      Lb.hidden = false; Q.setAttribute('aria-expanded', 'true'); };
+    Q.oninput = () => { if (S.value) { S.value = ''; Q.classList.remove('picked'); onPick(null); } hi = 0; draw(); };
+    Q.onfocus = () => { if (!S.value) draw(); else Q.select(); };
+    Q.onkeydown = e => { if (Lb.hidden) { if (e.key === 'ArrowDown') draw(); return; }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); hi = Math.max(0, Math.min(shown.length - 1, hi + (e.key === 'ArrowDown' ? 1 : -1))); draw(); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (shown[hi]) { set(shown[hi]); const n = $('miNo'); if (n) n.focus(); } }
+      else if (e.key === 'Escape') { e.stopPropagation(); Lb.hidden = true; } };
+    Lb.onmousedown = e => e.preventDefault();
+    Lb.onclick = e => { const b = e.target.closest('[data-sc]'); if (!b) return; set(sups.find(x => String(x.id) === b.dataset.sc)); const n = $('miNo'); if (n) n.focus(); };
+    Q.onblur = () => setTimeout(() => { Lb.hidden = true; if (!S.value && shown.length === 1 && Q.value.trim()) set(shown[0]); }, 150);
+    const c0 = cur != null && sups.find(x => String(x.id) === String(cur)); if (c0) set(c0, true);
+    return { set, clear: () => set(null, true) };
+  }
+  // نموذج الفاتورة: إدخال جديد (يُحفظ في الخلفية) أو تعديل فاتورة موجودة في الملف النهائي (o.edit)
   function manInv(B, o) {
-    const L = PR.lists || {}, pjs = (L.projects || []).filter(p => p.active && +p.id >= 0 && +p.id <= 99), sups = PR.sups.slice().sort((a, b) => a.name.localeCompare(b.name, 'ar'));
-    B.innerHTML = manTabs('inv') + `<div class="mang">
-      <label class="f mw"><span>المورد *</span><input type="search" id="miQ" placeholder="ابحث بالاسم أو الرقم الضريبي…" autocomplete="off"><select id="miS"><option value="">اختر المورد</option></select></label>
+    const ed = o.edit || null, L = PR.lists || {}, pjs = (L.projects || []).filter(p => (p.active && +p.id >= 0 && +p.id <= 99) || (ed && String(p.id) === String(ed.Project))), sups = PR.sups.slice().sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+    const pays = ed && ed.Payment && !PAYS.includes(ed.Payment) ? [ed.Payment, ...PAYS] : PAYS;
+    B.innerHTML = (ed ? `<p class="tnote">تعديل الفاتورة InvID <b>${esc(idT(ed.invId))}</b> في الملف النهائي: يبقى رقمها وصفها كما هما، ولا يتغير اسم ملفها.</p>` : manTabs('inv')) + `<div class="mang">
+      <label class="f mw"><span>المورد *</span><div class="sc" id="miSB"></div></label>
       <label class="f"><span>رقم الفاتورة *</span><input type="text" id="miNo" dir="ltr" autocomplete="off"></label>
       <label class="f"><span>التاريخ *</span><input type="date" id="miD"></label>
-      <label class="f"><span>مبلغ الفاتورة *</span><input type="text" id="miT" dir="ltr" inputmode="decimal" autocomplete="off"></label>
-      <label class="f"><span>الضريبة *</span><input type="text" id="miV" dir="ltr" inputmode="decimal" autocomplete="off"></label>
+      <label class="f"><span>مبلغ الفاتورة (شامل الضريبة) *</span><input type="text" id="miT" dir="ltr" inputmode="decimal" autocomplete="off"></label>
+      <label class="f"><span>الضريبة * <small>(تُحسب 15% تلقائيًا ويمكن تعديلها)</small></span><input type="text" id="miV" dir="ltr" inputmode="decimal" autocomplete="off"></label>
       <label class="f"><span>المنتج</span><select id="miP"><option value="">اختر المورد أولًا</option></select></label>
       <label class="f"><span>المشروع</span><select id="miJ"><option value="">بدون مشروع</option>${pjs.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></label>
-      <label class="f"><span>طريقة الدفع (PayType)</span><select id="miM"><option value="">بدون</option>${PAYS.map(v => `<option>${esc(v)}</option>`).join('')}</select></label>
+      <label class="f"><span>طريقة الدفع</span><select id="miM"><option value="">بدون</option>${pays.map(v => `<option>${esc(v)}</option>`).join('')}</select></label>
       <label class="f mw"><span>ملاحظات</span><input type="text" id="miN" maxlength="300" autocomplete="off"></label>
-      <label class="f mw"><span>ملف الفاتورة (اختياري: PDF أو صورة)</span><input type="file" id="miF" accept="application/pdf,image/*"></label></div>`
-      + manFoot('حفظ وإضافة غيرها', 'يُخزَّن رقم المورد (SupID) ورقم المنتج ورقم المشروع. InvID = أكبر رقم في الملف النهائي + 1 عند الحفظ. يبقى المورد والتاريخ والمشروع بعد الحفظ لتسهيل إدخال فاتورة أخرى.');
-    const S = $('miS'), Q = $('miQ'), PD = $('miP');
-    const fillS = () => { const q = prKey(Q.value), cur = S.value || String(o.sup || '');
-      S.innerHTML = '<option value="">اختر المورد</option>' + sups.filter(x => !q || prKey(x.name).includes(q) || String(x.vat || '').includes(q)).map(x => `<option value="${x.id}"${String(x.id) === cur ? ' selected' : ''}>${esc(x.name)}${x.vat ? ' · ' + esc(x.vat) : ''}</option>`).join(''); fillP(); };
-    const fillP = () => { const sid = +S.value, mine = PR.links.filter(x => x.s === sid && x.a).map(x => x.p), cur = PD.value;
-      PD.innerHTML = !sid ? '<option value="">اختر المورد أولًا</option>' : `<option value="">بدون منتج</option>${PR.products.filter(p => mine.includes(p.id)).sort((a, b) => a.name.localeCompare(b.name, 'ar')).map(p => `<option value="${p.id}"${String(p.id) === cur ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}` + (sid && !mine.length ? '<option value="" disabled>لا منتجات مربوطة بهذا المورد</option>' : ''); manLive('inv'); };
-    Q.oninput = fillS; S.onchange = fillP; $('miNo').oninput = () => manLive('inv'); fillS(); (o.sup ? $('miNo') : Q).focus();
+      ${ed ? '' : '<label class="f mw"><span>ملف الفاتورة (اختياري: PDF أو صورة)</span><input type="file" id="miF" accept="application/pdf,image/*"></label>'}</div>`
+      + (ed ? `<div id="prM"></div><div class="vdb"><button type="button" class="vgo" id="prOk">💾 حفظ التعديل</button><button type="button" data-prx>إلغاء</button></div>`
+        : manFoot('حفظ وإضافة غيرها', 'يُخزَّن رقم المورد (SupID) ورقم المنتج ورقم المشروع. InvID = أكبر رقم في الملف النهائي + 1 عند الحفظ. بعد الحفظ تُفرَّغ الخانات وينتقل المؤشر إلى خانة المورد.'));
+    const PD = $('miP');
+    const fillP = keep => { const sid = +$('miS').value, mine = PR.links.filter(x => x.s === sid && x.a).map(x => x.p), cur = keep != null ? String(keep) : PD.value;
+      const ps = PR.products.filter(p => mine.includes(p.id) || (ed && String(p.id) === cur));
+      PD.innerHTML = !sid ? '<option value="">اختر المورد أولًا</option>' : `<option value="">بدون منتج</option>${ps.sort((a, b) => a.name.localeCompare(b.name, 'ar')).map(p => `<option value="${p.id}"${String(p.id) === cur ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}` + (!ps.length ? '<option value="" disabled>لا منتجات مربوطة بهذا المورد</option>' : ''); if (!ed) manLive('inv'); };
+    const SC = supCombo($('miSB'), sups, ed ? ed.SupID : o.sup, () => fillP());
+    // الضريبة الافتراضية = المبلغ × 15 ÷ 115، ما لم تعدّلها بنفسك
+    let vatMan = !!ed; const num = v => { const t = P.normDigits(String(v || '')).replace(/[,\s]/g, ''); return t && !isNaN(+t) ? +t : NaN; };
+    $('miT').oninput = () => { const t = num($('miT').value); if (!vatMan) $('miV').value = t > 0 ? (Math.round(t * 15 / 115 * 100) / 100).toFixed(2) : ''; };
+    $('miV').oninput = () => { vatMan = $('miV').value.trim() !== ''; };
+    $('miNo').oninput = () => { if (!ed) manLive('inv'); };
+    if (ed) { $('miNo').value = ed.InvoiceNo || ''; $('miD').value = ed.Date || ''; $('miT').value = ed.Total ?? ''; $('miV').value = ed.Vat ?? ''; $('miJ').value = ed.Project || ''; $('miM').value = ed.Payment || ''; $('miN').value = ed.Note || ''; fillP(ed.Product || ''); }
+    else fillP();
+    setTimeout(() => (ed ? $('miNo') : o.sup ? $('miNo') : $('miQ')).focus(), 30);
+    const read = () => ({ SupID: $('miS').value, InvoiceNo: P.normDigits($('miNo').value || '').trim(), Date: $('miD').value, Total: num($('miT').value), Vat: num($('miV').value), Product: PD.value, Project: $('miJ').value, Payment: $('miM').value, Note: $('miN').value.trim() });
+    const check = inv => { const miss = [[!inv.SupID, 'miQ'], [!inv.InvoiceNo, 'miNo'], [!inv.Date, 'miD'], [!(inv.Total > 0), 'miT'], [!(inv.Vat > 0), 'miV']].filter(x => x[0]).map(x => x[1]);
+      if (miss.length) return manBad(miss, '⚠ ناقص أو غير صحيح: الخانات الحمراء'); if (inv.Vat >= inv.Total) return manBad(['miV'], '⚠ الضريبة أكبر من مبلغ الفاتورة أو تساويه'); return true; };
+    if (ed) { $('prOk').onclick = async () => { const inv = read(); if (!check(inv)) return; const b = $('prOk'); b.disabled = true; b.textContent = '⏳ جارٍ الحفظ في الملف النهائي…';
+        try { const k = await gsPost({ action: 'invEdit', invId: ed.invId, inv }, { ms: 120000, noRetry: true }); if (!k || !('ok' in k) || (k.error && /غير معروف/.test(k.error))) throw new Error(PR_OLD); if (!k.ok) throw new Error(k.error || 'تعذّر الحفظ');
+          $('prDlg').close(); toast(k.changed && k.changed.length ? `✓ حُفظ تعديل الفاتورة ${idT(ed.invId)}` : 'لم يتغير شيء'); if (tabD.data) loadTab('d'); }
+        catch (e) { manBad([], '⚠ ' + e.message); b.disabled = false; b.textContent = '💾 حفظ التعديل'; } }; return; }
     $('prOk').onclick = async () => {
-      const num = v => { const t = P.normDigits(String(v || '')).replace(/[,\s]/g, ''); return t && !isNaN(+t) ? +t : NaN; };
-      const inv = { SupID: S.value, InvoiceNo: P.normDigits($('miNo').value || '').trim(), Date: $('miD').value, Total: num($('miT').value), Vat: num($('miV').value), Product: PD.value, Project: $('miJ').value, Payment: $('miM').value, Note: $('miN').value.trim() };
-      const miss = [[!inv.SupID, 'miS'], [!inv.InvoiceNo, 'miNo'], [!inv.Date, 'miD'], [!(inv.Total > 0), 'miT'], [!(inv.Vat > 0), 'miV']].filter(x => x[0]).map(x => x[1]);
-      if (miss.length) return manBad(miss, '⚠ ناقص أو غير صحيح: الخانات الحمراء');
-      if (inv.Vat >= inv.Total) return manBad(['miV'], '⚠ الضريبة أكبر من مبلغ الفاتورة أو تساويه');
-      if (!manLive('inv')) return;
+      const inv = read(); if (!check(inv)) return; if (!manLive('inv')) return;
       const body = { action: 'invAdd', inv }, f = $('miF').files[0];
       if (f) { if (f.size > 15e6) return manBad(['miF'], '⚠ الملف أكبر من 15 ميغابايت');
         const b = new Uint8Array(await f.arrayBuffer()); let bin = ''; for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
         body.b64 = btoa(bin); body.mime = f.type || 'application/pdf'; body.ext = (f.name.match(/\.([a-z0-9]+)$/i) || [, 'pdf'])[1].toLowerCase(); }
       manPush({ kind: 'inv', sup: inv.SupID, no: prKey(inv.InvoiceNo), lbl: `فاتورة ${inv.InvoiceNo} · ${prS(inv.SupID)}`, body });
-      ['miNo', 'miT', 'miV', 'miN', 'miF'].forEach(id => { $(id).value = ''; }); PD.value = ''; $('prM').innerHTML = ''; $('miNo').focus(); };
+      SC.clear(); ['miNo', 'miD', 'miT', 'miV', 'miN', 'miF', 'miJ', 'miM'].forEach(id => { $(id).value = ''; }); vatMan = false; fillP(''); $('prM').innerHTML = ''; $('miQ').focus(); };
   }
   const MAN_F = { inv: manInv, sup: manSup, add: manProd, link: manLink };
   $('prDlg').addEventListener('click', e => { const b = e.target.closest('button[data-man]'); if (!b) return; const m = b.dataset.man, sup = b.dataset.msup ? +b.dataset.msup : null;
@@ -4410,7 +4451,15 @@
   }
   $('prDlg').addEventListener('click', e => { if (e.target.closest('[data-prx]')) $('prDlg').close(); });
   $('sPrNew').onclick = () => prOpen('add', {});
-  $('dMan').onclick = $('manBtn').onclick = () => prOpen('inv', {}); $('sSupNew').onclick = () => prOpen('sup', {});
+  $('dMan').onclick = $('manBtn').onclick = () => prOpen('inv', {});
+  // زر «✏️» بجانب رقم كل فاتورة في صفحة الملف النهائي: تعديل بياناتها (نفس InvID ونفس الصف)
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-iedit]'); if (!b) return;
+    const j = tabD.data, E = j && j.lists && deCols(j), id = b.dataset.iedit, r = E && j.rows.find(x => String(x[E.id]) === id); if (!r) return;
+    if (deP[r[E.id]] || deIn.has(String(r[E.id]))) { toast('لهذه الفاتورة تعديلات لم تُحفظ بعد: احفظها أولًا'); return; }
+    const g = i => i >= 0 ? (r[i] ?? '') : '';
+    prOpen('inv', { edit: { invId: r[E.id], InvoiceNo: String(g(E.no)), SupID: String(g(E.sup)), Date: String(g(E.dt)).slice(0, 10), Total: g(E.am), Vat: g(E.vt), Product: String(g(E.pd)), Project: String(g(E.pj)), Payment: String(g(E.pm)), Note: String(g(E.nt)) } }); });
+  // تحميل القوائم مسبقًا عند فتح صفحة الإضافة أو الملف النهائي (لفتح نموذج الإدخال بسرعة)
+  document.querySelectorAll('#topNav [data-nv=add],#topNav [data-nv=fin]').forEach(b => b.addEventListener('click', () => { if (gs && GURL && (!PR || !PR.at || Date.now() - PR.at > 300000)) prLoad().catch(() => { }); })); $('sSupNew').onclick = () => prOpen('sup', {});
   $('sPrEd').onclick = () => prOpen('edit', {});
   $('sT').addEventListener('click', e => { const b = e.target.closest('[data-sl]'); if (b) prOpen('link', { sup: +b.dataset.sl }); });
   const deP = {}; // تعديلات لم تُحفظ بعد: invId → { pj?, pd? }
