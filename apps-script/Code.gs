@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261216;
+const CODE_VER = 20261217;
 const REF_SHEETS = ['SuppliersT', 'ProjectsT', 'ProductsT', 'SupplierProductT'];
 // ورقة بصمات الملفات (تُنشأ تلقائيًا): تمنع إرسال نفس ملف الفاتورة مرتين من أي جهاز أو مستخدم
 const HASH_SHEET = 'FileHashes', HASH_HEAD = ['FileHash', 'InvID', 'FilePath', 'EnteredBy', 'EnteredAt'];
@@ -295,7 +295,7 @@ function commit_(ss, list, who, opt) {
       if (!invId) { if (dr) det.getRange(dr.row, DC.st + 1, 1, 3).setValues([['محذوفة' + why + tag, who, now]]); out.push({ id, gone: true }); return; }
       if (ir && !(B ? !!dr : fromApp(iv[ir - 1]))) { // صف لم يُدخله التطبيق: لا نحذفه، ونخبر المستخدم
         const row = detPut('محذوفة في التطبيق، وصفها باقٍ في InvoiceT' + why);
-        out.push({ id, invId, kept: true, row, note: 'InvID ' + invId + ' لم يُدخلها التطبيق فلم تُحذف من InvoiceT: احذفها يدويًا إن أردت' });
+        out.push({ id, invId, kept: true, row, note: 'InvID ' + idTxt_(invId) + ' لم يُدخلها التطبيق فلم تُحذف من InvoiceT: احذفها يدويًا إن أردت' });
         lines.push(['فاتورة محذوفة', 'InvID ' + invId + ' حُذفت في التطبيق وبقي صفها في InvoiceT (لم يُدخله التطبيق)']); return;
       }
       if (ir) delRow(ir);
@@ -319,7 +319,7 @@ function commit_(ss, list, who, opt) {
     const key = str_(sup) + '|' + invKey_(no);
     // التكرار: فاتورة أخرى بنفس المورد ونفس الرقم (عند الإضافة وعند التحديث أيضًا)
     const oldKey = ir ? str_(iv[ir - 1][I('SupID')]) + '|' + invKey_(iv[ir - 1][I('InvoiceNo')]) : ''; // تحديث لم يغيّر المورد ولا الرقم: لا فحص
-    if (idOk_(existing[key]) && !idEq_(existing[key], invId) && key !== oldKey) { out.push({ id, dup: true, invId: existing[key], skipped: 'موجودة مسبقًا في الإقرار (InvID ' + existing[key] + ')' }); return; }
+    if (idOk_(existing[key]) && !idEq_(existing[key], invId) && key !== oldKey) { out.push({ id, dup: true, invId: existing[key], skipped: 'موجودة مسبقًا في الإقرار (InvID ' + idTxt_(existing[key]) + ')' }); return; }
     const date = d.Date && /^\d{4}-\d{2}-\d{2}$/.test(d.Date) ? new Date(d.Date + 'T00:00:00') : safe_(d.Date), pj = str_(d.Project);
     const sent = d.Sent && typeof d.Sent === 'object' ? d.Sent : null, same = k => !!sent && String(sent[k] == null ? '' : sent[k]) === String(d[k] == null ? '' : d[k]);
     // الحقول التي يمكن تعديلها في الإقرار: عند التحديث لا نكتبها إن لم تتغير في التطبيق منذ آخر نقل
@@ -992,7 +992,7 @@ const REJ_FOLDER = 'مرفوضة', FI_LAST = 'FI_SERIAL_LAST', FI_RED = '#f4cccc
 const TMP_BASE = 9000000, TMP_LAST = 'TMP_INV_LAST';
 const isTmp_ = n => Number(n) >= TMP_BASE;
 const idLbl_ = n => isTmp_(n) ? 'م' + (Number(n) - TMP_BASE) : String(n); // في اسم الملف
-const idTxt_ = n => isTmp_(n) ? 'م-' + (Number(n) - TMP_BASE) : String(n); // للعرض في الرسائل
+const idTxt_ = n => isTmp_(n) ? 'م-' + (Number(n) - TMP_BASE) : /-/.test(String(n)) ? '\u2066' + String(n) + '\u2069' : String(n); // للعرض في الرسائل (0017-FA لا ينقلب داخل النص العربي)
 function tmpNext_(invV) {
   let t = Number(PropertiesService.getScriptProperties().getProperty(TMP_LAST) || 0) || 0; const c = invV && invV.length ? hIdx_(invV[0].map(str_), 'InvID') : -1;
   if (c >= 0) invV.slice(1).forEach(r => { const n = Number(str_(r[c])); if (isTmp_(n) && n - TMP_BASE > t) t = n - TMP_BASE; });
@@ -1224,7 +1224,7 @@ function fiApprove_(ss, b, who) {
   let res;
   try { res = commit_(ss, [d], who, { book: S.bk, serialOk: true, iv: invV, sv: supV, dv, own: edit ? edit.n : 0, loose: !!b.manual })[0] || {}; } catch (e) { undoFile(); throw e; }
   if (!res.invId) { undoFile(); return { ok: false, fi: 1, error: res.skipped || 'تعذّر تسجيل الفاتورة في الإقرار' }; }
-  if (edit && !idEq_(res.invId, edit.n)) { undoFile(); return { ok: false, fi: 1, error: 'لم يُحفظ التعديل: InvID لا يتغير (' + edit.n + ')' }; }
+  if (edit && !idEq_(res.invId, edit.n)) { undoFile(); return { ok: false, fi: 1, error: 'لم يُحفظ التعديل: InvID لا يتغير (' + idTxt_(edit.n) + ')' }; }
   // الرقم النهائي = InvID في InvoiceT (قد يختلف إن كان للفاتورة صف سابق برقم آخر): اسم الملف يتبعه دائمًا
   if (!idEq_(res.invId, serial)) {
     serial = res.invId; isNew = false;
@@ -2063,7 +2063,7 @@ function invEdit_(ss, b, who) {
   const T = tgt_(ss), id = idS_(b.invId), inv = b.inv || {}; if (!idOk_(id)) return { ok: false, error: 'رقم InvID غير صحيح' };
   const sh = sheet_(T, 'InvoiceT'), v = values_(sh); if (!v.length) return { ok: false, error: 'لا توجد ورقة InvoiceT في الملف النهائي' };
   const h = v[0].map(str_), c = n => hIdx_(h, n), ci = c('InvID'), ri = v.findIndex((r, i) => i > 0 && idEq_(r[ci], id));
-  if (ri < 0) return { ok: false, error: 'لم أجد الفاتورة ' + id + ' في InvoiceT بالملف النهائي' };
+  if (ri < 0) return { ok: false, error: 'لم أجد الفاتورة ' + idTxt_(id) + ' في InvoiceT بالملف النهائي' };
   const no = str_(inv.InvoiceNo).trim(), sid = str_(inv.SupID), d = str_(inv.Date), tot = Number(inv.Total), vat = Number(inv.Vat);
   const miss = [!no && 'رقم الفاتورة', !/^\d{4}-\d{2}-\d{2}$/.test(d) && 'التاريخ', !(tot > 0) && 'مبلغ الفاتورة', !(vat > 0) && 'الضريبة', !sid && 'المورد'].filter(Boolean);
   if (miss.length) return { ok: false, error: 'ناقص أو غير صحيح: ' + miss.join('، ') };
@@ -2074,7 +2074,7 @@ function invEdit_(ss, b, who) {
   if (pj && !L.projects.some(p => String(p.id) === pj)) return { ok: false, field: 'proj', error: 'المشروع غير موجود في ProjectsT' };
   if (pd && (L.sup[Number(sid)] || []).map(String).indexOf(pd) < 0 && pd !== str_(v[ri][c('Product')])) return { ok: false, field: 'prod', error: 'المنتج ليس من منتجات هذا المورد. اربطه أولًا' };
   const k = invKey_(no), dup = v.find((r, i) => i > 0 && i !== ri && str_(r[c('SupID')]) === sid && invKey_(r[c('InvoiceNo')]) === k);
-  if (dup) return { ok: false, code: 'dup', error: 'مكررة: لهذا المورد فاتورة بنفس الرقم برقم InvID ' + str_(dup[ci]) };
+  if (dup) return { ok: false, code: 'dup', error: 'مكررة: لهذا المورد فاتورة بنفس الرقم برقم InvID ' + idTxt_(str_(dup[ci])) };
   const old = v[ri], ch = [], put = (n, x) => { const i = c(n); if (i < 0) return; const o = old[i]; if (dKey_(o) === dKey_(x) && str_(o) === str_(x)) return; sh.getRange(ri + 1, i + 1).setValue(x); ch.push(n); };
   put('InvoiceNo', safe_(no)); put('SupID', Number(sid) || sid); put('InvDate', new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)));
   put('Invamount', tot); put('InvVat', vat); put('ProjectID', pj === '' ? '' : Number(pj)); put('Product', pd === '' ? '' : Number(pd));

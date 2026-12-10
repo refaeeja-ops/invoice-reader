@@ -520,8 +520,9 @@
   const locked = (x, k) => LOCKK.includes(k) && upl(x);
   const upId = x => (x.srvKey && x.srvKey.inv) || x.sentInvId || x._drvInv || (x.drvCopy && x.drvCopy.serial) || '';
   // الرقم المؤقت (قرار المستخدم 9 ديسمبر): يُحفظ 9000000+N ويظهر «م-N»؛ رقم InvID النهائي يُعطى عند الدمج في ExpensesT
+  const ltrId = t => /-/.test(t) ? '\u2066' + t + '\u2069' : t; // رقم مثل 0017-FA يُعرض كما هو (من اليسار لليمين) داخل النص العربي، ولا ينقلب إلى FA-0017
   const idNum = v => { const m = /^\s*(\d+)/.exec(String(v ?? '')); return m ? +m[1] : 0; }; // ترتيب InvID بالرقم الذي في أوله (3095-A7 → 3095)
-  const TB = 9000000, isTmp = n => Number(n) >= TB, idT = n => isTmp(n) ? 'م-' + (Number(n) - TB) : String(n == null ? '' : n), idL = n => isTmp(n) ? 'م' + (Number(n) - TB) : String(n);
+  const TB = 9000000, isTmp = n => Number(n) >= TB, idT = n => isTmp(n) ? 'م-' + (Number(n) - TB) : ltrId(String(n == null ? '' : n)), idL = n => isTmp(n) ? 'م' + (Number(n) - TB) : String(n);
   const pendUp = x => !!x.verified && !upl(x); // معتمدة في التطبيق ولم تُرفع إلى الإقرار بعد
   const LOCK_MSG = 'الفاتورة مرفوعة في الإقرار: لا يتغير رقم الفاتورة ولا المورد ولا التاريخ. لتغييرها احذف الفاتورة من الإقرار ثم ارفعها من جديد';
   const n2 = v => { if (blank(v)) return ''; let s0 = P.normDigits(String(v)).trim(); if (/^\d+,\d{1,2}$/.test(s0)) s0 = s0.replace(',', '.'); /* «12,5» = 12.5 (الفاصلة هنا عشرية لا فاصلة آلاف) */ const s = s0.replace(/[٬,\s]/g, '').replace('٫', '.'); return s !== '' && isFinite(+s) ? +s : String(v); };
@@ -4084,7 +4085,7 @@
   const driveIdOf = u => { const m = String(u || '').match(/\/d\/([\w-]{20,})/) || String(u || '').match(/[?&]id=([\w-]{20,})/); return m ? m[1] : ''; };
   function dfPanel(j, E, r, n) {
     const g = i => i >= 0 && !blank(r[i]) ? r[i] : '', url = g(E.fu), fid = driveIdOf(url), nm = E.nm >= 0 ? r[E.nm] || g(E.sup) : g(E.sup);
-    const kv = [['رقم الإقرار', g(E.id)], ['رقم الفاتورة', g(E.no)], ['المورد', nm], ['التاريخ', g(E.dt)], ['الإجمالي', blank(g(E.am)) ? '' : money(g(E.am))], ['الضريبة', blank(g(E.vt)) ? '' : money(g(E.vt))], ['وقت الرفع', g(E.up)]].filter(([, v]) => v !== '');
+    const kv = [['رقم الإقرار', idT(g(E.id))], ['رقم الفاتورة', g(E.no)], ['المورد', nm], ['التاريخ', g(E.dt)], ['الإجمالي', blank(g(E.am)) ? '' : money(g(E.am))], ['الضريبة', blank(g(E.vt)) ? '' : money(g(E.vt))], ['وقت الرفع', g(E.up)]].filter(([, v]) => v !== '');
     const nav = `<div class="dfnav"><button type="button" data-dfnav="-1">→ الأحدث</button><button type="button" data-dfnav="1">الأقدم ←</button></div>`;
     const side = `<div class="dfside"><dl class="dfkv">${kv.map(([k, v]) => `<dt>${k}</dt><dd><bdi>${esc(v)}</bdi></dd>`).join('')}</dl>${nav}<p class="note">قارن هذه القيم بما في صورة الفاتورة. المعاينة تحتاج أن تكون مسجّلًا في Google على هذا المتصفح.</p></div>`;
     const body = fid ? `<div><div class="dfbar"><b>📄 ملف الفاتورة</b>${g(E.ff) ? `<code dir="ltr">${esc(g(E.ff))}</code>` : ''}<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">↗ فتح في Drive</a><button type="button" data-dfx>✕ إغلاق</button></div>
