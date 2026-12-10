@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261223;
+const CODE_VER = 20261224;
 const REF_SHEETS = ['SuppliersT', 'ProjectsT', 'ProductsT', 'SupplierProductT'];
 // ورقة بصمات الملفات (تُنشأ تلقائيًا): تمنع إرسال نفس ملف الفاتورة مرتين من أي جهاز أو مستخدم
 const HASH_SHEET = 'FileHashes', HASH_HEAD = ['FileHash', 'InvID', 'FilePath', 'EnteredBy', 'EnteredAt'];
@@ -1047,7 +1047,7 @@ function fiState0_(ss, lite, noMaster) { // lite: مجلد المصدر فقط (
     dst: { set: !!d.id, ok: !!df, name: df ? df.getName() : d.name || '', url: df ? df.getUrl() : '' },
     exp: { set: true, ok: lite ? true : !!bk, name: bk ? bk.getName() : t.name || '', url: '' },
     tgt: { set: true, ok: lite ? true : !!bk, name: bk ? bk.getName() : t.name || '', url: '' },
-    master: (() => { const m = lite || noMaster || !x.id ? null : bookOk_(x.id); return { set: !!x.id, ok: !!m, name: m ? m.getName() : x.name || '', url: '' }; })() // ExpensesT: مصدر تحديث SuppliersT و ProductsT و SupplierProductT فقط
+    master: (() => { const m = null; /* ExpensesT لا يُفتح أبدًا (قرار المستخدم 10 ديسمبر) */ return { set: !!x.id, ok: !!m, name: m ? m.getName() : x.name || '', url: '' }; })() // ExpensesT: مصدر تحديث SuppliersT و ProductsT و SupplierProductT فقط
   };
   st.same = !!(s.id && s.id === d.id);
   if (lite) st.lite = true;
@@ -1141,7 +1141,7 @@ function invCheck_(ss, b) {
   const ih = iv[0].map(str_), ci = hIdx_(ih, 'InvID'), cn = hIdx_(ih, 'InvoiceNo'), cp = hIdx_(ih, 'SupID'), cu = hIdx_(ih, INV_URL_COL), cu2 = hIdx_(ih, 'InvFileUrl'), have = {}, url = {};
   iv.slice(1).forEach(r => { const v = sup[str_(r[cp])], k = invKey_(r[cn]), n = str_(r[ci]); if (v != null && k) (have[v + '|' + k] = have[v + '|' + k] || []).push(n); [cu, cu2].forEach(c => { if (c >= 0 && !url[n] && /^https?:/.test(str_(r[c]))) url[n] = str_(r[c]); }); });
   // الفواتير التي دُمجت في ExpensesT ثم حُذفت من الإقرار عند «بدء دورة جديدة»: من «سجل الدمج» (مع الأرقام التي تغيّرت بسبب تعارض)
-  const gone = {}, ren = {}, gk = {}; { const lg = sheet_(ss, CY_LOG); if (lg) values_(lg).slice(1).forEach(r => { if (str_(r[4]) === 'حُذفت (دورة جديدة)') { gone[str_(r[9])] = 1; if (/\|/.test(str_(r[7]))) gk[str_(r[7])] = str_(r[9]); } else if (str_(r[4]) === 'رقم جديد (تعارض)') ren[str_(r[5])] = str_(r[9]); }); }
+  const gone = {}, ren = {}, gk = {}; // قرار المستخدم 10 ديسمبر: ExpensesT وسجل الدمج القديم لا يُستعملان في التحقق؛ المقارنة مع InvoiceT في «نموذج الفواتير» فقط
   const found = {}, missing = [], files = {}, merged = {}, mergedKey = {};
   items.forEach(it => { const v = vatShort_(vatDigits_(it.vat)), k = invKey_(it.no), hit = v !== null && k ? have[v + '|' + k] : null, n = str_(it.inv);
     if (hit) { found[str_(it.id)] = hit; const u = hit.map(n => url[n]).find(Boolean); if (u) files[str_(it.id)] = u; }

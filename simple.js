@@ -3093,7 +3093,7 @@
     if (x.sentInvId) x.sentInvId = n; if (x._drvInv) x._drvInv = n; if (x.serial) x.serial = n; if (x.drvCopy && x.drvCopy.serial) x.drvCopy.serial = n; }
   // نتيجة التحقق لكل فاتورة: موجودة (ونصحّح رقمها إن اختلف)، أو مدموجة في ExpensesT، أو ليست في الإقرار
   function chkApply(xs, j) {
-    const mg = j.merged || {}; let fixed = 0;
+    const mg = {}; let fixed = 0; // لا «مدموجة في ExpensesT» بعد الآن
     xs.forEach(x => { const h = (j.found && j.found[x.id] || []).map(String);
       if (h.length) { delete x.srvMiss; delete x.srvMerged; const mine = String(upId(x) || '');
         if (h.length === 1 && mine && h[0] !== mine) { x.vNote = `صُحّح رقم InvID من ${idT(mine)} إلى ${idT(h[0])} حسب الإقرار (الرقم القديم كان محفوظًا في هذا الجهاز فقط).`; setInvId(x, h[0]); fixed++; }
@@ -3283,7 +3283,7 @@
   // الاعتماد محلي وفوري. الرفع: تحدد فواتير معتمدة وتضغط «⬆ رفع إلى الإقرار»، فتُرفع بترتيب تاريخ الفاتورة (الأقدم أولًا)،
   // كل واحدة برقم مؤقت (م-N) ورقم InvID النهائي عند الدمج، ويُحفظ ملفها في مجلد الربع، وتُرفض المكررة برسالة.
   var up = { open: false, sel: new Set(), busy: false, prog: '', rep: '', ask: false };
-  function upWarnLive(x) { return x.upWarn && x.upWarn.k === dupSig(x) ? x.upWarn : null; }
+  function upWarnLive(x) { return x.upWarn && !x.upWarn.merged && x.upWarn.k === dupSig(x) ? x.upWarn : null; } // تنبيه «مدموجة سابقًا» القديم (من ExpensesT) يُتجاهل
   const upDays = x => (Date.now() - (Date.parse(x.verAt || x.at || '') || Date.now())) / 864e5;
   const upOrder = (a, b) => cmpAr(dOf(a) || '9999', dOf(b) || '9999') || cmpAr(invKey(a.invoice_number), invKey(b.invoice_number)) || cmpAr(String(a.at || ''), String(b.at || ''));
   // طلب تخزين دائم من المتصفح مرة واحدة: حتى لا تُمسح ملفات الفواتير المعتمدة قبل رفعها (مهم في الآيباد)
@@ -3293,7 +3293,7 @@
     xs = xs.filter(x => pendUp(x) && x.vendor_tax_number && x.invoice_number); if (!xs.length || !srvOn()) return;
     let j; try { j = await gsPost({ action: 'invCheck', items: xs.map(x => ({ id: x.id, no: String(x.invoice_number || ''), vat: String(x.vendor_tax_number || '') })) }, { ms: 60000, noRetry: true }); } catch (e) { console.warn(e); return; }
     if (!j || !j.ok || !j.found) return; let hit = 0;
-    const mk = j.mergedKey || {};
+    const mk = {}; // قرار المستخدم 10 ديسمبر: لا مقارنة مع ExpensesT ولا مع سجل الدمج القديم؛ التكرار من InvoiceT في «نموذج الفواتير» فقط
     xs.forEach(x => { const f = j.found[x.id]; if (f && f.length) { x.upWarn = { k: dupSig(x), ids: f.map(String) }; hit++; toast(`⚠ الفاتورة ${x.invoice_number} تبدو مكررة لفاتورة في الإقرار (رقم ${f.map(idT).join('، ')}): ستُرفض عند الرفع. راجعها`); }
       else if (mk[x.id]) { x.upWarn = { k: dupSig(x), ids: [String(mk[x.id])], merged: true }; hit++; toast(`⚠ الفاتورة ${x.invoice_number}: نفس المورد ونفس الرقم دُمجت سابقًا في ExpensesT (InvID ${mk[x.id]}). تأكد أنها ليست مكررة قبل رفعها`); }
       else delete x.upWarn; });
