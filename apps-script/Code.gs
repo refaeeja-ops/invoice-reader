@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261231;
+const CODE_VER = 20261232;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -743,6 +743,7 @@ function invSet_(ss0, body, who) {
   const upd = (sh, vat) => {
     const t = values_(sh); if (!t.length) return 0; const h = t[0].map(str_), ci = hIdx_(h, 'InvID'); if (ci < 0) return 0;
     const ri = t.findIndex((r, i) => i > 0 && idEq_(r[ci], id)); if (ri < 0) return 0;
+    if (trLocked_(h, t[ri])) return -1; // نُقلت إلى سجلات المشاريع
     const put = (c, v) => { if (c >= 0) sh.getRange(ri + 1, c + 1).setValue(v); };
     const pji = hIdx_(h, 'ProjectID');
     if ('project' in set) { put(pji, set.project); if (vat) { if (/^productname$/i.test(h[pji + 1] || '')) put(pji + 1, pjName); else put(hIdx_(h, 'ProjectName'), pjName); } }
@@ -753,7 +754,7 @@ function invSet_(ss0, body, who) {
     }
     return 1;
   };
-  const inv = sheet_(ss, 'InvoiceT'), u0 = inv ? upd(inv, false) : 0; if (!u0) return { ok: false, error: 'لم أجد الفاتورة ' + id + ' في InvoiceT بالملف النهائي' };
+  const inv = sheet_(ss, 'InvoiceT'), u0 = inv ? upd(inv, false) : 0; if (u0 === -1) return { ok: false, code: 'moved', error: TR_LOCK_MSG_ }; if (!u0) return { ok: false, error: 'لم أجد الفاتورة ' + id + ' في InvoiceT بالملف النهائي' };
   const v = 0; // VatReport في الملف النهائي معادلات يديرها AppSheet: لا نكتب فيها
   const appId = '';
   return { ok: true, invId: id, vat: !!v, app: !!appId, appId, pay: 'pay' in set };
@@ -807,6 +808,8 @@ function doPost(e) { FI_ST_MEMO_ = null;
   if (body.action === 'prodLists') return tgtRd(T => prodLists_(T)); // المنتجات والموردون والربط (قراءة فقط)
   if (body.action === 'refInfo') { try { return json_(refInfo_(SpreadsheetApp.getActiveSpreadsheet())); } catch (er) { return json_({ ok: false, ref: 1, error: String(er && er.message || er) }); } } // «⋯ المزيد»: ملف ExpensesT المحدد (قراءة فقط)
   if (body.action === 'refPlan') { try { return json_(refPlan_(SpreadsheetApp.getActiveSpreadsheet())); } catch (er) { return json_({ ok: false, ref: 1, code: er && er.code || '', error: String(er && er.message || er) }); } } // معاينة التحديث من ExpensesT (قراءة فقط من الملفين)
+  if (/^tr(Info|Check|Status)$/.test(body.action || '')) { try { return json_(body.action === 'trInfo' ? trInfo_(SpreadsheetApp.getActiveSpreadsheet()) : body.action === 'trStatus' ? { ok: true, tr: 1, job: trJobOut_(trJob_()) } : trCheck_(SpreadsheetApp.getActiveSpreadsheet(), body)); } catch (er) { return json_({ ok: false, tr: 1, code: er && er.code || '', error: String(er && er.message || er) }); } } // «📤 نقل إلى سجلات المشاريع»: قراءة فقط
+  if (/^tr(Start|Stop|Clear)$/.test(body.action || '') && !setTokOk_(body)) return json_({ ok: false, tr: 1, code: 'pw', error: 'افتح ⚙️ الإعدادات بكلمة المرور أولًا، ثم أعد المحاولة' });
   if (body.action === 'declFile') return tgtRd(T => declFile_(T, body)); // معاينة ملف فاتورة في جدول الإقرار داخل التطبيق (قراءة فقط، الملف المرتبط بصف InvoiceT فقط)
   if (body.action === 'declXls') return tgtRd(T => declXls_(T, body.headOnly)); // تصدير الإقرار إلى Excel (قراءة فقط)
   if (body.action === 'setupCheck') { try { return json_(setupCheck_(SpreadsheetApp.getActiveSpreadsheet())); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // فحص الإعداد (قراءة فقط)
@@ -838,6 +841,7 @@ function doPost(e) { FI_ST_MEMO_ = null;
       return json_({ ok: true, fi: 1, many: 1, results });
     }
     if (body.action === 'fiQueueCancel') { try { return json_(fiQueueCancel_(ss, body)); } catch (er) { return json_({ ok: false, fi: 1, error: String(er && er.message || er) }); } } // سحب فاتورة من طابور الرفع قبل أن يبدأ رفعها
+    if (/^tr(Start|Step|Stop|Clear)$/.test(body.action || '')) { try { return json_(body.action === 'trStart' ? trStart_(ss, body, who) : body.action === 'trStop' ? trStop_(ss, who) : body.action === 'trClear' ? trClear_(ss, body, who) : { ok: true, tr: 1, job: trJobOut_(trStep_(ss, TR_STEP_MS)) }); } catch (er) { return json_({ ok: false, tr: 1, code: er && er.code || '', error: String(er && er.message || er) }); } } // النقل إلى سجلات المشاريع (ExpensesT)
     if (body.action === 'invSet') return json_(invSet_(ss, body, who));
     if (body.action === 'invEdit') { try { return json_(invEdit_(ss, body, who)); } catch (er) { return json_({ ok: false, code: er && er.code || '', error: String(er && er.message || er) }); } } // تعديل بيانات فاتورة من صفحة الملف النهائي
     if (body.action === 'supAdd') { try { return json_(supAdd_(ss, body, who)); } catch (er) { return json_({ ok: false, code: er && er.code || '', error: String(er && er.message || er) }); } } // مورد جديد يدويًا
@@ -1196,6 +1200,7 @@ function fiApprove_(ss, b, who) {
   if (!S.bk) { try { tgt_(ss); } catch (e) { return { ok: false, fi: 1, code: 'tgt', state: S.st, error: e.message }; } }
   if (!S.st.ready) return { ok: false, fi: 1, code: 'folders', state: S.st, error: 'حدّد مجلد الوجهة في Drive من ⚙️ الإعدادات' };
   const id = str_(b.id), inv = b.inv || {}; if (!id) return { ok: false, fi: 1, error: 'فاتورة بلا معرّف' };
+  if (b.edit && idOk_(b.edit.invId) && trIsMoved_(tgt_(ss), b.edit.invId)) return { ok: false, fi: 1, code: 'moved', error: TR_LOCK_MSG_ };
   const tag = tagOf_(S.bk);
   const vat = vatDigits_(inv.VATID);
   { const miss = reqMiss_(inv, !!b.manual); if (miss.length) return { ok: false, fi: 1, code: 'missing', missing: miss, error: 'لا تُعتمد الفاتورة قبل استكمال: ' + miss.join('، ') }; }
@@ -1407,6 +1412,7 @@ function fiDone_(ss, b) {
 function fiUndo_(ss, b, who) {
   let T; try { T = tgt_(ss); } catch (e) { return { ok: false, fi: 1, code: 'tgt', error: e.message }; }
   const det = detSheet_(ss), o = detRow_(det, str_(b.id), null, tagOf_(T)), P = PropertiesService.getScriptProperties();
+  { const iv = o ? idS_(o.r[DC.inv]) : idS_(b.serial); if (idOk_(iv) && trIsMoved_(T, iv)) return { ok: false, fi: 1, code: 'moved', error: TR_LOCK_MSG_ }; }
   if (!o && b.keep) { // اعتُمدت قبل «تفاصيل الفواتير»: نجد صفها في InvoiceT عبر الأرشيف أو رقمها التسلسلي ونحذفه
     const fid = driveId_(b.url || ''); if (fid) { try { DriveApp.getFileById(fid).setTrashed(true); } catch (e) { } }
     const r = commit_(ss, [Object.assign({}, b.inv || {}, { id: str_(b.id), Serial: idS_(b.serial), Deleted: true, DeleteReason: b.why || '' })], who || '', { book: T })[0] || {};
@@ -1631,6 +1637,7 @@ function invEdit_(ss, b, who) {
   const sh = sheet_(T, 'InvoiceT'), v = values_(sh); if (!v.length) return { ok: false, error: 'لا توجد ورقة InvoiceT في الملف النهائي' };
   const h = v[0].map(str_), c = n => hIdx_(h, n), ci = c('InvID'), ri = v.findIndex((r, i) => i > 0 && idEq_(r[ci], id));
   if (ri < 0) return { ok: false, error: 'لم أجد الفاتورة ' + idTxt_(id) + ' في InvoiceT بالملف النهائي' };
+  if (trLocked_(h, v[ri])) return { ok: false, code: 'moved', error: TR_LOCK_MSG_ };
   const no = str_(inv.InvoiceNo).trim(), sid = str_(inv.SupID), d = str_(inv.Date), tot = Number(inv.Total), vat = Number(inv.Vat);
   const miss = [!no && 'رقم الفاتورة', !/^\d{4}-\d{2}-\d{2}$/.test(d) && 'التاريخ', !(tot > 0) && 'مبلغ الفاتورة', !(vat > 0) && 'الضريبة', !sid && 'المورد'].filter(Boolean);
   if (miss.length) return { ok: false, error: 'ناقص أو غير صحيح: ' + miss.join('، ') };
@@ -1849,3 +1856,232 @@ function declXls_(ss, headOnly) { // headOnly: أسماء الأعمدة فقط 
       else o.push(fmt(v)); }); return o; });
   return { ok: true, xls: 1, title: ss.getName(), head, kinds, rows };
 }
+
+// ======================================================================================
+// ---------- «⋯ المزيد» ← 📤 نقل إلى سجلات المشاريع (ExpensesT) حسب الربع (قرار المستخدم 10 ديسمبر) ----------
+// الهدف: ملف ExpensesT المحدد في الإعدادات (CFG_EXP). إضافة فقط: لا يُعدَّل ولا يُحذف صف موجود فيه، ولا تُضاف إليه أعمدة.
+// قبل أي كتابة: نسخة كاملة من ExpensesT في مجلد النسخ الاحتياطية، والتحقق منها (الأوراق والصفوف والأعمدة وأول وآخر InvID).
+// الفواتير: تُتخطى المكررة (نفس الرقم الضريبي المختصر للمورد + نفس رقم الفاتورة)، و InvID الموجود هناك لفاتورة أخرى (تنبيه).
+// الموردون والمنتجات والروابط: الجديدة تُضاف. الرقم المستخدم هناك لسجل آخر = تعارض: لا يُنقل ذلك السجل (تنبيه)، والفواتير تُنقل.
+// كل فاتورة نُقلت وتأكد وجودها في ExpensesT يُكتب وقت نقلها في عمود TransferredAt بورقة InvoiceT في الإقرار.
+// ======================================================================================
+const TR_COL = 'TransferredAt', TR_LOG = 'سجل النقل', TR_LOG_HEAD = ['الوقت', 'الربع', 'بواسطة', 'النوع', 'الرقم', 'التفاصيل'];
+const TR_CFG_FOLDER = 'مجلد نسخ ExpensesT الاحتياطية', TR_JOB = 'TR_JOB', TR_TABS = ['InvoiceT', 'SuppliersT', 'ProductsT', 'SupplierProductT'];
+const TR_CHUNK = 20, TR_STEP_MS = 20000;
+function trTab_(bk, name) { const sh = sheet_(bk, name), v = sh ? values_(sh) : []; return { sh, v, h: v.length ? v[0].map(str_) : [], name }; }
+const trC_ = (T, n) => hIdx_(T.h, n);
+const trFull_ = r => r.some(x => x !== '' && x != null);
+function trJob_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(TR_JOB) || 'null'); } catch (e) { return null; } }
+function trJobSave_(j) { PropertiesService.getScriptProperties().setProperty(TR_JOB, JSON.stringify(j)); }
+const trStamp_ = () => Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+const trProdCol_ = T => trC_(T, 'ProductID') >= 0 ? 'ProductID' : 'Product';
+function trExp_(ss, id) { // ExpensesT: من الإعدادات، أو من المهمة الجارية
+  if (!id) return refExpBook_(ss);
+  const bk = bookOk_(id); if (!bk) throw new Error('لا يمكن فتح ملف سجلات المشاريع (ExpensesT)'); if (bk.getId() === ss.getId()) throw new Error('ملف ExpensesT المحدد هو الإقرار نفسه'); return bk;
+}
+// الأرباع في الإقرار: كل ربع وعدد فواتيره والمنقول منها (قراءة فقط)
+function trInfo_(ss) {
+  const T = trTab_(ss, 'InvoiceT'), q = {}; let noDate = 0;
+  if (T.v.length) { const ci = trC_(T, 'InvID'), cd = trC_(T, 'InvDate'), ct = trC_(T, TR_COL);
+    T.v.slice(1).forEach(r => { if (ci < 0 || !idOk_(r[ci])) return; const k = cd < 0 ? '' : qName_(dKey_(r[cd])); if (!k) { noDate++; return; }
+      const o = q[k] = q[k] || { q: k, n: 0, t: 0, last: '' }; o.n++;
+      if (ct >= 0 && str_(r[ct])) { o.t++; const s = r[ct] instanceof Date ? Utilities.formatDate(r[ct], Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm') : str_(r[ct]); if (s > o.last) o.last = s; } }); }
+  const qs = Object.keys(q).map(k => q[k]).sort((a, b) => (b.q.slice(3) + b.q[1]).localeCompare(a.q.slice(3) + a.q[1]));
+  const x = cfgRead_(ss)[CFG_EXP] || {};
+  return { ok: true, tr: 1, quarters: qs, noDate, exp: { set: !!x.id, name: x.name || '' }, job: trJobOut_(trJob_()) };
+}
+const trJobOut_ = J => J ? { id: J.id, q: J.q, st: J.st, total: J.total, done: J.done, cur: J.cur || '', at: J.at, end: J.end || '', by: J.by, err: J.err || '', bk: J.bk, exp: J.exp && J.exp.name,
+  refs: J.refs || null, nDup: J.nDup || 0, nIdClash: J.nIdClash || 0, clash: J.clash || [], warn: J.warn || [], dup: J.dup || [], idClash: J.idClash || [], noTrig: !!J.noTrig, beat: J.beat || 0 } : null;
+
+// خطة النقل لربع واحد (قراءة فقط من الملفين)
+function trPlan_(ss, X, q) {
+  const D = {}, E = {}; TR_TABS.forEach(n => { D[n] = trTab_(ss, n); E[n] = trTab_(X, n); });
+  TR_TABS.forEach(n => { if (!E[n].sh || !E[n].v.length) throw new Error('لا توجد ورقة ' + n + ' في «' + X.getName() + '»'); });
+  if (!D.InvoiceT.v.length) throw new Error('لا توجد ورقة InvoiceT في الإقرار');
+  const P = { q, D, E, sup: null, prod: null, link: null, inv: [], dup: [], idClash: [], already: [], nDone: 0, warn: [], missCols: {} };
+  TR_TABS.forEach(n => { if (D[n].h.length) { const m = D[n].h.filter(h => h && h !== TR_COL && trC_(E[n], h) < 0); if (m.length) P.missCols[n] = m; } });
+  const supLbl = (T, r) => { const n = str_(r[trC_(T, 'SupfName')]), v = trC_(T, 'VATID') >= 0 ? vatShort_(r[trC_(T, 'VATID')]) : null; return n + (v != null ? ' (' + v + ')' : ''); };
+  const ref = (name, idc, same, lbl) => {
+    const d = D[name], e = E[name], R = { add: [], same: 0, clash: [], bad: {} };
+    if (!d.sh || d.v.length < 2) return R;
+    const ei = trC_(e, idc), di = trC_(d, idc); if (ei < 0 || di < 0) { R.error = 'ينقص عمود ' + idc + ' في ' + name; return R; }
+    const eBy = {}; e.v.slice(1).forEach(r => { const id = refInt_(r[ei]); if (id != null && !eBy[id]) eBy[id] = r; });
+    const seen = {};
+    d.v.slice(1).forEach(r => { if (!trFull_(r)) return; const id = refInt_(r[di]); if (id == null || seen[id]) return; seen[id] = 1;
+      const x = eBy[id]; if (!x) { R.add.push({ id, r, label: lbl(d, r) }); return; }
+      if (same(d, r, e, x)) { R.same++; return; }
+      R.bad[id] = 1; R.clash.push({ id, here: lbl(d, r), there: lbl(e, x) }); });
+    return R;
+  };
+  P.sup = ref('SuppliersT', 'SupID', (d, r, e, x) => { const a = trC_(d, 'VATID') >= 0 ? vatShort_(r[trC_(d, 'VATID')]) : null, b = trC_(e, 'VATID') >= 0 ? vatShort_(x[trC_(e, 'VATID')]) : null;
+    return a != null && b != null ? a === b : nameKey_(r[trC_(d, 'SupfName')]) === nameKey_(x[trC_(e, 'SupfName')]); }, supLbl);
+  P.prod = ref('ProductsT', 'ProductID', (d, r, e, x) => prodKey_(r[trC_(d, 'ProductName')]) === prodKey_(x[trC_(e, 'ProductName')]), (T, r) => str_(r[trC_(T, 'ProductName')]));
+  // الروابط: الزوج (مورد، منتج) الموجود هناك لا يُضاف. رقم الربط المستخدم لزوج آخر، أو ربط بمورد/منتج متعارض = تعارض
+  P.link = (() => { const d = D.SupplierProductT, e = E.SupplierProductT, R = { add: [], same: 0, clash: [] };
+    if (!d.sh || d.v.length < 2) return R;
+    const ds = trC_(d, 'SupID'), dp = trC_(d, 'ProductID'), di = trC_(d, 'ID'), es = trC_(e, 'SupID'), ep = trC_(e, 'ProductID'), ei = trC_(e, 'ID');
+    if (ds < 0 || dp < 0 || es < 0 || ep < 0) { R.error = 'ينقص عمود SupID أو ProductID في SupplierProductT'; return R; }
+    const ePair = {}, eId = {}; e.v.slice(1).forEach(r => { const s = refInt_(r[es]), p = refInt_(r[ep]); if (s != null && p != null) ePair[s + '|' + p] = 1; if (ei >= 0) { const n = refInt_(r[ei]); if (n != null && !eId[n]) eId[n] = [s, p]; } });
+    const seen = {};
+    d.v.slice(1).forEach(r => { if (!trFull_(r)) return; const s = refInt_(r[ds]), p = refInt_(r[dp]); if (s == null || p == null) return; const k = s + '|' + p; if (seen[k]) return; seen[k] = 1;
+      const id = di >= 0 ? refInt_(r[di]) : null, lbl = 'مورد ' + s + ' ↔ منتج ' + p;
+      if (ePair[k]) { R.same++; return; }
+      if (P.sup.bad[s] || P.prod.bad[p]) { R.clash.push({ id: id != null ? id : k, here: lbl, there: 'رقم ' + (P.sup.bad[s] ? 'المورد ' + s : 'المنتج ' + p) + ' لسجل آخر هناك' }); return; }
+      if (id != null && ei >= 0 && eId[id]) { R.clash.push({ id, here: lbl, there: 'رقم الربط ' + id + ' هناك لـ مورد ' + eId[id][0] + ' ↔ منتج ' + eId[id][1] }); return; }
+      R.add.push({ id: id != null ? id : k, r, label: lbl }); });
+    return R; })();
+  // الفواتير
+  const DI = D.InvoiceT, EI = E.InvoiceT, c = n => trC_(DI, n), ce = n => trC_(EI, n);
+  if (c('InvID') < 0 || ce('InvID') < 0) throw new Error('ينقص عمود InvID في InvoiceT');
+  const vm = T => { const m = {}, t = T.SuppliersT, si = trC_(t, 'SupID'), vi = trC_(t, 'VATID'), ni = trC_(t, 'SupfName'); if (si < 0) return m;
+    t.v.slice(1).forEach(r => { const id = refInt_(r[si]); if (id != null && !m[id]) m[id] = { v: vi < 0 ? null : vatShort_(r[vi]), n: ni < 0 ? '' : str_(r[ni]) }; }); return m; };
+  const dV = vm(D), eV = vm(E);
+  const key = (T, r, m) => { const s = refInt_(r[trC_(T, 'SupID')]), vc = trC_(T, 'VATID'); let v = vc >= 0 ? vatShort_(r[vc]) : null; if (v == null && s != null && m[s]) v = m[s].v;
+    const no = invKey_(r[trC_(T, 'InvoiceNo')]); if (!no) return ''; return v != null ? 'v' + v + '|' + no : s != null ? 's' + s + '|' + no : ''; };
+  const eKey = {}, eIds = {}; EI.v.slice(1).forEach(r => { const id = idS_(r[ce('InvID')]); if (!idOk_(id)) return; const U = id.toUpperCase(); if (!eIds[U]) eIds[U] = r; const k = key(EI, r, eV); if (k && !eKey[k]) eKey[k] = id; });
+  const seenK = {}, ct = c(TR_COL), pc = c(trProdCol_(DI));
+  DI.v.slice(1).forEach((r, k) => { const id = idS_(r[c('InvID')]); if (!idOk_(id)) return; if (qName_(dKey_(r[c('InvDate')])) !== q) return;
+    if (ct >= 0 && str_(r[ct])) { P.nDone++; return; }
+    const s = refInt_(r[c('SupID')]), kk = key(DI, r, dV), info = { id, row: k + 2, sup: s != null && dV[s] ? dV[s].n : '', vat: s != null && dV[s] && dV[s].v != null ? String(dV[s].v) : '', no: str_(r[c('InvoiceNo')]), date: dKey_(r[c('InvDate')]) };
+    const ex = eIds[id.toUpperCase()];
+    if (ex) { if (kk && key(EI, ex, eV) === kk) P.already.push(info); else P.idClash.push(Object.assign(info, { orig: (eV[refInt_(ex[ce('SupID')])] || {}).n || '' })); return; }
+    if (kk && eKey[kk]) { P.dup.push(Object.assign(info, { orig: eKey[kk] })); return; }
+    if (kk && seenK[kk]) { P.dup.push(Object.assign(info, { orig: seenK[kk], twin: 1 })); return; }
+    if (kk) seenK[kk] = id;
+    const p = pc >= 0 ? refInt_(r[pc]) : null;
+    if ((s != null && P.sup.bad[s]) || (p != null && P.prod.bad[p])) P.warn.push(Object.assign({}, info, { why: s != null && P.sup.bad[s] ? 'رقم المورد ' + s + ' هناك لمورد آخر' : 'رقم المنتج ' + p + ' هناك لمنتج آخر' }));
+    P.inv.push(info); });
+  P.inv.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  return P;
+}
+const trLim_ = (a, n) => (a || []).slice(0, n || 200).map(o => { const x = Object.assign({}, o); delete x.r; delete x.row; return x; });
+function trPlanOut_(P, X) {
+  const R = x => ({ add: x.add.length, same: x.same, clash: x.clash.slice(0, 200), addL: trLim_(x.add, 100), error: x.error || '' });
+  return { ok: true, tr: 1, q: P.q, exp: X.getName(), inv: P.inv.length, already: P.already.length, done: P.nDone, dup: trLim_(P.dup), nDup: P.dup.length, idClash: trLim_(P.idClash), nIdClash: P.idClash.length,
+    warn: trLim_(P.warn), nWarn: P.warn.length, sup: R(P.sup), prod: R(P.prod), link: R(P.link), missCols: P.missCols };
+}
+function trCheck_(ss, b) { const q = str_(b.q); if (!/^Q[1-4]-\d{4}$/.test(q)) return { ok: false, tr: 1, error: 'اختر ربع السنة' };
+  const X = trExp_(ss), P = trPlan_(ss, X, q); return trPlanOut_(P, X); }
+
+// إضافة صفوف إلى ورقة في ExpensesT بأسماء الأعمدة (الأعمدة المشتركة فقط). أعمدة المعادلات في آخر صف لا تُكتب، وتُنسخ معادلتها
+function trAppend_(T, src, rows) {
+  if (!rows.length) return 0;
+  const sh = T.sh, lc = Math.max(sh.getLastColumn(), T.h.length), lr = sh.getLastRow(), fx = lr >= 2 ? sh.getRange(lr, 1, 1, lc).getFormulas()[0] : [];
+  const fCols = {}; fx.forEach((f, i) => { if (f) fCols[i] = 1; });
+  const map = T.h.map(n => n && n !== TR_COL ? trC_(src, n) : -1);
+  const out = rows.map(r => T.h.concat(new Array(Math.max(0, lc - T.h.length)).fill('')).map((n, i) => fCols[i] || map[i] < 0 ? '' : r[map[i]]));
+  const r0 = lr + 1, idc = trC_(T, 'InvID');
+  if (idc >= 0) sh.getRange(r0, idc + 1, out.length, 1).setNumberFormat('@'); // InvID نص دائمًا
+  let i = 0; while (i < lc) { if (fCols[i]) { i++; continue; } let j = i; while (j + 1 < lc && !fCols[j + 1]) j++;
+    sh.getRange(r0, i + 1, out.length, j - i + 1).setValues(out.map(r => r.slice(i, j + 1))); i = j + 1; }
+  if (lr >= 2) Object.keys(fCols).forEach(cc => { const s = sh.getRange(lr, +cc + 1); if (s.getFormula()) s.copyTo(sh.getRange(r0, +cc + 1, out.length, 1), SpreadsheetApp.CopyPasteType.PASTE_FORMULA, false); });
+  const vc = trC_(T, 'VATID'); if (vc >= 0 && T.name === 'SuppliersT') sh.getRange(r0, vc + 1, out.length, 1).setNumberFormat('0');
+  return out.length;
+}
+function trLogSheet_(ss) { let sh = sheet_(ss, TR_LOG); if (!sh) { sh = ss.insertSheet(TR_LOG); sh.getRange(1, 1, 1, TR_LOG_HEAD.length).setValues([TR_LOG_HEAD]).setFontWeight('bold'); if (sh.setFrozenRows) sh.setFrozenRows(1); if (sh.setRightToLeft) sh.setRightToLeft(true); } return sh; }
+function trLog_(ss, J, rows) { if (!rows.length) return; const now = new Date(); trLogSheet_(ss).getRange(trLogSheet_(ss).getLastRow() + 1, 1, rows.length, TR_LOG_HEAD.length).setValues(rows.map(r => [now, J.q, J.by, r[0], String(r[1] == null ? '' : r[1]), r[2] || ''])); }
+function trFolder_(ss, X, who) {
+  const c = cfgRead_(ss)[TR_CFG_FOLDER] || {}; let f = folderOk_(c.id);
+  if (!f) { const par = parentOf_(DriveApp.getFileById(X.getId())) || DriveApp.getRootFolder(); f = subFolder_(par, 'نسخ ExpensesT الاحتياطية').f; cfgWrite_(ss, TR_CFG_FOLDER, f.getId(), f.getName(), f.getUrl(), who); }
+  return f;
+}
+// نسخة كاملة + التحقق: نفس الأوراق بنفس عدد الصفوف والأعمدة، ونفس أول وآخر InvID في InvoiceT
+function trBackup_(bk, name, folder) {
+  const file = DriveApp.getFileById(bk.getId()).makeCopy(name, folder); SpreadsheetApp.flush();
+  const cp = SpreadsheetApp.openById(file.getId()), bad = [], a = bk.getSheets(), b = cp.getSheets();
+  if (a.length !== b.length) bad.push('عدد الأوراق ' + a.length + ' / ' + b.length);
+  let rows = 0;
+  a.forEach(s => { const t = cp.getSheetByName(s.getName()); if (!t) { bad.push('ورقة ' + s.getName() + ' غير موجودة'); return; }
+    if (s.getLastRow() !== t.getLastRow() || s.getLastColumn() !== t.getLastColumn()) bad.push(s.getName() + ' (' + s.getLastRow() + '×' + s.getLastColumn() + ' / ' + t.getLastRow() + '×' + t.getLastColumn() + ')');
+    if (s.getName() === 'InvoiceT') rows = s.getLastRow() - 1; });
+  const ends = sh => { const T = trTab_(sh, 'InvoiceT'), c = trC_(T, 'InvID'); if (c < 0 || T.v.length < 2) return ''; return idS_(T.v[1][c]) + '…' + idS_(T.v[T.v.length - 1][c]); };
+  const e1 = ends(bk), e2 = ends(cp); if (e1 !== e2) bad.push('أول وآخر InvID (' + e1 + ' / ' + e2 + ')');
+  if (bad.length) { try { file.setTrashed(true); } catch (e) { } const er = new Error('النسخة الاحتياطية من «' + bk.getName() + '» لا تطابق الأصل: ' + bad.join('، ') + '. لم يُنقل شيء، وحُذفت النسخة الناقصة'); er.code = 'backup'; throw er; }
+  return { id: file.getId(), name: file.getName(), url: file.getUrl(), sheets: a.length, rows, ends: e1 };
+}
+function trTrig_(on) {
+  const t = ScriptApp.getProjectTriggers().filter(x => x.getHandlerFunction() === 'trRun');
+  if (on && !t.length) ScriptApp.newTrigger('trRun').timeBased().everyMinutes(1).create();
+  if (!on) t.forEach(x => ScriptApp.deleteTrigger(x));
+}
+// بدء النقل (داخل القفل، بكلمة مرور الإعدادات): خطة، ثم نسخة احتياطية سليمة، ثم مهمة تعمل في الخلفية
+function trStart_(ss, b, who) {
+  const q = str_(b.q); if (!/^Q[1-4]-\d{4}$/.test(q)) return { ok: false, tr: 1, error: 'اختر ربع السنة' };
+  const J0 = trJob_(); if (J0 && J0.st === 'run') return { ok: false, tr: 1, code: 'running', error: 'يوجد نقل جارٍ الآن (' + J0.q + '). انتظر حتى ينتهي', job: trJobOut_(J0) };
+  const X = trExp_(ss), P = trPlan_(ss, X, q);
+  const nRef = P.sup.add.length + P.prod.add.length + P.link.add.length;
+  if (!P.inv.length && !P.already.length && !nRef) return Object.assign(trPlanOut_(P, X), { ok: false, code: 'nothing', error: 'لا يوجد ما يُنقل في ' + q });
+  const sh = P.D.InvoiceT.sh; ensureCol_(sh, P.D.InvoiceT.h, TR_COL); sh.getRange(2, trC_(P.D.InvoiceT, TR_COL) + 1, Math.max(1, sh.getMaxRows() - 1), 1).setNumberFormat('yyyy-mm-dd hh:mm:ss');
+  const stamp = trStamp_(), bk = trBackup_(X, X.getName() + ' - نسخة قبل النقل ' + stamp, trFolder_(ss, X, who));
+  const J = { id: stamp, q, by: who, at: new Date().toISOString(), exp: { id: X.getId(), name: X.getName() }, bk, st: 'run', total: P.inv.length + P.already.length, done: 0, cur: '', refs: null,
+    nDup: P.dup.length, nIdClash: P.idClash.length, dup: trLim_(P.dup, 40), idClash: trLim_(P.idClash, 40), warn: [], clash: [] };
+  trJobSave_(J);
+  trLog_(ss, J, [['بدء النقل', '', 'إلى «' + X.getName() + '». النسخة الاحتياطية: «' + bk.name + '» ' + bk.url + ' (' + bk.sheets + ' أوراق، InvoiceT ' + bk.rows + ' صفًا)']]);
+  try { trTrig_(true); } catch (e) { J.noTrig = 1; trJobSave_(J); }
+  return { ok: true, tr: 1, started: 1, job: trJobOut_(J) };
+}
+// خطوة نقل (داخل القفل): الموردون والمنتجات والروابط أولًا، ثم الفواتير بالتاريخ دفعات صغيرة، مع التحقق بعد كل دفعة
+function trStep_(ss, ms) {
+  const J = trJob_(); if (!J || J.st !== 'run') return J;
+  const t0 = Date.now();
+  try {
+    const X = trExp_(ss, J.exp.id), P = trPlan_(ss, X, J.q), E = P.E, D = P.D, log = [];
+    if (!J.refs) {
+      const n = { sup: trAppend_(E.SuppliersT, D.SuppliersT, P.sup.add.map(a => a.r)), prod: trAppend_(E.ProductsT, D.ProductsT, P.prod.add.map(a => a.r)), link: trAppend_(E.SupplierProductT, D.SupplierProductT, P.link.add.map(a => a.r)) };
+      J.refs = n; SpreadsheetApp.flush();
+      P.sup.add.forEach(a => log.push(['مورد جديد', a.id, a.label])); P.prod.add.forEach(a => log.push(['منتج جديد', a.id, a.label])); P.link.add.forEach(a => log.push(['ربط جديد', a.id, a.label]));
+      [['مورد متعارض (لم يُنقل)', P.sup], ['منتج متعارض (لم يُنقل)', P.prod], ['ربط متعارض (لم يُنقل)', P.link]].forEach(([t, R]) => R.clash.forEach(c => log.push([t, c.id, 'في الإقرار: ' + c.here + ' | في ExpensesT: ' + c.there])));
+      J.clash = [].concat(P.sup.clash.map(c => Object.assign({ k: 'مورد' }, c)), P.prod.clash.map(c => Object.assign({ k: 'منتج' }, c)), P.link.clash.map(c => Object.assign({ k: 'ربط' }, c))).slice(0, 60);
+      J.warn = trLim_(P.warn, 60);
+      P.dup.forEach(d => log.push(['مكررة (لم تُنقل)', d.id, d.sup + ' ' + d.vat + ' رقم ' + d.no + ' — ' + (d.twin ? 'مكررة داخل الإقرار مع ' : 'في ExpensesT برقم ') + d.orig]));
+      P.idClash.forEach(d => log.push(['InvID مستخدم في ExpensesT (لم تُنقل)', d.id, d.sup + ' رقم ' + d.no + ' — هناك لفاتورة ' + d.orig]));
+      P.warn.forEach(w => log.push(['تنبيه: فاتورة تُنقل برقم متعارض', w.id, w.why]));
+      trLog_(ss, J, log.splice(0)); trJobSave_(J);
+    }
+    const tc = trC_(D.InvoiceT, TR_COL) + 1, mark = list => { const now = new Date(); list.forEach(i => { D.InvoiceT.sh.getRange(i.row, tc).setValue(now); }); };
+    if (tc < 1) throw new Error('لم أجد عمود ' + TR_COL + ' في الإقرار');
+    if (P.already.length) { mark(P.already); J.done += P.already.length; P.already.forEach(a => log.push(['موجودة مسبقًا في ExpensesT (عُلّمت منقولة)', a.id, ''])); }
+    const ic = trC_(E.InvoiceT, 'InvID') + 1;
+    while (P.inv.length && Date.now() - t0 < ms) {
+      const chunk = P.inv.splice(0, TR_CHUNK);
+      trAppend_(E.InvoiceT, D.InvoiceT, chunk.map(i => D.InvoiceT.v[i.row - 1])); SpreadsheetApp.flush();
+      const lr = E.InvoiceT.sh.getLastRow(), got = {}; E.InvoiceT.sh.getRange(Math.max(2, lr - chunk.length - 50), ic, Math.min(lr - 1, chunk.length + 51), 1).getValues().forEach(r => { got[idS_(r[0]).toUpperCase()] = 1; });
+      const miss = chunk.filter(i => !got[i.id.toUpperCase()]); if (miss.length) throw new Error('لم أجد بعد الكتابة في ExpensesT: ' + miss.map(i => i.id).join('، '));
+      mark(chunk); SpreadsheetApp.flush(); J.done += chunk.length; J.cur = chunk[chunk.length - 1].id; J.beat = Date.now(); trJobSave_(J);
+    }
+    if (!P.inv.length) { J.st = 'done'; J.end = new Date().toISOString(); J.cur = '';
+      log.push(['اكتمل النقل', J.done, 'فواتير: ' + J.done + '، موردون: ' + J.refs.sup + '، منتجات: ' + J.refs.prod + '، روابط: ' + J.refs.link + '، مكررة لم تُنقل: ' + J.nDup + '، InvID مستخدم: ' + J.nIdClash + '، سجلات متعارضة: ' + J.clash.length]);
+      try { trTrig_(false); } catch (e) { } }
+    trLog_(ss, J, log); J.beat = Date.now(); trJobSave_(J);
+  } catch (e) { J.st = 'err'; J.err = String(e && e.message || e); J.end = new Date().toISOString(); trJobSave_(J); try { trLog_(ss, J, [['توقف النقل بخطأ', J.done, J.err]]); } catch (e2) { } try { trTrig_(false); } catch (e2) { } }
+  return J;
+}
+// المؤقت: يكمل النقل في الخلفية حتى لو أُغلق التطبيق (يُترك القفل بين الخطوات حتى لا يتوقف رفع الفواتير)
+function trRun() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet(), t0 = Date.now(), lock = LockService.getScriptLock();
+  while (Date.now() - t0 < 240000) { const J = trJob_(); if (!J || J.st !== 'run') break;
+    if (!lock.tryLock(20000)) break; try { trStep_(ss, TR_STEP_MS); } finally { lock.releaseLock(); } Utilities.sleep(500); }
+  const J = trJob_(); if (!J || J.st !== 'run') { try { trTrig_(false); } catch (e) { } }
+}
+function trStop_(ss, who) { const J = trJob_(); if (!J || J.st !== 'run') return { ok: true, tr: 1, job: trJobOut_(J) };
+  J.st = 'stopped'; J.end = new Date().toISOString(); trJobSave_(J); try { trTrig_(false); } catch (e) { } trLog_(ss, J, [['أوقف النقل', J.done, 'أوقفه ' + who + ' بعد ' + J.done + ' من ' + J.total]]); return { ok: true, tr: 1, job: trJobOut_(J) }; }
+// مسح المنقولة من الإقرار (يدوي فقط، بكلمة مرور الإعدادات ورمز الحذف): فقط صفوف InvoiceT التي لها TransferredAt ووُجد InvID لها الآن في ExpensesT
+function trClear_(ss, b, who) {
+  if (!b.dry && !bdOk_(b.code)) return { ok: false, tr: 1, code: 'code', error: 'رمز المسح غير صحيح' };
+  const J = trJob_(); if (J && J.st === 'run') return { ok: false, tr: 1, error: 'يوجد نقل جارٍ الآن. انتظر حتى ينتهي' };
+  const X = trExp_(ss), D = trTab_(ss, 'InvoiceT'), E = trTab_(X, 'InvoiceT'), ct = trC_(D, TR_COL), ci = trC_(D, 'InvID'), ce = trC_(E, 'InvID');
+  if (ct < 0) return { ok: true, tr: 1, cleared: 0, kept: 0, msg: 'لا توجد فواتير منقولة' };
+  const have = {}; E.v.slice(1).forEach(r => { const id = idS_(r[ce]); if (idOk_(id)) have[id.toUpperCase()] = 1; });
+  const rows = [], kept = []; D.v.slice(1).forEach((r, k) => { if (!str_(r[ct])) return; const id = idS_(r[ci]); if (idOk_(id) && have[id.toUpperCase()]) rows.push(k + 2); else kept.push(id); });
+  if (b.dry) return { ok: true, tr: 1, dry: 1, n: rows.length, kept };
+  if (!rows.length) return { ok: true, tr: 1, cleared: 0, kept };
+  if (b.n != null && +b.n !== rows.length) return { ok: false, tr: 1, code: 'changed', error: 'تغيّر العدد منذ فتح النافذة (' + rows.length + ' الآن). أعد المحاولة', n: rows.length };
+  const bk = trBackup_(ss, ss.getName() + ' - قبل مسح المنقولة ' + trStamp_(), trFolder_(ss, X, who)); // نسخة من الإقرار قبل المسح
+  for (let i = rows.length - 1; i >= 0;) { let j = i; while (j > 0 && rows[j - 1] === rows[j] - 1) j--; D.sh.deleteRows(rows[j], rows[i] - rows[j] + 1); i = j - 1; }
+  trLog_(ss, { q: '', by: who }, [['مسح المنقولة من الإقرار', rows.length, 'نسخة الإقرار قبل المسح: «' + bk.name + '» ' + bk.url + (kept.length ? ' | بقيت ' + kept.length + ' لم أجدها في ExpensesT: ' + kept.slice(0, 30).join('، ') : '')]]);
+  return { ok: true, tr: 1, cleared: rows.length, kept, bk: { name: bk.name, url: bk.url } };
+}
+const trLocked_ = (h, r) => { const c = hIdx_(h, TR_COL); return c >= 0 && !!str_(r[c]); };
+const TR_LOCK_MSG_ = 'هذه الفاتورة نُقلت إلى سجلات المشاريع (ExpensesT)، فلا تُعدَّل من التطبيق. عدّلها في سجلات المشاريع';
+function trIsMoved_(T, id) { const sh = sheet_(T, 'InvoiceT'), v = values_(sh); if (!v.length) return false; const h = v[0].map(str_), ci = hIdx_(h, 'InvID'); if (ci < 0 || hIdx_(h, TR_COL) < 0) return false;
+  const r = v.find((x, i) => i > 0 && idEq_(x[ci], id)); return !!r && trLocked_(h, r); }
