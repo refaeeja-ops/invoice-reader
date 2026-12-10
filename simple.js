@@ -1002,8 +1002,17 @@
     if (ipd.open) ipdDraw();
     if (keepWhy) { const t = $('dr-' + delAsk), ok = document.querySelector(`[data-delok="${CSS.escape(delAsk)}"]`); if (t) { t.value = keepWhy; rsnSync(t); } if (ok) ok.disabled = !keepWhy.trim(); }
   }
+  let trShow = false; // فُتح القسم من زر «③ المرفوضة والمحذوفة»
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-rejshow],[data-rej]'); if (!b) return;
+    if (b.dataset.rejshow) { if (curTab !== 'i') showTab('i'); vw.show = b.dataset.rejshow; saveVw(); draw(); const l = $('list'); if (l) l.scrollIntoView({ block: 'start' }); return; }
+    if (curTab !== 'i') nvGo('rev'); trShow = true; draw(); setTimeout(() => { const t = $('trSec'); if (t && !t.hidden) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 30); });
   function drawTrash() {
-    $('trSec').hidden = !trash.length; $('trCount').textContent = trash.length ? `(${trash.length})` : '';
+    // المرفوضة: مكررة رفضها الإقرار (dupsrv) أو مكررة داخل التطبيق، وتبقى تحت المراجعة حتى تُعدَّل أو تُحذف
+    let rj = 0, rd = 0; try { rj = list.filter(x => !x.verified && dupLive(x)).length; rd = list.filter(x => !x.verified && !dupLive(x) && twinsOf(x).length).length; } catch (e) { }
+    $('trSec').hidden = !(trash.length || rj || rd || trShow) || (curTab !== 'i' && curTab !== 'v'); $('trCount').textContent = trash.length + rj + rd ? `(${trash.length + rj + rd})` : '';
+    $('trRej').innerHTML = (rj ? `<p class="trrej">⛔ ${rj} فاتورة رفضها الإقرار لأنها مكررة (نفس المورد ورقم الفاتورة موجودة فيه). باقية تحت المراجعة: عدّلها أو احذفها. <button type="button" data-rejshow="dupsrv">اعرضها</button></p>` : '')
+      + (rd ? `<p class="trrej">⚠ ${rd} فاتورة مكررة داخل التطبيق لا تُعتمد حتى يُحذف المكرر. <button type="button" data-rejshow="dup">اعرضها</button></p>` : '');
+    $('trEmpty').hidden = !!trash.length;
     const d = s => { try { return new Date(s).toLocaleString('ar-SA-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }); } catch { return ''; } };
     $('trList').innerHTML = trash.map(x => { const id = esc(x.id), o = !!trOpen[x.id];
       return `<li><div class="trrow"><span class="trn"><b>📄 ${esc(x.file || x.file_name || 'بدون اسم')}</b><small>${esc(x.vendor_name || 'مورد غير معروف')}${x.total !== '' && x.total != null ? ' · ' + esc(money(x.total)) : ''}${x.deletedAt ? ' · حُذفت ' + esc(d(x.deletedAt)) : ''}</small>${x.delReason ? `<span class="trwhy">سبب الحذف: ${esc(x.delReason)}</span>` : ''}${copyBadge(x)}${sentBadge(x)}</span>
@@ -3015,7 +3024,7 @@
   }
   const invOf = x => { const n2s = v => { const t = n2(v); return typeof t === 'number' ? t : (t || ''); };
     return { InvoiceNo: String(x.invoice_number || ''), Date: x.invoice_date || '', Total: n2s(x.total), Vat: n2s(x.tax_amount), Vendor: x.vendor_name || '',
-      VATID: x.vendor_tax_number || '', Payment: x.payment_method || '', Project: x.project || '', Product: x.productId ?? '', Note: noteOf(x), File: x.file || '' }; };
+      VATID: x.vendor_tax_number || '', Payment: x.payment_method || '', Project: x.project || '', Product: x.productId ?? '', Note: noteOf(x), File: x.file || '', InvName: (() => { try { return invNameDiff(x) || (nameDiff(x) ? String(x.vendor_name) : ''); } catch (e) { return ''; } })() }; };
   // آخر قيم نُقلت للإقرار في الحقول التي يمكن تعديلها هناك أيضًا: ما لم يتغير منها هنا لا يستبدل تعديل الإقرار
   const sentValsOf = x => { const o = invOf(x); return { Payment: o.Payment, Project: o.Project, Product: o.Product, Note: o.Note }; };
   // الاعتماد الموحّد لكل الفواتير (ملفات، كاميرا، لصق، مجلد Drive، مجلد الكمبيوتر): الإقرار يعطي الرقم، ويحفظ الملف في مجلد الوجهة في Drive
@@ -3936,7 +3945,7 @@
     try { const top = nvCur === 'up' || nvCur === 'add' ? 'rev' : nvCur === 'upd' || nvCur === 'fin' ? 'dec' : nvCur; document.querySelectorAll('#topNav [data-nv]').forEach(b => { if (b.dataset.nv === top) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
       document.querySelectorAll('#rvSt [data-rvs]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.rvs === (nvCur === 'upd' ? 'upd' : 'rev'))));
       const nr = list.filter(x => !x.verified).length, nu = list.filter(x => pendUp(x) && !x.upQd).length;
-      $('nvRev').textContent = nr || ''; $('rvN1').textContent = nr || '';
+      $('nvRev').textContent = nr || ''; $('rvN1').textContent = nr || ''; { let n3 = trash.length; try { n3 += list.filter(x => !x.verified && (dupLive(x) || twinsOf(x).length)).length; } catch (e) { } $('rvN3').textContent = n3 || ''; }
       { // حالة الرفع في الخلفية بعد الاعتماد
         const el = $('rvBg'), qd = list.filter(x => pendUp(x) && x.upQd).length, stuck = list.filter(x => pendUp(x) && !x.upQd && (x.upErr || upWarnLive(x) || must(x).length)).length, wait = nu - stuck;
         const parts = [up.busy ? esc(up.prog || '⏳ تُرفع الفواتير المعتمدة إلى الإقرار في الخلفية…') : wait ? `⏳ ${wait} معتمدة تنتظر الرفع إلى الإقرار` : '', qd ? `⏱ ${qd} في طابور الرفع على الخادم` : '', stuck ? `<b>⚠ ${stuck} معتمدة لم تُرفع وتحتاج تدخلك</b>` : ''].filter(Boolean);
@@ -4055,6 +4064,7 @@
   $('dFlt').addEventListener('click', e => { const b = e.target.closest('[data-dfx]'); if (!b) return; const k = b.dataset.dfx, clr = id => { $(id).value = ''; };
     if (k === 'all') { DF_IDS.filter(id => id !== 'dfQ').forEach(clr); $('dQ').value = ''; dfMode = ''; } else if (k === 'm') dfMode = ''; else if (k === 'amt') { clr('dfA1'); clr('dfA2'); } else clr(k);
     dfSave(); drawTab('d'); });
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-supw]'); if (b) toast('الاسم في الفاتورة: «' + b.dataset.supw + '» ويختلف عن الاسم المسجل'); });
   function drawTab(t) {
     const o = t === 'd' ? tabD : tabS, j = o.data; if (!j) return;
     const q = tq($(o.Q).value).trim(); let rows = q ? j.rows.filter(r => r.some(v => tq(v).includes(q))) : j.rows;
@@ -4074,7 +4084,9 @@
     const CK = E ? { [E.id]: 'c-id', [E.no]: 'c-no', [E.dt]: 'c-dt', [E.am]: 'c-am', [E.vt]: 'c-vt', [E.sup]: 'c-sup', [E.pd]: 'c-pd', [E.pj]: 'c-pj', [E.pm]: 'c-pm', [E.up]: 'c-up', [E.nt]: 'c-nt' } : {};
     const cell = (r, i) => { const v = val(r, i);
       if (E && i === E.id && !blank(v)) { const on = String(tabD.fo) === String(v); return `<td class="c-id" data-l="رقم"><button type="button" class="idb" data-dfid="${esc(v)}" aria-expanded="${on}" title="عرض ملف الفاتورة">${esc(idT(v))} <span aria-hidden="true">${on ? '▴' : '📄'}</span></button><button type="button" class="ieb" data-iedit="${esc(v)}" title="تعديل بيانات الفاتورة" aria-label="تعديل بيانات الفاتورة ${esc(idT(v))}">✏️</button></td>`; }
-      if (E && i === E.sup) { const n = E.nm >= 0 ? r[E.nm] || v : v; return `<td class="sup c-sup" data-l="المورد" title="${esc(n)} · SupID ${esc(v)}"><span>${esc(n)}</span></td>`; }
+      if (E && i === E.sup) { const n = E.nm >= 0 ? r[E.nm] || v : v, w = E.wn >= 0 && !blank(r[E.wn]) ? String(r[E.wn]) : ''; // الاسم في الفاتورة يختلف عن المسجل: أحمر، والاسم يظهر عند المرور أو اللمس
+        if (w) return `<td class="sup c-sup" data-l="المورد"><button type="button" class="supw" data-supw="${esc(w)}" title="الاسم في الفاتورة: ${esc(w)}">${esc(n)} <span aria-hidden="true">⚠</span></button></td>`;
+        return `<td class="sup c-sup" data-l="المورد" title="${esc(n)} · SupID ${esc(v)}"><span>${esc(n)}</span></td>`; }
       if (E && i === E.up) return `<td class="c-up" data-l="وقت الرفع"><small dir="ltr">${esc(blank(v) ? '' : String(v))}</small></td>`;
       if (E && (i === E.am || i === E.vt)) { const bad = i === E.vt && vatOff(r[E.am], v); return `<td class="n ${CK[i]}${bad ? ' vbad' : ''}" data-l="${DL[i]}"${bad ? ` title="نسبة الضريبة ${vatPct(r[E.am], v)} وليست 15%"` : ''}>${esc(blank(v) ? '' : money(v))}</td>`; }
       if (E && i === E.nt) return `<td class="nt c-nt" data-l="ملاحظات">${blank(v) ? '' : `<button type="button" class="ntb" data-nt title="${esc(v)}">${esc(v)}</button>`}</td>`;
@@ -4237,7 +4249,7 @@
     $('dbDlg').close(); drawTab('d'); toast(`طُبّق على ${n} ${n === 1 ? 'فاتورة' : 'فواتير'}. اضغط «💾 حفظ التعديلات» للحفظ في الإقرار`);
   };
   const hI = (j, n) => j.head.findIndex(h => String(h).toLowerCase() === n.toLowerCase());
-  function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); const dt = hI(j, 'InvDate') >= 0 ? hI(j, 'InvDate') : hI(j, 'Date'); return id < 0 ? null : { id, pj, pd, dt, am: hI(j, 'Invamount'), vt: hI(j, 'invVat'), nt: hI(j, 'InvNote'), sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد'), pm: hI(j, 'Paymethod'), up: hI(j, 'InvEnteryDate') >= 0 ? hI(j, 'InvEnteryDate') : hI(j, 'UploadedAt') >= 0 ? hI(j, 'UploadedAt') : hI(j, 'RevDate'), fu: hI(j, 'InvFileDoc') >= 0 ? hI(j, 'InvFileDoc') : hI(j, 'InvFileUrl'), ff: hI(j, 'InvFile') }; }
+  function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); const dt = hI(j, 'InvDate') >= 0 ? hI(j, 'InvDate') : hI(j, 'Date'); return id < 0 ? null : { id, pj, pd, dt, am: hI(j, 'Invamount'), vt: hI(j, 'invVat'), nt: hI(j, 'InvNote'), sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد'), wn: hI(j, 'الاسم في الفاتورة'), pm: hI(j, 'Paymethod'), up: hI(j, 'InvEnteryDate') >= 0 ? hI(j, 'InvEnteryDate') : hI(j, 'UploadedAt') >= 0 ? hI(j, 'UploadedAt') : hI(j, 'RevDate'), fu: hI(j, 'InvFileDoc') >= 0 ? hI(j, 'InvFileDoc') : hI(j, 'InvFileUrl'), ff: hI(j, 'InvFile') }; }
   function deName(j, isPj, v) { if (blank(v)) return ''; const a = isPj ? j.lists.projects : j.lists.products, x = a.find(p => String(p.id) === String(v)); return x ? x.name : String(v); }
   function deOpen(invId, k) {
     if (deIn.has(String(invId))) { toast('⏳ هذه الفاتورة قيد الحفظ في الإقرار، انتظر حتى ينتهي'); return; }

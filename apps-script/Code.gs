@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261220;
+const CODE_VER = 20261221;
 const REF_SHEETS = ['SuppliersT', 'ProjectsT', 'ProductsT', 'SupplierProductT'];
 // ورقة بصمات الملفات (تُنشأ تلقائيًا): تمنع إرسال نفس ملف الفاتورة مرتين من أي جهاز أو مستخدم
 const HASH_SHEET = 'FileHashes', HASH_HEAD = ['FileHash', 'InvID', 'FilePath', 'EnteredBy', 'EnteredAt'];
@@ -200,11 +200,12 @@ function fillVatIds() {
 // ---------- الحفظ المباشر: الفاتورة المعتمدة تُكتب في InvoiceT، وباقي تفاصيلها في «تفاصيل الفواتير» (الرابط بينهما InvID) ----------
 // «فواتير التطبيق» لم تعد تُكتب: تبقى أرشيفًا فقط.
 const DET_SHEET = 'تفاصيل الفواتير';
-const DET_HEAD = ['InvID', 'معرّف التطبيق', 'الملف', 'التسلسلي', 'ملف الوجهة', 'مشابهة للفاتورة', 'الحالة', 'بواسطة', 'آخر تحديث'];
-const DC = { inv: 0, id: 1, file: 2, ser: 3, url: 4, dup: 5, st: 6, who: 7, at: 8 };
+const DET_HEAD = ['InvID', 'معرّف التطبيق', 'الملف', 'التسلسلي', 'ملف الوجهة', 'مشابهة للفاتورة', 'الحالة', 'بواسطة', 'آخر تحديث', 'الاسم في الفاتورة'];
+const DC = { inv: 0, id: 1, file: 2, ser: 3, url: 4, dup: 5, st: 6, who: 7, at: 8, nm: 9 }; // nm: اسم المورد كما كُتب في الفاتورة إذا اختلف عن اسمه المسجل في SuppliersT
 function detSheet_(ss) {
   let sh = sheet_(ss, DET_SHEET);
   if (!sh) { sh = ss.insertSheet(DET_SHEET); sh.getRange(1, 1, 1, DET_HEAD.length).setValues([DET_HEAD]).setFontWeight('bold'); sh.setFrozenRows(1); if (sh.setRightToLeft) sh.setRightToLeft(true); }
+  else if (sh.getMaxColumns() < DET_HEAD.length || !str_(sh.getRange(1, DET_HEAD.length).getValue())) { if (sh.getMaxColumns() < DET_HEAD.length) sh.insertColumnsAfter(sh.getMaxColumns(), DET_HEAD.length - sh.getMaxColumns()); sh.getRange(1, DET_HEAD.length).setValue(DET_HEAD[DET_HEAD.length - 1]).setFontWeight('bold'); } // عمود «الاسم في الفاتورة» في ورقة قديمة
   return sh;
 }
 function detRow_(det, id, v, tag) { v = v || values_(det); for (let i = v.length - 1; i >= 1; i--) if (str_(v[i][DC.id]) === id) { if (tag && !str_(v[i][DC.st]).endsWith(tag)) return null; return { row: i + 1, r: v[i] }; } return null; }
@@ -285,7 +286,7 @@ function commit_(ss, list, who, opt) {
     const detPut = (st, row) => { // صف «تفاصيل الفواتير»
       const keep = (k, v) => v !== undefined && v !== null ? v : dr ? dr.r[k] : '';
       if (row) row[DC.st] = str_(row[DC.st]) + tag; st = st + tag;
-      const drow = row || [invId, id, keep(DC.file, d.File === undefined ? undefined : safe_(d.File)), keep(DC.ser, d.Serial), keep(DC.url, d.Url), keep(DC.dup, d.Dup), st, who, now];
+      const drow = row || [invId, id, keep(DC.file, d.File === undefined ? undefined : safe_(d.File)), keep(DC.ser, d.Serial), keep(DC.url, d.Url), keep(DC.dup, d.Dup), st, who, now, keep(DC.nm, d.InvName === undefined ? undefined : safe_(str_(d.InvName)))];
       const txt = n => { det.getRange(n, DC.inv + 1).setNumberFormat('@'); det.getRange(n, DC.ser + 1).setNumberFormat('@'); }; // InvID نص (مثل 3095-12 لا يُقرأ تاريخًا)
       if (dr) { txt(dr.row); det.getRange(dr.row, 1, 1, DET_HEAD.length).setValues([drow]); dv[dr.row - 1] = drow; return dr.row; }
       const n = Math.max(det.getLastRow(), 1) + 1; txt(n); det.getRange(n, 1, 1, DET_HEAD.length).setValues([drow]); dv.push(drow); return n;
@@ -299,7 +300,7 @@ function commit_(ss, list, who, opt) {
         lines.push(['فاتورة محذوفة', 'InvID ' + invId + ' حُذفت في التطبيق وبقي صفها في InvoiceT (لم يُدخله التطبيق)']); return;
       }
       if (ir) delRow(ir);
-      const row = detPut('محذوفة' + why, dr ? null : [invId, id, safe_(d.File), d.Serial || '', '', '', 'محذوفة' + why, who, now]);
+      const row = detPut('محذوفة' + why, dr ? null : [invId, id, safe_(d.File), d.Serial || '', '', '', 'محذوفة' + why, who, now, '']);
       out.push({ id, invId, deleted: !!ir, removed: true, row }); lines.push(['فاتورة محذوفة', 'InvID ' + invId + (ir ? ' حُذفت من InvoiceT' : ' لم تكن في InvoiceT') + (d.DeleteReason ? ' (' + d.DeleteReason + ')' : '')]); return;
     }
     if (!d.Verified) { // أُلغي اعتمادها في التطبيق: تبقى في InvoiceT بحالة «قيد المراجعة» حتى تُعتمد من جديد
@@ -617,8 +618,9 @@ function tabData0_(ss, kind, since) {
   const di = h.indexOf('InvDate') >= 0 ? h.indexOf('InvDate') : h.indexOf('Date');
   if (since && di >= 0 && /^\d{4}-\d{2}-\d{2}$/.test(since)) rows = rows.filter(r => { const v = r[di], d = v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : str_(v).slice(0, 10); if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d < since) { older++; return false; } return true; });
   if (ii >= 0) rows.sort((x, y) => idNum_(y[ii]) - idNum_(x[ii]) || (idS_(y[ii]) > idS_(x[ii]) ? 1 : idS_(y[ii]) < idS_(x[ii]) ? -1 : 0)); // الأحدث أولًا (الرقم في أول InvID)
-  rows = rows.slice(0, 8000).map(r => { const o = r.map(fmt); if (si >= 0) o.push(names[str_(r[si])] || ''); return o; });
-  return { ok: true, tab: 1, title: ss.getName(), head: si >= 0 ? h.concat(['اسم المورد']) : h, rows, total, older, since: older ? since : '', lists: declLists_(ss) };
+  const invNm = {}; { const det = sheet_(ss, DET_SHEET), dv = det ? values_(det) : []; dv.slice(1).forEach(r => { const k = idS_(r[DC.inv]); if (k && r.length > DC.nm && !/^محذوفة/.test(str_(r[DC.st]))) invNm[k] = str_(r[DC.nm]); }); } // آخر صف لكل InvID
+  rows = rows.slice(0, 8000).map(r => { const o = r.map(fmt); if (si >= 0) { const nm = str_(names[str_(r[si])]), w = ii >= 0 ? invNm[idS_(r[ii])] || '' : ''; o.push(nm, w && nameKey_(w) !== nameKey_(nm) ? w : ''); } return o; });
+  return { ok: true, tab: 1, title: ss.getName(), head: si >= 0 ? h.concat(['اسم المورد', 'الاسم في الفاتورة']) : h, rows, total, older, since: older ? since : '', lists: declLists_(ss) };
 }
 // قوائم المشاريع والمنتجات ومنتجات كل مورد (لتعديل المشروع والمنتج من تبويب «الإقرار»)
 function declLists_(ss) {
@@ -1001,6 +1003,7 @@ const FI_COLS = { ser: 'التسلسلي', url: 'ملف الوجهة', dup: 'م�
 function cfgSheet_(ss) {
   let sh = sheet_(ss, CFG_SHEET);
   if (!sh) { sh = ss.insertSheet(CFG_SHEET); sh.getRange(1, 1, 1, CFG_HEAD.length).setValues([CFG_HEAD]).setFontWeight('bold'); sh.setFrozenRows(1); if (sh.setRightToLeft) sh.setRightToLeft(true); }
+  else if (sh.getMaxColumns() < DET_HEAD.length || !str_(sh.getRange(1, DET_HEAD.length).getValue())) { if (sh.getMaxColumns() < DET_HEAD.length) sh.insertColumnsAfter(sh.getMaxColumns(), DET_HEAD.length - sh.getMaxColumns()); sh.getRange(1, DET_HEAD.length).setValue(DET_HEAD[DET_HEAD.length - 1]).setFontWeight('bold'); } // عمود «الاسم في الفاتورة» في ورقة قديمة
   return sh;
 }
 function cfgRead_(ss) {
@@ -1961,6 +1964,7 @@ const UQ_WAIT = 'بانتظار', UQ_OK = 'تم', UQ_BAD = 'لم تُرفع';
 function uqSheet_(ss) {
   let sh = sheet_(ss, UQ_SHEET);
   if (!sh) { sh = ss.insertSheet(UQ_SHEET); sh.getRange(1, 1, 1, UQ_HEAD.length).setValues([UQ_HEAD]).setFontWeight('bold'); if (sh.setFrozenRows) sh.setFrozenRows(1); if (sh.setRightToLeft) sh.setRightToLeft(true); }
+  else if (sh.getMaxColumns() < DET_HEAD.length || !str_(sh.getRange(1, DET_HEAD.length).getValue())) { if (sh.getMaxColumns() < DET_HEAD.length) sh.insertColumnsAfter(sh.getMaxColumns(), DET_HEAD.length - sh.getMaxColumns()); sh.getRange(1, DET_HEAD.length).setValue(DET_HEAD[DET_HEAD.length - 1]).setFontWeight('bold'); } // عمود «الاسم في الفاتورة» في ورقة قديمة
   return sh;
 }
 function uqTrig_(on) {
