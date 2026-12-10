@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261221;
+const CODE_VER = 20261222;
 const REF_SHEETS = ['SuppliersT', 'ProjectsT', 'ProductsT', 'SupplierProductT'];
 // ورقة بصمات الملفات (تُنشأ تلقائيًا): تمنع إرسال نفس ملف الفاتورة مرتين من أي جهاز أو مستخدم
 const HASH_SHEET = 'FileHashes', HASH_HEAD = ['FileHash', 'InvID', 'FilePath', 'EnteredBy', 'EnteredAt'];
@@ -124,6 +124,7 @@ function onOpen() {
     .addItem('تعبئة الرقم الضريبي (VATID) في InvoiceT', 'fillVatIds')
     .addItem('توحيد VATID في SuppliersT (رقم صحيح)', 'normSupplierVat')
     .addItem('🔄 تحديث نسخة الموردين (بعد تعديل SuppliersT يدويًا)', 'refreshSuppliers')
+    .addItem('✔ تصحيح صفوف التطبيق في InvoiceT (المراجعة TRUE و EnteredBy)', 'fixAppRows')
     .addItem('⬇ تحديث SuppliersT و ProductsT و SupplierProductT من ExpensesT', 'refSyncMenu')
     .addSeparator()
     .addItem('القراءة السحابية: وضع مفتاح Gemini المجاني', 'setAiKey')
@@ -264,7 +265,7 @@ function commit_(ss, list, who, opt) {
   const rowById = {}, existing = {}, K = v => idS_(v).toUpperCase();
   iv.slice(1).forEach((r, k) => { const id = idS_(r[I('InvID')]); if (idOk_(id)) rowById[K(id)] = k + 2; if (str_(r[I('InvoiceNo')])) existing[str_(r[I('SupID')]) + '|' + invKey_(r[I('InvoiceNo')])] = id; });
   const rowOf = n => idOk_(n) ? rowById[K(n)] || 0 : 0;
-  const fromApp = r => /^application/.test(str_(r[I('EnteredBy')]));
+  const fromApp = r => /^application/i.test(str_(r[I('EnteredBy')]));
   // صف الفاتورة نفسها (لا صف فاتورة أخرى): ملاحظاته تحمل معرّف التطبيق (هكذا كتبها النسخ من الأرشيف)، أو نفس المورد ونفس الرقم
   const mine = (n, id, key) => { const r = rowOf(n) ? iv[rowOf(n) - 1] : null; return !!r && (str_(r[I('InvNote')]).split(' | ').indexOf(id) >= 0 || idEq_(existing[key], n)); };
   let arch = null;
@@ -331,8 +332,8 @@ function commit_(ss, list, who, opt) {
       if (!upd || !same('Note')) w('InvNote', safe_(d.Note));
       if (!upd || !same('Project')) w('ProjectID', /^\d+$/.test(pj) ? Number(pj) : safe_(pj));
       w('RevDate', now); if (!B) { w('VATID', vat); w(INV_VER_COL, 'مدقق'); }
-      if (B) { // مثل صفوف AppSheet: الحالة والمراجعة صحيحة، وتاريخ الإدخال، و«سداد فوري» يُكتب مبلغه وتاريخه في الدفع
-        w('InvStatus', true); w('InvRevstatus', true); if (!upd) w('InvEnteryDate', now);
+      { // مثل صفوف AppSheet (في «نموذج الفواتير» أيضًا، قرار المستخدم 10 ديسمبر): الحالة والمراجعة TRUE، وتاريخ الإدخال، و«سداد فوري» يُكتب مبلغه وتاريخه في الدفع
+        w('InvStatus', true); w('InvRevstatus', true); if (!upd || !str_(row[I('InvEnteryDate')])) w('InvEnteryDate', now);
         if (str_(d.Payment) === 'سداد فوري' && (!upd || !same('Payment'))) { w('PAyAmount', num_(d.Total)); w('PayDate', date); } }
       if (d.Url !== undefined) { w(INV_FILE_COL, d.File ? safe_((d.Folder ? d.Folder + '/' : '') + d.File) : ''); w(INV_URL_COL, /^https:\/\//.test(str_(d.Url)) ? str_(d.Url) : ''); } // مكان ملف الفاتورة ورابطه
       if (PD >= 0 && d.Product !== undefined && d.Product !== '' && (!upd || !same('Product'))) row[PD] = Number(d.Product) || d.Product;
@@ -349,7 +350,7 @@ function commit_(ss, list, who, opt) {
     } else {
       // InvID بصيغة AppSheet، من عمود InvID كما هو الآن في الورقة (AppSheet يكتب فيها أيضًا). رقم حسبه الخادم قبل قليل (opt.serialOk) يُقبل إن بقي صالحًا
       nid = asNewId_(invIdCol_(invSh), opt.serialOk ? d.Serial : '');
-      const row = ih.map(() => ''); row[I('InvID')] = nid; if (I('EnteredBy') >= 0) row[I('EnteredBy')] = B ? who : 'application >> ' + who; put(row, false);
+      const row = ih.map(() => ''); row[I('InvID')] = nid; if (I('EnteredBy') >= 0) row[I('EnteredBy')] = appBy_(who); put(row, false); // «Application - البريد» (قرار المستخدم 10 ديسمبر)
       if (I(INV_UP_COL) >= 0) row[I(INV_UP_COL)] = now; // وقت الرفع إلى الإقرار: يُكتب مرة واحدة عند إنشاء السجل
       rowNo = invSh.getLastRow() + 1; fmt(rowNo); invSh.getRange(rowNo, I('InvID') + 1).setNumberFormat('@'); if (I(INV_UP_COL) >= 0) invSh.getRange(rowNo, I(INV_UP_COL) + 1).setNumberFormat('yyyy-mm-dd hh:mm'); invSh.getRange(rowNo, 1, 1, ih.length).setValues([row]); iv.push(row); rowById[K(nid)] = rowNo; existing[key] = nid;
     }
@@ -536,6 +537,21 @@ function supFor_(book, vats) {
   const h = v[0].map(str_), cv = hIdx_(h, 'VATID'); if (cv < 0) return v; const have = {}; v.slice(1).forEach(r => { const k = vatShort_(r[cv]); if (k !== null) have[k] = 1; });
   if (want.some(k => !have[k])) { supUncache_(book); v = supCached_(book); }
   return v;
+}
+const appBy_ = who => 'Application - ' + (str_(who) || 'unknown');
+// من القائمة، مرة واحدة: صفوف InvoiceT التي أدخلها التطبيق سابقًا: InvRevstatus و InvStatus = TRUE، وتاريخ الإدخال إن كان فارغًا، و EnteredBy = «Application - البريد»
+// البريد من EnteredBy القديم («application >> البريد»)، وإلا من عمود «بواسطة» في «تفاصيل الفواتير». لا يُمس أي صف لم يُدخله التطبيق
+function fixAppRows() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet(), ui = SpreadsheetApp.getUi(), sh = sheet_(ss, 'InvoiceT'), v = values_(sh); if (v.length < 2) { ui.alert('لا توجد صفوف في InvoiceT'); return; }
+  const h = v[0].map(str_), c = n => hIdx_(h, n), cb = c('EnteredBy'), ci = c('InvID'); if (cb < 0 || ci < 0) { ui.alert('ينقص InvoiceT عمود EnteredBy أو InvID'); return; }
+  const whoOf = {}; { const det = sheet_(ss, DET_SHEET), dv = det ? values_(det) : []; dv.slice(1).forEach(r => { const k = idS_(r[DC.inv]), w = str_(r[DC.who]); if (k && /@/.test(w)) whoOf[k] = w; }); }
+  let n = 0; const set = (r, i, col, val) => { if (col >= 0 && String(r[col]) !== String(val)) { sh.getRange(i + 1, col + 1).setValue(val); return 1; } return 0; };
+  v.forEach((r, i) => { if (i === 0) return; const by = str_(r[cb]); if (!/^application/i.test(by)) return; let ch = 0;
+    const m = by.match(/^application\s*(?:>>|-)\s*(.*)$/i), who = (m && /@/.test(m[1]) ? m[1].trim() : '') || whoOf[idS_(r[ci])] || '';
+    ch += set(r, i, cb, appBy_(who)); ch += set(r, i, c('InvRevstatus'), true); ch += set(r, i, c('InvStatus'), true);
+    if (c('InvEnteryDate') >= 0 && !str_(r[c('InvEnteryDate')])) { const d = r[c('RevDate')] || r[c('Revdate')] || (c('UploadedAt') >= 0 ? r[c('UploadedAt')] : '') || new Date(); ch += set(r, i, c('InvEnteryDate'), d instanceof Date ? d : new Date()); }
+    if (ch) n++; });
+  ui.alert('تصحيح صفوف التطبيق', 'صُحّح ' + n + ' صف في InvoiceT (InvRevstatus و InvStatus = TRUE، و EnteredBy = «Application - البريد»، وتاريخ الإدخال الفارغ).', ui.ButtonSet.OK);
 }
 function refreshSuppliers() { // من قائمة الإقرار: بعد تعديل اسم مورد أو رقمه الضريبي يدويًا
   const ss = SpreadsheetApp.getActiveSpreadsheet(), bk = ss;
@@ -1148,7 +1164,7 @@ function origInfo_(ss, book, invV, n, supV) {
   if (sup) { const sv = supV || values_(sup); if (sv.length) { const sh = sv[0].map(str_), cs = hIdx_(sh, 'SupID'), cf = hIdx_(sh, 'SupfName'); if (cs >= 0 && cf >= 0) { const s = sv.find((x, i) => i > 0 && str_(x[cs]) === str_(g('SupID'))); if (s) vendor = str_(s[cf]); } } }
   const dr = detByInv_(ss, n), url = dr ? str_(dr.r[DC.url]) : '';
   return { invId: n, no: str_(g('InvoiceNo')), date: day(g('InvDate')), total: g('Invamount'), vat: g('InvVat'), vendor, project: str_(g('ProjectID')), pay: str_(g('Paymethod')),
-    note: str_(g('InvNote')), status: str_(g(INV_VER_COL)), by: /^application/.test(str_(g('EnteredBy'))) ? 'التطبيق' : str_(g('EnteredBy')) ? 'يدويًا' : '', file: dr ? str_(dr.r[DC.file]) : '', url: /^https:\/\//.test(url) ? url : '' };
+    note: str_(g('InvNote')), status: str_(g(INV_VER_COL)), by: /^application/i.test(str_(g('EnteredBy'))) ? 'التطبيق' : str_(g('EnteredBy')) ? 'يدويًا' : '', file: dr ? str_(dr.r[DC.file]) : '', url: /^https:\/\//.test(url) ? url : '' };
 }
 // اعتماد أي فاتورة (مهما كان مصدرها: ملفات، كاميرا، لصق، مجلد Drive، مجلد الكمبيوتر) في خطوة واحدة داخل القفل:
 // الرقم ← ملف في مجلد الوجهة باسم «الرقم الضريبي-InvID» ← السجل في InvoiceT. إن فشل السجل تُحذف النسخة الجديدة ولا يُستهلك الرقم.
