@@ -527,6 +527,25 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 @media (max-width:600px){.dsortm{display:flex}.dsortw .sortchip{display:none}.tt.dt td.ck{order:0;grid-column:1/-1;flex-direction:row;align-items:center;gap:8px}.tt.dt td.ck::before{content:'تحديد للتعديل الجماعي';font-size:13px}
 .dbulk{position:fixed;top:auto;bottom:0;left:0;right:0;border-radius:14px 14px 0 0;margin:0;z-index:20}.dbulk .dbsp{display:none}.dbulk .dbwho{max-width:55%}.dbulk button:not(.lnkb){flex:1 1 22%;font-size:14px;padding:4px 6px}
 body.dbon{padding-bottom:140px}}
+/* جدول الإقرار مضغوط (آيباد وحاسوب): صفوف أقصر، أعمدة أضيق، المورد على سطرين، والتحديد والرقم ثابتان عند التمرير الأفقي */
+@media (min-width:601px){.tt.dt{font-size:13px}.tt.dt th{white-space:normal;line-height:1.25;vertical-align:bottom;z-index:2;padding:7px 6px}.tt.dt th .hb{padding:7px 6px}
+.tt.dt td{padding:3px 6px;line-height:1.3}.tt.dt th.ck,.tt.dt td.ck{width:34px;padding:0 4px}.tt.dt .dck{width:20px;height:20px}
+.tt.dt td.c-id{white-space:nowrap;padding-inline:4px 2px}.tt.dt .idb{padding:2px 7px;font-size:13px;gap:3px}.tt.dt .ieb{min-width:30px;min-height:30px;padding:0;font-size:14px;margin:0}
+.tt.dt .c-no{white-space:nowrap}.tt.dt .c-dt{font-size:12.5px}
+.tt.dt td.c-sup{white-space:normal;min-width:140px;max-width:220px}.tt.dt .supw{white-space:normal;line-height:1.3}.tt.dt .c-sup>span:first-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;max-width:none;line-height:1.3}
+.tt.dt td.de{padding:2px 4px}.tt.dt .deb{display:inline-block;vertical-align:middle;min-height:0;line-height:22px;padding:1px 8px;font-size:12px;max-width:130px;white-space:nowrap}
+.tt.dt .c-up small{display:block;white-space:normal;width:5.6em;font-size:11px;line-height:1.2;color:var(--mute)}
+.tt.dt td.c-nt{max-width:170px}.tt.dt .ntb{max-width:170px;font-size:12px}
+.tt.dt tbody tr:nth-child(odd){background:#fff}
+:where(.tt.dt) td.ck,:where(.tt.dt.idf) td.c-id{position:sticky;background:inherit;z-index:1}:where(.tt.dt) td.ck,.tt.dt th.ck{right:0}
+.tt.dt th.ck,.tt.dt.idf thead th:nth-child(2){position:sticky;z-index:3}.tt.dt.idf thead th:nth-child(2){right:34px}:where(.tt.dt.idf) td.c-id{right:34px}
+.tt.dt.idf td.c-id,.tt.dt.idf thead th:nth-child(2){box-shadow:-6px 0 6px -6px rgba(0,0,0,.3)}}
+/* جدول الإقرار على الجوال: بطاقة أقصر — الرقم والتعديل والتحديد في سطر، المورد بعرض كامل */
+@media (max-width:600px){.tt.dt tr{gap:2px 10px;padding:8px 10px}.tt.dt td{padding:1px 2px}
+.tt.dt td.c-id{order:-1;flex-direction:row;align-items:center;gap:4px;white-space:nowrap}.tt.dt .idb{white-space:nowrap}.tt.dt td.c-id::before{display:none}.tt.dt .ieb{min-width:40px;min-height:40px}
+.tt.dt td.ck{order:0;grid-column:auto;justify-content:flex-end}.tt.dt td.ck::before{content:'تحديد';order:-1}
+.tt.dt .c-sup{order:1;grid-column:1/-1;font-weight:700;font-size:15px}.tt.dt td.c-sup::before{display:none}
+.tt.dt td.de{padding:2px}.tt.dt .deb{min-height:36px}.tt.dt td.c-nt:empty{display:none}}
 .tt .tempty{text-align:center;color:var(--mute);padding:24px;white-space:normal}
 /* بطاقة الفاتورة: رقم الفاتورة أعرض، التاريخ والمبالغ أصغر، اسم المورد أعرض */
 @media (min-width:700px){.inv .grid{grid-template-columns:repeat(60,minmax(0,1fr))}
@@ -922,7 +941,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612101643'; window.APP_VERSION = V;
+(function () { var V = '202612101646'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -935,15 +954,15 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612101643"></script>
-<script src="parse.js?v=202612101643"></script>
-<script src="export.js?v=202612101643"></script>
-<script src="digits.js?v=202612101643"></script>
-<script src="split.js?v=202612101643"></script>
-<script src="scan.js?v=202612101643"></script>
-<script src="scan-ui.js?v=202612101643"></script>
-<script src="simple.js?v=202612101643"></script>
-<script src="search-select.js?v=202612101643"></script>
+<script src="config.js?v=202612101646"></script>
+<script src="parse.js?v=202612101646"></script>
+<script src="export.js?v=202612101646"></script>
+<script src="digits.js?v=202612101646"></script>
+<script src="split.js?v=202612101646"></script>
+<script src="scan.js?v=202612101646"></script>
+<script src="scan-ui.js?v=202612101646"></script>
+<script src="simple.js?v=202612101646"></script>
+<script src="search-select.js?v=202612101646"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
