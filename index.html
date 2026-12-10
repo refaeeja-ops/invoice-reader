@@ -772,7 +772,6 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     <div class="lhead"><h2 id="lT"><span id="lTn">الفواتير تحت المراجعة</span> <span id="count"></span></h2><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="ipdopen" id="ipdOpen">📋 مراجعة حسب المورد</button><button type="button" class="okallb" id="okAll" hidden></button></span><span class="note" id="sum"></span></div>
     <div id="dupCmp" class="dupcmp" hidden></div>
     <div id="upBox" class="upbox" hidden aria-live="polite"></div>
-    <div id="cyBar" class="cybar" hidden></div>
     <div id="chkBar" class="chkbar" hidden><button type="button" id="invChk">🔎 التحقق من وجود الفواتير المعتمدة في الإقرار</button><small id="invChkS" role="status">يبحث في InvoiceT بالرقم الضريبي ورقم الفاتورة معًا.</small><button type="button" class="del" id="clrBtn">🧹 إزالة المعتمدة من التطبيق</button></div>
     <div id="clrBox" class="delask" role="alert" hidden></div>
     <div id="gsRep" class="gsrep" hidden role="status"></div>
@@ -927,7 +926,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <dialog id="refDlg" class="vdlg refdlg" aria-labelledby="refT"><h2 id="refT">🔄 تحديث بيانات المنتجات والموردين</h2><div id="refB" aria-live="polite"></div></dialog>
 <dialog id="setDlg" class="vdlg" aria-labelledby="setT"><h2 id="setT">⚙️ الإعدادات</h2><div id="setB"></div></dialog>
 <dialog id="srvDlg" class="vdlg" aria-labelledby="srvT"><h2 id="srvT">⛔ كود الإقرار قديم</h2><p id="srvMsg"></p><div class="vdb"><form method="dialog"><button>حسنًا</button></form></div></dialog>
-<dialog id="cyDlg" class="vdlg cydlg" aria-labelledby="cyT"><h2 id="cyT">🏁 إغلاق الدورة</h2><div id="cyB" aria-live="polite"></div></dialog>
+
 <dialog id="dupDlg" class="vdlg" aria-labelledby="dupDlgT"><h2 id="dupDlgT">فاتورة مكررة</h2><div id="dupDlgB"></div><div class="vdb"><button type="button" id="dupDlgEdit">✏️ تعديل الفاتورة الجديدة</button><button type="button" id="dupDlgDel" class="del">🗑 حذف الفاتورة الجديدة</button><button type="button" id="dupDlgNo">إغلاق</button></div></dialog>
 <dialog id="vDlg" class="vdlg" aria-labelledby="vDlgT"><h2 id="vDlgT"></h2><div id="vDlgB"></div><div class="vdb"><button type="button" id="vDlgOk"></button><button type="button" id="vDlgNo">إلغاء</button></div></dialog>
 <dialog id="prDlg" class="vdlg" aria-labelledby="prT"><h2 id="prT"></h2><div id="prB"></div><div id="manQ" class="manq"></div></dialog>
@@ -941,7 +940,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612101718'; window.APP_VERSION = V;
+(function () { var V = '202612101748'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -954,15 +953,15 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612101718"></script>
-<script src="parse.js?v=202612101718"></script>
-<script src="export.js?v=202612101718"></script>
-<script src="digits.js?v=202612101718"></script>
-<script src="split.js?v=202612101718"></script>
-<script src="scan.js?v=202612101718"></script>
-<script src="scan-ui.js?v=202612101718"></script>
-<script src="simple.js?v=202612101718"></script>
-<script src="search-select.js?v=202612101718"></script>
+<script src="config.js?v=202612101748"></script>
+<script src="parse.js?v=202612101748"></script>
+<script src="export.js?v=202612101748"></script>
+<script src="digits.js?v=202612101748"></script>
+<script src="split.js?v=202612101748"></script>
+<script src="scan.js?v=202612101748"></script>
+<script src="scan-ui.js?v=202612101748"></script>
+<script src="simple.js?v=202612101748"></script>
+<script src="search-select.js?v=202612101748"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
