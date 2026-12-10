@@ -13,7 +13,7 @@
   const libs = () => window.loadLibs ? window.loadLibs().catch(e => console.warn(e)) : Promise.resolve();
 
 
-  const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1800); };
+  const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), Math.min(6000, 1800 + String(m).length * 35)); };
   function status(m, err) { $('status').textContent = m || ''; $('status').classList.toggle('err', !!err); }
   function progress(p) { $('prog').classList.toggle('on', p != null); $('barI').style.width = Math.round((p || 0) * 100) + '%'; }
 
@@ -460,7 +460,7 @@
   const saveTrash = () => { try { localStorage.setItem(TK, JSON.stringify(trash)); } catch { toast('مساحة المتصفح ممتلئة'); } };
   const trOpen = {}; let trAsk = null, delAsk = null;
   let saveT = 0, dupIdx = null;
-  const save = () => { clearTimeout(saveT); saveT = 0; dupIdx = null; memoReset(); try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { toast('مساحة المتصفح ممتلئة: أزل الفواتير المعتمدة من تبويب «المعتمدة» (🧹)'); } devSoon(); try { upSoon(); } catch { } };
+  const save = () => { clearTimeout(saveT); saveT = 0; dupIdx = null; memoReset(); try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { toast('مساحة المتصفح ممتلئة: أزل الفواتير المعتمدة من تبويب «المعتمدة» (🧹)'); } devSoon(); try { upSoon(); } catch { } try { memDraw(); } catch { } };
   // بعد كل تغيير يخبر الجهاز الإقرار بعدد فواتيره غير المرفوعة (بعد 5 ثوانٍ، ولا يُرسل إن لم يتغير شيء)، أيًّا كان التبويب المفتوح
   function devSoon() { clearTimeout(devSoon.t); devSoon.t = setTimeout(() => { try { hmDevSync(false); } catch { } }, 5000); }
   // أثناء الكتابة في الخانات: الحفظ بعد توقف الكتابة بثلث ثانية (وفورًا عند إغلاق الصفحة أو الانتقال لتطبيق آخر)
@@ -471,7 +471,7 @@
     let p = null;
     const db = () => p || (p = new Promise((ok, no) => { try { const r = indexedDB.open(name, 1); r.onupgradeneeded = () => r.result.createObjectStore(store); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch (e) { no(e); } }));
     const tx = async (mode, fn) => { const d = await db(); return new Promise((ok, no) => { const t = d.transaction(store, mode), r = fn(t.objectStore(store)); t.oncomplete = () => ok(r && r.result); t.onerror = () => no(t.error); }); };
-    return { put: (k, v) => tx('readwrite', s => s.put(v, k)).catch(() => { }), put2: (k, v) => tx('readwrite', s => s.put(v, k)).then(() => true, e => { console.warn(e); return false; }), get: k => tx('readonly', s => s.get(k)).catch(() => null), del: k => tx('readwrite', s => s.delete(k)).catch(() => { }), clear: () => tx('readwrite', s => s.clear()).catch(() => { }) };
+    return { put: (k, v) => tx('readwrite', s => s.put(v, k)).catch(() => { }), put2: (k, v) => tx('readwrite', s => s.put(v, k)).then(() => true, e => { console.warn(e); return false; }), get: k => tx('readonly', s => s.get(k)).catch(() => null), del: k => tx('readwrite', s => s.delete(k)).catch(() => { }), keys: () => tx('readonly', s => s.getAllKeys()).catch(() => []), clear: () => tx('readwrite', s => s.clear()).catch(() => { }) };
   };
   const IMG0 = DB('invoice-simple-files', 'f'), OLD = DB('invoice-reader-img', 'img');
   // سفاري (آيباد/آيفون) قد يرفض حفظ كائن «ملف» في IndexedDB فيضيع السجل كله بصمت،
@@ -487,7 +487,7 @@
       if (v.buf) { delete v.buf; if (await IMG0.put2(k, v)) { storeWarn('حُفظت صور الفواتير بدون الملف الأصلي: مساحة المتصفح لا تكفي'); return true; } }
       storeWarn('تعذّر حفظ صورة الفاتورة في هذا المتصفح. يمكنك إرفاق الملف لاحقًا من «مراجعة الفاتورة»'); return false;
     },
-    del: k => IMG0.del(k), clear: () => IMG0.clear()
+    del: k => IMG0.del(k), keys: () => IMG0.keys(), clear: () => IMG0.clear()
   };
 
   // أول تشغيل: نأخذ الفواتير الموجودة من النسخة الكاملة حتى لا تضيع
@@ -1226,6 +1226,8 @@
     }
     if (curJob && curJob.id === id && !curJob.reread) { curJob.cancel = true; live[id].cancel = true; draw(); toast('سيُحذف الملف بعد انتهاء قراءته الحالية'); }
   }
+  // التبسيط (10 ديسمبر): أول فاتورة تُقرأ تُفتح وحدها في صفحة المراجعة، وبعد «✓ اعتمد» تُفتح التالية (ipdNext)، فلا حاجة للانتقال يدويًا
+  function autoRev(x) { try { if (document.hidden || curTab !== 'i' || document.querySelector('dialog[open]')) return; if (!ipd.open) { ipdOpen(); ipdSel(x.id); } else if (!ipd.cur) ipdSel(x.id); } catch (e) { console.warn(e); } }
   async function pump() {
     if (busy) return; busy = true;
     aiWarned = false;
@@ -1281,6 +1283,7 @@
         x.loc = Object.assign({}, d._loc || {}, locAll(x, plines)); if (d._via) { x.via = d._via; x.viaTier = d._tier; }
         await IMG.put(job.id, { pages, blob: job.file.size < 25e6 ? job.file : null }); // قبل ظهورها في القائمة حتى تظهر صورتها فورًا
         list.unshift(x); save(); if (job.batch) { job.batch.read++; if (job.batch === upSum) drawSum(); }
+        autoRev(x);
       } catch (e) {
         console.error(e);
         if (job.cancel) { delete live[job.id]; draw(); continue; }
@@ -3391,14 +3394,36 @@
     if (stopTgt) setTimeout(() => setGate(() => fiOpen('⚠ ' + stop, false)), 400);
     upPurge(ok);
   }
-  // بعد الرفع إلى الإقرار تُحذف الفاتورة من التطبيق (قرار المستخدم 9 ديسمبر): الإقرار هو المرجع، وتُقرأ وتُعدّل من صفحة «الإقرار»
-  function upPurge(xs) {
-    const gone = (xs || []).filter(x => list.includes(x) && x.verified && upl(x) && !edA[x.id] && !syncPending(x) && (!x.drv || x.drvGone)); if (!gone.length) return;
-    const old = list.slice(); for (let i = list.length - 1; i >= 0; i--) if (gone.includes(list[i])) list.splice(i, 1);
-    save(); draw(); if (ipd.open) ipdDraw();
-    undoBar(`أُزيلت ${gone.length} فاتورة من التطبيق بعد رفعها إلى الإقرار (تجدها في «🔎 البحث والتقارير»)`, () => { list.length = 0; list.push(...old); save(); draw(); if (ipd.open) ipdDraw(); },
-      () => { gone.forEach(x => { delete rvPages[x.id]; delete rrS[x.id]; IMG.del(x.id); }); });
+  // بعد الحفظ في الإقرار تُحذف الفاتورة من التطبيق فورًا مع صورتها وملفها ومسودتها ونتائج قراءتها (قرار المستخدم 10 ديسمبر: تنظيف الواجهة وذاكرة المتصفح، بلا تراجع).
+  // لا تُحذف إلا بعد أن يؤكد الإقرار حفظ السطر والملف. التصحيح بعد ذلك من «📊 الإقرار» ← تعديل (نفس InvID ونفس السطر)
+  const purgeOk = x => list.includes(x) && x.verified && upl(x) && !edA[x.id] && !syncPending(x) && (!x.drv || x.drvGone) && !(ipd.pend && ipd.pend.has(x.id));
+  function purgeOne(x) { const i = list.indexOf(x); if (i >= 0) list.splice(i, 1);
+    [edA, edBusy, edErr, edGone, edWipeAsk, rvPages, rrS].forEach(o => { try { delete o[x.id]; } catch (e) { } }); IMG.del(x.id); if (ipd.cur === x.id) ipd.cur = null; }
+  function upPurge(xs, quiet) {
+    const gone = (xs || []).filter(purgeOk); if (!gone.length) { memDraw(); return; }
+    const ids = gone.map(upId).filter(Boolean).map(String).sort((a, b) => idNum(a) - idNum(b) || (a > b ? 1 : a < b ? -1 : 0));
+    gone.forEach(purgeOne); save(); draw(); if (ipd.open) ipdDraw(); memDraw();
+    if (!quiet) toast(`✓ حُفظت ${gone.length > 1 ? gone.length + ' فواتير' : 'الفاتورة'} في الإقرار${ids.length ? ` برقم ${idT(ids[0])}${ids.length > 1 ? ' إلى ' + idT(ids[ids.length - 1]) : ''}` : ''} · نُظِّف الجهاز من ${gone.length > 1 ? 'صورها ومسوداتها' : 'صورتها ومسودتها'}`);
   }
+  // مؤشر «ذاكرة الجهاز» في الشريط العلوي: عدد الفواتير الباقية على هذا الجهاز (والمساحة التي يشغلها التطبيق)
+  let memUse = null;
+  function memDraw() { try { okAllDraw(); } catch (e) { } const el = $('nvMem'); if (!el) return; const n = list.length;
+    el.className = 'nvmem' + (n ? '' : ' ok'); el.textContent = n ? `على الجهاز: ${n} ${n === 1 ? 'فاتورة' : n === 2 ? 'فاتورتان' : n <= 10 ? 'فواتير' : 'فاتورة'}` : '✓ الجهاز نظيف';
+    el.title = 'ما يحفظه التطبيق على هذا الجهاز' + (memUse != null ? ` · المساحة المستعملة الآن ${(memUse / 1048576).toFixed(1)} م.ب` : ''); }
+  // «✓ اعتمد السليمة (N)» فوق قائمة الفواتير: كل فاتورة كاملة بلا ملاحظات ولا تكرار تُعتمد بلمستين، ثم تُحفظ في الإقرار في الخلفية
+  let okArm = 0;
+  function okAllDraw() { const b = $('okAll'); if (!b) return; let n = 0; try { n = hmData().clean.filter(x => !x.verified).length; } catch (e) { }
+    b.hidden = n < 2; b.className = 'okallb' + (okArm ? ' arm' : ''); b.textContent = okArm ? `⚠ اضغط مرة أخرى: اعتماد ${n} وحفظها في الإقرار` : `✓ اعتمد السليمة (${n})`; }
+  $('okAll').onclick = () => { if (!okArm) { okArm = 1; okAllDraw(); setTimeout(() => { if (okArm) { okArm = 0; okAllDraw(); } }, 6000); return; } okArm = 0; hmApproveClean(); okAllDraw(); };
+  function memEst() { try { if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { memUse = e && e.usage; memDraw(); }).catch(() => { }); } catch (e) { } memDraw(); }
+  // تنظيف عند فتح التطبيق: الفواتير المحفوظة في الإقرار الباقية على الجهاز، وملفات IndexedDB التي لا تتبع أي فاتورة (بقايا قديمة)
+  async function memSweep(report) { let n = 0, f = 0;
+    try { const xs = list.filter(purgeOk); if (xs.length) { n = xs.length; xs.forEach(purgeOne); save(); draw(); if (ipd.open) ipdDraw(); } } catch (e) { console.warn(e); }
+    try { if (!busy && !queue.length && IMG.keys) { const keep = new Set(list.map(x => x.id).concat(trash.map(x => x.id), Object.keys(live)));
+      const ks = await IMG.keys(); for (const k of ks || []) { const s0 = String(k); if (!keep.has(s0) && !s0.startsWith('ex-')) { await IMG0.del(k); f++; } } } } catch (e) { console.warn(e); }
+    memEst(); if (report) toast(n || f ? `🧽 نُظّف الجهاز: ${n ? n + ' فاتورة محفوظة في الإقرار' : ''}${n && f ? ' و' : ''}${f ? f + ' ملف قديم بلا فاتورة' : ''}` : '✓ الجهاز نظيف: لا بقايا');
+    return n + f; }
+  memEst(); setTimeout(() => memSweep(false), 6000);
   document.addEventListener('click', e => {
     const b = e.target.closest('#upTog,#upAll,#upNone,#upGo,#upRepX,#upQChk'); if (!b || up.busy) return;
     if (b.id === 'upQChk') { upQPoll(true); return; }
@@ -3889,18 +3914,19 @@
   }
   // ---------- الأزرار العلوية: إضافة / المراجعة والاعتماد / الرفع / الإقرار / الإعدادات ----------
   let nvCur = '';
-  const NV_TAB = { add: 'i', rev: 'i', up: 'v', fin: 'd', upd: 'd' }; // upd = «② تحديث الإقرار»، fin = «🔎 البحث والتقارير» (للعرض فقط)
+  const NV_TAB = { add: 'i', rev: 'i', up: 'v', fin: 'd', upd: 'd', dec: 'd' }; // التبسيط (10 ديسمبر): ثلاثة أقسام فقط: rev = «🧾 الفواتير» (الإضافة والمراجعة معًا)، dec = «📊 الإقرار» (البحث والتقارير والتعديل)، والإعدادات. add/fin/upd أسماء قديمة تُحوَّل إليهما // upd = «② تحديث الإقرار»، fin = «🔎 البحث والتقارير» (للعرض فقط)
   function nvSet(k) { nvCur = k; Object.keys(NV_TAB).forEach(n => document.body.classList.toggle('nv-' + n, n === k)); nvSync(); }
-  function nvFromTab(t) { const k = t === 'i' ? (nvCur === 'add' ? 'add' : 'rev') : t === 'v' ? 'up' : t === 'd' ? (nvCur === 'upd' ? 'upd' : 'fin') : ''; nvSet(k); }
+  function nvFromTab(t) { const k = t === 'i' ? 'rev' : t === 'v' ? 'up' : t === 'd' ? 'dec' : ''; nvSet(k); }
   function nvGo(k) {
     if (k === 'set') { setGate(setHub); return; }
+    if (k === 'add') k = 'rev'; if (k === 'fin' || k === 'upd') k = 'dec';
     const t = NV_TAB[k]; if (!t) return;
     if ((curTab === 'd' && t !== 'd' || nvCur === 'upd' && k === 'fin') && deUnsaved()) { deLeave(() => nvGo(k)); return; }
     nvCur = k; showTab(t, true); nvSet(k); if (t === 'd' && tabD.data) drawTab('d'); window.scrollTo(0, 0);
     if (k === 'add') setTimeout(() => { const u = $('upSec'); if (u) u.scrollIntoView({ block: 'start', behavior: 'auto' }); }, 30);
   }
   function nvSync() {
-    try { const top = nvCur === 'upd' || nvCur === 'up' ? 'rev' : nvCur; document.querySelectorAll('#topNav [data-nv]').forEach(b => { if (b.dataset.nv === top) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    try { const top = nvCur === 'up' || nvCur === 'add' ? 'rev' : nvCur === 'upd' || nvCur === 'fin' ? 'dec' : nvCur; document.querySelectorAll('#topNav [data-nv]').forEach(b => { if (b.dataset.nv === top) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
       document.querySelectorAll('#rvSt [data-rvs]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.rvs === (nvCur === 'upd' ? 'upd' : 'rev'))));
       const nr = list.filter(x => !x.verified).length, nu = list.filter(x => pendUp(x) && !x.upQd).length;
       $('nvRev').textContent = nr || ''; $('rvN1').textContent = nr || '';
@@ -4067,7 +4093,7 @@
       return `<td class="c-sp" data-l="المنتجات">${ps.map(n => `<span class="prchip">${esc(n)}</span>`).join('')}${sid ? `<button type="button" class="slk" data-sl="${esc(sid)}">🔗 ربط بمنتج</button>` : ''}</td>`; };
     $(o.T).innerHTML = `<table class="tt${E ? ' dt' : ''}"><thead><tr>${ckTh}${cols.map(i => E ? thH(i) : `<th>${esc(hd(i))}</th>`).join('')}${si >= 0 ? '<th>المنتجات</th>' : ''}</tr></thead><tbody>${R.slice(0, 500).map(r => `<tr${E ? trC(r) : ''}>${E ? ckTd(r) : ''}${cols.map(i => cell(r, i)).join('')}${si >= 0 ? spCell(r) : ''}</tr>` + (E && String(tabD.fo) === String(r[E.id]) ? dfPanel(j, E, r, cols.length + 1) : '')).join('') || `<tr><td class="tempty" colspan="${cols.length + (si >= 0 ? 1 : 0) + (E ? 1 : 0) || 1}">${q ? 'لا نتائج لهذا البحث' : 'لا توجد بيانات'}</td></tr>`}</tbody></table>`;
     if (t === 'd') { deBar(); dSortUi(E); dBulkBar(j, E, RS); tabD.rowsShown = E ? RS.map(r => String(r[E.id])) : []; }
-    if (t === 'd' && E && nvCur === 'fin' && dRep !== 't') dRepDraw(j, E, rows);
+    if (t === 'd' && E && (nvCur === 'fin' || nvCur === 'dec') && dRep !== 't') dRepDraw(j, E, rows);
   }
   // 🔎 البحث والتقارير: ملخصات حسب المورد / ربع السنة والمشروع / المنتج (من الفواتير الظاهرة حسب الفلاتر)
   let dRep = 't';
@@ -4883,6 +4909,7 @@
       <button type="button" data-set="tpl"><b>📐 قوالب الموردين</b><small>خانات كل مورد في فواتيره</small></button>
       <button type="button" data-set="sup"><b>🏢 الموردون والمنتجات</b><small>إضافة مورد أو منتج أو ربط منتج بمورد</small></button>
       <button type="button" data-set="conn"><b>🔗 الربط بالإقرار والقراءة السحابية</b><small>البريد ورمز الدخول، ومفتاح Gemini المجاني</small></button>
+      <button type="button" data-set="mem"><b>🧽 ذاكرة الجهاز</b><small>${esc(($('nvMem') || {}).textContent || '')}. تنظيف البقايا: الفواتير المحفوظة في الإقرار والملفات التي لا تتبع أي فاتورة</small></button>
       <button type="button" data-set="wipe" class="del"><b>🧹 إزالة كل السجلات من التطبيق</b><small>يحذف من هذا الجهاز كل الفواتير والمحذوفات والملفات قيد القراءة، بعد التأكيد</small></button></div>
       <div id="setChk"></div>
       <p class="hmdevn">اسم هذا الجهاز في تنبيهات الأجهزة: <b>${esc(hmDev.name)}</b> <button type="button" class="lnkb" data-set="dev">تغيير</button></p>
@@ -4897,6 +4924,7 @@
     const s = b.dataset.set; if (!s) return;
     if (s === 'fi') { $('setDlg').close(); fiOpen(null, false); return; }
     if (s === 'chk') { setupChk(); return; }
+    if (s === 'mem') { memSweep(true).then(() => { if ($('setDlg').open) setHub(); }); return; }
     if (s === 'wipe') { wipeView(); return; }
     if (s === 'wipego') { wipeGo(); return; }
     if (s === 'hub') { setHub(); return; }
@@ -4923,8 +4951,8 @@
     if (miss && !$('pvWarn')) { const el = document.createElement('div'); el.id = 'pvWarn'; el.className = 'pvwarn'; el.setAttribute('role', 'alert');
       el.innerHTML = `⚠ <b>${miss} فاتورة على هذا الجهاز بلا صورة أو ملف محفوظ.</b> السبب غالبًا فتح التطبيق في <b>التصفح الخاص (Private)</b> في Safari: يمسح الملفات عند إغلاق التبويب أو تعليقه. افتح التطبيق في نافذة عادية (ليست Private)، وأرفق الملف للفواتير الناقصة من «إرفاق ملف الفاتورة». <button type="button" class="lnkb">إخفاء</button>`;
       el.querySelector('button').onclick = () => el.remove(); const m = document.querySelector('main'); if (m) m.prepend(el); } } catch (e) { console.warn(e); } }, 2500);
-  const hashTab = Object.keys(TABS).find(k => TABS[k][1] && TABS[k][1] === location.hash); if (!hashTab) nvCur = 'add'; showTab(hashTab || 'i'); hmDevSync(true);
-  if (!hashTab && GURL && gs) setTimeout(() => { if (!document.querySelector('dialog[open]')) prOpen('inv', {}); }, 300); // طلب المستخدم: يفتح التطبيق على نموذج الإدخال اليدوي افتراضيًا
+  const hashTab = Object.keys(TABS).find(k => TABS[k][1] && TABS[k][1] === location.hash); if (!hashTab) nvCur = 'rev'; showTab(hashTab || 'i'); hmDevSync(true);
+  if (!hashTab && GURL && gs && !list.length) setTimeout(() => { if (!document.querySelector('dialog[open]')) prOpen('inv', {}); }, 300); // طلب المستخدم: يفتح التطبيق على نموذج الإدخال اليدوي افتراضيًا (التبسيط: فقط إن لم تكن على الجهاز فواتير تنتظر المراجعة)
   // قوائم «⋯» (details.more): تُغلق عند الضغط خارجها أو بعد اختيار بند منها
   document.addEventListener('click', e => { document.querySelectorAll('details.more[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.pop button, .pop label')) setTimeout(() => { d.open = false; }, 250); }); });
 
