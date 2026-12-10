@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261219;
+const CODE_VER = 20261220;
 const REF_SHEETS = ['SuppliersT', 'ProjectsT', 'ProductsT', 'SupplierProductT'];
 // ورقة بصمات الملفات (تُنشأ تلقائيًا): تمنع إرسال نفس ملف الفاتورة مرتين من أي جهاز أو مستخدم
 const HASH_SHEET = 'FileHashes', HASH_HEAD = ['FileHash', 'InvID', 'FilePath', 'EnteredBy', 'EnteredAt'];
@@ -1229,10 +1229,8 @@ function fiApprove_(ss, b, who) {
   }
   det.getRange(res.row, 1, 1, DET_HEAD.length).setBackground(dups.length ? FI_RED : null);
   if (isNew) P.setProperty(FI_LAST, String(serial));
-  // تحديث اسم المورد في SuppliersT بالاسم المكتوب في الفاتورة (يختاره المستخدم في المراجعة)
-  let nameUpd = '';
-  if (b.updName && str_(inv.Vendor)) { try { const sh = sheet_(S.bk, 'SuppliersT'), sv = values_(sh), h = sv[0].map(str_), cs = hIdx_(h, 'SupID'), cn = hIdx_(h, 'SupfName'), cv = hIdx_(h, 'VATID'), k = vatShort_(vat);
-    const i = sv.findIndex((r, j) => j > 0 && vatShort_(r[cv]) === k); if (i > 0 && cn >= 0 && str_(sv[i][cn]) !== str_(inv.Vendor)) { sh.getRange(i + 1, cn + 1).setValue(safe_(str_(inv.Vendor))); supUncache_(S.bk); nameUpd = str_(inv.Vendor); log_(ss, [['اسم مورد', 'SupID ' + sv[i][cs] + ': «' + str_(sv[i][cn]) + '» ← «' + nameUpd + '»']], 0, 0); } } catch (e) { } }
+  // اسم المورد في SuppliersT لا يتغير من الفاتورة أبدًا (updName يُتجاهل): يُعدَّل من SuppliersT يدويًا فقط (قرار المستخدم 10 ديسمبر)
+  const nameUpd = '';
   return { ok: true, fi: 1, serial, name, url: file ? file.getUrl() : '', dupOf: dups, note, row: res.row, invId: res.invId, nameUpd };
 }
 // ما تغيّر من الخانات المقفلة بعد الرفع: رقم الفاتورة، المورد (الرقم الضريبي)، التاريخ. صف InvoiceT برقم n مقارنةً بقيم الفاتورة الآن

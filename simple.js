@@ -618,14 +618,21 @@
   let supVats = null, supNames = {}; try { const o = JSON.parse(localStorage.getItem(SUPK) || 'null'); if (o && Array.isArray(o.v)) supVats = new Set(o.v); if (o && o.n) supNames = o.n; } catch (e) { }
   const vatShort = v => { const d = P.normDigits(String(v ?? '')).replace(/\.0+$/, '').replace(/\D/g, '').slice(0, 10); return /^3\d{9}$/.test(d) ? d : ''; };
   const noSup = x => P.blockedVat(x.vendor_tax_number) || !!(supVats && vatShort(x.vendor_tax_number) && !supVats.has(vatShort(x.vendor_tax_number)));
-  // اسم المورد في الفاتورة يختلف عن اسمه في SuppliersT: تنبيه، مع خيار تحديث الاسم هناك عند الرفع (قرار المستخدم 9 ديسمبر)
+  // اسم المورد: إذا عُرف المورد برقمه الضريبي في SuppliersT يُعتمد اسمه المسجل افتراضيًا، ويُحفظ الاسم المكتوب في الفاتورة (x.invName) لعلامة حمراء عند الاختلاف.
+  // تغيير اسم المورد لا يكون من الفاتورة أبدًا: فقط بتعديل SuppliersT يدويًا (قرار المستخدم 10 ديسمبر)
   const nmKey = s => String(s ?? '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[^\p{L}\p{N}]+/gu, '');
-  const nameDiff = x => { const k = vatShort(x.vendor_tax_number), r = k && supNames[k]; return r && !blank(x.vendor_name) && nmKey(r) !== nmKey(x.vendor_name) ? r : ''; };
-  const nameDiffHtml = x => { const r = nameDiff(x); return r ? `<p class="nosupline nmdiff" role="note">⚠ اسم المورد في الإقرار: «${esc(r)}» ويختلف عن اسمه هنا. <label><input type="checkbox" data-updname="${esc(x.id)}"${x.updName ? ' checked' : ''}> حدّث اسمه في SuppliersT عند الرفع</label> <button type="button" class="lnkb" data-usename="${esc(x.id)}">استعمل الاسم المسجل</button></p>` : ''; };
+  const regOf = x => { const k = vatShort(x.vendor_tax_number); return (k && supNames[k]) || ''; };
+  const regName = x => { // يضع الاسم المسجل مكان المقروء (لا يلمس اسمًا عدّله المستخدم ولا فاتورة مرفوعة)
+    if (!x || (x.verified && upl(x)) || (x.edited && x.edited.vendor_name)) return false; const r = regOf(x); if (!r || nmKey(r) === nmKey(x.vendor_name)) return false;
+    if (!blank(x.vendor_name)) x.invName = x.vendor_name; x.vendor_name = r; delete x.updName; return true; };
+  const nameDiff = x => { const r = regOf(x); return r && !blank(x.vendor_name) && nmKey(r) !== nmKey(x.vendor_name) ? r : ''; };
+  const invNameDiff = x => { const r = regOf(x); return r && x.invName && nmKey(r) === nmKey(x.vendor_name) && nmKey(r) !== nmKey(x.invName) ? x.invName : ''; };
+  const nameDiffHtml = x => { const r = nameDiff(x), w = !r && invNameDiff(x);
+    return r ? `<p class="nosupline nmdiff" role="note">⚠ اسم المورد المسجل في الإقرار: «${esc(r)}» ويختلف عن المكتوب هنا. الفاتورة تُربط بالمورد المسجل برقمه الضريبي ولا يتغير اسمه؛ تغيير الاسم من SuppliersT فقط. <button type="button" class="lnkb" data-usename="${esc(x.id)}">استعمل الاسم المسجل</button></p>`
+      : w ? `<p class="nosupline nmdiff" role="note">⚠ الاسم في الفاتورة: «${esc(w)}» ويختلف عن الاسم المسجل في الإقرار، فاعتُمد الاسم المسجل. لتغيير اسم المورد عدّله في SuppliersT.</p>` : ''; };
   const noSupHtml = x => P.blockedVat(x.vendor_tax_number) ? '' : noSup(x) ? `<p class="nosupline" role="note">⚠ الرقم الضريبي ${esc(vatShort(x.vendor_tax_number))} غير مسجل في قائمة الموردين في الإقرار: مورد جديد، سيُضاف عند الرفع.</p>` : nameDiffHtml(x);
-  document.addEventListener('change', e => { const c = e.target.closest && e.target.closest('[data-updname]'); if (!c) return; const x = list.find(y => y.id === c.dataset.updname); if (!x) return; if (c.checked) x.updName = true; else delete x.updName; save(); });
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-usename]'); if (!b) return; const x = list.find(y => y.id === b.dataset.usename), r = x && nameDiff(x); if (!r) return;
-    if (x.verified && upl(x)) { toast('الفاتورة مرفوعة: عدّلها أولًا'); return; } x.vendor_name = r; delete x.updName; (x.edited = x.edited || {}).vendor_name = true; save(); draw(); if (ipd.open) ipdDraw(); });
+    if (x.verified && upl(x)) { toast('الفاتورة مرفوعة: عدّلها أولًا'); return; } if (!x.invName) x.invName = x.vendor_name; x.vendor_name = r; delete x.updName; if (x.edited) delete x.edited.vendor_name; save(); draw(); if (ipd.open) ipdDraw(); });
   async function supSync() {
     if (!gs || !GURL) return;
     try {
@@ -979,6 +986,7 @@
         <div class="gb">${c ? '' : itemsHtml(xs, hide)}</div></section>`; }).join('');
   }
   function draw() {
+    { let ch = false; list.forEach(x => { if (regName(x)) ch = true; }); if (ch) save(); } // الاسم المسجل افتراضيًا
     const dw = delAsk && $('dr-' + delAsk), keepWhy = dw ? dw.value : '';
     const qi = Object.fromEntries(queue.map((j, i) => [j.id, i]));
     const pend = Object.entries(live).filter(([, v]) => !v.reread).map(([id, v]) => ({ ...v, id })).sort((a, b) => (qi[a.id] ?? -1) - (qi[b.id] ?? -1));
@@ -3047,11 +3055,10 @@
     if (!edit && !x.srvGone && !x.drvCopyDel) { const k = x.srvKey, id0 = (k && k.inv) || x._drvInv || prev;
       if (id0) { const o = k || lastSent(x); edit = { invId: id0, no: o ? o.no : String(x.invoice_number || ''), vat: o ? o.vat : String(x.vendor_tax_number || '') }; } }
     if (nofile && !edit) throw new Error('لا يوجد ملف لهذه الفاتورة، والفاتورة لا تُعتمد بلا ملف. أعد رفع ملفها ثم اعتمدها'); // لا اعتماد بلا ملف
-    return { had, body: { action: 'fiApprove', id: x.id, srcId: d && !d.local ? d.src : '', part: d ? d.part : 1, parts: d ? d.parts : 1, ext, b64, mime, nofile, inv: invOf(x), sent: x.sentVals || null, serial: prev, url: had ? x.drvCopy.url || '' : '', edit: edit || null, updName: !!(x.updName && nameDiff(x)) } };
+    return { had, body: { action: 'fiApprove', id: x.id, srcId: d && !d.local ? d.src : '', part: d ? d.part : 1, parts: d ? d.parts : 1, ext, b64, mime, nofile, inv: invOf(x), sent: x.sentVals || null, serial: prev, url: had ? x.drvCopy.url || '' : '', edit: edit || null } };
   }
   function drvFin(x, j, had) {
     if (j && j.state) fi.st = j.state.lite ? null : j.state;
-    if (j && j.ok && j.nameUpd) { const k = vatShort(x.vendor_tax_number); if (k) { supNames[k] = j.nameUpd; try { localStorage.setItem(SUPK, JSON.stringify({ at: Date.now(), v: [...(supVats || [])], n: supNames })); } catch { } } delete x.updName; }
     if (!j || !j.ok) { j = j || {};
       if (j.code === 'folders') fiOpen('⚠ ' + (j.error || 'حدّد مجلد الوجهة'));
       if (j.code === 'dup') { x.dupOrig = { k: dupSig(x), orig: j.orig || [], ids: j.dupOf || [] }; save(); throw Object.assign(new Error(j.error || 'مكررة'), { dup: true }); }
