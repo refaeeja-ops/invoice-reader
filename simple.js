@@ -520,6 +520,7 @@
   const locked = (x, k) => LOCKK.includes(k) && upl(x);
   const upId = x => (x.srvKey && x.srvKey.inv) || x.sentInvId || x._drvInv || (x.drvCopy && x.drvCopy.serial) || '';
   // الرقم المؤقت (قرار المستخدم 9 ديسمبر): يُحفظ 9000000+N ويظهر «م-N»؛ رقم InvID النهائي يُعطى عند الدمج في ExpensesT
+  const idNum = v => { const m = /^\s*(\d+)/.exec(String(v ?? '')); return m ? +m[1] : 0; }; // ترتيب InvID بالرقم الذي في أوله (3095-A7 → 3095)
   const TB = 9000000, isTmp = n => Number(n) >= TB, idT = n => isTmp(n) ? 'م-' + (Number(n) - TB) : String(n == null ? '' : n), idL = n => isTmp(n) ? 'م' + (Number(n) - TB) : String(n);
   const pendUp = x => !!x.verified && !upl(x); // معتمدة في التطبيق ولم تُرفع إلى الإقرار بعد
   const LOCK_MSG = 'الفاتورة مرفوعة في الإقرار: لا يتغير رقم الفاتورة ولا المورد ولا التاريخ. لتغييرها احذف الفاتورة من الإقرار ثم ارفعها من جديد';
@@ -2976,7 +2977,7 @@
   const drvAll = () => list.concat(trash);
   const srvOn = () => !!(gs && GURL);
   // نسخة Code.gs المنشورة: إن كانت أقدم مما يحتاجه التطبيق يتوقف الرفع والدمج (حتى لا تُرقَّم الفواتير بالطريقة القديمة)
-  const SRV_REQ = 20261212, SRV_BG = 20261211, srv = { ver: null };
+  const SRV_REQ = 20261215, SRV_BG = 20261211, srv = { ver: null };
   const SRV_MSG = '⛔ كود الإقرار (Code.gs) أقدم من هذه النسخة من التطبيق، فأوقفت الرفع والدمج حتى لا تُرقَّم الفواتير بالطريقة القديمة. الصق Code.gs الجديد في Apps Script، ثم Deploy ← Manage deployments ← Edit ← Version: New version ← Deploy، ثم حدّث هذه الصفحة.';
   function srvVer(v) { srv.ver = Number(v) || 0; try { localStorage.setItem('invoice-simple-srvver', String(srv.ver)); } catch { } if (curTab === 'h') hmDraw(); }
   const srvOld = () => srv.ver != null && srv.ver < SRV_REQ;
@@ -3056,7 +3057,7 @@
   }
   // التحقق من الإقرار: نرسل رقم InvID الذي يحفظه الجهاز أيضًا، فيُعرف إن كان رقمها هناك مختلفًا، أو دُمجت في ExpensesT وحُذفت مع «بدء دورة جديدة»
   const chkItems = xs => xs.map(x => ({ id: x.id, no: String(x.invoice_number || ''), vat: String(x.vendor_tax_number || ''), inv: String(upId(x) || '') }));
-  function setInvId(x, n) { n = Number(n); if (x.srvKey) x.srvKey.inv = n; else x.srvKey = { inv: n, no: String(x.invoice_number || ''), vat: String(x.vendor_tax_number || '') };
+  function setInvId(x, n) { n = String(n); // InvID نص (صيغة AppSheet مثل 3095-A7) if (x.srvKey) x.srvKey.inv = n; else x.srvKey = { inv: n, no: String(x.invoice_number || ''), vat: String(x.vendor_tax_number || '') };
     if (x.sentInvId) x.sentInvId = n; if (x._drvInv) x._drvInv = n; if (x.serial) x.serial = n; if (x.drvCopy && x.drvCopy.serial) x.drvCopy.serial = n; }
   // نتيجة التحقق لكل فاتورة: موجودة (ونصحّح رقمها إن اختلف)، أو مدموجة في ExpensesT، أو ليست في الإقرار
   function chkApply(xs, j) {
@@ -3376,7 +3377,7 @@
     }
     xs.forEach(x => { delete x._rt; }); upQSet(null); upWake(false);
     const srcs = [...new Set(ok.filter(x => x.drv).map(x => x.drv.src))]; try { await Promise.all(srcs.map(s => drvSettle(s))); } catch (e) { console.warn(e); } // يُحذف ملف المصدر بعد رفع كل فواتيره
-    const ids = ok.map(upId).filter(Boolean).map(Number).filter(n => n > 0).sort((a, b) => a - b);
+    const ids = ok.map(upId).filter(Boolean).map(String).sort((a, b) => idNum(a) - idNum(b) || (a > b ? 1 : a < b ? -1 : 0));
     up.busy = false; up.prog = '';
     up.rep = [bgN ? `<p>⏱ وُضعت ${bgN} فاتورة من مجلد Drive في طابور الرفع على الخادم: تُرفع حتى لو أغلقت الآيباد أو غادرت الصفحة، وتظهر نتيجتها هنا عند رجوعك.</p>` : '', bgErr ? `<p class="bad">⚠ لم يعمل الرفع في الخلفية فرُفعت من هنا: ${esc(bgErr)}</p>` : '', ok.length ? `<p>☁ رُفعت ${ok.length} فاتورة إلى الإقرار${ids.length ? ` (الأرقام <bdi>${idT(ids[0])}${ids.length > 1 ? ' إلى ' + idT(ids[ids.length - 1]) : ''}</bdi>)` : ''}، وحُفظت ملفاتها في مجلدات الربع.</p>` : '',
       dups.length ? `<p class="bad">⛔ رُفضت ${dups.length} مكررة وعادت «تحت المراجعة»: ${dups.map(x => esc(x.invoice_number || '')).join('، ')}</p>` : '',
@@ -4125,9 +4126,10 @@
     const key = r => { const v = ev(r); if (blank(v)) return null;
       if (k === 'sup') return String(E.nm >= 0 ? r[E.nm] || v : v);
       if (k === 'pj' || k === 'pd') return deName(j, k === 'pj', v);
-      if (k === 'am' || k === 'vt' || k === 'id') { const n = typeof v === 'number' ? v : +String(v).replace(/,/g, ''); return isNaN(n) ? String(v) : n; }
+      if (k === 'id') return idNum(v) || String(v);
+      if (k === 'am' || k === 'vt') { const n = typeof v === 'number' ? v : +String(v).replace(/,/g, ''); return isNaN(n) ? String(v) : n; }
       return String(v); };
-    const ks = new Map(rows.map(r => [r, key(r)])), idn = r => +r[E.id] || 0;
+    const ks = new Map(rows.map(r => [r, key(r)])), idn = r => idNum(r[E.id]);
     return rows.slice().sort((a, b) => { const x = ks.get(a), y = ks.get(b); if ((x == null) !== (y == null)) return x == null ? 1 : -1; // الفارغ دائمًا في الأسفل
       const d = x == null ? 0 : typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'ar', { numeric: true });
       return d * dir || idn(b) - idn(a); });
@@ -4465,7 +4467,7 @@
       <label class="f mw"><span>ملاحظات</span><input type="text" id="miN" maxlength="300" autocomplete="off"></label>
       ${ed ? '' : '<label class="f mw"><span>ملف الفاتورة (اختياري: PDF أو صورة)</span><input type="file" id="miF" accept="application/pdf,image/*"></label>'}</div>`
       + (ed ? `<div id="prM"></div><div class="vdb"><button type="button" class="vgo" id="prOk">💾 حفظ التعديل</button><button type="button" data-prx>إلغاء</button></div>`
-        : manFoot('حفظ وإضافة غيرها', 'يُخزَّن رقم المورد (SupID) ورقم المنتج ورقم المشروع. InvID = أكبر رقم في الإقرار + 1 عند الحفظ. بعد الحفظ تُفرَّغ الخانات وينتقل المؤشر إلى خانة المورد.'));
+        : manFoot('حفظ وإضافة غيرها', 'يُخزَّن رقم المورد (SupID) ورقم المنتج ورقم المشروع. InvID بنفس صيغة AppSheet عند الحفظ (الرقم التالي ثم - وحرفان، مثل 3095-A7). بعد الحفظ تُفرَّغ الخانات وينتقل المؤشر إلى خانة المورد.'));
     const PD = $('miP');
     const fillP = keep => { const sid = +$('miS').value, mine = PR.links.filter(x => x.s === sid && x.a).map(x => x.p), cur = keep != null ? String(keep) : PD.value;
       const ps = PR.products.filter(p => mine.includes(p.id) || (ed && String(p.id) === cur));
