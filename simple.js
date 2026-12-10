@@ -4137,7 +4137,7 @@
     const body = fid ? `<div><div class="dfbar"><b>📄 ملف الفاتورة</b>${g(E.ff) ? `<code dir="ltr">${esc(g(E.ff))}</code>` : ''}<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">↗ فتح في Drive</a><button type="button" data-dfx>✕ إغلاق</button></div>
         <iframe class="dfv" src="https://drive.google.com/file/d/${esc(fid)}/preview" title="ملف الفاتورة ${esc(g(E.id))}" loading="lazy" allow="autoplay"></iframe></div>`
       : `<div class="dfnf"><b>⚠ لا يوجد ملف مرتبط بهذه الفاتورة في الإقرار</b><small>${url ? 'الرابط في InvFileDoc ليس رابط ملف Drive: ' + esc(url) : 'عمود InvFileDoc فارغ لهذا السجل.'}</small><button type="button" data-dfx>✕ إغلاق</button></div>`;
-    return `<tr class="dfr"><td colspan="${n}"><div class="dfp">${body}${side}</div></td></tr>`;
+    return `<tr class="dfrow"><td colspan="${n}"><div class="dfp">${body}${side}</div></td></tr>`;
   }
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-dfid],[data-dfx],[data-dfnav]'); if (!b) return;

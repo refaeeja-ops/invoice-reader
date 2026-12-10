@@ -491,7 +491,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 .tt.dt .c-sup span{display:block;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tt.dt .deb{min-height:32px;padding:2px 9px;font-size:13px;max-width:180px;overflow:hidden;text-overflow:ellipsis;border-radius:16px}
 .idb{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;border:1.5px solid var(--blue,#1d3aa8);color:var(--blue,#1d3aa8);font-weight:700;font-variant-numeric:tabular-nums}.idb:focus-visible{outline:3px solid #ffbf00}.idb[aria-expanded="true"]{background:var(--blue,#1d3aa8);color:#fff}
-.tt tr.dfon td{background:#e7edff}.tt tr.dfr>td{padding:0;background:#f7f8fb;border-bottom:3px solid var(--blue,#1d3aa8)}
+.tt tr.dfon td{background:#e7edff}.tt tr.dfrow{display:table-row}.tt tr.dfrow .dfp{position:sticky;right:0;max-width:calc(100vw - 64px)}.tt tr.dfrow>td{padding:0;background:#f7f8fb;border-bottom:3px solid var(--blue,#1d3aa8)}
 .dfp{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:14px;padding:12px;text-align:right}
 .dfbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.dfbar code{background:#fff;border:1px solid var(--line);border-radius:4px;padding:2px 6px;font-size:13px}.dfbar a.btn{text-decoration:none}
 .dfv{width:100%;height:560px;border:1px solid var(--line);border-radius:8px;background:#5d6170}
@@ -545,7 +545,7 @@ body.dbon{padding-bottom:140px}}
 .tt.dt td.c-id{order:-1;flex-direction:row;align-items:center;gap:4px;white-space:nowrap}.tt.dt .idb{white-space:nowrap}.tt.dt td.c-id::before{display:none}.tt.dt .ieb{min-width:40px;min-height:40px}
 .tt.dt td.ck{order:0;grid-column:auto;justify-content:flex-end}.tt.dt td.ck::before{content:'تحديد';order:-1}
 .tt.dt .c-sup{order:1;grid-column:1/-1;font-weight:700;font-size:15px}.tt.dt td.c-sup::before{display:none}
-.tt.dt td.de{padding:2px}.tt.dt .deb{min-height:36px}.tt.dt td.c-nt:empty{display:none}}
+.tt.dt td.de{padding:2px}.tt.dt .deb{min-height:36px}.tt.dt td.c-nt:empty{display:none}.tt.dt tr.dfrow{display:block;padding:0}.tt.dt tr.dfrow>td{display:block;padding:0}.tt.dt tr.dfrow>td::before{display:none}}
 .tt .tempty{text-align:center;color:var(--mute);padding:24px;white-space:normal}
 /* بطاقة الفاتورة: رقم الفاتورة أعرض، التاريخ والمبالغ أصغر، اسم المورد أعرض */
 @media (min-width:700px){.inv .grid{grid-template-columns:repeat(60,minmax(0,1fr))}
@@ -940,7 +940,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612101748'; window.APP_VERSION = V;
+(function () { var V = '202612101755'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -953,15 +953,15 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612101748"></script>
-<script src="parse.js?v=202612101748"></script>
-<script src="export.js?v=202612101748"></script>
-<script src="digits.js?v=202612101748"></script>
-<script src="split.js?v=202612101748"></script>
-<script src="scan.js?v=202612101748"></script>
-<script src="scan-ui.js?v=202612101748"></script>
-<script src="simple.js?v=202612101748"></script>
-<script src="search-select.js?v=202612101748"></script>
+<script src="config.js?v=202612101755"></script>
+<script src="parse.js?v=202612101755"></script>
+<script src="export.js?v=202612101755"></script>
+<script src="digits.js?v=202612101755"></script>
+<script src="split.js?v=202612101755"></script>
+<script src="scan.js?v=202612101755"></script>
+<script src="scan-ui.js?v=202612101755"></script>
+<script src="simple.js?v=202612101755"></script>
+<script src="search-select.js?v=202612101755"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
