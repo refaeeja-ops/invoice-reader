@@ -713,7 +713,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
   <span class="nvf" id="nvFile" title="الإقرار الذي يكتب فيه التطبيق"></span>
 </nav>
 <main>
-  <div class="rvst" id="rvSt" role="group" aria-label="مراحل المراجعة والتحديث"><button type="button" data-rvs="rev">① تحت المراجعة <i class="nvb" id="rvN1"></i><small>«✓ اعتمد» يرفع الفاتورة إلى الإقرار مباشرة في الخلفية</small></button><button type="button" data-rvs="upd">② تحديث الإقرار<small>تعديل فاتورة ✏️، وإكمال المنتج والمشروع وطريقة الدفع</small></button><button type="button" data-rej>③ المرفوضة والمحذوفة <i class="nvb" id="rvN3"></i><small>المكررة التي رفضها الإقرار، والفواتير التي حذفتها (يمكن استرجاعها)</small></button></div>
+  <div class="rvst" id="rvSt" role="group" aria-label="مراحل المراجعة والتحديث"><button type="button" data-rvs="rev">① تحت المراجعة <i class="nvb" id="rvN1"></i><small>«✓ اعتمد» يرفع الفاتورة إلى الإقرار مباشرة في الخلفية</small></button><button type="button" data-rvs="upd">② تحديث الإقرار<small>تعديل فاتورة ✏️، وإكمال المنتج والمشروع وطريقة الدفع</small></button><button type="button" data-rej>③ المكررة والمحذوفة <i class="nvb" id="rvN3"></i><small>كل فاتورة مكررة بجانب أصلها، والفواتير التي حذفتها (يمكن استرجاعها)</small></button></div>
   <div class="rvbg" id="rvBg" role="status" aria-live="polite" hidden></div>
   <section class="slip hm" id="hmSec" aria-labelledby="hmT">
     <div class="hmtop"><h2 id="hmT">خطوات العمل</h2><span class="note">اتبع الخطوات بالترتيب. اضغط رقم الخطوة لعرض فواتيرها، واضغط الفاتورة لمراجعتها.</span><button type="button" id="hmPill" class="hmpill" data-hm="cur" title="العودة إلى الخطوة المطلوبة الآن"></button></div>
@@ -767,7 +767,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     <div id="zList"></div>
   </section>
   <section class="slip" id="trSec" hidden aria-labelledby="trT">
-    <div class="lhead"><h2 id="trT">المرفوضة والمحذوفة <span id="trCount"></span></h2><span class="note">افتح أي فاتورة محذوفة لمراجعة بياناتها وصورتها، أو استرجعها للقائمة.</span></div>
+    <div class="lhead"><h2 id="trT">🗑 الفواتير المحذوفة <span id="trCount"></span></h2><span class="note">افتح أي فاتورة محذوفة لمراجعة بياناتها وصورتها، أو استرجعها للقائمة.</span></div>
     <div id="trRej"></div>
     <ul id="trList"></ul><p class="tnote" id="trEmpty" hidden>لا توجد فواتير محذوفة.</p>
   </section>
@@ -919,7 +919,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612101631'; window.APP_VERSION = V;
+(function () { var V = '202612101636'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -932,15 +932,15 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612101631"></script>
-<script src="parse.js?v=202612101631"></script>
-<script src="export.js?v=202612101631"></script>
-<script src="digits.js?v=202612101631"></script>
-<script src="split.js?v=202612101631"></script>
-<script src="scan.js?v=202612101631"></script>
-<script src="scan-ui.js?v=202612101631"></script>
-<script src="simple.js?v=202612101631"></script>
-<script src="search-select.js?v=202612101631"></script>
+<script src="config.js?v=202612101636"></script>
+<script src="parse.js?v=202612101636"></script>
+<script src="export.js?v=202612101636"></script>
+<script src="digits.js?v=202612101636"></script>
+<script src="split.js?v=202612101636"></script>
+<script src="scan.js?v=202612101636"></script>
+<script src="scan-ui.js?v=202612101636"></script>
+<script src="simple.js?v=202612101636"></script>
+<script src="search-select.js?v=202612101636"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
