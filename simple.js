@@ -4878,7 +4878,7 @@
   function setDone() { const d = $('setDlg'), f = setAfter; setAfter = null; if (d.open) d.close(); if (f) f(); }
   function setHub() {
     const d = $('setDlg');
-    $('setB').innerHTML = `<div class="seth"><button type="button" data-set="fi"><b>📁 المجلدات والإقرار</b><small>مجلد الفواتير الجديدة، مجلد الفواتير المعتمدة، ورابط الإقرار (ExpensesT أو نسخة منه)</small></button>
+    $('setB').innerHTML = `<div class="seth"><button type="button" data-set="fi"><b>📁 المجلدات والإقرار</b><small>مجلد الفواتير الجديدة، مجلد الفواتير المعتمدة، ورابط الإقرار (ExpensesT أو نسخة منه، أو «نموذج الفواتير» نفسه)</small></button>
       <button type="button" data-set="chk"><b>🩺 فحص الإعداد</b><small>يتأكد أن الإقرار والمجلدات والأعمدة جاهزة للرفع</small></button>
       <button type="button" data-set="tpl"><b>📐 قوالب الموردين</b><small>خانات كل مورد في فواتيره</small></button>
       <button type="button" data-set="sup"><b>🏢 الموردون والمنتجات</b><small>إضافة مورد أو منتج أو ربط منتج بمورد</small></button>

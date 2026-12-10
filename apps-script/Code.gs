@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261217;
+const CODE_VER = 20261218;
 const REF_SHEETS = ['SuppliersT', 'ProjectsT', 'ProductsT', 'SupplierProductT'];
 // ورقة بصمات الملفات (تُنشأ تلقائيًا): تمنع إرسال نفس ملف الفاتورة مرتين من أي جهاز أو مستخدم
 const HASH_SHEET = 'FileHashes', HASH_HEAD = ['FileHash', 'InvID', 'FilePath', 'EnteredBy', 'EnteredAt'];
@@ -383,6 +383,7 @@ function copyAppToInvoiceT() {
   finally { lock.releaseLock(); }
 }
 function copyApp_(ss) {
+  if (tgtSelf_(ss)) return { ok: false, msg: SELF_MSG_, error: SELF_MSG_ };
   const app = sheet_(ss, APP_SHEET), invSh = sheet_(ss, 'InvoiceT'), supSh = sheet_(ss, 'SuppliersT');
   if (!app) return { msg: 'لا توجد ورقة «' + APP_SHEET + '» بعد. أرسل الفواتير من التطبيق أولًا.' };
   if (!invSh || !supSh) throw new Error('لم أجد ورقة InvoiceT أو SuppliersT');
@@ -972,9 +973,12 @@ function tgt_(ss) {
   const x = cfgRead_(ss)[CFG_TGT] || {};
   if (!x.id) throw tgtErr_('لم يُحدَّد الملف النهائي بعد: الصق رابطه في ⚙️ الإعدادات ← «المجلدات والملف النهائي»');
   const b = bookOk_(x.id); if (!b) throw tgtErr_('تعذّر فتح الملف النهائي «' + (x.name || x.id) + '». تأكد من الرابط وأن حساب «نموذج الفواتير» يستطيع تعديله');
-  if (b.getId() === ss.getId()) throw tgtErr_('الملف النهائي لا يمكن أن يكون «نموذج الفواتير» نفسه');
+  if (b.getId() === ss.getId()) return (TGT_MEMO_ = ss); // قرار المستخدم 10 ديسمبر: يجوز أن يكون «نموذج الفواتير» نفسه هو الملف النهائي (نفس الكائن، لا نسختان من الملف)
   return (TGT_MEMO_ = b);
 }
+// الملف النهائي هو «نموذج الفواتير» نفسه؟ عندها تُمنع العمليات التي كانت تعامل أوراقه كنسخة مرجعية أو كفواتير قديمة (الدمج، التحديث من ExpensesT، حذف الفواتير القديمة، النسخ القديم)
+const tgtSelf_ = ss => (cfgRead_(ss)[CFG_TGT] || {}).id === ss.getId();
+const SELF_MSG_ = 'هذه العملية متوقفة: الملف النهائي الآن هو «نموذج الفواتير» نفسه، وتنفيذها كان سيغيّر فواتيره أو موردينه أو منتجاته';
 function tgtTry_(ss) { try { return tgt_(ss); } catch (e) { return null; } }
 // فحص الملف النهائي: الأوراق والأعمدة المطلوبة
 function tgtCheck_(b) {
@@ -1043,7 +1047,6 @@ function fiSet_(ss, b, who) {
   const err = {}, src = local ? '' : driveId_(b.src), dst = driveId_(b.dst), exp = driveId_(b.exp), tg = driveId_(b.tgt);
   let tb = null, tc = null;
   if (tg) { tb = bookOk_(tg); if (!tb) err.tgt = 'لم أستطع فتح هذا الملف (تأكد من الرابط وأن حساب «نموذج الفواتير» يستطيع تعديله)';
-    else if (tb.getId() === ss.getId()) err.tgt = 'هذا «نموذج الفواتير» نفسه: الصق رابط الملف النهائي (ExpensesT أو نسخة منه)';
     else { tc = tgtCheck_(tb); if (!tc.ok) err.tgt = 'ينقص الملف: ' + tc.miss.join('، '); } }
   else if (!(cfgRead_(ss)[CFG_TGT] || {}).id) err.tgt = 'الصق رابط الملف النهائي';
   const sf = src ? folderOk_(src) : null, df = folderOk_(dst), bk = exp ? bookOk_(exp) : null;
@@ -1056,7 +1059,7 @@ function fiSet_(ss, b, who) {
   if (!local) cfgWrite_(ss, CFG_SRC, src, sf ? sf.getName() : '', sf ? sf.getUrl() : '', who);
   cfgWrite_(ss, CFG_DST, dst, df.getName(), df.getUrl(), who);
   if (bk) cfgWrite_(ss, CFG_EXP, exp, bk.getName(), bk.getUrl(), who);
-  if (tb) { const old = (cfgRead_(ss)[CFG_TGT] || {}).id; cfgWrite_(ss, CFG_TGT, tg, tb.getName(), tb.getUrl(), who); TGT_MEMO_ = null; FI_ST_MEMO_ = null;
+  if (tb) { const old = (cfgRead_(ss)[CFG_TGT] || {}).id; cfgWrite_(ss, CFG_TGT, tg, tb.getId() === ss.getId() ? tb.getName() + ' (نفس الملف)' : tb.getName(), tb.getUrl(), who); TGT_MEMO_ = null; FI_ST_MEMO_ = null;
     if (old !== tg) log_(ss, [['تغيير الملف النهائي', 'من ' + (old || '—') + ' إلى ' + tb.getName() + ' (' + tg + ')']], 0, 0); }
   expUncache_(ss);
   return { ok: true, fi: 1, state: fiState_(ss).st, tgt: tc };
@@ -1255,6 +1258,7 @@ function lockedCh_(invV, n, inv, vat, supV) {
 // تُستبدل الأوراق الثلاث في «نموذج الفواتير» بنسخة ExpensesT. الصفوف الموجودة هنا فقط (أضافها التطبيق ولم تصل للأم بعد) تبقى في آخر الورقة ونُخبر بها
 const REF_SYNC_ = [['SuppliersT', ['SupID']], ['ProductsT', ['ProductID']], ['SupplierProductT', ['SupID', 'ProductID']]];
 function refSync_(ss) {
+  if (tgtSelf_(ss)) return { ok: false, msg: SELF_MSG_, error: SELF_MSG_ };
   const cf = cfgRead_(ss), t = (cf[CY_CFG_TARGET] || {}).id, x = (cf[CFG_EXP] || {}).id, bk = (t && bookOk_(t)) || (x ? bookOk_(x) : null); // نسخة الدمج إن وُجدت (فيها الموردون المدموجون)، وإلا الأصلي — قراءة فقط
   if (!bk) return { ok: false, error: 'لم يُحدد ملف ExpensesT أو لا يمكن فتحه. الصق رابطه في ⚙ إعدادات «رفع جديد»' };
   if (bk.getId() === ss.getId()) return { ok: false, error: 'ملف ExpensesT المحدد هو «نموذج الفواتير» نفسه' };
@@ -1649,6 +1653,7 @@ function cyDiffSheet_(ss, P) {
   sh.clearContents(); sh.getRange(1, 1, full.length, W).setNumberFormat('@').setValues(full); sh.getRange(2, 1, 1, W).setFontWeight('bold');
 }
 function cyDiff_(ss, b, who) {
+  if (tgtSelf_(ss)) return { ok: false, cy: 1, error: SELF_MSG_ };
   const qs = (b.quarters || []).map(str_).filter(q => /^Q[1-4]-\d{4}$/.test(q)); if (!qs.length) return { ok: false, cy: 1, error: 'اختر ربعًا واحدًا على الأقل' };
   const xb = cyTarget_(ss, true, who), P = cyPlan_(ss, xb, qs); cyDiffSheet_(ss, P);
   return Object.assign({ ok: true, cy: 1, sheet: CY_DIFF }, cyOut_(P));
@@ -1676,6 +1681,7 @@ function cyAppend_(T, objs, batch) {
 function cyObj_(T, r, skip) { const o = {}; T.h.forEach((n, i) => { if (!n) return; const k = n.toLowerCase().replace(/\s/g, ''); if ((skip || []).some(s => s.toLowerCase().replace(/\s/g, '') === k)) return; o[k] = r[i]; }); return o; }
 function cyLogSheet_(ss) { let sh = sheet_(ss, CY_LOG); if (!sh) { sh = ss.insertSheet(CY_LOG); sh.getRange(1, 1, 1, CY_LOG_HEAD.length).setValues([CY_LOG_HEAD]).setFontWeight('bold'); sh.setFrozenRows(1); if (sh.setRightToLeft) sh.setRightToLeft(true); } return sh; }
 function cyMerge_(ss, b, who) {
+  if (tgtSelf_(ss)) return { ok: false, cy: 1, error: SELF_MSG_ };
   const st = cyState_(), qs = (b.quarters || []).map(str_).filter(q => /^Q[1-4]-\d{4}$/.test(q)), dec = b.dec || {};
   if (!qs.length) return { ok: false, cy: 1, error: 'اختر ربعًا واحدًا على الأقل' };
   const bk = st.bk; if (!bk || Date.now() - Date.parse(bk.at) > CY_BK_HOURS * 36e5 || qs.some(q => bk.quarters.indexOf(q) < 0))
@@ -1778,6 +1784,7 @@ function cyRenumAll_(ss, DI, list) {
 }
 // إعادة تسمية ملفات الوجهة بعد الدمج أو التراجع، على دفعات (حتى لا يتجاوز Apps Script حدّ الوقت). رابط الملف لا يتغير، فلا يضيع شيء إن توقفت
 function cyRen_(ss) {
+  if (tgtSelf_(ss)) return { ok: false, cy: 1, error: SELF_MSG_ };
   const sh = sheet_(ss, CY_LOG); if (!sh) return { ok: true, cy: 1, done: 0, left: 0, bad: 0 };
   const v = values_(sh), t0 = Date.now(), idx = []; let done = 0, bad = 0;
   v.forEach((r, i) => { if (i && str_(r[4]) === CY_REN) idx.push(i); });
@@ -1811,6 +1818,7 @@ function cyVerify_(ss, xb, batch) {
 }
 // التراجع عن آخر دمج (قبل الإفراغ فقط): تُحذف من ExpensesT صفوف الدفعة نفسها، وتعود الحقول المحدّثة، ويُلغى تعليم الإقرار. تصحيحات الأرقام في الإقرار تبقى
 function cyUndo_(ss, b, who) {
+  if (tgtSelf_(ss)) return { ok: false, cy: 1, error: SELF_MSG_ };
   const st = cyState_(), last = st.last; if (!last || last.undone || last.cleared || last.batch !== str_(b.batch)) return { ok: false, cy: 1, error: 'لا يوجد دمج يمكن التراجع عنه' };
   const xb = cyTarget_(ss, false), batch = last.batch; let del = 0;
   CY_TABS.forEach(n => { const T = cyTab_(xb, n), c = cyC_(T, CY_BATCH); if (c < 0) return;
@@ -1840,6 +1848,7 @@ function cyUndo_(ss, b, who) {
 // بدء دورة جديدة: نسخة احتياطية ثانية، ثم تُحذف من InvoiceT في الإقرار الفواتير المدموجة فقط (بعد التأكد من وجودها في ExpensesT)،
 // وتُحدَّث SuppliersT و ProductsT و SupplierProductT من ExpensesT. الأوراق الأخرى ومجلد الوجهة لا تُمس
 function cyClear_(ss, b, who) {
+  if (tgtSelf_(ss)) return { ok: false, cy: 1, error: SELF_MSG_ };
   if (b.confirm !== 'CLEAR') return { ok: false, cy: 1, error: 'التأكيد مطلوب' };
   const st = cyState_(), last = st.last; if (!last || last.undone || last.cleared) return { ok: false, cy: 1, error: 'لا يوجد دمج جديد. ادمج أولًا' };
   if (!last.verified) return { ok: false, cy: 1, error: 'لم ينجح التحقق بعد الدمج، فلا يُفرغ الإقرار. راجع «سجل الدمج»' };
@@ -2097,7 +2106,7 @@ function setupCheck_(ss) {
   const ai = !!aiKey_(); add(ai, ai ? 'القراءة السحابية مفعّلة (مفتاح Gemini المجاني)' : 'القراءة السحابية غير مفعّلة: القراءة على الجهاز فقط', 'من قائمة «قارئ الفواتير» ← «القراءة السحابية: وضع مفتاح Gemini المجاني»');
   let trig = true; try { ScriptApp.getProjectTriggers(); } catch (e) { trig = false; }
   add(trig, trig ? 'الرفع في الخلفية مسموح' : 'الرفع في الخلفية غير مفعّل', 'من قائمة «قارئ الفواتير» ← «⏱ تفعيل الرفع في الخلفية»');
-  const old = values_(sheet_(ss, 'InvoiceT')).length - 1;
+  const old = tgtSelf_(ss) ? 0 : values_(sheet_(ss, 'InvoiceT')).length - 1; // نفس الملف: فواتير InvoiceT هنا هي فواتير الإقرار لا فواتير قديمة
   if (old > 0) add(false, 'في «نموذج الفواتير» ' + old + ' فاتورة قديمة من الطريقة السابقة', 'من قائمة «قارئ الفواتير» ← «🧹 حذف فواتير «نموذج الفواتير» القديمة»');
   return { ok: true, items: out, ver: CODE_VER };
 }
@@ -2105,6 +2114,7 @@ function setupCheck_(ss) {
 function clearOldInvoices() {
   const ui = SpreadsheetApp.getUi(), ss = SpreadsheetApp.getActiveSpreadsheet(), sh = sheet_(ss, 'InvoiceT');
   const n = sh ? Math.max(sh.getLastRow() - 1, 0) : 0;
+  if (tgtSelf_(ss)) { ui.alert(SELF_MSG_); return; }
   if (!n) { ui.alert('لا توجد فواتير في InvoiceT في «نموذج الفواتير».'); return; }
   if (ui.alert('حذف الفواتير القديمة', 'ستُحذف ' + n + ' فاتورة من InvoiceT في «نموذج الفواتير»، وتُفرَّغ ورقة «تفاصيل الفواتير». قبل ذلك تُحفظ نسخة كاملة من الملف في Drive. لا يُمس الملف النهائي ولا ملفات الفواتير في مجلد الوجهة. متابعة؟', ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
   const lock = LockService.getScriptLock(); if (!lock.tryLock(30000)) { ui.alert('الإقرار مشغول الآن، أعد المحاولة بعد لحظات'); return; }
