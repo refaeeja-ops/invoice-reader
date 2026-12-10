@@ -627,9 +627,10 @@
     if (!blank(x.vendor_name)) x.invName = x.vendor_name; x.vendor_name = r; delete x.updName; return true; };
   const nameDiff = x => { const r = regOf(x); return r && !blank(x.vendor_name) && nmKey(r) !== nmKey(x.vendor_name) ? r : ''; };
   const invNameDiff = x => { const r = regOf(x); return r && x.invName && nmKey(r) === nmKey(x.vendor_name) && nmKey(r) !== nmKey(x.invName) ? x.invName : ''; };
+  // تنبيه للعلم فقط (لا يوقف الاعتماد ولا الرفع): سطر واحد قصير
   const nameDiffHtml = x => { const r = nameDiff(x), w = !r && invNameDiff(x);
-    return r ? `<p class="nosupline nmdiff" role="note">⚠ اسم المورد المسجل في الإقرار: «${esc(r)}» ويختلف عن المكتوب هنا. الفاتورة تُربط بالمورد المسجل برقمه الضريبي ولا يتغير اسمه؛ تغيير الاسم من SuppliersT فقط. <button type="button" class="lnkb" data-usename="${esc(x.id)}">استعمل الاسم المسجل</button></p>`
-      : w ? `<p class="nosupline nmdiff" role="note">⚠ الاسم في الفاتورة: «${esc(w)}» ويختلف عن الاسم المسجل في الإقرار، فاعتُمد الاسم المسجل. لتغيير اسم المورد عدّله في SuppliersT.</p>` : ''; };
+    return r ? `<p class="nmdiff" role="note">⚠ الاسم المسجل: ${esc(r)} <button type="button" class="lnkb" data-usename="${esc(x.id)}">استعمله</button></p>`
+      : w ? `<p class="nmdiff" role="note">⚠ الاسم في الفاتورة يختلف عن المسجل: ${esc(w)}</p>` : ''; };
   const noSupHtml = x => P.blockedVat(x.vendor_tax_number) ? '' : noSup(x) ? `<p class="nosupline" role="note">⚠ الرقم الضريبي ${esc(vatShort(x.vendor_tax_number))} غير مسجل في قائمة الموردين في الإقرار: مورد جديد، سيُضاف عند الرفع.</p>` : nameDiffHtml(x);
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-usename]'); if (!b) return; const x = list.find(y => y.id === b.dataset.usename), r = x && nameDiff(x); if (!r) return;
     if (x.verified && upl(x)) { toast('الفاتورة مرفوعة: عدّلها أولًا'); return; } if (!x.invName) x.invName = x.vendor_name; x.vendor_name = r; delete x.updName; if (x.edited) delete x.edited.vendor_name; save(); draw(); if (ipd.open) ipdDraw(); });
