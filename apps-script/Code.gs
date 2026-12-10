@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261225;
+const CODE_VER = 20261226;
 const REF_SHEETS = ['SuppliersT', 'ProjectsT', 'ProductsT', 'SupplierProductT'];
 // ورقة بصمات الملفات (تُنشأ تلقائيًا): تمنع إرسال نفس ملف الفاتورة مرتين من أي جهاز أو مستخدم
 const HASH_SHEET = 'FileHashes', HASH_HEAD = ['FileHash', 'InvID', 'FilePath', 'EnteredBy', 'EnteredAt'];
@@ -1153,7 +1153,16 @@ function invCheck_(ss, b) {
     if (hit) { found[str_(it.id)] = hit; const u = hit.map(n => url[n]).find(Boolean); if (u) files[str_(it.id)] = u; }
     else if (n && (gone[n] || (ren[n] && gone[ren[n]]))) merged[str_(it.id)] = ren[n] && gone[ren[n]] ? ren[n] : n; // ليست مفقودة: دُمجت في ExpensesT
     else { missing.push(str_(it.id)); if (v !== null && k && gk[v + '|' + k]) mergedKey[str_(it.id)] = gk[v + '|' + k]; } }); // mergedKey: نفس المورد والرقم دُمج سابقًا في ExpensesT (تنبيه فقط)
-  return { ok: true, ver: CODE_VER, checked: items.length, missing, found, files, merged, mergedKey, at: new Date().toISOString() }; // found: أرقام InvID لكل فاتورة (يقارنها التطبيق برقمه). files: رابط ملفها في مجلد الوجهة
+  // b.orig: تفاصيل الفاتورة الأصلية لكل مكررة محتملة (للمقارنة جنبًا إلى جنب في التطبيق): من InvoiceT واسم المورد من SuppliersT ورابط ملفها
+  let origs = null;
+  if (b.orig) { origs = {}; const cd = hIdx_(ih, 'InvDate'), ca = hIdx_(ih, 'Invamount'), cv = hIdx_(ih, 'InvVat'), cf = hIdx_(ih, INV_FILE_COL), cb = hIdx_(ih, 'EnteredBy'), cnt = hIdx_(ih, 'InvNote');
+    const sn = {}; if (sv.length) { const sh = sv[0].map(str_), cs = hIdx_(sh, 'SupID'), cnm = hIdx_(sh, 'SupfName'); if (cs >= 0 && cnm >= 0) sv.slice(1).forEach(r => { sn[str_(r[cs])] = str_(r[cnm]); }); }
+    const g = (r, c) => c >= 0 ? r[c] : '', day = v => v instanceof Date ? Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd') : str_(v), num = v => v === '' || v == null ? '' : v;
+    const want = {}; Object.keys(found).forEach(k => found[k].forEach(n => { want[n] = 1; }));
+    iv.slice(1).forEach(r => { const n = str_(r[ci]); if (!want[n] || origs[n]) return;
+      origs[n] = { invId: n, no: str_(g(r, cn)), date: day(g(r, cd)), total: num(g(r, ca)), vat: num(g(r, cv)), vendor: sn[str_(g(r, cp))] || '', vatNo: sup[str_(g(r, cp))] != null ? String(sup[str_(g(r, cp))]) : '',
+        file: str_(g(r, cf)), url: url[n] || '', note: str_(g(r, cnt)), by: /^application/i.test(str_(g(r, cb))) ? 'التطبيق' : str_(g(r, cb)) ? 'يدويًا' : '' }; }); }
+  return { ok: true, ver: CODE_VER, checked: items.length, missing, found, files, merged, mergedKey, origs, at: new Date().toISOString() }; // found: أرقام InvID لكل فاتورة (يقارنها التطبيق برقمه). files: رابط ملفها في مجلد الوجهة
 }
 // صف InvoiceT برقم n هو صف هذه الفاتورة نفسها: ملاحظاته تحمل معرّف التطبيق، أو نفس المورد ونفس رقم الفاتورة
 function ownRow_(invV, n, id, vat, no, book, supV) {
