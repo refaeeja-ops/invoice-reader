@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261224;
+const CODE_VER = 20261225;
 const REF_SHEETS = ['SuppliersT', 'ProjectsT', 'ProductsT', 'SupplierProductT'];
 // ورقة بصمات الملفات (تُنشأ تلقائيًا): تمنع إرسال نفس ملف الفاتورة مرتين من أي جهاز أو مستخدم
 const HASH_SHEET = 'FileHashes', HASH_HEAD = ['FileHash', 'InvID', 'FilePath', 'EnteredBy', 'EnteredAt'];
@@ -125,7 +125,7 @@ function onOpen() {
     .addItem('توحيد VATID في SuppliersT (رقم صحيح)', 'normSupplierVat')
     .addItem('🔄 تحديث نسخة الموردين (بعد تعديل SuppliersT يدويًا)', 'refreshSuppliers')
     .addItem('✔ تصحيح صفوف التطبيق في InvoiceT (المراجعة TRUE و EnteredBy)', 'fixAppRows')
-    .addItem('⬇ تحديث SuppliersT و ProductsT و SupplierProductT من ExpensesT', 'refSyncMenu')
+    .addItem('⬇ تحديث SuppliersT و ProductsT و SupplierProductT من ExpensesT', 'refSync2Menu')
     .addSeparator()
     .addItem('القراءة السحابية: وضع مفتاح Gemini المجاني', 'setAiKey')
     .addItem('القراءة السحابية: اختبار المفتاح', 'testAiKey')
@@ -797,6 +797,9 @@ function doPost(e) { FI_ST_MEMO_ = null;
   if (body.action === 'projects') return tgtRd(T => { const L = declLists_(T); return { ok: true, projects: L.projects, pays: L.pays }; }); // قائمة المشاريع (ProjectsT) وطرق الدفع (PayType)
   if (body.action === 'tabData') return tgtRd(T => tabData_(T, body.kind, body.since, body.stamp));
   if (body.action === 'prodLists') return tgtRd(T => prodLists_(T)); // المنتجات والموردون والربط (قراءة فقط)
+  if (body.action === 'refInfo') { try { return json_(refInfo_(SpreadsheetApp.getActiveSpreadsheet())); } catch (er) { return json_({ ok: false, ref: 1, error: String(er && er.message || er) }); } } // «⋯ المزيد»: ملف ExpensesT المحدد (قراءة فقط)
+  if (body.action === 'refPlan') { try { return json_(refPlan_(SpreadsheetApp.getActiveSpreadsheet())); } catch (er) { return json_({ ok: false, ref: 1, code: er && er.code || '', error: String(er && er.message || er) }); } } // معاينة التحديث من ExpensesT (قراءة فقط من الملفين)
+  if (body.action === 'declXls') return tgtRd(T => declXls_(T, body.headOnly)); // تصدير الإقرار إلى Excel (قراءة فقط)
   if (body.action === 'setupCheck') { try { return json_(setupCheck_(SpreadsheetApp.getActiveSpreadsheet())); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // فحص الإعداد (قراءة فقط)
   if (body.action === 'fiQueueGet') { try { return json_(fiQueueGet_(SpreadsheetApp.getActiveSpreadsheet(), body)); } catch (er) { return json_({ ok: false, fi: 1, error: String(er && er.message || er) }); } } // طابور الرفع: قراءة فقط
   if (body.action === 'cyInfo' || body.action === 'cyMine') { try { const ss2 = SpreadsheetApp.getActiveSpreadsheet(); return json_(body.action === 'cyInfo' ? cyInfo_(ss2) : cyMine_(ss2, body)); } catch (er) { return json_({ ok: false, cy: 1, error: String(er && er.message || er) }); } } // إغلاق الدورة: قراءة فقط
@@ -807,6 +810,7 @@ function doPost(e) { FI_ST_MEMO_ = null;
     catch (er) { return json_({ ok: false, fi: 1, error: String(er && er.message || er) }); }
   }
   // 🔒 الإعدادات والدمج والتفريغ تحتاج كلمة مرور الإعدادات (رمز مؤقت 30 دقيقة من setPw) متى عُيّنت كلمة مرور
+  if (/^(refExpSet|refApply)$/.test(body.action || '') && !setTokOk_(body)) return json_({ ok: false, ref: 1, code: 'pw', error: 'افتح الإعدادات بكلمة المرور أولًا، ثم أعد المحاولة' });
   if (/^(fiSet|cyBackup|cyMerge|cyUndo|cyClear)$/.test(body.action || '') && !setTokOk_(body)) return json_({ ok: false, fi: body.action === 'fiSet' ? 1 : undefined, cy: body.action !== 'fiSet' ? 1 : undefined, code: 'pw', error: 'افتح الإعدادات بكلمة المرور أولًا (⚙ في الصفحة الرئيسية)، ثم أعد المحاولة' });
   if (body.action === 'cyClear' && !bdOk_(body.code)) return json_({ ok: false, cy: 1, code: 'code', error: 'رمز التأكيد غير صحيح' });
   // النسخ الاحتياطية (نسخ الملفين في Drive) تُؤخذ قبل القفل، فلا يتوقف الرفع في الأجهزة الأخرى أثناءها
@@ -849,6 +853,8 @@ function doPost(e) { FI_ST_MEMO_ = null;
       return json_({ ok: true, manual: 1, many: 1, results });
     }
     if (body.action === 'invAdd') { try { return json_(invAdd_(ss, body, who)); } catch (er) { return json_({ ok: false, code: er && er.code || '', error: String(er && er.message || er) }); } } // فاتورة يدوية
+    if (body.action === 'refExpSet') { try { return json_(refExpSet_(ss, body, who)); } catch (er) { return json_({ ok: false, ref: 1, error: String(er && er.message || er) }); } } // رابط ExpensesT (للقراءة منه فقط)
+    if (body.action === 'refApply') { try { return json_(refApply_(ss, body, who)); } catch (er) { return json_({ ok: false, ref: 1, code: er && er.code || '', error: String(er && er.message || er) }); } } // تطبيق التحديث في «نموذج الفواتير» فقط
     if (body.action === 'refSync') { try { return json_(refSync_(ss)); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // تحديث الموردين والمنتجات من ExpensesT
     if (body.action === 'prod') { let T; try { T = tgt_(ss); } catch (er) { return json_({ ok: false, code: 'tgt', error: er.message }); } return json_(prodOp_(T, body, who)); } // إضافة منتج أو تعديله أو ربطه بمورد (في الملف النهائي)
     if (body.action === 'appInvoices') { // الحفظ المباشر في InvoiceT + «تفاصيل الفواتير»
@@ -2138,4 +2144,147 @@ function clearOldInvoices() {
     log_(ss, [['حذف الفواتير القديمة', n + ' فاتورة. النسخة الاحتياطية: ' + name]], 0, 0);
     ui.alert('✓ حُذفت ' + n + ' فاتورة. النسخة الاحتياطية: «' + name + '» (' + cp.getUrl() + ')');
   } finally { lock.releaseLock(); }
+}
+
+// ---------- «⋯ المزيد» ← تحديث بيانات المنتجات والموردين من ExpensesT (قاعدة المستخدم 10 ديسمبر) ----------
+// ExpensesT يُقرأ فقط ولا يُكتب فيه أبدًا. يُحدَّث في «نموذج الفواتير»: SuppliersT و ProductsT و SupplierProductT
+// بالمقارنة صفًا صفًا: تُضاف الجديدة، وتُحدَّث الخانات المختلفة، ولا يُحذف أي صف (صفوف التطبيق تبقى كما هي)
+// ولا يُكتب فوق رقم مستخدم لمورد/منتج آخر (تعارض يُعرض ولا يُنفَّذ). الخطوة 1 refPlan (قراءة فقط) ثم refApply بعد موافقة المستخدم
+const REF2_ = [
+  { name: 'SuppliersT', id: 'SupID', title: 'الموردون' },
+  { name: 'ProductsT', id: 'ProductID', title: 'المنتجات' },
+  { name: 'SupplierProductT', id: 'ID', title: 'ربط المنتجات بالموردين', pair: true }];
+const refAppRow_ = (r, h) => { const i = hIdx_(h, 'EnteredBy'); return i >= 0 && /application|التطبيق/i.test(str_(r[i])); };
+const refNorm_ = v => { if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm').replace(/ 00:00$/, '');
+  if (v === true || v === false) return v ? 'TRUE' : 'FALSE'; if (typeof v === 'number') return isFinite(v) ? (Number.isInteger(v) ? v.toFixed(0) : String(v)) : '';
+  const s = String(v == null ? '' : v).trim(); if (/^(true|false)$/i.test(s)) return s.toUpperCase(); return s.replace(/^(\d+)\.0+$/, '$1'); };
+const refInt_ = v => { const s = refNorm_(v); return /^\d+$/.test(s) ? Number(s) : null; };
+function refExpBook_(ss) {
+  const x = (cfgRead_(ss)[CFG_EXP] || {}).id; if (!x) { const e = new Error('لم يُحدَّد ملف ExpensesT بعد: الصق رابطه'); e.code = 'nolink'; throw e; }
+  const bk = bookOk_(x); if (!bk) { const e = new Error('لا يمكن فتح ملف ExpensesT المحدد (تأكد من الرابط وأن حساب الإقرار يستطيع فتحه)'); e.code = 'nolink'; throw e; }
+  if (bk.getId() === ss.getId()) { const e = new Error('ملف ExpensesT المحدد هو «نموذج الفواتير» نفسه'); e.code = 'nolink'; throw e; }
+  return bk;
+}
+function refInfo_(ss) { const x = cfgRead_(ss)[CFG_EXP] || {}; return { ok: true, ref: 1, exp: { set: !!x.id, name: x.name || '' } }; }
+function refExpSet_(ss, b, who) {
+  const id = driveId_(b.link); if (!id) return { ok: false, ref: 1, error: 'الصق رابط ملف ExpensesT (Google Sheet)' };
+  if (id === ss.getId()) return { ok: false, ref: 1, error: 'هذا هو «نموذج الفواتير» نفسه: الصق رابط ExpensesT' };
+  const bk = bookOk_(id); if (!bk) return { ok: false, ref: 1, error: 'لم أستطع فتح هذا الملف (تأكد من الرابط وأن حساب الإقرار يستطيع فتحه)' };
+  const miss = REF2_.map(t => t.name).filter(n => !sheet_(bk, n)); if (miss.length) return { ok: false, ref: 1, error: 'لا توجد في هذا الملف ورقة: ' + miss.join('، ') };
+  cfgWrite_(ss, CFG_EXP, id, bk.getName(), bk.getUrl(), who); try { expUncache_(ss); } catch (e) { }
+  return { ok: true, ref: 1, exp: { set: true, name: bk.getName() } };
+}
+// يبني الخطة كاملة (بدون أي كتابة). T = «نموذج الفواتير»، M = ExpensesT
+function refPlan0_(ss) {
+  const M = refExpBook_(ss), tabs = {}, out = [];
+  REF2_.forEach(t => { const ms = sheet_(M, t.name), ls = sheet_(ss, t.name), mv = values_(ms), lv = values_(ls);
+    tabs[t.name] = { t, ms, ls, mv, lv, mh: mv.length ? mv[0].map(str_) : [], lh: lv.length ? lv[0].map(str_) : [] }; });
+  const full = r => r.some(v => v !== '' && v != null);
+  const ident = (name, r, h) => { if (name === 'SuppliersT') { const v = vatShort_(r[hIdx_(h, 'VATID')]); return { vat: v, nm: nameKey_(r[hIdx_(h, 'SupfName')]) }; }
+    return { nm: prodKey_(r[hIdx_(h, 'ProductName')]) }; };
+  const map = { SuppliersT: {}, ProductsT: {} }; // رقم في ExpensesT ← رقم نفس المورد/المنتج هنا (عند اختلاف الرقم)
+  const have = { SuppliersT: new Set(), ProductsT: new Set() }, bad = { SuppliersT: new Set(), ProductsT: new Set() }; // الأرقام الموجودة هنا بعد التحديث، والمتعارضة
+  REF2_.forEach(t => { const X = tabs[t.name], res = { name: t.name, title: t.title, add: [], upd: [], clash: [], dup: [], orphan: [], kept: 0, missCols: [], noSheet: !X.ls, noSrc: !X.ms, mRows: 0, lRows: 0 };
+    out.push(res); if (!X.ms || !X.mv.length) return;
+    const mh = X.mh, lh = X.ls && X.lv.length ? X.lh : mh.slice(), lRows = X.ls ? X.lv.slice(1) : [];
+    X.lhEff = lh; res.missCols = mh.filter(n => n && hIdx_(lh, n) < 0);
+    const cols = mh.map((n, i) => ({ n, mi: i, li: hIdx_(lh, n) })).filter(c => c.n && c.li >= 0);
+    const li = n => hIdx_(lh, n), mi = n => hIdx_(mh, n);
+    res.lRows = lRows.filter(full).length; res.mRows = X.mv.slice(1).filter(full).length;
+    const lbl = (r, h) => t.pair ? '' : str_(r[hIdx_(h, t.name === 'SuppliersT' ? 'SupfName' : 'ProductName')]);
+    if (!t.pair) {
+      const lId = {}, lByVat = {}, lByNm = {};
+      lRows.forEach((r, k) => { const id = refInt_(r[li(t.id)]); if (id == null) return; lId[id] = { r, row: k + 2 }; have[t.name].add(id);
+        const d = ident(t.name, r, lh); if (d.vat != null) lByVat[d.vat] = lByVat[d.vat] != null ? lByVat[d.vat] : id; if (d.nm) lByNm[d.nm] = lByNm[d.nm] != null ? lByNm[d.nm] : id; });
+      const seen = {};
+      X.mv.slice(1).forEach(r => { if (!full(r)) return; const id = refInt_(r[mi(t.id)]); if (id == null || seen[id]) return; seen[id] = 1;
+        const d = ident(t.name, r, mh), L = lId[id];
+        if (L) { const e = ident(t.name, L.r, lh), app = refAppRow_(L.r, lh);
+          const diff = t.name === 'SuppliersT' ? (d.vat != null && e.vat != null ? d.vat !== e.vat : app && d.nm && e.nm && d.nm !== e.nm) : app && d.nm && e.nm && d.nm !== e.nm;
+          if (diff) { bad[t.name].add(id); res.clash.push({ id, here: lbl(L.r, lh) + (e.vat ? ' (' + e.vat + ')' : ''), there: lbl(r, mh) + (d.vat ? ' (' + d.vat + ')' : '') }); return; }
+          const ch = []; cols.forEach(c => { if (c.n.toLowerCase() === t.id.toLowerCase()) return; const a = refNorm_(L.r[c.li]), b = refNorm_(r[c.mi]); if (a !== b) ch.push({ c: c.n, li: c.li, from: a, to: b, v: r[c.mi] }); });
+          if (ch.length) res.upd.push({ id, label: lbl(r, mh), row: L.row, ch }); return; }
+        const o = t.name === 'SuppliersT' && d.vat != null && lByVat[d.vat] != null ? lByVat[d.vat] : t.name === 'ProductsT' && d.nm && lByNm[d.nm] != null ? lByNm[d.nm] : null;
+        if (o != null) { map[t.name][id] = o; res.dup.push({ id, label: lbl(r, mh), here: o }); return; }
+        res.add.push({ id, label: lbl(r, mh), vals: cols.map(c => [c.li, r[c.mi]]) }); have[t.name].add(id); });
+      res.kept = lRows.filter(r => { const id = refInt_(r[li(t.id)]); return id != null && !seen[id]; }).length;
+    } else {
+      const S = mi('SupID'), P = mi('ProductID'), LS = li('SupID'), LP = li('ProductID'), LI = li('ID'), MI = mi('ID');
+      if (S < 0 || P < 0 || LS < 0 || LP < 0) { res.error = 'ينقص عمود SupID أو ProductID'; return; }
+      const lPair = {}, lIds = new Set(); let maxId = 0;
+      lRows.forEach((r, k) => { const s = refInt_(r[LS]), p = refInt_(r[LP]); if (LI >= 0) { const n = refInt_(r[LI]); if (n != null) { lIds.add(n); maxId = Math.max(maxId, n); } } if (s == null || p == null) return; const key = s + '|' + p; if (!lPair[key]) lPair[key] = { r, row: k + 2 }; });
+      X.mv.slice(1).forEach(r => { if (MI >= 0) { const n = refInt_(r[MI]); if (n != null) maxId = Math.max(maxId, n); } });
+      const seen = {};
+      X.mv.slice(1).forEach(r => { if (!full(r)) return; let s = refInt_(r[S]), p = refInt_(r[P]); if (s == null || p == null) return;
+        const s0 = s, p0 = p; if (map.SuppliersT[s] != null) s = map.SuppliersT[s]; if (map.ProductsT[p] != null) p = map.ProductsT[p];
+        if (bad.SuppliersT.has(s0) || bad.ProductsT.has(p0)) { res.orphan.push({ id: s0 + '|' + p0, label: 'مورد ' + s0 + ' ↔ منتج ' + p0 + ' — رقم ' + (bad.SuppliersT.has(s0) ? 'المورد' : 'المنتج') + ' لشيء آخر هنا (متعارض)' }); return; }
+        const key = s + '|' + p; if (seen[key]) return; seen[key] = 1;
+        const L = lPair[key], label = 'مورد ' + s + ' ↔ منتج ' + p + (s !== s0 || p !== p0 ? ' (في ExpensesT: ' + s0 + ' ↔ ' + p0 + ')' : '');
+        if (L) { const ch = []; cols.forEach(c => { if (/^(id|supid|productid)$/i.test(c.n)) return; const a = refNorm_(L.r[c.li]), b = refNorm_(r[c.mi]); if (a !== b) ch.push({ c: c.n, li: c.li, from: a, to: b, v: r[c.mi] }); });
+          if (ch.length) res.upd.push({ id: key, label, row: L.row, ch }); return; }
+        if (!have.SuppliersT.has(s) || !have.ProductsT.has(p)) { res.orphan.push({ id: key, label: label + (!have.SuppliersT.has(s) ? ' — المورد غير موجود' : ' — المنتج غير موجود') }); return; }
+        let nid = MI >= 0 ? refInt_(r[MI]) : null, note = '';
+        if (LI >= 0) { if (nid == null || lIds.has(nid)) { const was = nid; nid = ++maxId; note = was != null ? 'رقم الربط ' + was + ' مستخدم هنا، فأخذ ' + nid : ''; } lIds.add(nid); }
+        res.add.push({ id: key, label: label + (note ? ' — ' + note : ''), vals: cols.map(c => [c.li, /^supid$/i.test(c.n) ? s : /^productid$/i.test(c.n) ? p : /^id$/i.test(c.n) ? nid : r[c.mi]]) }); });
+      res.kept = Object.keys(lPair).filter(k => !seen[k]).length;
+    }
+  });
+  const sig = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(out.map(o => [o.name, o.add.map(a => [a.id, a.vals.map(v => refNorm_(v[1]))]), o.upd.map(u => [u.id, u.ch.map(c => [c.c, c.to])])])), Utilities.Charset.UTF_8));
+  return { M, tabs, out, sig };
+}
+const refShort_ = out => out.map(o => ({ name: o.name, title: o.title, error: o.error || (o.noSrc ? 'غير موجودة في ExpensesT' : ''), noSheet: o.noSheet, mRows: o.mRows, lRows: o.lRows, kept: o.kept, missCols: o.missCols,
+  add: o.add.length, upd: o.upd.length, clash: o.clash, dup: o.dup.slice(0, 50), nDup: o.dup.length, orphan: o.orphan.slice(0, 50), nOrphan: o.orphan.length,
+  addL: o.add.slice(0, 60).map(a => ({ id: a.id, label: a.label })), updL: o.upd.slice(0, 60).map(u => ({ id: u.id, label: u.label, ch: u.ch.map(c => ({ c: c.c, from: c.from, to: c.to })) })) }));
+function refPlan_(ss) { const P = refPlan0_(ss); return { ok: true, ref: 1, from: P.M.getName(), sig: P.sig, sheets: refShort_(P.out) }; }
+function refApply_(ss, b, who) {
+  const P = refPlan0_(ss); if (b.sig && b.sig !== P.sig) return { ok: false, ref: 1, code: 'changed', error: 'تغيّرت البيانات منذ المعاينة. راجع الملخص الجديد ثم وافق مرة أخرى', from: P.M.getName(), sig: P.sig, sheets: refShort_(P.out) };
+  const done = [];
+  P.out.forEach(o => { const X = P.tabs[o.name]; const r = { name: o.name, title: o.title, add: 0, upd: 0, cells: 0, skipF: [] };
+    done.push(r); if (o.error || !X.ms || (!o.add.length && !o.upd.length)) return;
+    let sh = X.ls; if (!sh) { sh = ss.insertSheet(o.name); sh.getRange(1, 1, 1, X.mh.length).setValues([X.mh]); X.lv = [X.mh]; }
+    const W = Math.max(sh.getLastColumn(), X.lhEff.length), n = sh.getLastRow();
+    const fr = n > 1 ? sh.getRange(2, 1, n - 1, W).getFormulas() : [], fCol = new Set(); fr.forEach(row => row.forEach((f, i) => { if (f) fCol.add(i); }));
+    if (o.upd.length && n > 1) { const data = sh.getRange(2, 1, n - 1, W).getValues(), dirty = new Set();
+      o.upd.forEach(u => u.ch.forEach(c => { if (fCol.has(c.li)) { if (r.skipF.indexOf(c.c) < 0) r.skipF.push(c.c); return; } data[u.row - 2][c.li] = c.v; dirty.add(c.li); r.cells++; }));
+      dirty.forEach(ci => sh.getRange(2, ci + 1, n - 1, 1).setValues(data.map(x => [x[ci]]))); r.upd = o.upd.length; }
+    if (o.add.length) { const rows = o.add.map(a => { const x = new Array(W).fill(''); a.vals.forEach(([i, v]) => { if (!fCol.has(i)) x[i] = v; }); return x; });
+      const at = sh.getLastRow() + 1; sh.getRange(at, 1, rows.length, W).setValues(rows);
+      if (n > 1) { const last = sh.getRange(n, 1, 1, W).getFormulasR1C1()[0]; last.forEach((f, i) => { if (f) sh.getRange(at, i + 1, rows.length, 1).setFormulaR1C1(f); }); }
+      const vc = hIdx_(X.lhEff, 'VATID'); if (vc >= 0) sh.getRange(at, vc + 1, rows.length, 1).setNumberFormat('0');
+      r.add = rows.length; }
+  });
+  try { supUncache_(ss); } catch (e) { }
+  try { log_(ss, [['تحديث المنتجات والموردين من ExpensesT', done.map(d => d.name + ': +' + d.add + ' جديد، ' + d.upd + ' مُحدَّث').join(' | ') + ' — ' + who]], 0, 0); } catch (e) { }
+  const after = REF2_.map(t => ({ name: t.name, rows: values_(sheet_(ss, t.name)).slice(1).filter(x => x.some(v => v !== '' && v != null)).length }));
+  return { ok: true, ref: 1, applied: 1, from: P.M.getName(), done, after, sheets: refShort_(P.out), at: new Date().toISOString() };
+}
+function refSync2Menu() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet(), ui = SpreadsheetApp.getUi();
+  let p; try { p = refPlan_(ss); } catch (e) { ui.alert(String(e.message || e)); return; }
+  const txt = p.sheets.map(s => s.title + ' (' + s.name + '): ' + (s.error || ('+' + s.add + ' جديد، ' + s.upd + ' تتغير، ' + s.clash.length + ' متعارض لن يُغيَّر، ' + s.nDup + ' مكرر لن يُضاف'))).join('\n');
+  if (ui.alert('تحديث المنتجات والموردين من ' + p.from + ' (قراءة فقط منه)', txt + '\n\nتطبيق التحديث على «نموذج الفواتير»؟', ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(30000)) { ui.alert('الإقرار مشغول الآن، أعد المحاولة بعد لحظات'); return; }
+  try { const r = refApply_(ss, { sig: p.sig }, Session.getActiveUser().getEmail() || 'القائمة'); ui.alert(r.ok ? '✓ تم: ' + r.done.map(d => d.title + ' +' + d.add + ' / ' + d.upd + ' مُحدَّث').join('، ') : r.error); } finally { lock.releaseLock(); }
+}
+// ---------- «⋯ المزيد» ← تصدير الإقرار إلى Excel: كل أعمدة InvoiceT، المنتج باسمه، المورد برقمه واسمه ورقمه الضريبي، المشروع برقمه (قراءة فقط) ----------
+function declXls_(ss, headOnly) { // headOnly: أسماء الأعمدة فقط (لنافذة ترتيب أعمدة ملف Excel)
+  const t = values_(sheet_(ss, 'InvoiceT')); if (!t.length) return { ok: true, xls: 1, head: [], rows: [] };
+  const tz = Session.getScriptTimeZone(), h = t[0].map(str_);
+  const s = values_(sheet_(ss, 'SuppliersT')), sup = {}; if (s.length) { const sh = s[0].map(str_), a = hIdx_(sh, 'SupID'), n = hIdx_(sh, 'SupfName'), v = hIdx_(sh, 'VATID'); if (a >= 0) s.slice(1).forEach(r => { const k = refNorm_(r[a]); if (k) sup[k] = [n >= 0 ? str_(r[n]) : '', v >= 0 ? vatDigits_(r[v]) : '']; }); }
+  const p = values_(sheet_(ss, 'ProductsT')), prod = {}; if (p.length) { const ph = p[0].map(str_), a = hIdx_(ph, 'ProductID'), n = hIdx_(ph, 'ProductName'); if (a >= 0 && n >= 0) p.slice(1).forEach(r => { const k = refNorm_(r[a]); if (k) prod[k] = str_(r[n]); }); }
+  const iSup = hIdx_(h, 'SupID'), iPd = hIdx_(h, 'Product') >= 0 ? hIdx_(h, 'Product') : hIdx_(h, 'ProductID'), iPj = hIdx_(h, 'ProjectID'), iVat = hIdx_(h, 'VATID');
+  const head = [], kinds = [];
+  h.forEach((n, i) => { if (!n) return; if (i === iSup) { head.push('رقم المورد (SupID)', 'اسم المورد', 'الرقم الضريبي للمورد'); kinds.push('n', 's', 'vat'); }
+    else if (i === iPd) { head.push('اسم المنتج'); kinds.push('s'); } else if (i === iPj) { head.push('رقم المشروع (ProjectID)'); kinds.push('n'); }
+    else if (i === iVat) { head.push(n); kinds.push('vat'); } else { head.push(n); kinds.push(''); } });
+  if (headOnly) return { ok: true, xls: 1, head, kinds, rows: [] };
+  const fmt = v => v instanceof Date ? { d: Utilities.formatDate(v, tz, 'yyyy-MM-dd') } : v;
+  const rows = t.slice(1).filter(r => r.some(v => v !== '' && v != null)).map(r => { const o = [];
+    h.forEach((n, i) => { if (!n) return; const v = r[i];
+      if (i === iSup) { const k = refNorm_(v), x = sup[k] || ['', '']; o.push(refInt_(v) != null ? refInt_(v) : str_(v), x[0], x[1]); }
+      else if (i === iPd) { const k = refNorm_(v); o.push(k ? (prod[k] != null ? prod[k] : str_(v)) : ''); }
+      else if (i === iPj) o.push(refInt_(v) != null ? refInt_(v) : str_(v));
+      else if (i === iVat) o.push(v === '' || v == null ? '' : vatDigits_(v));
+      else o.push(fmt(v)); }); return o; });
+  return { ok: true, xls: 1, title: ss.getName(), head, kinds, rows };
 }

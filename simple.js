@@ -4993,6 +4993,135 @@
     e.preventDefault(); e.stopImmediatePropagation(); setGate(() => b.click());
   }, true);
   { const f0 = fiOpen; fiOpen = (...a) => setGate(() => f0(...a)); }
+  // ---------- «⋯ المزيد» في الأعلى: تحديث المنتجات والموردين، ترتيب أعمدة الإقرار، تصدير الإقرار إلى Excel، الإعدادات ----------
+  function mrShow(on) { const m = $('nvMoreM'), b = $('nvMoreB'); m.hidden = !on; b.setAttribute('aria-expanded', String(on)); if (on) { const f = m.querySelector('button'); if (f) f.focus(); } }
+  $('nvMoreB').onclick = e => { e.stopPropagation(); mrShow($('nvMoreM').hidden); };
+  document.addEventListener('click', e => { if (!$('nvMoreM').hidden && !e.target.closest('.nvmore')) mrShow(false); });
+  $('nvMoreM').addEventListener('keydown', e => { if (e.key === 'Escape') { mrShow(false); $('nvMoreB').focus(); return; }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return; e.preventDefault(); const a = [...$('nvMoreM').querySelectorAll('button')], i = a.indexOf(document.activeElement); a[(i + (e.key === 'ArrowDown' ? 1 : a.length - 1)) % a.length].focus(); });
+  $('nvMoreM').addEventListener('click', e => { const b = e.target.closest('[data-mr]'); if (!b) return; mrShow(false); const k = b.dataset.mr;
+    if (k === 'set') { setGate(setHub); return; }
+    if (k === 'ref') { setGate(refOpen); return; }
+    if (k === 'cols') { icOpen(); return; }
+    if (k === 'xls') { declXls(); return; } });
+  const refOld = e => /غير معروف/.test(e || '') ? PR_OLD : e;
+  // ترتيب أعمدة ملف Excel المُصدَّر فقط (قرار المستخدم 10 ديسمبر: ورقة InvoiceT لا تتغير). يُحفظ على هذا الجهاز بأسماء الأعمدة
+  const XLK = 'invoice-xls-cols-v1', ic = { h0: [], a: [] };
+  const xlOrd = () => { try { const a = JSON.parse(localStorage.getItem(XLK)); return Array.isArray(a) ? a : []; } catch { return []; } };
+  const xlApply = head => { const o = xlOrd().filter(n => head.includes(n)); return o.concat(head.filter(n => !o.includes(n))); }; // عمود جديد في الإقرار يأتي في آخر الملف
+  async function icOpen() {
+    if (!GURL || !gs) { toast('اربط التطبيق بالإقرار أولًا'); return; }
+    const d = $('icDlg'); $('icB').innerHTML = '<p class="note">⏳ أقرأ أعمدة الإقرار…</p>'; if (!d.open) d.showModal();
+    try { const j = await gsPost({ action: 'declXls', headOnly: 1 }, { ms: 60000 }); if (!j || !j.xls) throw new Error(refOld(j && j.error) || PR_OLD); if (!j.ok) throw new Error(j.error);
+      ic.nat = j.head.slice(); ic.h0 = xlApply(j.head); ic.a = ic.h0.slice(); icDraw(); }
+    catch (e) { $('icB').innerHTML = `<p class="refwarn">⚠ ${esc(e.message)}</p><div class="vdb"><button type="button" id="icX">إغلاق</button></div>`; }
+  }
+  function icDraw(fk, dir) {
+    const a = ic.a, n = a.length, ch = a.some((k, i) => k !== ic.h0[i]), nat = a.some((k, i) => k !== ic.nat[i]);
+    $('icB').innerHTML = `<p>هذا ترتيب الأعمدة في ملف Excel الذي يُصدَّر من «⬇ تصدير الإقرار إلى Excel». حرّك العمود بالأسهم ثم «حفظ». يُحفظ الترتيب على هذا الجهاز، وورقة InvoiceT في الإقرار لا تتغير.</p>
+      <ol class="icl" id="icL">${a.map((k, i) => `<li${k !== ic.h0[i] ? ' class="mv"' : ''}><span class="z">${i + 1}</span><b>${esc(k)}</b><button type="button" data-icf="${i}"${i ? '' : ' disabled'} aria-label="${esc(k)} أولًا" title="أولًا">⤒</button><button type="button" data-icu="${i}"${i ? '' : ' disabled'} aria-label="تقديم ${esc(k)}">▲</button><button type="button" data-icd="${i}"${i < n - 1 ? '' : ' disabled'} aria-label="تأخير ${esc(k)}">▼</button><button type="button" data-icl="${i}"${i < n - 1 ? '' : ' disabled'} aria-label="${esc(k)} أخيرًا" title="أخيرًا">⤓</button></li>`).join('')}</ol>
+      <div class="vdb"><button type="button" class="primary" id="icOk"${ch ? '' : ' disabled'}>💾 حفظ الترتيب</button><button type="button" id="icXl">⬇ حفظ وتصدير الآن</button><button type="button" id="icNat"${nat ? '' : ' disabled'}>ترتيب الإقرار الأصلي</button><button type="button" id="icX">إغلاق</button></div>`;
+    if (fk != null) { const i = a.indexOf(fk), li = document.querySelectorAll('#icL li')[i], b = li && (li.querySelector(`[data-ic${dir}]:not([disabled])`) || li.querySelector('button:not([disabled])')); if (b) b.focus(); }
+  }
+  const icSave = () => { try { localStorage.setItem(XLK, JSON.stringify(ic.a)); } catch { } ic.h0 = ic.a.slice(); };
+  $('icDlg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'icX') { $('icDlg').close(); return; }
+    if (b.id === 'icNat') { ic.a = ic.nat.slice(); icDraw(); return; }
+    if (b.id === 'icOk') { icSave(); icDraw(); toast('✓ حُفظ ترتيب أعمدة ملف Excel على هذا الجهاز'); return; }
+    if (b.id === 'icXl') { icSave(); $('icDlg').close(); declXls(); return; }
+    const a = ic.a, ds = b.dataset;
+    for (const [k, f] of [['icf', () => 0], ['icu', i => i - 1], ['icd', i => i + 1], ['icl', () => a.length - 1]]) if (k in ds) { const i = +ds[k], x = a.splice(i, 1)[0]; a.splice(f(i), 0, x); icDraw(x, k.slice(2)); return; } });
+  // تصدير الإقرار كاملًا (كل الصفوف وكل الأعمدة) إلى Excel، من الخادم مباشرة
+  let xlBusy = false;
+  async function declXls() {
+    if (xlBusy) { toast('⏳ التصدير جارٍ…'); return; } if (!GURL || !gs) { toast('اربط التطبيق بالإقرار أولًا'); return; }
+    xlBusy = true; toast('⏳ جارٍ تجهيز ملف Excel من الإقرار…');
+    try { const j = await gsPost({ action: 'declXls' }, { ms: 180000 });
+      if (!j || !j.xls) throw new Error(refOld(j && j.error) || PR_OLD); if (!j.rows.length) { toast('لا توجد فواتير في الإقرار'); return; }
+      const ser = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s); return m ? (Date.UTC(+m[1], m[2] - 1, +m[3]) - Date.UTC(1899, 11, 30)) / 864e5 : null; };
+      const cell = (v, k) => { if (v == null || v === '') return '';
+        if (typeof v === 'object' && 'd' in v) { const n = ser(v.d); return n != null ? { n, s: 3 } : v.d; }
+        if (k === 'vat' || k === 's') return String(v);
+        if (k === 'n') return typeof v === 'number' ? { n: v, s: 0 } : String(v);
+        return v; };
+      const ord = xlApply(j.head).map(n => j.head.indexOf(n)); // ترتيب الأعمدة المحفوظ («⇅ إعادة ترتيب أعمدة الإقرار»)
+      const body = j.rows.map(r => ord.map(i => cell(r[i], j.kinds[i]))); j.head = ord.map(i => j.head[i]); j.kinds = ord.map(i => j.kinds[i]);
+      const widths = j.head.map((h, i) => j.kinds[i] === 'vat' ? 18 : /اسم|note|ملاحظ|file|url|doc/i.test(h) ? 30 : Math.min(28, Math.max(10, String(h).length + 2)));
+      download(X.xlsx([{ name: 'الإقرار', rows: [j.head, ...body], widths }]), `الإقرار-كامل-${new Date().toISOString().slice(0, 10)}.xlsx`);
+      toast(`✓ جارٍ تنزيل ملف Excel: ${body.length} فاتورة و${j.head.length} عمودًا`);
+    } catch (e) { toast('⚠ تعذّر التصدير: ' + e.message); } finally { xlBusy = false; }
+  }
+  // تحديث SuppliersT و ProductsT و SupplierProductT من ExpensesT: معاينة أولًا (قراءة فقط) ثم التطبيق بعد الموافقة
+  let refSt = { plan: null, busy: false };
+  const refB = () => $('refB'), refPl = (n, a, b) => n === 1 ? a : n + ' ' + b;
+  function refLinkForm(msg, name) {
+    refB().innerHTML = `${msg ? `<p class="refwarn">${esc(msg)}</p>` : ''}<p>التحديث يقرأ من ملف <b>ExpensesT</b> فقط ولا يكتب فيه شيئًا. ${name ? `الملف المحدد الآن: <b>${esc(name)}</b>.` : 'لم يُحدَّد الملف بعد.'}</p>
+      <label class="f"><span>رابط ملف ExpensesT (Google Sheet)</span><input id="refLink" dir="ltr" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/…"></label>
+      <p class="tnote" id="refLinkN" role="status"></p>
+      <div class="vdb"><button type="button" class="primary" id="refLinkOk">حفظ الرابط والمتابعة</button>${name ? '<button type="button" id="refBack">رجوع</button>' : ''}<button type="button" id="refX">إغلاق</button></div>`;
+    $('refLink').focus();
+  }
+  async function refOpen() {
+    const d = $('refDlg'); if (!GURL || !gs) { toast('اربط التطبيق بالإقرار أولًا'); return; }
+    if (!d.open) d.showModal(); refPlanLoad();
+  }
+  async function refPlanLoad() {
+    refB().innerHTML = '<p class="note">⏳ أقرأ ExpensesT و«نموذج الفواتير» وأقارن الأوراق الثلاث… (قراءة فقط، لا يتغير شيء الآن)</p>';
+    try { const j = await gsPost({ action: 'refPlan' }, { ms: 300000 });
+      if (j && j.code === 'nolink') { const i = await gsPost({ action: 'refInfo' }).catch(() => null); refLinkForm(j.error, i && i.exp && i.exp.name); return; }
+      if (!j || !j.ref) throw new Error(refOld(j && j.error) || PR_OLD); if (!j.ok) throw new Error(j.error);
+      refSt.plan = j; refDraw(j);
+    } catch (e) { refB().innerHTML = `<p class="refwarn">⚠ ${esc(e.message || 'تعذّرت القراءة')}</p><div class="vdb"><button type="button" id="refAgain">إعادة المحاولة</button><button type="button" id="refChg">تغيير ملف ExpensesT</button><button type="button" id="refX">إغلاق</button></div>`; }
+  }
+  function refList(title, arr, total, f) { if (!total) return ''; return `<details class="refd"><summary>${esc(title)} (${total})</summary><ul>${arr.map(f).join('')}${total > arr.length ? `<li>… و${total - arr.length} أخرى</li>` : ''}</ul></details>`; }
+  function refDetails(s) {
+    return refList('➕ تُضاف', s.addL, s.add, a => `<li>${esc(a.label || '')} <span class="z">(${esc(a.id)})</span></li>`)
+      + refList('✏ تتغير', s.updL, s.upd, u => `<li><b>${esc(u.label || u.id)}</b> <span class="z">(${esc(u.id)})</span>${u.ch.map(c => `<span class="ch">${esc(c.c)}: <del>${esc(c.from || 'فارغ')}</del> ← <ins>${esc(c.to || 'فارغ')}</ins></span>`).join('')}</li>`)
+      + refList('⛔ متعارضة: نفس الرقم لشيء آخر هنا (لن تتغير)', s.clash, s.clash.length, c => `<li>رقم ${esc(c.id)}: هنا «${esc(c.here)}»، وفي ExpensesT «${esc(c.there)}»</li>`)
+      + refList('⧉ موجودة هنا برقم آخر (لن تُضاف مرتين)', s.dup, s.nDup, c => `<li>${esc(c.label)}: رقمه في ExpensesT ${esc(c.id)}، وهنا ${esc(c.here)}</li>`)
+      + refList('⚠ ربط لن يُضاف', s.orphan, s.nOrphan, c => `<li>${esc(c.label)}</li>`)
+      + (s.missCols && s.missCols.length ? `<p class="tnote">أعمدة في ExpensesT ليست هنا (لا تُنقل ولا تُضاف): ${esc(s.missCols.join('، '))}</p>` : '');
+  }
+  function refDraw(j, done) {
+    const S = j.sheets, nAdd = S.reduce((a, s) => a + (s.add || 0), 0), nUpd = S.reduce((a, s) => a + (s.upd || 0), 0), af = {}; (j.after || []).forEach(a => { af[a.name] = a.rows; });
+    const dn = {}; (j.done || []).forEach(x => { dn[x.name] = x; });
+    const rows = S.map(s => `<tr><th>${esc(s.title)}<br><span class="z">${esc(s.name)}</span></th>${s.error ? `<td colspan="${done ? 5 : 4}" class="bad">${esc(s.error)}</td>` : done
+      ? `<td class="n">${s.lRows}</td><td class="n">${dn[s.name] ? dn[s.name].add : 0}</td><td class="n">${dn[s.name] ? dn[s.name].upd : 0}</td><td class="n">${af[s.name] != null ? af[s.name] : '—'}</td><td>${(s.clash.length || s.nDup || s.nOrphan) ? `${s.clash.length + s.nDup + s.nOrphan} لم تُنقل` : '—'}${dn[s.name] && dn[s.name].skipF.length ? `<br><small>أعمدة معادلات لم تُكتب: ${esc(dn[s.name].skipF.join('، '))}</small>` : ''}</td>`
+      : `<td class="n">${s.lRows}</td><td class="n">${s.add}</td><td class="n">${s.upd}</td><td class="n">${s.kept}</td>`}</tr>`).join('');
+    const head = done ? '<tr><th></th><th>قبل</th><th>أُضيف</th><th>تغيّر</th><th>بعد</th><th>ملاحظات</th></tr>' : '<tr><th></th><th>صفوف الآن</th><th>جديدة تُضاف</th><th>تتغير</th><th>هنا فقط (تبقى كما هي)</th></tr>';
+    refB().innerHTML = (done ? `<p class="refok">✓ تم التحديث من <b>${esc(j.from)}</b>: أُضيف ${nAddDone(j)} صفًا وتغيّر ${nUpdDone(j)}. لم يُحذف أي صف، ولم يُكتب شيء في ExpensesT.</p>`
+      : `<p>المصدر: <b>${esc(j.from)}</b> (قراءة فقط). الهدف: أوراق «نموذج الفواتير». ${nAdd || nUpd ? 'هذه معاينة: لم يتغير شيء بعد.' : ''}</p>`)
+      + `<table class="refs">${head}${rows}</table>`
+      + (done ? '' : !nAdd && !nUpd ? '<p class="refok">✓ الأوراق الثلاث مطابقة لـ ExpensesT، لا شيء للتحديث.</p>' : '<p class="tnote">لا يُحذف أي صف. الموردون والمنتجات التي أضافها التطبيق ولا توجد في ExpensesT تبقى كما هي. ما يتعارض رقمه مع شيء آخر يُعرض أدناه ولا يتغير.</p>')
+      + S.map(s => { const d = refDetails(s); return d ? `<h3 class="reft">${esc(s.title)}</h3>${d}` : ''; }).join('')
+      + `<div class="vdb">${!done && (nAdd || nUpd) ? `<button type="button" class="primary" id="refGo">✓ تطبيق التحديث (${nAdd} إضافة، ${nUpd} تعديل)</button>` : ''}${done ? '' : '<button type="button" id="refChg">تغيير ملف ExpensesT</button>'}<button type="button" id="refX">${done ? 'تم' : 'إلغاء'}</button></div>`;
+    $('refDlg').scrollTop = 0; const g = $('refGo') || $('refX'); if (g) g.focus({ preventScroll: true });
+  }
+  const nAddDone = j => (j.done || []).reduce((a, d) => a + d.add, 0), nUpdDone = j => (j.done || []).reduce((a, d) => a + d.upd, 0);
+  async function refGo() {
+    if (refSt.busy || !refSt.plan) return; refSt.busy = true; const g = $('refGo'); if (g) { g.disabled = true; g.textContent = '⏳ جارٍ التحديث في «نموذج الفواتير»…'; }
+    try { const j = await gsPost({ action: 'refApply', sig: refSt.plan.sig }, { ms: 300000 });
+      if (j && j.code === 'pw') { $('refDlg').close(); toast('🔒 ' + j.error); return; }
+      if (j && j.code === 'changed') { refSt.plan = j; refDraw(j); refB().insertAdjacentHTML('afterbegin', `<p class="refwarn">${esc(j.error)}</p>`); return; }
+      if (!j || !j.ok) throw new Error(refOld(j && j.error) || 'تعذّر التحديث');
+      refSt.plan = null; refDraw(j, true);
+      supVats = null; try { localStorage.removeItem(SUPK); } catch (e) { } try { supSync(); } catch (e) { } PR = null; tabS.data = null; if (curTab === 's') loadTab('s', true);
+      toast('✓ حُدّثت بيانات المنتجات والموردين');
+    } catch (e) { toast('⚠ ' + e.message); if (g) { g.disabled = false; g.textContent = '✓ تطبيق التحديث'; } }
+    finally { refSt.busy = false; }
+  }
+  $('refDlg').addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'refX') { $('refDlg').close(); return; }
+    if (b.id === 'refGo') { refGo(); return; }
+    if (b.id === 'refAgain' || b.id === 'refBack') { refPlanLoad(); return; }
+    if (b.id === 'refChg') { const i = await gsPost({ action: 'refInfo' }).catch(() => null); refLinkForm('', i && i.exp && i.exp.name); return; }
+    if (b.id === 'refLinkOk') { const v = ($('refLink').value || '').trim(), n = $('refLinkN'); if (!v) { n.textContent = 'الصق الرابط أولًا'; return; }
+      b.disabled = true; n.textContent = '⏳ أتحقق من الملف…';
+      try { const j = await gsPost({ action: 'refExpSet', link: v }, { ms: 90000 });
+        if (j && j.code === 'pw') { n.textContent = '🔒 ' + j.error; return; }
+        if (!j || !j.ref) throw new Error(refOld(j && j.error) || PR_OLD); if (!j.ok) throw new Error(j.error);
+        toast('✓ حُفظ ملف ExpensesT: ' + j.exp.name); refPlanLoad();
+      } catch (er) { n.textContent = '⚠ ' + er.message; } finally { b.disabled = false; } } });
   { const c0 = cyOpen; cyOpen = (...a) => new Promise(ok => setGate(() => ok(c0(...a)))); } // الدمج والتفريغ يحتاجان كلمة مرور الإعدادات أيضًا (الإقرار يتحقق منها)
   pwExpired = () => { try { ['invoice-simple-set-ok', 'invoice-simple-set-tok'].forEach(k => sessionStorage.removeItem(k)); } catch { } setGate(() => toast('🔓 فُتحت الإعدادات. أعد المحاولة')); };
   document.querySelectorAll('[data-hmgo]').forEach(b => { b.onclick = () => { showTab(b.dataset.hmgo); window.scrollTo(0, 0); }; });
