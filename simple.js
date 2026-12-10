@@ -1172,7 +1172,7 @@
       if (!isInv(f)) { b.other.push(pathOf(f)); return; }
       const s = sig(f), fk = fkeyOf(f); if (!fromCam && !f.drv && (seen.has(s) || seen.has(fk))) { b.dups.push(pathOf(f)); return; } seen.add(s); seen.add(fk);
       const id = Date.now().toString(36) + '-' + i + '-' + Math.random().toString(36).slice(2, 6);
-      queue.push({ id, file: f, batch: b, drv: f.drv }); live[id] = { status: 'queued', file: pathOf(f) || 'صورة من الكاميرا', sig: fromCam ? '' : s, fkey: fromCam ? '' : fk }; b.added++;
+      queue.push({ id, file: f, batch: b, drv: f.drv, split: f.scanOne ? true : undefined }); /* ملف ممسوح بعدة صفحات = فاتورة واحدة فلا نسأل عن التقسيم */ live[id] = { status: 'queued', file: pathOf(f) || 'صورة من الكاميرا', sig: fromCam ? '' : s, fkey: fromCam ? '' : fk }; b.added++;
     });
     if (!fromCam || b.dups.length || b.other.length) upSum = b;
     drawSum(); draw(); pump();
@@ -1324,7 +1324,11 @@
   }
   $('pick').addEventListener('change', e => { addFiles(e.target.files, false, 'files'); e.target.value = ''; });
   $('dir').addEventListener('change', e => { const n = e.target.files ? e.target.files.length : 0; if (!n) toast('لم يصل أي ملف من المجلد. على الآيباد: «🗂 من الملفات» ← افتح المجلد ← «تحديد» ← اختر كل الملفات'); else addFiles(e.target.files, false, 'dir'); e.target.value = ''; const m = $('filesMenu'); if (m) { m.hidden = true; $('filesBtn').setAttribute('aria-expanded', 'false'); } });
-  $('cam').addEventListener('change', e => { addFiles(e.target.files, true); e.target.value = ''; });
+  // «📷 مسح فاتورة»: ماسح مستندات (اكتشاف الحواف + قص + تصحيح الميل + تبييض الورقة، وعدة صفحات = فاتورة واحدة PDF)
+  const scanDone = fs => addFiles(fs, true);
+  $('scanBtn').addEventListener('click', () => { if (window.DocScanUI && window.DocScan) DocScanUI.open(scanDone); else $('cam').click(); });
+  // كاميرا الجهاز تُفتح فقط إن تعذّرت الكاميرا داخل الصفحة، والصورة تمر أيضًا بالماسح
+  $('cam').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (window.DocScanUI && window.DocScan) DocScanUI.addFile(f, scanDone); else addFiles([f], true); });
   const drop = $('drop');
   // مساحة اللصق: صورة أو PDF من الحافظة (⌘V / Ctrl+V، أو لصق على الآيباد)
   function pasteFiles(e) {
