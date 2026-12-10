@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261230;
+const CODE_VER = 20261231;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -582,15 +582,15 @@ function asNext_(vals) {
   let top = ''; const taken = {};
   (vals || []).forEach(v => { const s = idS_(v); if (!s) return; taken[s.toUpperCase()] = 1; if (s.length >= 4 && (!top || s.toUpperCase() > top.toUpperCase())) top = s; });
   const h = top.slice(0, 4), base = /^\d+$/.test(h) ? Number(h) : 0; // NUMBER() لنص غير رقمي = فارغ (0)
-  // الصيغة دائمًا XXXX-YY (قاعدة المستخدم): إن أعطت المعادلة أقل من 4 خانات (لا توجد أرقام طويلة بعد) نأخذ أكبر رقم في أول أي InvID + 1، ونكمل بالأصفار إلى 4 خانات
+  // الصيغة دائمًا XXXX-YYYY (قاعدة المستخدم؛ الأرقام القديمة XXXX-YY تبقى صالحة): إن أعطت المعادلة أقل من 4 خانات (لا توجد أرقام طويلة بعد) نأخذ أكبر رقم في أول أي InvID + 1، ونكمل بالأصفار إلى 4 خانات
   let n = base + 1; if (n < 1000) { let m = 0; (vals || []).forEach(v => { const k = idNum_(v); if (k > m) m = k; }); n = Math.max(n, m + 1); }
   return { n, p: String(n).padStart(4, '0'), top, taken };
 }
 // الرقم الجديد كاملًا. UNIQUEID() في AppSheet حروف ست عشرية (0-9 و a-f)، فالجزء الثاني منها بأحرف كبيرة. لا يتكرر الرقم كاملًا أبدًا
 function asNewId_(vals, want) {
   const x = asNext_(vals), H = '0123456789ABCDEF';
-  const w = idS_(want).toUpperCase(); if (w && w.split('-')[0] === x.p && /^\d+-[0-9A-F]{2}$/.test(w) && !x.taken[w]) return w; // الرقم الذي حُسب قبل قليل ما زال صالحًا (فلا يُعاد تسمية الملف)
-  for (let i = 0; i < 400; i++) { const id = x.p + '-' + H[Math.floor(Math.random() * 16)] + H[Math.floor(Math.random() * 16)]; if (!x.taken[id]) return id; }
+  const w = idS_(want).toUpperCase(); if (w && w.split('-')[0] === x.p && /^\d+-[0-9A-F]{4}$/.test(w) && !x.taken[w]) return w; // الرقم الذي حُسب قبل قليل ما زال صالحًا (فلا يُعاد تسمية الملف)
+  for (let i = 0; i < 400; i++) { let id = x.p + '-'; for (let k = 0; k < 4; k++) id += H[Math.floor(Math.random() * 16)]; if (!x.taken[id]) return id; } // 4 أحرف عشوائية (قاعدة المستخدم 10 ديسمبر): XXXX-YYYY
   throw new Error('تعذّر إيجاد رقم InvID غير مستخدم للرقم ' + x.n);
 }
 // عمود InvID من الورقة الآن (AppSheet يكتب في نفس الورقة): يُقرأ داخل القفل لحظة الكتابة
@@ -1352,7 +1352,7 @@ function fiOrganize_(ss, ms) {
     iv.slice(1).forEach((r, k) => { const n0 = idS_(r[ci]), n = idOk_(n0) ? n0 : '', d = r[cd]; if (n) rows[n] = k + 2; if (n) dates[n] = d instanceof Date ? Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd') : str_(d);
       [cu, cu2].forEach(c => { const u = c >= 0 ? driveId_(r[c]) : ''; if (n && u && !byFile[u]) byFile[u] = n; }); }); }
   // ربط الملف بفاتورته: «تفاصيل الفواتير» ثم رابط InvFileUrl ثم اسم الملف «الرقم الضريبي-InvID» (ملفات اعتُمدت قبل «تفاصيل الفواتير»)
-  const invOf = f => { const a = byFile[f.getId()]; if (a) return a; const m = /^(?:\d{15}|\d{10}|بدون)-(\d+(?:-[0-9A-Fa-f]{2})?)(?:\.[^.]+)?$/.exec(str_(f.getName()).trim()); const n = m ? idS_(m[1]).toUpperCase() : ''; return n && rows[n] ? n : ''; };
+  const invOf = f => { const a = byFile[f.getId()]; if (a) return a; const m = /^(?:\d{15}|\d{10}|بدون)-(\d+(?:-[0-9A-Fa-f]{2,4})?)(?:\.[^.]+)?$/.exec(str_(f.getName()).trim()); const n = m ? idS_(m[1]).toUpperCase() : ''; return n && rows[n] ? n : ''; };
   const done = {}, qs = {}, out = { ok: true, fi: 1, moved: 0, noDates: 0, unknown: 0, back: 0, left: 0, folders: [] }; let nd = null;
   // ما نُقل سابقًا إلى NoDates يُعاد إلى مجلد الوجهة ليُصنَّف من جديد (بعض الملفات نُقلت خطأً لأن فاتورتها لم تُعرف)
   [S.sf, S.df].forEach(par => { if (!par) return; const fi = par.getFoldersByName(NODATE_FOLDER); while (fi.hasNext()) { const d = fi.next(), xs = [], it2 = d.getFiles(); while (it2.hasNext()) xs.push(it2.next());

@@ -3049,7 +3049,7 @@
   const drvAll = () => list.concat(trash);
   const srvOn = () => !!(gs && GURL);
   // نسخة Code.gs المنشورة: إن كانت أقدم مما يحتاجه التطبيق يتوقف الرفع والدمج (حتى لا تُرقَّم الفواتير بالطريقة القديمة)
-  const SRV_REQ = 20261228, SRV_BG = 20261211, srv = { ver: null };
+  const SRV_REQ = 20261231, SRV_BG = 20261211, srv = { ver: null };
   const SRV_MSG = '⛔ كود الإقرار (Code.gs) أقدم من هذه النسخة من التطبيق، فأوقفت الرفع والدمج حتى لا تُرقَّم الفواتير بالطريقة القديمة. الصق Code.gs الجديد في Apps Script، ثم Deploy ← Manage deployments ← Edit ← Version: New version ← Deploy، ثم حدّث هذه الصفحة.';
   function srvVer(v) { srv.ver = Number(v) || 0; try { localStorage.setItem('invoice-simple-srvver', String(srv.ver)); } catch { } if (curTab === 'h') hmDraw(); }
   const srvOld = () => srv.ver != null && srv.ver < SRV_REQ;
@@ -3128,7 +3128,7 @@
   }
   // التحقق من الإقرار: نرسل رقم InvID الذي يحفظه الجهاز أيضًا، فيُعرف إن كان رقمها هناك مختلفًا، أو دُمجت في ExpensesT وحُذفت مع «بدء دورة جديدة»
   const chkItems = xs => xs.map(x => ({ id: x.id, no: String(x.invoice_number || ''), vat: String(x.vendor_tax_number || ''), inv: String(upId(x) || '') }));
-  function setInvId(x, n) { n = String(n); // InvID نص (صيغة AppSheet مثل 3095-A7) if (x.srvKey) x.srvKey.inv = n; else x.srvKey = { inv: n, no: String(x.invoice_number || ''), vat: String(x.vendor_tax_number || '') };
+  function setInvId(x, n) { n = String(n); // InvID نص (صيغة AppSheet مثل 3095-A7C2) if (x.srvKey) x.srvKey.inv = n; else x.srvKey = { inv: n, no: String(x.invoice_number || ''), vat: String(x.vendor_tax_number || '') };
     if (x.sentInvId) x.sentInvId = n; if (x._drvInv) x._drvInv = n; if (x.serial) x.serial = n; if (x.drvCopy && x.drvCopy.serial) x.drvCopy.serial = n; }
   // نتيجة التحقق لكل فاتورة: موجودة (ونصحّح رقمها إن اختلف)، أو مدموجة في ExpensesT، أو ليست في الإقرار
   function chkApply(xs, j) {
@@ -4549,7 +4549,7 @@
       <label class="f mw"><span>ملاحظات</span><input type="text" id="miN" maxlength="300" autocomplete="off"></label>
       ${ed ? '' : '<label class="f mw"><span>ملف الفاتورة (اختياري: PDF أو صورة)</span><input type="file" id="miF" accept="application/pdf,image/*"></label>'}</div>`
       + (ed ? `<div id="prM"></div><div class="vdb"><button type="button" class="vgo" id="prOk">💾 حفظ التعديل</button><button type="button" data-prx>إلغاء</button></div>`
-        : manFoot('حفظ وإضافة غيرها', 'يُخزَّن رقم المورد (SupID) ورقم المنتج ورقم المشروع. InvID بنفس صيغة AppSheet عند الحفظ (الرقم التالي ثم - وحرفان، مثل 3095-A7). بعد الحفظ تُفرَّغ الخانات وينتقل المؤشر إلى خانة المورد.'));
+        : manFoot('حفظ وإضافة غيرها', 'يُخزَّن رقم المورد (SupID) ورقم المنتج ورقم المشروع. InvID بنفس صيغة AppSheet عند الحفظ (الرقم التالي ثم - وحرفان، مثل 3095-A7C2). بعد الحفظ تُفرَّغ الخانات وينتقل المؤشر إلى خانة المورد.'));
     const PD = $('miP');
     const fillP = keep => { const sid = +$('miS').value, mine = PR.links.filter(x => x.s === sid && x.a).map(x => x.p), cur = keep != null ? String(keep) : PD.value;
       const ps = PR.products.filter(p => mine.includes(p.id) || (ed && String(p.id) === cur));
