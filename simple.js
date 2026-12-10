@@ -251,7 +251,7 @@
         try { j = await r.json(); } catch { throw new Error(opt.bad || 'رد غير متوقع من الإقرار. تحقق من الاتصال'); }
       } catch (e) {
         if (e && e.name === 'AbortError') throw new Error('انتهت مهلة الاتصال بالإقرار. تحقق من الإنترنت ثم أعد المحاولة');
-        if (e instanceof TypeError) throw new Error('تعذّر الاتصال بالإقرار. تحقق من الإنترنت');
+        if (e instanceof TypeError) throw new Error(navigator.onLine ? 'تعذّر الوصول إلى الإقرار مع أن الإنترنت يعمل: غالبًا كود الإقرار المنشور قديم أو فيه خطأ (الصق Code.gs الجديد وانشر New version)، أو بريدك غير مسموح له. أعد المحاولة بعد قليل' : 'لا يوجد اتصال بالإنترنت');
         throw e;
       } finally { clearTimeout(tm); }
       if (j && j.busy && !opt.noRetry && i < 1) { await new Promise(ok => setTimeout(ok, 4000)); continue; }
@@ -3077,7 +3077,7 @@
   function drvFin(x, j, had) {
     if (j && j.state) fi.st = j.state.lite ? null : j.state;
     if (!j || !j.ok) { j = j || {};
-      if (j.code === 'folders') fiOpen('⚠ ' + (j.error || 'حدّد مجلد الوجهة'));
+      if (j.code === 'folders') fiOnce('⚠ ' + (j.error || 'حدّد مجلد الوجهة'));
       if (j.code === 'dup') { x.dupOrig = { k: dupSig(x), orig: j.orig || [], ids: j.dupOf || [] }; save(); throw Object.assign(new Error(j.error || 'مكررة'), { dup: true }); }
       throw Object.assign(new Error(j.error || 'تعذّر الاعتماد في الإقرار'), { code: j.code || '' }); }
     delete x.dupOrig;
@@ -3325,7 +3325,7 @@
   const upVisible = () => document.hidden ? new Promise(ok => { const f = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', f); ok(); } }; document.addEventListener('visibilitychange', f); }) : Promise.resolve();
   function upResume() { const q = upQ(); if (!q || up.busy || !gs || document.hidden) return; if ((q.n || 0) >= 3) { upQSet(null); return; }
     const ids = q.ids.filter(id => list.some(x => x.id === id && pendUp(x))); if (!ids.length) { upQSet(null); return; }
-    upQSet({ ids, n: (q.n || 0) + 1 }); ids.forEach(id => up.sel.add(id)); toast(`⏳ استئناف رفع ${ids.length} فاتورة إلى الإقرار من حيث توقف…`); upRun(true); }
+    upQSet({ ids, n: (q.n || 0) + 1 }); ids.forEach(id => up.sel.add(id)); toast(`⏳ استئناف رفع ${ids.length} فاتورة إلى الإقرار من حيث توقف…`); fiAuto = true; upRun(true).finally(() => { fiAuto = false; }); }
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (up.busy) upHid = true; return; } if (up.busy) upWake(true); else setTimeout(upResume, 1500); });
   addEventListener('online', () => setTimeout(upResume, 1500)); setTimeout(upResume, 5000); // بعد إعادة فتح الصفحة
   // نتائج طابور الرفع على الخادم: تُطبَّق على الفواتير كما لو رُفعت من هنا (رقمها، ملفها، أو رفضها لأنها مكررة)
@@ -3354,7 +3354,7 @@
   function upSoon(ms) { clearTimeout(upSoonT); upSoonT = setTimeout(() => {
     if (up.busy) { upSoon(4000); return; } if (!GURL || !gs || !navigator.onLine || document.hidden) return; if (srv.ver == null) { gsPost({ action: 'zonesGet' }, { ms: 30000, noRetry: true }).then(j => { if (j && j.ok) { srvVer(j.ver); upSoon(500); } }).catch(e => console.warn(e)); return; } if (srvOld()) return; // بلا نوافذ تنبيه في الرفع التلقائي
     const xs = list.filter(x => pendUp(x) && !x.upQd && (!x.upErr || Date.now() - (x.upTry || 0) > 6e5) && !upWarnLive(x) && !must(x).length && !edA[x.id]); if (!xs.length) return; // التي تعذّر رفعها: محاولة تلقائية كل 10 دقائق
-    xs.forEach(x => up.sel.add(x.id)); upRun().catch(e => console.warn(e)); }, ms || 2500); }
+    xs.forEach(x => up.sel.add(x.id)); fiAuto = true; upRun().catch(e => console.warn(e)).finally(() => { fiAuto = false; }); }, ms || 2500); }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) upSoon(3000); }); addEventListener('online', () => upSoon(3000)); setTimeout(() => upSoon(8000), 0);
   async function upRun(auto) {
     if (up.busy || !fiNeed()) return; if (!(await srvVerOk())) return;
@@ -3415,7 +3415,7 @@
     if (bgN && !ok.length) toast(`⏱ وُضعت ${bgN} فاتورة في طابور الرفع على الخادم`); else toast(ok.length ? `☁ رُفعت ${ok.length} فاتورة إلى الإقرار${dups.length + bad.length + skip.length ? ` · لم تُرفع ${dups.length + bad.length + skip.length}` : ''}` : '⚠ لم تُرفع أي فاتورة');
     if (dups.length === 1 && !ok.length) dupShow(dups[0]);
     if (stop) toast('⛔ توقف الرفع: ' + stop);
-    if (stopTgt) setTimeout(() => setGate(() => fiOpen('⚠ ' + stop, false)), 400);
+    if (stopTgt && !fiAuto) setTimeout(() => setGate(() => fiOpen('⚠ ' + stop, false)), 400);
     upPurge(ok);
   }
   // بعد الحفظ في الإقرار تُحذف الفاتورة من التطبيق فورًا مع صورتها وملفها ومسودتها ونتائج قراءتها (قرار المستخدم 10 ديسمبر: تنظيف الواجهة وذاكرة المتصفح، بلا تراجع).
@@ -3818,6 +3818,9 @@
     if (st.same) w.push('مجلد المصدر والوجهة نفس المجلد');
     return w.length ? '⚠ ' + w.join('، ') + '. حدّث بيانات المجلدات ثم احفظ.' : '';
   }
+  // نافذة «مجلدات الفواتير» لا تُفتح تلقائيًا إلا مرة واحدة في كل فتح للتطبيق، ولا أثناء الرفع التلقائي في الخلفية (كانت تتكرر على جهاز جديد)؛ السبب يظهر على الفاتورة نفسها
+  let fiAuto = false, fiShown = false;
+  function fiOnce(w) { if (fiAuto || fiShown) return; fiShown = true; fiOpen(w); }
   async function fiOpen(warn, after) {
     if (!fiNeed()) return;
     fi.after = !!after; $('fi').hidden = false; document.body.style.overflow = 'hidden';
