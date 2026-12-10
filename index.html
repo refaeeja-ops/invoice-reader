@@ -803,7 +803,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     <div id="trRej"></div>
     <ul id="trList"></ul><p class="tnote" id="trEmpty" hidden>لا توجد فواتير محذوفة.</p>
   </section>
-  <p style="text-align:center;margin:0"><a href="full.html" style="color:var(--mute);font-size:13px;display:inline-block;padding:12px 6px">النسخة الكاملة السابقة</a> <small style="color:var(--mute)">·</small> <a href="backup/before-review/" style="color:var(--mute);font-size:13px;display:inline-block;padding:12px 6px">النسخة قبل تنفيذ المراجعة</a> <small style="color:var(--mute)">·</small> <a href="backup/before-local-folders/" style="color:var(--mute);font-size:13px;display:inline-block;padding:12px 6px">النسخة قبل المجلدات المحلية</a> <small style="color:var(--mute)">· النسخ الاحتياطية للعرض فقط · الإصدار <span id="ver"></span></small></p>
+  <p style="text-align:center;margin:0"><small style="color:var(--mute);display:inline-block;padding:12px 6px">الإصدار <span id="ver"></span></small></p>
   <section class="slip tsec" id="uSec" aria-label="فواتير مقروءة لم تُنقل إلى الإقرار">
     <div class="thd"><h2>فواتير مقروءة لم تُنقل إلى الإقرار <span id="uN"></span></h2><span class="tact"><input type="search" id="uQ" placeholder="بحث: رقم، مورد، مبلغ" aria-label="بحث"><button type="button" class="ipdopen" id="uRev">📋 مراجعتها</button></span></div>
     <p class="tnote">الفاتورة تُنقل إلى الإقرار (InvoiceT) تلقائيًا عند اعتمادها، وتفاصيلها الأخرى إلى ورقة «تفاصيل الفواتير». اضغط أي صف لفتحها في لوحة المراجعة.</p><div class="twrap" id="uT"></div>
@@ -953,7 +953,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612102139'; window.APP_VERSION = V;
+(function () { var V = '202612102203'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -966,15 +966,15 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612102139"></script>
-<script src="parse.js?v=202612102139"></script>
-<script src="export.js?v=202612102139"></script>
-<script src="digits.js?v=202612102139"></script>
-<script src="split.js?v=202612102139"></script>
-<script src="scan.js?v=202612102139"></script>
-<script src="scan-ui.js?v=202612102139"></script>
-<script src="simple.js?v=202612102139"></script>
-<script src="search-select.js?v=202612102139"></script>
+<script src="config.js?v=202612102203"></script>
+<script src="parse.js?v=202612102203"></script>
+<script src="export.js?v=202612102203"></script>
+<script src="digits.js?v=202612102203"></script>
+<script src="split.js?v=202612102203"></script>
+<script src="scan.js?v=202612102203"></script>
+<script src="scan-ui.js?v=202612102203"></script>
+<script src="simple.js?v=202612102203"></script>
+<script src="search-select.js?v=202612102203"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
