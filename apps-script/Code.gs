@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261213;
+const CODE_VER = 20261214;
 const REF_SHEETS = ['SuppliersT', 'ProjectsT', 'ProductsT', 'SupplierProductT'];
 // ورقة بصمات الملفات (تُنشأ تلقائيًا): تمنع إرسال نفس ملف الفاتورة مرتين من أي جهاز أو مستخدم
 const HASH_SHEET = 'FileHashes', HASH_HEAD = ['FileHash', 'InvID', 'FilePath', 'EnteredBy', 'EnteredAt'];
@@ -236,6 +236,10 @@ function reqMiss_(d, loose) {
   else if (!(loose ? /^3\d{9}$/.test(vat) || /^3\d{13}3$/.test(vat) : /^3\d{13}3$/.test(vat)) || vatShort_(vat) === null) m.push('الرقم الضريبي للمورد');
   return m;
 }
+// قفزة الأرقام الجديدة لـ SupID و ProductID = 100 بدل 1، حتى لا يتعارض رقم يضيفه التطبيق مع رقم يضيفه AppSheet في نفس الوقت (قرار المستخدم 10 ديسمبر)
+const ID_JUMP_ = 100;
+// أكبر رقم في عمود (يُقرأ من الورقة لحظة الكتابة داخل القفل، لا من نسخة محفوظة)
+function maxIdLive_(sh, c0) { const n = sh.getLastRow() - 1; if (n < 1 || c0 < 0) return 0; return sh.getRange(2, c0 + 1, n, 1).getValues().reduce((m, r) => Math.max(m, Number(str_(r[0])) || 0), 0); }
 function commit_(ss, list, who, opt) {
   opt = opt || {};
   // opt.book: الملف النهائي (ExpensesT أو نسخته) الذي يكتب فيه التطبيق مباشرة (قرار المستخدم 9 ديسمبر). لا تُضاف فيه أعمدة جديدة أبدًا
@@ -243,11 +247,11 @@ function commit_(ss, list, who, opt) {
   const invSh = sheet_(bk, 'InvoiceT'), supSh = sheet_(bk, 'SuppliersT');
   if (!invSh || !supSh) throw new Error('لم أجد ورقة InvoiceT أو SuppliersT في «' + bk.getName() + '»');
   const det = detSheet_(ss), dv = opt.dv || values_(det), now = new Date(); // opt.dv/iv/sv/arch: جداول قرأها المستدعي (تفادي قراءتها مرة أخرى)
-  // الموردون: المطابقة بالرقم الضريبي المختصر، والجديد برقم Max(SupID)+1
+  // الموردون: المطابقة بالرقم الضريبي المختصر، والجديد برقم Max(SupID)+100 (يُقرأ الأكبر من الورقة لحظة الإضافة)
   const sv = opt.sv && opt.sv.length ? opt.sv : values_(supSh), sh = sv[0].map(str_);
   if (B) { const m = ['SupID', 'SupfName', 'VATID'].filter(n => hIdx_(sh, n) < 0); if (m.length) throw new Error('أعمدة ناقصة في SuppliersT بالملف النهائي: ' + m.join('، ')); }
   else ['SupID', 'SupfName', 'VATID', 'Active', 'EnteredBy'].forEach(n => { if (hIdx_(sh, n) < 0) ensureCol_(supSh, sh, n); });
-  const S = n => hIdx_(sh, n), supByVat = {}; let maxSup = 0;
+  const S = n => hIdx_(sh, n), supByVat = {}; let maxSup = 0, maxSupLive = 0;
   sv.slice(1).forEach(r => { const id = Number(r[S('SupID')]); if (id > maxSup) maxSup = id; const n = vatShort_(r[S('VATID')]); if (n !== null && supByVat[n] === undefined) supByVat[n] = r[S('SupID')]; });
   // InvoiceT
   const iv = opt.iv && opt.iv.length ? opt.iv : values_(invSh), ih = iv[0].map(str_);
@@ -305,7 +309,7 @@ function commit_(ss, list, who, opt) {
     const miss = reqMiss_(d, opt.loose); if (miss.length) { out.push({ id, skipped: 'بيانات أساسية ناقصة: ' + miss.join('، ') }); return; }
     if (sk === null) { const bl = vat && BLOCKED_VAT_.indexOf(Number(vat.slice(0, 10))) >= 0; out.push({ id, skipped: bl ? 'الرقم الضريبي ' + vat + ' ليس رقم المورد (رقمنا كمشترٍ)' : 'رقم ضريبي غير صالح «' + (vat || 'فارغ') + '»' }); return; }
     if (sup === undefined || sup === '') {
-      sup = ++maxSup; const row = sh.map(() => '');
+      if (!maxSupLive) { maxSup = Math.max(maxSup, maxIdLive_(supSh, S('SupID'))); maxSupLive = 1; } sup = (maxSup += ID_JUMP_); const row = sh.map(() => '');
       const sp = (n, v) => { if (S(n) >= 0) row[S(n)] = v; };
       sp('SupID', sup); sp('SupfName', str_(d.Vendor) || 'مورد بدون اسم'); sp('VATID', sk); sp('Active', true); sp('EnteredBy', B ? who : 'by application >> ' + who); if (B) sp('RegDate', now);
       const r0 = supSh.getLastRow() + 1; supSh.getRange(r0, S('VATID') + 1).setNumberFormat('0'); supSh.getRange(r0, 1, 1, sh.length).setValues([row]);
@@ -371,7 +375,7 @@ function commitMsg_(out) {
 
 // (أرشيف) ينسخ ما تبقّى في ورقة «فواتير التطبيق» إلى InvoiceT. كل فاتورة تُنسخ مرة واحدة فقط:
 // يُكتب رقمها في InvoiceT في عمود «InvID في InvoiceT» بورقة التطبيق. المورد يُطابق برقمه الضريبي المختصر في SuppliersT،
-// وإن لم يوجد يُضاف مورد جديد برقم Max(SupID)+1.
+// وإن لم يوجد يُضاف مورد جديد برقم Max(SupID)+100.
 const APP_COPY_COL = 'InvID في InvoiceT';
 const hIdx_ = (head, name) => head.findIndex(h => h.toLowerCase().replace(/\s/g, '') === name.toLowerCase().replace(/\s/g, ''));
 function copyAppToInvoiceT() {
@@ -435,7 +439,7 @@ function copyApp_(ss) {
       skipLines.push('صف ' + rowNo + ' (' + name + ' ' + no + '): ' + (bl ? 'الرقم الضريبي «' + vat + '» مرفوض لأنه ليس رقم المورد (رقمنا كمشترٍ)' : 'رقم ضريبي غير صالح «' + (vat || 'فارغ') + '»') + '. صحّحه في التطبيق وأعد الإرسال (لم يُنشأ مورد).'); return; }
     let sup = supByVat[sk];
     if (sup === undefined || sup === '') {
-      sup = ++maxSup;
+      sup = (maxSup += ID_JUMP_);
       const row = sh.map(() => '');
       row[S('SupID')] = sup; row[S('SupfName')] = name; row[S('VATID')] = sk; row[S('Active')] = true; row[S('EnteredBy')] = 'by application >> ' + who;
       newSup.push(row); supByVat[sk] = sup;
@@ -653,7 +657,7 @@ function prodOp_(ss, b, who) {
     if (b.op === 'add') {
       const name = cleanName(b.name); if (!name || name.length > 120) return { ok: false, error: 'اكتب اسم المنتج' };
       const h = dup(name); if (h) return { ok: false, code: 'dup', dupId: h.id, error: 'الاسم مستخدم سابقًا: «' + h.name + '» (رقم ' + h.id + ')' };
-      const id = d.products.reduce((m, p) => Math.max(m, p.id), 0) + 1, row = P.h.map(() => '');
+      const id = Math.max(d.products.reduce((m, p) => Math.max(m, p.id), 0), maxIdLive_(P.sh, pc('ProductID') - 1)) + ID_JUMP_, row = P.h.map(() => ''); // أكبر رقم + 100
       row[pc('ProductID') - 1] = id; row[pc('ProductName') - 1] = name; if (pc('Active') > 0) row[pc('Active') - 1] = false; if (pc('EnteredBy') > 0) row[pc('EnteredBy') - 1] = by;
       P.sh.getRange(P.sh.getLastRow() + 1, 1, 1, row.length).setValues([row]); d.products.push({ id, name, active: false });
       msgs.push('أُضيف المنتج «' + name + '» برقم ' + id);
@@ -1385,7 +1389,7 @@ function showFolders() {
 // يحمل رقم الدفعة في MergeBatch) → التحقق → (تراجع ممكن قبل الإفراغ) → بدء دورة جديدة: حذف الفواتير المدموجة فقط من InvoiceT في الإقرار،
 // وتحديث SuppliersT و ProductsT و SupplierProductT من ExpensesT. لا يُحذف أي صف من ExpensesT إلا صفوف الدفعة نفسها عند التراجع.
 // إجابات المستخدم: يُضاف InvFileDoc فقط من أعمدة الإقرار. فواتير ExpensesT وحدها للمراجعة فقط. اختلاف المورد/المنتج: تبقى قيمة ExpensesT
-// مع ملاحظة في «سجل الدمج». SupID/ProductID متعارض = أكبر رقم في ExpensesT + 1. المنتج الجديد يُنقل كما هو (Active). الأوراق الأخرى تبقى.
+// مع ملاحظة في «سجل الدمج». SupID/ProductID متعارض = أكبر رقم في ExpensesT + 100. المنتج الجديد يُنقل كما هو (Active). الأوراق الأخرى تبقى.
 // ======================================================================================
 const CY_CFG_FOLDER = 'مجلد النسخ الاحتياطية (إغلاق الدورة)', CY_CFG_CYCLE = 'دورة الإقرار';
 const CY_LOG = 'سجل الدمج', CY_DIFF = 'فروق الدمج', CY_MERGED = 'MergedAt', CY_BATCH = 'MergeBatch', CY_NOTE = 'MergeNote';
@@ -1510,7 +1514,7 @@ function cyPlan_(ss, xb, quarters) {
       const df = cmpCols(DS, ES, r, eById[t]); if (df.length) P.sup.push(Object.assign(base, { kind: 'differ', diffs: df, note: 'تبقى قيمة ExpensesT' }));
       return;
     }
-    const to = eById[s] || Object.keys(newVat).some(k => newVat[k] === s) || Object.keys(newName).some(k => newName[k] === s) ? ++maxSup : s;
+    const to = eById[s] || Object.keys(newVat).some(k => newVat[k] === s) || Object.keys(newName).some(k => newName[k] === s) ? (maxSup += ID_JUMP_) : s;
     if (v !== null) newVat[v] = to; else if (nameKey_(nm)) newName[nameKey_(nm)] = to;
     if (to !== s) { P.supMap[s] = to; P.sup.push(Object.assign(base, { kind: 'new', to, note: 'SupID ' + s + ' مأخوذ في ExpensesT لمورد آخر: يُضاف برقم ' + to, r })); return; }
     P.sup.push(Object.assign(base, { kind: 'new', to: s, r }));
@@ -1531,7 +1535,7 @@ function cyPlan_(ss, xb, quarters) {
       const df = cmpCols(DP, EP, r, pById[t]).filter(x => !/^mergtargetproductid$/i.test(x.f)); if (df.length) P.prod.push(Object.assign(base, { kind: 'differ', diffs: df, note: 'تبقى قيمة ExpensesT' }));
       return;
     }
-    const to = pById[p] || Object.keys(newP).some(x => newP[x] === p) ? ++maxProd : p; if (k) newP[k] = to;
+    const to = pById[p] || Object.keys(newP).some(x => newP[x] === p) ? (maxProd += ID_JUMP_) : p; if (k) newP[k] = to;
     if (to !== p) { P.prodMap[p] = to; P.prod.push(Object.assign(base, { kind: 'new', to, note: 'ProductID ' + p + ' مأخوذ في ExpensesT لمنتج آخر: يُضاف برقم ' + to, r })); return; }
     P.prod.push(Object.assign(base, { kind: 'new', to: p, r }));
   });
@@ -1988,7 +1992,7 @@ function enableBgUpload() {
 
 // ======================================================================================
 // ---------- الإدخال اليدوي في الملف النهائي (قرار المستخدم 9 ديسمبر): مورد جديد، فاتورة يدوية ----------
-// القوائم في التطبيق تعرض الأسماء ويُخزَّن الرقم. كل رقم جديد = أكبر رقم موجود + 1، يُحسب داخل القفل لحظة الكتابة
+// القوائم في التطبيق تعرض الأسماء ويُخزَّن الرقم. كل رقم جديد = أكبر رقم موجود + 1 (و + 100 لـ SupID و ProductID)، يُحسب داخل القفل لحظة الكتابة
 // ======================================================================================
 function supAdd_(ss, b, who) {
   const T = tgt_(ss), sh = sheet_(T, 'SuppliersT'); if (!sh) return { ok: false, error: 'لا توجد ورقة SuppliersT في الملف النهائي' };
@@ -2001,11 +2005,11 @@ function supAdd_(ss, b, who) {
   const k = vatShort_(vat), nk = nameKey_(name);
   const d = v.slice(1).find(r => vatShort_(r[c('VATID')]) === k || (str_(r[c('SupfName')]) && nameKey_(r[c('SupfName')]) === nk));
   if (d) return { ok: false, code: 'dup', supId: str_(d[c('SupID')]), error: 'المورد موجود: «' + str_(d[c('SupfName')]) + '» برقم SupID ' + str_(d[c('SupID')]) + '. لا يُضاف مرة أخرى' };
-  const id = v.slice(1).reduce((m, r) => Math.max(m, Number(str_(r[c('SupID')])) || 0), 0) + 1, row = h.map(() => ''), put = (n, x) => { if (c(n) >= 0) row[c(n)] = x; };
+  const id = v.slice(1).reduce((m, r) => Math.max(m, Number(str_(r[c('SupID')])) || 0), 0) + ID_JUMP_, row = h.map(() => ''), put = (n, x) => { if (c(n) >= 0) row[c(n)] = x; };
   put('SupID', id); put('SupfName', safe_(name)); put('VATID', k); put('Active', true); put('RegDate', new Date()); put('EnteredBy', who);
   const r0 = sh.getLastRow() + 1; sh.getRange(r0, c('VATID') + 1).setNumberFormat('0'); sh.getRange(r0, 1, 1, h.length).setValues([row]); supUncache_(T);
   log_(ss, [['مورد جديد (يدوي)', 'SupID ' + id + ': ' + name + ' | ' + k]], 0, 1);
-  return { ok: true, supId: id, name, vat: String(k), msg: 'أُضيف المورد «' + name + '» برقم SupID ' + id + ' (أكبر رقم ' + (id - 1) + ' + 1)' };
+  return { ok: true, supId: id, name, vat: String(k), msg: 'أُضيف المورد «' + name + '» برقم SupID ' + id + ' (أكبر رقم ' + (id - ID_JUMP_) + ' + ' + ID_JUMP_ + ')' };
 }
 // فاتورة يدوية: المورد يُختار من القائمة (SupID)، والملف اختياري. تمر بنفس قواعد الرفع: البيانات الأساسية، والتكرار، والرقم، ونسخ الملف
 function invAdd_(ss, b, who) {

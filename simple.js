@@ -4298,7 +4298,7 @@
     if (mode === 'add') {
       B.innerHTML = `<label class="f"><span>اسم المنتج</span><input type="text" id="prName" autocomplete="off" maxlength="120" placeholder="مثال: لوحات توزيع"></label><div id="prM"></div>
         ${o.sup ? `<label class="prck"><input type="checkbox" id="prLk" checked> اربطه بالمورد «${esc(prS(o.sup))}»${o.inv ? ' واختره لهذه الفاتورة' : ''}</label>` : ''}
-        <p class="tnote">رقم المنتج يُعطى تلقائيًا (أكبر رقم + 1)، وقيمة Active = FALSE.</p>
+        <p class="tnote">رقم المنتج يُعطى تلقائيًا (أكبر رقم + 100)، وقيمة Active = FALSE.</p>
         <div class="vdb"><button type="button" class="vgo" id="prOk" disabled>إضافة المنتج</button><button type="button" data-prx>إلغاء</button></div>`;
       const inp = $('prName'), ok = $('prOk'), M = $('prM');
       const chk = () => { const v = inp.value.trim(); M.innerHTML = ''; ok.disabled = !v; if (!v) return null;
@@ -4402,7 +4402,7 @@
   function manSup(B) {
     B.innerHTML = manTabs('sup') + `<label class="f"><span>اسم المورد *</span><input type="text" id="msN" maxlength="150" autocomplete="off"></label>
       <label class="f"><span>الرقم الضريبي (15 رقمًا) *</span><input type="text" id="msV" dir="ltr" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="3xxxxxxxxxxxxx3"></label>`
-      + manFoot('حفظ وإضافة غيره', 'يُخزَّن في SuppliersT: SupID = أكبر رقم + 1، و VATID = أول 10 أرقام، و Active = TRUE. يُرفض إن وُجد مورد بنفس الرقم الضريبي أو الاسم.');
+      + manFoot('حفظ وإضافة غيره', 'يُخزَّن في SuppliersT: SupID = أكبر رقم + 100، و VATID = أول 10 أرقام، و Active = TRUE. يُرفض إن وُجد مورد بنفس الرقم الضريبي أو الاسم.');
     $('msN').oninput = $('msV').oninput = () => manLive('sup'); $('msN').focus();
     $('prOk').onclick = () => { const name = $('msN').value.trim(), vat = P.normDigits($('msV').value || '').replace(/\D/g, '');
       if (!name) return manBad(['msN'], '⚠ اكتب اسم المورد');
@@ -4414,7 +4414,7 @@
   }
   function manProd(B) {
     B.innerHTML = manTabs('add') + `<label class="f"><span>اسم المنتج *</span><input type="text" id="mpN" maxlength="120" autocomplete="off" placeholder="مثال: لوحات توزيع"></label>`
-      + manFoot('حفظ وإضافة غيره', 'ProductID = أكبر رقم + 1، و Active = FALSE. يُرفض إن وُجد منتج بنفس الاسم (مع تجاهل المسافات والهمزات والتاء المربوطة).');
+      + manFoot('حفظ وإضافة غيره', 'ProductID = أكبر رقم + 100، و Active = FALSE. يُرفض إن وُجد منتج بنفس الاسم (مع تجاهل المسافات والهمزات والتاء المربوطة).');
     $('mpN').oninput = () => manLive('add'); $('mpN').onkeydown = e => { if (e.key === 'Enter') $('prOk').click(); }; $('mpN').focus();
     $('prOk').onclick = () => { const name = $('mpN').value.trim().replace(/\s+/g, ' '); if (!name) return manBad(['mpN'], '⚠ اكتب اسم المنتج'); if (!manLive('add')) return;
       manPush({ kind: 'add', name, lbl: 'منتج: ' + name, body: { action: 'prod', op: 'add', name, linkSup: '' } }); $('mpN').value = ''; $('prM').innerHTML = ''; $('mpN').focus(); };
