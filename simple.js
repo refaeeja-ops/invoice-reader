@@ -2981,7 +2981,7 @@
   const drvAll = () => list.concat(trash);
   const srvOn = () => !!(gs && GURL);
   // نسخة Code.gs المنشورة: إن كانت أقدم مما يحتاجه التطبيق يتوقف الرفع والدمج (حتى لا تُرقَّم الفواتير بالطريقة القديمة)
-  const SRV_REQ = 20261216, SRV_BG = 20261211, srv = { ver: null };
+  const SRV_REQ = 20261219, SRV_BG = 20261211, srv = { ver: null };
   const SRV_MSG = '⛔ كود الإقرار (Code.gs) أقدم من هذه النسخة من التطبيق، فأوقفت الرفع والدمج حتى لا تُرقَّم الفواتير بالطريقة القديمة. الصق Code.gs الجديد في Apps Script، ثم Deploy ← Manage deployments ← Edit ← Version: New version ← Deploy، ثم حدّث هذه الصفحة.';
   function srvVer(v) { srv.ver = Number(v) || 0; try { localStorage.setItem('invoice-simple-srvver', String(srv.ver)); } catch { } if (curTab === 'h') hmDraw(); }
   const srvOld = () => srv.ver != null && srv.ver < SRV_REQ;
@@ -3780,7 +3780,7 @@
     if (!st.src.ok && st.src.set) w.push(`لم أجد مجلد الفواتير الجديدة${st.src.name ? ' «' + st.src.name + '»' : ''}`);
     if (!st.dst.ok) w.push(st.dst.set ? `لم أجد مجلد الفواتير المقروءة${st.dst.name ? ' «' + st.dst.name + '»' : ''}` : 'لم يُحدد مجلد الفواتير المقروءة');
     if (st.tgt && st.tgt.set && !st.tgt.ok) w.push(`لم أستطع فتح الإقرار${st.tgt.name ? ' «' + st.tgt.name + '»' : ''}`);
-    if (st.tgt && !st.tgt.set) w.push('لم يُحدد الإقرار (لازم للرفع)');
+    
     if (st.same) w.push('مجلد المصدر والوجهة نفس المجلد');
     return w.length ? '⚠ ' + w.join('، ') + '. حدّث بيانات المجلدات ثم احفظ.' : '';
   }
@@ -4904,7 +4904,7 @@
   function setDone() { const d = $('setDlg'), f = setAfter; setAfter = null; if (d.open) d.close(); if (f) f(); }
   function setHub() {
     const d = $('setDlg');
-    $('setB').innerHTML = `<div class="seth"><button type="button" data-set="fi"><b>📁 المجلدات والإقرار</b><small>مجلد الفواتير الجديدة، مجلد الفواتير المعتمدة، ورابط الإقرار (ExpensesT أو نسخة منه، أو «نموذج الفواتير» نفسه)</small></button>
+    $('setB').innerHTML = `<div class="seth"><button type="button" data-set="fi"><b>📁 المجلدات والإقرار</b><small>مجلد الفواتير الجديدة ومجلد الفواتير المعتمدة. الإقرار هو «نموذج الفواتير» نفسه</small></button>
       <button type="button" data-set="chk"><b>🩺 فحص الإعداد</b><small>يتأكد أن الإقرار والمجلدات والأعمدة جاهزة للرفع</small></button>
       <button type="button" data-set="tpl"><b>📐 قوالب الموردين</b><small>خانات كل مورد في فواتيره</small></button>
       <button type="button" data-set="sup"><b>🏢 الموردون والمنتجات</b><small>إضافة مورد أو منتج أو ربط منتج بمورد</small></button>

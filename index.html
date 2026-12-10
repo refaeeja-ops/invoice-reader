@@ -844,8 +844,8 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     </div>
     <label for="fiDst"><b>مجلد الفواتير المعتمدة (الوجهة في Drive)</b><small>كل فاتورة معتمدة، مهما كان مصدرها، تُحفظ فيه باسم «الرقم الضريبي-InvID» داخل مجلد ربع تاريخها (مثل Q3-2026)، ويُنشأ مجلد الربع عند الحاجة</small></label>
     <input id="fiDst" dir="ltr" autocomplete="off" placeholder="https://drive.google.com/drive/folders/…"><small id="fiDstS"></small>
-    <label for="fiTgt"><b>الإقرار (ExpensesT أو نسخة منه، أو «نموذج الفواتير» نفسه)</b><small>يرفع التطبيق الفواتير إلى InvoiceT في هذا الملف مباشرة: يُفحص التكرار فيه، ورقم InvID بنفس صيغة AppSheet (مثل 3095-A7). ومنه تُقرأ قوائم الموردين والمنتجات والمشاريع وطرق الدفع. جرّب أولًا على نسخة من ExpensesT</small></label>
-    <input id="fiTgt" dir="ltr" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…"><small id="fiTgtS"></small>
+    <div hidden><label for="fiTgt">الإقرار</label><input id="fiTgt"><small id="fiTgtS"></small></div>
+    <p class="fih">💾 الإقرار هو «نموذج الفواتير» نفسه: تُحفظ الفواتير والموردون والمنتجات والمشاريع في أوراقه (InvoiceT و SuppliersT و ProductsT و SupplierProductT و ProjectsT). لا حاجة لـ ExpensesT.</p>
     <div class="fibtns"><button class="primary" id="fiSave">حفظ</button><button type="button" id="fiClose">إلغاء</button></div>
     
   </form>
@@ -874,7 +874,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 </section>
 <dialog id="setDlg" class="vdlg" aria-labelledby="setT"><h2 id="setT">⚙️ الإعدادات</h2><div id="setB"></div></dialog>
 <dialog id="srvDlg" class="vdlg" aria-labelledby="srvT"><h2 id="srvT">⛔ كود الإقرار قديم</h2><p id="srvMsg"></p><div class="vdb"><form method="dialog"><button>حسنًا</button></form></div></dialog>
-<dialog id="cyDlg" class="vdlg cydlg" aria-labelledby="cyT"><h2 id="cyT">🏁 إغلاق الدورة: دمج الإقرار في ExpensesT</h2><div id="cyB" aria-live="polite"></div></dialog>
+<dialog id="cyDlg" class="vdlg cydlg" aria-labelledby="cyT"><h2 id="cyT">🏁 إغلاق الدورة</h2><div id="cyB" aria-live="polite"></div></dialog>
 <dialog id="dupDlg" class="vdlg" aria-labelledby="dupDlgT"><h2 id="dupDlgT">فاتورة مكررة</h2><div id="dupDlgB"></div><div class="vdb"><button type="button" id="dupDlgEdit">✏️ تعديل الفاتورة الجديدة</button><button type="button" id="dupDlgDel" class="del">🗑 حذف الفاتورة الجديدة</button><button type="button" id="dupDlgNo">إغلاق</button></div></dialog>
 <dialog id="vDlg" class="vdlg" aria-labelledby="vDlgT"><h2 id="vDlgT"></h2><div id="vDlgB"></div><div class="vdb"><button type="button" id="vDlgOk"></button><button type="button" id="vDlgNo">إلغاء</button></div></dialog>
 <dialog id="prDlg" class="vdlg" aria-labelledby="prT"><h2 id="prT"></h2><div id="prB"></div><div id="manQ" class="manq"></div></dialog>
@@ -888,7 +888,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612101051'; window.APP_VERSION = V;
+(function () { var V = '202612101101'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -901,13 +901,13 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612101051"></script>
-<script src="parse.js?v=202612101051"></script>
-<script src="export.js?v=202612101051"></script>
-<script src="digits.js?v=202612101051"></script>
-<script src="split.js?v=202612101051"></script>
-<script src="simple.js?v=202612101051"></script>
-<script src="search-select.js?v=202612101051"></script>
+<script src="config.js?v=202612101101"></script>
+<script src="parse.js?v=202612101101"></script>
+<script src="export.js?v=202612101101"></script>
+<script src="digits.js?v=202612101101"></script>
+<script src="split.js?v=202612101101"></script>
+<script src="simple.js?v=202612101101"></script>
+<script src="search-select.js?v=202612101101"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261218;
+const CODE_VER = 20261219;
 const REF_SHEETS = ['SuppliersT', 'ProjectsT', 'ProductsT', 'SupplierProductT'];
 // ورقة بصمات الملفات (تُنشأ تلقائيًا): تمنع إرسال نفس ملف الفاتورة مرتين من أي جهاز أو مستخدم
 const HASH_SHEET = 'FileHashes', HASH_HEAD = ['FileHash', 'InvID', 'FilePath', 'EnteredBy', 'EnteredAt'];
@@ -624,7 +624,7 @@ function tabData0_(ss, kind, since) {
 function declLists_(ss) {
   const rd = n => { const t = values_(sheet_(ss, n)); if (!t.length) return []; const h = t[0].map(str_); return t.slice(1).map(r => { const o = {}; h.forEach((k, i) => { if (k) o[k.toLowerCase()] = r[i]; }); return o; }); };
   const yes = v => v === true || /^(true|1|نعم)$/i.test(str_(v)), no = v => v === false || /^(false|0|لا)$/i.test(str_(v)), int = v => /^\d+$/.test(str_(v)) ? Number(str_(v)) : null;
-  const projects = rd('ProjectsT').map(r => ({ id: int(r.projectid), name: str_(r.projectname), active: yes(r.projectstatus) })).filter(p => p.id != null);
+  const projects = rd('ProjectsT').map(r => ({ id: int(r.projectid), name: str_(r.projectname), active: !('projectstatus' in r) || yes(r.projectstatus) })) // لا عمود ProjectStatus (ورقة «نموذج الفواتير»): كل المشاريع تظهر.filter(p => p.id != null);
   const all = rd('ProductsT').map(r => ({ id: int(r.productid), name: str_(r.productname), merge: int(r.mergtargetproductid) })).filter(p => p.id != null);
   const byId = {}; all.forEach(p => { byId[p.id] = p; });
   const tgt = id => { const p = byId[id]; return p && p.merge && p.merge !== id ? p.merge : id; };
@@ -968,17 +968,12 @@ const TGT_NEED_ = { InvoiceT: ['InvID', 'InvoiceNo', 'SupID', 'InvDate', 'Invamo
 let TGT_MEMO_ = null;
 function tgtErr_(m) { return Object.assign(new Error(m), { code: 'tgt' }); }
 // يفتح الملف النهائي أو يرمي خطأ واضحًا (code: 'tgt'): لا كتابة ولا قراءة قبل تحديده
-function tgt_(ss) {
-  if (TGT_MEMO_) return TGT_MEMO_;
-  const x = cfgRead_(ss)[CFG_TGT] || {};
-  if (!x.id) throw tgtErr_('لم يُحدَّد الملف النهائي بعد: الصق رابطه في ⚙️ الإعدادات ← «المجلدات والملف النهائي»');
-  const b = bookOk_(x.id); if (!b) throw tgtErr_('تعذّر فتح الملف النهائي «' + (x.name || x.id) + '». تأكد من الرابط وأن حساب «نموذج الفواتير» يستطيع تعديله');
-  if (b.getId() === ss.getId()) return (TGT_MEMO_ = ss); // قرار المستخدم 10 ديسمبر: يجوز أن يكون «نموذج الفواتير» نفسه هو الملف النهائي (نفس الكائن، لا نسختان من الملف)
-  return (TGT_MEMO_ = b);
+function tgt_(ss) { // قرار المستخدم 10 ديسمبر: لا حاجة لـ ExpensesT. كل البيانات تُحفظ في أوراق «نموذج الفواتير» نفسه (InvoiceT و SuppliersT و ProductsT و SupplierProductT و ProjectsT)
+  return (TGT_MEMO_ = ss);
 }
 // الملف النهائي هو «نموذج الفواتير» نفسه؟ عندها تُمنع العمليات التي كانت تعامل أوراقه كنسخة مرجعية أو كفواتير قديمة (الدمج، التحديث من ExpensesT، حذف الفواتير القديمة، النسخ القديم)
-const tgtSelf_ = ss => (cfgRead_(ss)[CFG_TGT] || {}).id === ss.getId();
-const SELF_MSG_ = 'هذه العملية متوقفة: الملف النهائي الآن هو «نموذج الفواتير» نفسه، وتنفيذها كان سيغيّر فواتيره أو موردينه أو منتجاته';
+const tgtSelf_ = ss => true; // الإقرار هو «نموذج الفواتير» دائمًا
+const SELF_MSG_ = 'هذه العملية متوقفة: لم يعد التطبيق يستخدم ExpensesT، وكل البيانات في «نموذج الفواتير» (الإقرار). تنفيذها كان سيغيّر فواتيره أو موردينه أو منتجاته';
 function tgtTry_(ss) { try { return tgt_(ss); } catch (e) { return null; } }
 // فحص الملف النهائي: الأوراق والأعمدة المطلوبة
 function tgtCheck_(b) {
@@ -1031,8 +1026,8 @@ function fiState0_(ss, lite, noMaster) { // lite: مجلد المصدر فقط (
   const st = {
     src: { set: !!s.id, ok: !!sf, name: sf ? sf.getName() : s.name || '', url: sf ? sf.getUrl() : '' },
     dst: { set: !!d.id, ok: !!df, name: df ? df.getName() : d.name || '', url: df ? df.getUrl() : '' },
-    exp: { set: !!t.id, ok: !!bk, name: bk ? bk.getName() : t.name || '', url: bk ? bk.getUrl() : '' },
-    tgt: { set: !!t.id, ok: lite ? !!t.id : !!bk, name: bk ? bk.getName() : t.name || '', url: bk ? bk.getUrl() : '' },
+    exp: { set: true, ok: lite ? true : !!bk, name: bk ? bk.getName() : t.name || '', url: bk ? bk.getUrl() : '' },
+    tgt: { set: true, ok: lite ? true : !!bk, name: bk ? bk.getName() : t.name || '', url: bk ? bk.getUrl() : '' },
     master: (() => { const m = lite || noMaster || !x.id ? null : bookOk_(x.id); return { set: !!x.id, ok: !!m, name: m ? m.getName() : x.name || '', url: m ? m.getUrl() : '' }; })() // ExpensesT: مصدر تحديث SuppliersT و ProductsT و SupplierProductT فقط
   };
   st.same = !!(s.id && s.id === d.id);
@@ -1046,9 +1041,7 @@ function fiSet_(ss, b, who) {
   const local = !!(b.local || b.expOnly);
   const err = {}, src = local ? '' : driveId_(b.src), dst = driveId_(b.dst), exp = driveId_(b.exp), tg = driveId_(b.tgt);
   let tb = null, tc = null;
-  if (tg) { tb = bookOk_(tg); if (!tb) err.tgt = 'لم أستطع فتح هذا الملف (تأكد من الرابط وأن حساب «نموذج الفواتير» يستطيع تعديله)';
-    else { tc = tgtCheck_(tb); if (!tc.ok) err.tgt = 'ينقص الملف: ' + tc.miss.join('، '); } }
-  else if (!(cfgRead_(ss)[CFG_TGT] || {}).id) err.tgt = 'الصق رابط الملف النهائي';
+  tb = ss; tc = tgtCheck_(ss); if (!tc.ok) err.tgt = 'ينقص «نموذج الفواتير»: ' + tc.miss.join('، '); // الإقرار هو «نموذج الفواتير» دائمًا (لا رابط)
   const sf = src ? folderOk_(src) : null, df = folderOk_(dst), bk = exp ? bookOk_(exp) : null;
   if (src && !sf) err.src = 'لم أستطع فتح هذا المجلد (تأكد من الرابط وأن حساب الإقرار يستطيع الوصول إليه)';
   if (!df) err.dst = dst ? 'لم أستطع فتح هذا المجلد (تأكد من الرابط وأن حساب الإقرار يستطيع الوصول إليه)' : 'الصق رابط مجلد الوجهة';
@@ -1059,8 +1052,8 @@ function fiSet_(ss, b, who) {
   if (!local) cfgWrite_(ss, CFG_SRC, src, sf ? sf.getName() : '', sf ? sf.getUrl() : '', who);
   cfgWrite_(ss, CFG_DST, dst, df.getName(), df.getUrl(), who);
   if (bk) cfgWrite_(ss, CFG_EXP, exp, bk.getName(), bk.getUrl(), who);
-  if (tb) { const old = (cfgRead_(ss)[CFG_TGT] || {}).id; cfgWrite_(ss, CFG_TGT, tg, tb.getId() === ss.getId() ? tb.getName() + ' (نفس الملف)' : tb.getName(), tb.getUrl(), who); TGT_MEMO_ = null; FI_ST_MEMO_ = null;
-    if (old !== tg) log_(ss, [['تغيير الملف النهائي', 'من ' + (old || '—') + ' إلى ' + tb.getName() + ' (' + tg + ')']], 0, 0); }
+  if (tb) { const old = (cfgRead_(ss)[CFG_TGT] || {}).id; cfgWrite_(ss, CFG_TGT, ss.getId(), ss.getName(), ss.getUrl(), who); TGT_MEMO_ = null; FI_ST_MEMO_ = null;
+    if (old !== ss.getId()) log_(ss, [['تغيير الملف النهائي', 'من ' + (old || '—') + ' إلى ' + tb.getName() + ' (' + tg + ')']], 0, 0); }
   expUncache_(ss);
   return { ok: true, fi: 1, state: fiState_(ss).st, tgt: tc };
 }
