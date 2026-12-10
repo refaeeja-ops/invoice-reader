@@ -12,7 +12,10 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261229;
+const CODE_VER = 20261230;
+// طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
+const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
+const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
 const REF_SHEETS = ['SuppliersT', 'ProjectsT', 'ProductsT', 'SupplierProductT'];
 // ورقة بصمات الملفات (تُنشأ تلقائيًا): تمنع إرسال نفس ملف الفاتورة مرتين من أي جهاز أو مستخدم
 const HASH_SHEET = 'FileHashes', HASH_HEAD = ['FileHash', 'InvID', 'FilePath', 'EnteredBy', 'EnteredAt'];
@@ -332,7 +335,7 @@ function commit_(ss, list, who, opt) {
     const put = (row, upd) => {
       const w = (n, v) => { const c = I(n); if (c >= 0) row[c] = v; }; // يُكتب العمود الموجود فقط
       w('InvoiceNo', no); w('SupID', sup); w('InvDate', date); w('Invamount', num_(d.Total)); w('InvVat', num_(d.Vat));
-      if ((!upd || !same('Payment')) && PT >= 0) row[PT] = safe_(d.Payment);
+      if ((!upd || !same('Payment')) && PT >= 0) row[PT] = payOk_(d.Payment);
       if (!upd || !same('Note')) w('InvNote', safe_(d.Note));
       if (!upd || !same('Project')) w('ProjectID', /^\d+$/.test(pj) ? Number(pj) : safe_(pj));
       w('RevDate', now); if (!B) { w('VATID', vat); w(INV_VER_COL, 'مدقق'); }
@@ -653,7 +656,7 @@ function declLists_(ss) {
   const sup = {}; rd('SupplierProductT').forEach(r => { if (no(r.active)) return; const s = int(r.supid), p = int(r.productid); if (s == null || p == null) return; const t = tgt(p); (sup[s] = sup[s] || []); if (sup[s].indexOf(t) < 0) sup[s].push(t); });
   // طرق الدفع = القيم الموجودة في عمود Paymethod في الملف النهائي، الأكثر استخدامًا أولًا، ومعها «مدين» (قرار المستخدم 9 ديسمبر)
   const cnt = {}; { const t = values_(sheet_(ss, 'InvoiceT')); if (t.length) { const c = hIdx_(t[0].map(str_), 'Paymethod'); if (c >= 0) t.slice(1).forEach(r => { const v = str_(r[c]); if (v && !/^غير محدد$/.test(v)) cnt[v] = (cnt[v] || 0) + 1; }); } }
-  const pays = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]); if (pays.indexOf('مدين') < 0) pays.push('مدين');
+  const pays = PAYS_.slice(); // ثابتة (قاعدة المستخدم 10 ديسمبر)
   return { projects, products: all.filter(p => !p.merge || p.merge === p.id).map(p => ({ id: p.id, name: p.name })), sup, pays };
 }
 // ---------- المنتجات وربطها بالموردين (ProductsT و SupplierProductT) ----------
@@ -734,7 +737,7 @@ function invSet_(ss0, body, who) {
   const L = declLists_(ss), set = {};
   if ('projectId' in body) { const v = body.projectId === '' || body.projectId == null ? '' : Number(body.projectId); if (v !== '' && !L.projects.some(p => p.id === v)) return { ok: false, error: 'المشروع غير موجود في ProjectsT' }; set.project = v; }
   if ('productId' in body) { const v = body.productId === '' || body.productId == null ? '' : Number(body.productId); if (v !== '' && !L.products.some(p => p.id === v)) return { ok: false, error: 'المنتج غير موجود في ProductsT' }; set.product = v; }
-  if ('paymethod' in body) { const v = String(body.paymethod == null ? '' : body.paymethod).trim(); if (v.length > 40) return { ok: false, error: 'طريقة الدفع غير صحيحة' }; set.pay = v; }
+  if ('paymethod' in body) { const v = String(body.paymethod == null ? '' : body.paymethod).trim(); if (v && !payOk_(v)) return { ok: false, error: 'طريقة الدفع غير صحيحة: الخيارات ' + PAYS_.join('، ') }; set.pay = v; }
   const pjName = 'project' in set ? ((L.projects.find(p => p.id === set.project) || {}).name || '') : null;
   const pdName = 'product' in set ? ((L.products.find(p => p.id === set.product) || {}).name || '') : null;
   const upd = (sh, vat) => {
@@ -1650,7 +1653,7 @@ function invEdit_(ss, b, who) {
   const old = v[ri], ch = [], put = (n, x) => { const i = c(n); if (i < 0) return; const o = old[i]; if (dKey_(o) === dKey_(x) && str_(o) === str_(x)) return; sh.getRange(ri + 1, i + 1).setValue(x); ch.push(n); };
   put('InvoiceNo', safe_(no)); put('SupID', Number(sid) || sid); put('InvDate', new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)));
   put('Invamount', tot); put('InvVat', vat); put('ProjectID', pj === '' ? '' : Number(pj)); put('Product', pd === '' ? '' : Number(pd));
-  if ('Payment' in inv) put('Paymethod', safe_(str_(inv.Payment))); if ('Note' in inv) put('InvNote', safe_(str_(inv.Note)));
+  if ('Payment' in inv) { const pv = str_(inv.Payment).trim(); if (pv && !payOk_(pv)) return { ok: false, field: 'pay', error: 'طريقة الدفع غير صحيحة: الخيارات ' + PAYS_.join('، ') }; put('Paymethod', pv); } if ('Note' in inv) put('InvNote', safe_(str_(inv.Note)));
   if (ch.length) { const rv = c('Revdate'); if (rv >= 0) sh.getRange(ri + 1, rv + 1).setValue(new Date()); log_(ss, [['تعديل فاتورة (الملف النهائي)', 'InvID ' + id + ': ' + ch.join('، ') + ' · ' + who]], 0, 0); }
   // تغيّر التاريخ إلى ربع آخر: يُنقل ملف الفاتورة إلى مجلد ربعه ويُحدَّث InvFile (بلا إعادة تسمية: قاعدة 8 ديسمبر)
   let moved = '';
@@ -1666,7 +1669,7 @@ function setupCheck_(ss) {
   let T = null; try { T = tgt_(ss); } catch (e) { add(false, e.message, 'الإعدادات ← المجلدات والملف النهائي'); }
   if (T) { const k = tgtCheck_(T);
     add(k.ok, 'الملف النهائي: ' + k.name + (k.ok ? ' (InvoiceT فيها ' + k.info.rows + ' فاتورة، والرقم الأكبر حسب معادلة AppSheet ' + k.info.maxInv + '، فالرقم التالي ' + k.info.next + ')' : '. ينقص: ' + k.miss.join('، ')), k.ok ? '' : 'أصلح الملف أو اختر ملفًا آخر من الإعدادات');
-    if (k.ok) { add(true, 'طريقة الدفع تُكتب في عمود Paymethod، وقائمتها من قيمه مع «مدين»');
+    if (k.ok) { add(true, 'طريقة الدفع تُكتب في عمود Paymethod، وخياراتها ثابتة: ' + PAYS_.join('، '));
       add(k.info.fileCol, k.info.fileCol ? 'عمود InvFileDoc موجود، ويُكتب فيه رابط ملف الفاتورة' : 'لا يوجد عمود InvFileDoc في InvoiceT: لن يُكتب رابط الملف'); } }
   const d = folderOk_((c[CFG_DST] || {}).id); add(!!d, d ? 'مجلد الوجهة: ' + d.getName() + ' (مجلدات الأرباع تُنشأ تلقائيًا)' : 'مجلد الوجهة غير محدد أو لا يمكن فتحه', 'الإعدادات ← المجلدات والملف النهائي');
   const sid = (c[CFG_SRC] || {}).id; if (sid) { const s = folderOk_(sid); add(!!s, s ? 'مجلد المصدر في Drive: ' + s.getName() : 'مجلد المصدر في Drive لا يمكن فتحه', 'الإعدادات ← المجلدات والملف النهائي'); } else add(true, 'مجلد المصدر في Drive غير محدد (اختياري)');

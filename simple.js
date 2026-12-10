@@ -508,9 +508,10 @@
 
   // ---------- طريقة الدفع: قائمة ثابتة، وأي قيمة مقروءة تُحوَّل لأقرب خيار ----------
   // طريقة الدفع = قيم عمود PayType في الإقرار (قرار المستخدم 9 ديسمبر). القيمة المقروءة من الفاتورة لا تُستعمل إلا إن طابقت قيمة منها
-  const PAYK = 'invoice-simple-pays-v2', PAYS = ['نقدي', 'بطاقة', 'حوالة', 'كاش', 'مدين']; // من عمود Paymethod في الإقرار + «مدين» (قرار المستخدم 9 ديسمبر)
-  try { const a = JSON.parse(localStorage.getItem(PAYK) || 'null'); if (Array.isArray(a) && a.length) PAYS.splice(0, PAYS.length, ...a); } catch { }
-  function setPays(a) { a = (Array.isArray(a) ? a : []).map(v => String(v ?? '').trim()).filter(v => v && !/^\d+$/.test(v)); if (!a.length || a.join('|') === PAYS.join('|')) return; PAYS.splice(0, PAYS.length, ...a); try { localStorage.setItem(PAYK, JSON.stringify(a)); } catch { } }
+  // طرق الدفع ثابتة (قاعدة المستخدم 10 ديسمبر)، تُكتب في عمود Paymethod. لا تُؤخذ من قيم الإقرار
+  const PAYS = Object.freeze(['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي']);
+  try { localStorage.removeItem('invoice-simple-pays-v2'); } catch { }
+  function setPays() { }
   const payNorm = v => { const t = String(v ?? '').trim(); return PAYS.includes(t) ? t : ''; };
 
   // ---------- الخانات ----------
