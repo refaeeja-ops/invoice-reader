@@ -1013,6 +1013,20 @@
     if (ipd.open) ipdDraw();
     if (keepWhy) { const t = $('dr-' + delAsk), ok = document.querySelector(`[data-delok="${CSS.escape(delAsk)}"]`); if (t) { t.value = keepWhy; rsnSync(t); } if (ok) ok.disabled = !keepWhy.trim(); }
   }
+  const trSel = new Set(); let trBulkAsk = false;
+  document.addEventListener('change', e => { const t = e.target; if (!t || !t.matches) return;
+    if (t.matches('[data-trsel]')) { if (t.checked) trSel.add(t.dataset.trsel); else trSel.delete(t.dataset.trsel); trBulkAsk = false; drawTrash(); return; }
+    if (t.id === 'trAll') { trSel.clear(); if (t.checked) trash.forEach(x => trSel.add(x.id)); trBulkAsk = false; drawTrash(); } });
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#trBack,#trBulk,#trBulkOk,#trBulkNo'); if (!b) return;
+    if (b.id === 'trBulk') { trBulkAsk = true; drawTrash(); const n = $('trBulkNo'); if (n) n.focus(); return; }
+    if (b.id === 'trBulkNo') { trBulkAsk = false; drawTrash(); return; }
+    const xs = trash.filter(x => trSel.has(x.id)); if (!xs.length) return; trBulkAsk = false;
+    if (b.id === 'trBack') { xs.forEach(x => { trash.splice(trash.indexOf(x), 1); if (x.drvCopyDel || x.sentInvId || x.srvKey) x.srvGone = true; delete x.srvKey; delete x.deletedAt; delete x.delReason; delete trOpen[x.id]; list.unshift(x); });
+      trSel.clear(); save(); saveTrash(); draw(); toast(`↩ استُرجعت ${xs.length} فاتورة إلى القائمة`); return; }
+    const wait = xs.filter(syncPending), go = xs.filter(x => !syncPending(x)); if (wait.length) { drvPending(); toast(`⚠ ${wait.length} لم يصل حذفها إلى الإقرار بعد فبقيت. احذفها نهائيًا بعد اكتماله`); }
+    if (!go.length) { drawTrash(); return; }
+    const pos = go.map(x => [x, trash.indexOf(x)]); go.forEach(x => { trash.splice(trash.indexOf(x), 1); trSel.delete(x.id); delete trOpen[x.id]; }); saveTrash(); draw();
+    undoBar(`حُذفت ${go.length} فاتورة نهائيًا`, () => { pos.sort((a, c) => a[1] - c[1]).forEach(([x, i]) => trash.splice(Math.min(i, trash.length), 0, x)); saveTrash(); draw(); }, () => go.forEach(x => IMG.del(x.id))); });
   let trShow = false; // فُتح القسم من زر «③ المرفوضة والمحذوفة»
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-rejshow],[data-rej]'); if (!b) return;
     if (b.dataset.rejshow) { if (curTab !== 'i') showTab('i'); vw.show = b.dataset.rejshow; saveVw(); draw(); const l = $('list'); if (l) l.scrollIntoView({ block: 'start' }); return; }
@@ -1021,11 +1035,14 @@
     // المرفوضة: مكررة رفضها الإقرار (dupsrv) أو مكررة داخل التطبيق، وتبقى تحت المراجعة حتى تُعدَّل أو تُحذف
     let rj = 0, rd = 0; try { rj = list.filter(x => !x.verified && dupLive(x)).length; rd = list.filter(x => !x.verified && !dupLive(x) && twinsOf(x).length).length; } catch (e) { }
     $('trSec').hidden = !(trash.length || trShow) || (curTab !== 'i' && curTab !== 'v'); $('trCount').textContent = trash.length ? `(${trash.length})` : '';
-    $('trRej').innerHTML = ''; // المكررة (التي رفضها الإقرار أو المكررة داخل التطبيق) في قسم «🔁 الفواتير المكررة» أعلى القائمة
+    trSel.forEach(id => { if (!trash.some(y => y.id === id)) trSel.delete(id); }); const ns = trSel.size;
+    $('trRej').innerHTML = trash.length > 1 ? `<div class="trbulk"><label><input type="checkbox" id="trAll"${ns && ns === trash.length ? ' checked' : ''}> تحديد الكل (${trash.length})</label>
+      <button type="button" id="trBack"${ns ? '' : ' disabled'}>↩ استرجاع المحددة${ns ? ' (' + ns + ')' : ''}</button><button type="button" class="del" id="trBulk"${ns ? '' : ' disabled'}>🗑 حذف نهائي للمحددة${ns ? ' (' + ns + ')' : ''}</button>
+      ${trBulkAsk && ns ? `<div class="trask" role="alert"><b>حذف ${ns} فاتورة نهائيًا؟</b>ستُحذف بياناتها وصورها من المتصفح ولا تظهر هنا بعد ذلك. يمكنك التراجع خلال ثوانٍ.<div class="zbtns"><button type="button" class="del" id="trBulkOk">نعم، احذف ${ns} نهائيًا</button><button type="button" id="trBulkNo">تراجع</button></div></div>` : ''}</div>` : ''; // المكررة (التي رفضها الإقرار أو المكررة داخل التطبيق) في قسم «🔁 الفواتير المكررة» أعلى القائمة
     $('trEmpty').hidden = !!trash.length;
     const d = s => { try { return new Date(s).toLocaleString('ar-SA-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }); } catch { return ''; } };
     $('trList').innerHTML = trash.map(x => { const id = esc(x.id), o = !!trOpen[x.id];
-      return `<li><div class="trrow"><span class="trn"><b>📄 ${esc(x.file || x.file_name || 'بدون اسم')}</b><small>${esc(x.vendor_name || 'مورد غير معروف')}${x.total !== '' && x.total != null ? ' · ' + esc(money(x.total)) : ''}${x.deletedAt ? ' · حُذفت ' + esc(d(x.deletedAt)) : ''}</small>${x.delReason ? `<span class="trwhy">سبب الحذف: ${esc(x.delReason)}</span>` : ''}${copyBadge(x)}${sentBadge(x)}</span>
+      return `<li><div class="trrow">${trash.length > 1 ? `<input type="checkbox" class="trck" data-trsel="${id}" aria-label="تحديد"${trSel.has(x.id) ? ' checked' : ''}>` : ''}<span class="trn"><b>📄 ${esc(x.file || x.file_name || 'بدون اسم')}</b><small>${esc(x.vendor_name || 'مورد غير معروف')}${x.total !== '' && x.total != null ? ' · ' + esc(money(x.total)) : ''}${x.deletedAt ? ' · حُذفت ' + esc(d(x.deletedAt)) : ''}</small>${x.delReason ? `<span class="trwhy">سبب الحذف: ${esc(x.delReason)}</span>` : ''}${copyBadge(x)}${sentBadge(x)}</span>
         <button type="button" data-trview="${id}" aria-expanded="${o}">${o ? 'إغلاق' : 'مراجعة'}</button><button type="button" data-trback="${id}">↩ استرجاع</button><button type="button" class="del" data-trdel="${id}">حذف نهائي</button>
         ${trAsk === x.id ? `<div class="trask" role="alert"><b>حذف هذه الفاتورة نهائيًا؟</b>ستُحذف بياناتها وصورتها من المتصفح ولا تظهر هنا بعد ذلك.<div class="zbtns"><button type="button" class="del" data-trok="${id}">نعم، احذف نهائيًا</button><button type="button" data-trno="">تراجع</button></div></div>` : ''}</div>
         ${o ? card(x, true) : ''}</li>`; }).join('');
@@ -3308,6 +3325,10 @@
       else delete x.upWarn; });
     save(); if (hit || quiet) draw();
   }
+  // عدّاد الرفع حسب الحالة (طلب المستخدم 10 ديسمبر): رُفعت / مكررة رُفضت / تعذّرت / في طابور الخادم / متبقية
+  function upCntHtml(c, fin) { if (!c) return ''; const r = c.N - c.ok.length - c.dups.length - c.bad.length - c.skip.length - (c.bg || 0);
+    const chip = (n, t, k) => `<span class="ucc ${k}${n ? '' : ' z'}"><b>${n}</b> ${t}</span>`;
+    return `<div class="ucnt" role="status" aria-live="polite">${chip(c.N, 'محددة', 'n')}${chip(c.ok.length, '☁ رُفعت', 'ok')}${chip(c.dups.length, '⛔ مكررة رُفضت', 'bad')}${chip(c.bad.length + c.skip.length, '⚠ لم تُرفع', 'w')}${c.bg ? chip(c.bg, '⏱ في طابور الخادم', 'n') : ''}${fin ? '' : chip(Math.max(0, r), '⏳ متبقية', 'n')}</div>`; }
   function upDraw() {
     if (curTab === 'h') hmDraw(); try { nvSync(); } catch { }
     const el = $('upBox'); if (!el || !up) return;
@@ -3322,7 +3343,7 @@
     el.innerHTML = `<div class="uph"><b>${P0.length ? `⬆ بانتظار الرفع إلى الإقرار: ${P0.length} فاتورة` : DN ? '✓ لا توجد فواتير جاهزة للرفع' : '✓ لا توجد فواتير معتمدة بانتظار الرفع'}${DN ? ` <span class="bad">(و${DN} مكررة: في قسم «🔁 الفواتير المكررة» أعلاه)</span>` : ''}</b>${P0.length && !up.busy ? `<button type="button" id="upTog">${up.open ? '▴ إخفاء القائمة' : '☑ اختيار ورفع…'}</button>` : ''}</div>
       ${QD ? `<p class="upprog">⏱ ${QD} فاتورة من مجلد Drive في طابور الرفع على الخادم: تُرفع حتى لو أغلقت الآيباد، وتظهر نتيجتها هنا عند الرجوع. <button type="button" class="lnkb" id="upQChk">تحديث الآن</button></p>` : ''}
       ${old ? `<p class="dupn">⚠ ${old} فاتورة معتمدة منذ أكثر من يومين ولم تُرفع بعد. ملفاتها محفوظة في هذا المتصفح فقط حتى ترفعها.</p>` : ''}
-      ${up.busy ? `<p class="upprog" role="status">${esc(up.prog)}</p>` : ''}
+      ${up.busy ? `${upCntHtml(up.cnt)}<p class="upprog" role="status">${esc(up.prog)}</p>` : ''}
       ${up.open && P0.length && !up.busy ? `<div class="upl">${P0.map(item).join('')}</div>
         <div class="zbtns"><button type="button" id="upAll">تحديد الكل</button><button type="button" id="upNone">إلغاء التحديد</button>
         <button type="button" class="vgo${up.ask ? ' arm' : ''}" id="upGo"${n ? '' : ' disabled'}>${up.ask ? `⚠ اضغط مرة أخرى للتأكيد: رفع ${n} فاتورة` : `⬆ رفع ${n || ''} ${n === 1 ? 'فاتورة' : 'فواتير'} إلى الإقرار`}</button></div>
@@ -3331,7 +3352,7 @@
   }
   // ---------- المكررة المحتملة: كل فاتورة جديدة بجانب الأصلية في الإقرار (طلب المستخدم 10 ديسمبر) ----------
   // تُجمع حسب الأصلية (InvID)، وتُقارن خاناتها، ويُعرض الملفان جنبًا إلى جنب. المكررة لا تُرفع أبدًا: المتاح تعديل الجديدة أو حذفها فقط
-  const dg = { open: new Set(), last: '', urls: {}, fetched: false };
+  const dg = { open: new Set(), last: '', urls: {}, fetched: false, sel: new Set(), ask: false };
   const dgDrv = u => { const m = String(u || '').match(/\/d\/([\w-]{20,})/) || String(u || '').match(/[?&]id=([\w-]{20,})/); return m ? m[1] : ''; };
   const dgNum = v => blank(v) || !isFinite(+v) ? null : Math.round(+v * 100);
   const dgDay = v => { const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[1] + '-' + m[2] + '-' + m[3] : String(v || '').trim(); };
@@ -3354,7 +3375,7 @@
       ['الضريبة', r => money(r.vat), x => money(x.tax_amount), (a, x) => dgNum(a.vat) === dgNum(x.tax_amount)],
       ['الحالة', r => 'في الإقرار' + (r.by ? ' (أُدخلت ' + (r.by === 'التطبيق' ? 'من التطبيق' : r.by) + ')' : ''), x => st(x)]];
     const asO = x => ({ vendor: vLabel(x), vatNo: vatShort(x.vendor_tax_number), no: x.invoice_number, date: x.invoice_date, total: x.total, vat: x.tax_amount });
-    const btns = (xs, lb) => xs.map((x, i) => { const s = xs.length > 1 ? ' ' + (i + 1) : ''; return `<button type="button" data-dged="${esc(x.id)}">✏️ تعديل ${lb}${s}</button><button type="button" class="del" data-dgdel="${esc(x.id)}">🗑 حذف ${lb}${s}</button>`; }).join('');
+    const btns = (xs, lb) => xs.map((x, i) => { const s = xs.length > 1 ? ' ' + (i + 1) : ''; return `<label class="dgck"><input type="checkbox" data-dgsel="${esc(x.id)}"${dg.sel.has(x.id) ? ' checked' : ''}> حدد ${lb}${s}</label><button type="button" data-dged="${esc(x.id)}">✏️ تعديل ${lb}${s}</button><button type="button" class="del" data-dgdel="${esc(x.id)}">🗑 حذف ${lb}${s}</button>`; }).join('');
     const newPane = (x, t) => `<div class="dgp"><b><span>📄 ${t} · رقم <bdi>${esc(x.invoice_number || '')}</bdi></span><button type="button" class="lnkb" data-dgview="${esc(x.id)}">⛶ تكبير</button></b><div class="dgi" data-dgimg="${esc(x.id)}"><p class="dgn">⏳ تحميل الملف…</p></div></div>`;
     const tog = k => { const op = dg.open.has(k); return `<button type="button" data-dgf="${esc(k)}" aria-expanded="${op}">${op ? '▴ إخفاء الملفات' : '👁 عرض الملفات جنبًا إلى جنب'}</button>`; };
     const srvGrp = g => {
@@ -3379,9 +3400,16 @@
       return `<div class="dg"><h4>📱 مكررة داخل التطبيق · ${esc(vLabel(xs[0]))} · رقم <bdi>${esc(xs[0].invoice_number || '')}</bdi> · ${xs.length} نسخ</h4>${verdict}${body}<div class="zbtns">${tog(k)}${btns(xs, 'النسخة')}</div>${files}</div>`;
     };
     const nc = exactCopies().length;
+    // تحديد جماعي: «المطابقة تمامًا» = الجديدة التي يطابق تاريخها ومبلغها الأصلية، أو النسخ الزائدة (غير الأولى) داخل التطبيق
+    const all = S.concat(...A), sure = []; G.forEach(g => { const o = g.w.orig && g.w.orig[0]; if (o) g.xs.forEach(x => { if (dgDay(o.date) === dgDay(x.invoice_date) && dgNum(o.total) === dgNum(x.total)) sure.push(x); }); });
+    A.forEach(xs => xs.slice(1).forEach(x => { if (dgDay(xs[0].invoice_date) === dgDay(x.invoice_date) && dgNum(xs[0].total) === dgNum(x.total)) sure.push(x); }));
+    dg.sel.forEach(id => { if (!all.some(x => x.id === id)) dg.sel.delete(id); }); dg.sure = sure.map(x => x.id); const ns = dg.sel.size;
+    const bulk = `<div class="dgbulk"><label><input type="checkbox" id="dgAll"${ns && ns === all.length ? ' checked' : ''}> تحديد الكل (${all.length})</label>${sure.length ? `<button type="button" id="dgSure">☑ تحديد المطابقة تمامًا (${sure.length})</button>` : ''}
+      <button type="button" class="del" id="dgBulk"${ns ? '' : ' disabled'}>🗑 حذف المحددة${ns ? ' (' + ns + ')' : ''}</button>
+      ${dg.ask && ns ? `<div class="trask" role="alert"><b>نقل ${ns} فاتورة مكررة إلى «🗑 الفواتير المحذوفة»؟</b>سبب الحذف: مكررة. يمكنك التراجع، أو استرجاعها لاحقًا من الفواتير المحذوفة.<div class="zbtns"><button type="button" class="del" id="dgBulkOk">نعم، احذف ${ns}</button><button type="button" id="dgBulkNo">تراجع</button></div></div>` : ''}</div>`;
     const html = `<h3>🔁 الفواتير المكررة (${N})</h3>
       <p>هنا فقط تجد كل فاتورة مكررة، بجانب أصلها: <b>☁ مكررة لفاتورة في الإقرار</b> (نفس الرقم الضريبي ونفس رقم الفاتورة موجودة في الإقرار) أو <b>📱 مكررة داخل التطبيق</b> (نسختان في هذا الجهاز). الخانات المظللة بالأصفر مختلفة. المكررة لا تُعتمد ولا تُرفع: إن كانت مكررة فعلًا احذفها (تذهب إلى «🗑 الفواتير المحذوفة» ويمكن استرجاعها)، وإن قُرئ رقمها خطأً فعدّله.${S.length ? ' <button type="button" class="lnkb" id="dgRe">🔄 إعادة التحقق مع الإقرار</button>' : ''}</p>
-      ${[...G.values()].map(srvGrp).join('')}${A.map(appGrp).join('')}
+      ${N > 1 ? bulk : ''}${[...G.values()].map(srvGrp).join('')}${A.map(appGrp).join('')}
       ${nc ? (copyAsk ? `<div class="cpask" role="alert"><b>نقل ${nc} نسخة مطابقة تمامًا إلى «الفواتير المحذوفة»؟</b> تبقى نسخة واحدة من كل فاتورة، ويمكن استرجاع المحذوف.<div class="zbtns"><button type="button" class="del" id="cpOk">نعم، انقلها</button><button type="button" id="cpNo">تراجع</button></div></div>`
         : `<div class="zbtns"><button type="button" class="del" id="cpDel">🗑 حذف النسخ المطابقة تمامًا (${nc})</button><small>نفس الملف ونفس البيانات، أُضيف أكثر من مرة.</small></div>`) : ''}`;
     el.hidden = false; if (html === dg.last) return; // لا نعيد رسم المعاينات (Drive) بلا تغيير
@@ -3399,7 +3427,19 @@
       box.innerHTML = pdf ? `<iframe src="${esc(dg.urls[id])}" title="ملف الفاتورة الجديدة"></iframe>` : `<img alt="ملف الفاتورة الجديدة" src="${esc(dg.urls[id])}">`; return; }
     box.innerHTML = '<p class="dgn">⚠ لا يوجد ملف محفوظ لهذه الفاتورة على هذا الجهاز.</p>';
   }
+  document.addEventListener('change', e => { const t = e.target; if (!t || !t.matches) return;
+    if (t.matches('[data-dgsel]')) { if (t.checked) dg.sel.add(t.dataset.dgsel); else dg.sel.delete(t.dataset.dgsel); dg.ask = false; dgDraw(); return; }
+    if (t.id === 'dgAll') { dg.sel.clear(); if (t.checked) list.filter(isDupX).forEach(x => dg.sel.add(x.id)); dg.ask = false; dgDraw(); } });
   document.addEventListener('click', e => {
+    const c = e.target.closest && e.target.closest('#dgSure,#dgBulk,#dgBulkOk,#dgBulkNo');
+    if (c) { if (c.id === 'dgSure') { dg.sel = new Set(dg.sure || []); dg.ask = false; } else if (c.id === 'dgBulk') dg.ask = true; else if (c.id === 'dgBulkNo') dg.ask = false;
+      else { const xs = list.filter(x => dg.sel.has(x.id)); dg.ask = false; dg.sel.clear(); if (xs.length) {
+        const pos = xs.map(x => [x, list.indexOf(x)]), now = new Date().toISOString();
+        xs.forEach(x => { const w = upWarnLive(x) || dupLive(x); list.splice(list.indexOf(x), 1); x.deletedAt = now; x.delReason = (x.drv ? 'مرفوضة: ' : '') + (w ? 'مكررة للفاتورة رقم ' + w.ids.map(idT).join('، ') + ' في الإقرار' : 'مكررة داخل التطبيق (نفس المورد ونفس رقم الفاتورة)'); trash.unshift(x); delete rrS[x.id]; });
+        save(); saveTrash(); draw(); if (ipd.open) ipdDraw();
+        undoBar(`نُقلت ${xs.length} فاتورة مكررة إلى «🗑 الفواتير المحذوفة»`, () => { pos.sort((a, q) => a[1] - q[1]).forEach(([x, i]) => { trash.splice(trash.indexOf(x), 1); delete x.deletedAt; delete x.delReason; list.splice(Math.min(i, list.length), 0, x); }); save(); saveTrash(); draw(); if (ipd.open) ipdDraw(); },
+          () => xs.forEach(x => { if (!x.deletedAt) return; if (x.drvCopy || delPending(x)) drvDropCopy(x); else if (x.drv) drvReject(x); })); } }
+      dgDraw(); return; }
     const b = e.target.closest('[data-dgf],[data-dged],[data-dgdel],[data-dgview],#dgRe'); if (!b) return;
     if (b.id === 'dgRe') { const xs = list.filter(x => pendUp(x) && upWarnLive(x)); if (!xs.length) { toast('المكررة التي رفضها الإقرار: عدّل رقمها أو احذفها'); return; } if (!srvOn()) { toast('⚠ لا اتصال بالإقرار'); return; } b.disabled = true; b.textContent = '⏳ جارٍ التحقق…'; upWarnCheck(xs, true).then(() => { const n = xs.filter(x => upWarnLive(x)).length; toast(n < xs.length ? `✓ ${xs.length - n} لم تعد مكررة وصارت جاهزة للرفع` : 'لا تغيير: ما زالت مكررة'); dg.last = ''; dgDraw(); }); return; }
     if (b.dataset.dgf) { const k = b.dataset.dgf; if (dg.open.has(k)) dg.open.delete(k); else dg.open.add(k); dgDraw(); return; }
@@ -3454,6 +3494,7 @@
     if (up.busy || !fiNeed()) return; if (!(await srvVerOk())) return;
     const xs = list.filter(x => up.sel.has(x.id) && pendUp(x) && !x.upQd).sort(upOrder); if (!xs.length) { upQSet(null); return; }
     up.busy = true; up.ask = false; up.rep = ''; const ok = [], dups = [], bad = [], skip = [], retry = []; let stop = '', stopTgt = false;
+    up.cnt = { N: xs.length, ok, dups, bad, skip, bg: 0 };
     upQSet({ ids: xs.map(x => x.id), n: auto ? ((upQ() || {}).n || 1) : 0 }); upHid = false; upWake(true);
     drvAll().forEach(y => { if (y.drvCopy) y.drvCopy.fresh = false; });
     const many = srv.ver >= 20261209, N = xs.length; let done = 0;
@@ -3461,15 +3502,15 @@
       if (!(e && (e.dup || e.code)) && (upHid || document.hidden || !navigator.onLine) && (x._rt || 0) < 2) { x._rt = (x._rt || 0) + 1; retry.push(x); return; } // انقطع بسبب القفل أو الخلفية: يُعاد إرساله عند الرجوع
       upQDone(x);
       if (e && e.dup) { const o = dupLive(Object.assign({}, x, { verified: false })); x.verified = false; delete x.upWarn; x.vNote = `⛔ لم تُرفع: مكررة للفاتورة رقم ${o ? o.ids.join('، ') : ''} في الإقرار. عدّل رقمها أو احذفها`; dups.push(x); up.sel.delete(x.id); }
-      else { x.upErr = (e && e.message) || 'تعذّر الاتصال بالإقرار'; x.upTry = Date.now(); bad.push(x); if (e && (e.code === 'folders' || e.code === 'exp' || e.code === 'tgt' || e.code === 'pw') || !navigator.onLine) stop = x.upErr; if (e && e.code === 'tgt') stopTgt = true; } };
-    const win = x => { upQDone(x); drvSent(x); delete x.upErr; delete x.upWarn; delete x.vNote; ok.push(x); up.sel.delete(x.id); };
+      else { x.upErr = (e && e.message) || 'تعذّر الاتصال بالإقرار'; x.upTry = Date.now(); bad.push(x); if (e && (e.code === 'folders' || e.code === 'exp' || e.code === 'tgt' || e.code === 'pw') || !navigator.onLine) stop = x.upErr; if (e && e.code === 'tgt') stopTgt = true; } upDraw(); };
+    const win = x => { upQDone(x); drvSent(x); delete x.upErr; delete x.upWarn; delete x.vNote; ok.push(x); up.sel.delete(x.id); upDraw(); };
     const todo = xs.slice(); let bgN = 0, bgErr = '';
     // فواتير مجلد Drive الجديدة: تُوضع في طابور الرفع على الخادم (يرفعها المؤقت حتى لو أُغلق الآيباد)
     const bg = srv.ver >= SRV_BG ? todo.filter(x => x.drv && !x.drv.local && x.drv.src && (x.drv.parts || 1) <= 1 && !x.drvCopy && !x.srvKey && !x.sentInvId && !must(x).length) : [];
     if (bg.length) { up.prog = `⏳ جارٍ وضع ${bg.length} فاتورة من مجلد Drive في طابور الرفع على الخادم…`; upDraw();
       try { const its = []; for (const x of bg) its.push((await drvPrep(x)).body);
         const j = await fiCall({ action: 'fiQueue', items: its }, 120000); if (!j.ok) throw Object.assign(new Error(j.error || 'تعذّر'), { code: j.code });
-        const at = new Date().toISOString(); bg.forEach(x => { x.upQd = { at }; delete x.upErr; upQDone(x); up.sel.delete(x.id); todo.splice(todo.indexOf(x), 1); }); bgN = bg.length; save(); upQTick(); }
+        const at = new Date().toISOString(); bg.forEach(x => { x.upQd = { at }; delete x.upErr; upQDone(x); up.sel.delete(x.id); todo.splice(todo.indexOf(x), 1); }); bgN = bg.length; up.cnt.bg = bgN; save(); upQTick(); }
       catch (e) { console.warn(e); bgErr = (e && e.message) || ''; } } // تعذّر الطابور: تُرفع من هنا كالمعتاد
     for (;;) {
     while (todo.length) {
@@ -3500,8 +3541,8 @@
     xs.forEach(x => { delete x._rt; }); upQSet(null); upWake(false);
     const srcs = [...new Set(ok.filter(x => x.drv).map(x => x.drv.src))]; try { await Promise.all(srcs.map(s => drvSettle(s))); } catch (e) { console.warn(e); } // يُحذف ملف المصدر بعد رفع كل فواتيره
     const ids = ok.map(upId).filter(Boolean).map(String).sort((a, b) => idNum(a) - idNum(b) || (a > b ? 1 : a < b ? -1 : 0));
-    up.busy = false; up.prog = '';
-    up.rep = [bgN ? `<p>⏱ وُضعت ${bgN} فاتورة من مجلد Drive في طابور الرفع على الخادم: تُرفع حتى لو أغلقت الآيباد أو غادرت الصفحة، وتظهر نتيجتها هنا عند رجوعك.</p>` : '', bgErr ? `<p class="bad">⚠ لم يعمل الرفع في الخلفية فرُفعت من هنا: ${esc(bgErr)}</p>` : '', ok.length ? `<p>☁ رُفعت ${ok.length} فاتورة إلى الإقرار${ids.length ? ` (الأرقام <bdi>${idT(ids[0])}${ids.length > 1 ? ' إلى ' + idT(ids[ids.length - 1]) : ''}</bdi>)` : ''}، وحُفظت ملفاتها في مجلدات الربع.</p>` : '',
+    up.busy = false; up.prog = ''; const C = up.cnt; up.cnt = null;
+    up.rep = [upCntHtml(C, true), bgN ? `<p>⏱ وُضعت ${bgN} فاتورة من مجلد Drive في طابور الرفع على الخادم: تُرفع حتى لو أغلقت الآيباد أو غادرت الصفحة، وتظهر نتيجتها هنا عند رجوعك.</p>` : '', bgErr ? `<p class="bad">⚠ لم يعمل الرفع في الخلفية فرُفعت من هنا: ${esc(bgErr)}</p>` : '', ok.length ? `<p>☁ رُفعت ${ok.length} فاتورة إلى الإقرار${ids.length ? ` (الأرقام <bdi>${idT(ids[0])}${ids.length > 1 ? ' إلى ' + idT(ids[ids.length - 1]) : ''}</bdi>)` : ''}، وحُفظت ملفاتها في مجلدات الربع.</p>` : '',
       dups.length ? `<p class="bad">⛔ رُفضت ${dups.length} مكررة وعادت «تحت المراجعة»: ${dups.map(x => esc(x.invoice_number || '')).join('، ')}</p>` : '',
       bad.length ? `<p class="bad">⚠ تعذّر رفع ${bad.length} وبقيت بانتظار الرفع: ${esc(bad[0].upErr || '')}</p>` : '',
       skip.length ? `<p class="bad">توقف الرفع، وبقيت ${skip.length} فاتورة بانتظار الرفع: ${esc(stop)}</p>` : ''].join('') || '<p>لم يُرفع شيء.</p>';
