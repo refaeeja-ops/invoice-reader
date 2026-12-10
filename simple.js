@@ -4112,7 +4112,7 @@
     const spCell = r => { const sid = String(r[si] ?? ''), ps = (j.lists.sup[sid] || []).map(id => (j.lists.products.find(p => String(p.id) === String(id)) || {}).name || id);
       return `<td class="c-sp" data-l="المنتجات">${ps.map(n => `<span class="prchip">${esc(n)}</span>`).join('')}${sid ? `<button type="button" class="slk" data-sl="${esc(sid)}">🔗 ربط بمنتج</button>` : ''}</td>`; };
     $(o.T).innerHTML = `<table class="tt${E ? ' dt' + (cols[0] === E.id ? ' idf' : '') : ''}"><thead><tr>${ckTh}${cols.map(i => E ? thH(i) : `<th>${esc(hd(i))}</th>`).join('')}${si >= 0 ? '<th>المنتجات</th>' : ''}</tr></thead><tbody>${R.slice(0, 500).map(r => `<tr${E ? trC(r) : ''}>${E ? ckTd(r) : ''}${cols.map(i => cell(r, i)).join('')}${si >= 0 ? spCell(r) : ''}</tr>` + (E && String(tabD.fo) === String(r[E.id]) ? dfPanel(j, E, r, cols.length + 1) : '')).join('') || `<tr><td class="tempty" colspan="${cols.length + (si >= 0 ? 1 : 0) + (E ? 1 : 0) || 1}">${q ? 'لا نتائج لهذا البحث' : 'لا توجد بيانات'}</td></tr>`}</tbody></table>`;
-    if (t === 'd') { deBar(); dSortUi(E); dBulkBar(j, E, RS); tabD.rowsShown = E ? RS.map(r => String(r[E.id])) : []; }
+    if (t === 'd') { deBar(); dSortUi(E); dBulkBar(j, E, RS); tabD.rowsShown = E ? RS.map(r => String(r[E.id])) : [];  if (E && tabD.fo != null) dfLoad(String(tabD.fo)); }
     if (t === 'd' && E && (nvCur === 'fin' || nvCur === 'dec') && dRep !== 't') dRepDraw(j, E, rows);
   }
   // 🔎 البحث والتقارير: ملخصات حسب المورد / ربع السنة والمشروع / المنتج (من الفواتير الظاهرة حسب الفلاتر)
@@ -4129,13 +4129,47 @@
   $('dRep').addEventListener('click', e => { const b = e.target.closest('[data-drep]'); if (!b) return; dRep = b.dataset.drep; $('dRep').querySelectorAll('[data-drep]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); drawTab('d'); });
   // ملف الفاتورة من مجلد الوجهة: نافذة تحت سطرها عند الضغط على رقمها (InvFileDoc، معاينة Drive)
   const driveIdOf = u => { const m = String(u || '').match(/\/d\/([\w-]{20,})/) || String(u || '').match(/[?&]id=([\w-]{20,})/); return m ? m[1] : ''; };
+  // ملف الفاتورة يُجلب عبر كود الإقرار (declFile) ويُعرض محليًا: معاينة Drive داخل الصفحة تحتاج كوكيز Google التي يمنعها الآيباد
+  const dfCache = new Map();
+  async function dfGet(id) {
+    let c = dfCache.get(id); if (c) return c.p ? c.p : c;
+    const p = (async () => { let o;
+      try { const j = await gsPost({ action: 'declFile', id }, { ms: 120000, noRetry: true });
+        if (j && j.ok && j.b64) { const bin = atob(j.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); o = { name: j.name, mime: j.mime || '', bytes: u }; }
+        else o = { err: j && j.error ? j.error : 'كود الإقرار لا يدعم عرض الملفات بعد: الصق Code.gs الجديد وانشر New version' }; }
+      catch (e) { o = { err: 'تعذّر جلب الملف: ' + (e && e.message || e), retry: 1 }; }
+      if (o.err && o.retry) dfCache.delete(id); else { dfCache.set(id, o); if (dfCache.size > 12) dfCache.delete(dfCache.keys().next().value); } return o; })();
+    dfCache.set(id, { p }); return p;
+  }
+  async function dfLoad(id) {
+    const box0 = document.querySelector(`#dT [data-dfload="${CSS.escape(id)}"]`); if (!box0) return;
+    const c = await dfGet(id), box = document.querySelector(`#dT [data-dfload="${CSS.escape(id)}"]`); if (!box || box.dataset.done) return; box.dataset.done = 1;
+    if (c.node) { box.replaceChildren(c.node); return; }
+    if (c.busy) return; // العرض جارٍ: سيوضع في الصندوق الحالي عند انتهائه
+    const msg = t => { box.innerHTML = `<p class="dfmsg">${t}</p>`; };
+    if (c.err) { msg('⚠ ' + esc(c.err) + '<br><small>استخدم «فتح في Drive» أعلاه.</small>'); return; }
+    const wrap = document.createElement('div'); wrap.className = 'dfpages'; c.busy = 1;
+    try {
+      if (/pdf/i.test(c.mime) || /\.pdf$/i.test(c.name || '')) {
+        if (!window.pdfjsLib) throw new Error('قارئ PDF غير محمّل');
+        msg('⏳ جارٍ عرض الصفحات…');
+        const doc = await pdfjsLib.getDocument({ data: c.bytes.slice() }).promise, n = Math.min(doc.numPages, 15), W = Math.max(box.clientWidth - 20, 300), dpr = Math.min(window.devicePixelRatio || 1, 2);
+        for (let i = 1; i <= n; i++) { const pg = await doc.getPage(i), v0 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: W / v0.width * dpr }), cv = document.createElement('canvas');
+          cv.width = vp.width; cv.height = vp.height; cv.setAttribute('aria-label', 'صفحة ' + i); await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise; wrap.appendChild(cv); }
+        if (doc.numPages > n) { const p = document.createElement('p'); p.className = 'dfmsg'; p.textContent = `تُعرض أول ${n} صفحة من ${doc.numPages}. افتح الملف في Drive لرؤية الباقي.`; wrap.appendChild(p); }
+        doc.destroy();
+      } else if (/^image\//i.test(c.mime)) { const im = document.createElement('img'); im.alt = 'ملف الفاتورة'; im.src = URL.createObjectURL(new Blob([c.bytes], { type: c.mime })); wrap.appendChild(im); }
+      else throw new Error('نوع الملف (' + (c.mime || '?') + ') لا يُعرض هنا');
+    } catch (e) { c.busy = 0; msg('⚠ ' + esc(e && e.message || e) + '<br><small>استخدم «فتح في Drive» أعلاه.</small>'); return; }
+    c.busy = 0; c.node = wrap; const b2 = document.querySelector(`#dT [data-dfload="${CSS.escape(id)}"]`); if (b2) b2.replaceChildren(wrap);
+  }
   function dfPanel(j, E, r, n) {
     const g = i => i >= 0 && !blank(r[i]) ? r[i] : '', url = g(E.fu), fid = driveIdOf(url), nm = E.nm >= 0 ? r[E.nm] || g(E.sup) : g(E.sup);
     const kv = [['رقم الإقرار', idT(g(E.id))], ['رقم الفاتورة', g(E.no)], ['المورد', nm], ['التاريخ', g(E.dt)], ['الإجمالي', blank(g(E.am)) ? '' : money(g(E.am))], ['الضريبة', blank(g(E.vt)) ? '' : money(g(E.vt))], ['وقت الرفع', g(E.up)]].filter(([, v]) => v !== '');
     const nav = `<div class="dfnav"><button type="button" data-dfnav="-1">→ الأحدث</button><button type="button" data-dfnav="1">الأقدم ←</button></div>`;
-    const side = `<div class="dfside"><dl class="dfkv">${kv.map(([k, v]) => `<dt>${k}</dt><dd><bdi>${esc(v)}</bdi></dd>`).join('')}</dl>${nav}<p class="note">قارن هذه القيم بما في صورة الفاتورة. المعاينة تحتاج أن تكون مسجّلًا في Google على هذا المتصفح.</p></div>`;
+    const side = `<div class="dfside"><dl class="dfkv">${kv.map(([k, v]) => `<dt>${k}</dt><dd><bdi>${esc(v)}</bdi></dd>`).join('')}</dl>${nav}<p class="note">قارن هذه القيم بما في صورة الفاتورة. الملف يُجلب من الإقرار ويُعرض هنا، ولا يحتاج تسجيل الدخول في Google.</p></div>`;
     const body = fid ? `<div><div class="dfbar"><b>📄 ملف الفاتورة</b>${g(E.ff) ? `<code dir="ltr">${esc(g(E.ff))}</code>` : ''}<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">↗ فتح في Drive</a><button type="button" data-dfx>✕ إغلاق</button></div>
-        <iframe class="dfv" src="https://drive.google.com/file/d/${esc(fid)}/preview" title="ملف الفاتورة ${esc(g(E.id))}" loading="lazy" allow="autoplay"></iframe></div>`
+        <div class="dfv" data-dfload="${esc(String(r[E.id]))}" role="region" aria-label="ملف الفاتورة ${esc(idT(g(E.id)))}"><p class="dfmsg">⏳ جارٍ جلب ملف الفاتورة…</p></div></div>`
       : `<div class="dfnf"><b>⚠ لا يوجد ملف مرتبط بهذه الفاتورة في الإقرار</b><small>${url ? 'الرابط في InvFileDoc ليس رابط ملف Drive: ' + esc(url) : 'عمود InvFileDoc فارغ لهذا السجل.'}</small><button type="button" data-dfx>✕ إغلاق</button></div>`;
     return `<tr class="dfrow"><td colspan="${n}"><div class="dfp">${body}${side}</div></td></tr>`;
   }
@@ -4967,28 +5001,34 @@
     if (k === 'xls') { declXls(); return; } });
   const refOld = e => /غير معروف/.test(e || '') ? PR_OLD : e;
   // ترتيب أعمدة ملف Excel المُصدَّر فقط (قرار المستخدم 10 ديسمبر: ورقة InvoiceT لا تتغير). يُحفظ على هذا الجهاز بأسماء الأعمدة
-  const XLK = 'invoice-xls-cols-v1', ic = { h0: [], a: [] };
+  const XLK = 'invoice-xls-cols-v1', XLH = 'invoice-xls-hide-v1', ic = { h0: [], a: [], off: new Set(), off0: new Set() }; // XLH: أعمدة لا تُصدَّر (يختارها المستخدم، على هذا الجهاز)
+  const xlOff = () => { try { const a = JSON.parse(localStorage.getItem(XLH)); return new Set(Array.isArray(a) ? a : []); } catch { return new Set(); } };
   const xlOrd = () => { try { const a = JSON.parse(localStorage.getItem(XLK)); return Array.isArray(a) ? a : []; } catch { return []; } };
   const xlApply = head => { const o = xlOrd().filter(n => head.includes(n)); return o.concat(head.filter(n => !o.includes(n))); }; // عمود جديد في الإقرار يأتي في آخر الملف
   async function icOpen() {
     if (!GURL || !gs) { toast('اربط التطبيق بالإقرار أولًا'); return; }
     const d = $('icDlg'); $('icB').innerHTML = '<p class="note">⏳ أقرأ أعمدة الإقرار…</p>'; if (!d.open) d.showModal();
     try { const j = await gsPost({ action: 'declXls', headOnly: 1 }, { ms: 60000 }); if (!j || !j.xls) throw new Error(refOld(j && j.error) || PR_OLD); if (!j.ok) throw new Error(j.error);
-      ic.nat = j.head.slice(); ic.h0 = xlApply(j.head); ic.a = ic.h0.slice(); icDraw(); }
+      ic.nat = j.head.slice(); ic.h0 = xlApply(j.head); ic.a = ic.h0.slice(); ic.off0 = new Set([...xlOff()].filter(n => j.head.includes(n))); ic.off = new Set(ic.off0); icDraw(); }
     catch (e) { $('icB').innerHTML = `<p class="refwarn">⚠ ${esc(e.message)}</p><div class="vdb"><button type="button" id="icX">إغلاق</button></div>`; }
   }
   function icDraw(fk, dir) {
-    const a = ic.a, n = a.length, ch = a.some((k, i) => k !== ic.h0[i]), nat = a.some((k, i) => k !== ic.nat[i]);
-    $('icB').innerHTML = `<p>هذا ترتيب الأعمدة في ملف Excel الذي يُصدَّر من «⬇ تصدير الإقرار إلى Excel». حرّك العمود بالأسهم ثم «حفظ». يُحفظ الترتيب على هذا الجهاز، وورقة InvoiceT في الإقرار لا تتغير.</p>
-      <ol class="icl" id="icL">${a.map((k, i) => `<li${k !== ic.h0[i] ? ' class="mv"' : ''}><span class="z">${i + 1}</span><b>${esc(k)}</b><button type="button" data-icf="${i}"${i ? '' : ' disabled'} aria-label="${esc(k)} أولًا" title="أولًا">⤒</button><button type="button" data-icu="${i}"${i ? '' : ' disabled'} aria-label="تقديم ${esc(k)}">▲</button><button type="button" data-icd="${i}"${i < n - 1 ? '' : ' disabled'} aria-label="تأخير ${esc(k)}">▼</button><button type="button" data-icl="${i}"${i < n - 1 ? '' : ' disabled'} aria-label="${esc(k)} أخيرًا" title="أخيرًا">⤓</button></li>`).join('')}</ol>
-      <div class="vdb"><button type="button" class="primary" id="icOk"${ch ? '' : ' disabled'}>💾 حفظ الترتيب</button><button type="button" id="icXl">⬇ حفظ وتصدير الآن</button><button type="button" id="icNat"${nat ? '' : ' disabled'}>ترتيب الإقرار الأصلي</button><button type="button" id="icX">إغلاق</button></div>`;
+    const sc = ($('icL') || {}).scrollTop || 0; setTimeout(() => { const l = $('icL'); if (l && fk == null) l.scrollTop = sc; }, 0);
+    const a = ic.a, n = a.length, on = a.filter(k => !ic.off.has(k)).length, ch = (a.some((k, i) => k !== ic.h0[i]) || ic.off.size !== ic.off0.size || [...ic.off].some(k => !ic.off0.has(k))) && on > 0, nat = a.some((k, i) => k !== ic.nat[i]);
+    $('icB').innerHTML = `<p>هذا ترتيب الأعمدة في ملف Excel الذي يُصدَّر من «⬇ تصدير الإقرار إلى Excel». اختر الأعمدة التي تُصدَّر بالمربع ☑، وحرّك العمود بالأسهم، ثم «حفظ». يُحفظ الاختيار والترتيب على هذا الجهاز، وورقة InvoiceT في الإقرار لا تتغير.</p>
+      <div class="icsel"><b>${on} من ${n} عمودًا ستُصدَّر</b><button type="button" id="icAll"${ic.off.size ? '' : ' disabled'}>☑ تحديد الكل</button><button type="button" id="icNone"${on ? '' : ' disabled'}>☐ إلغاء الكل</button></div>${on ? '' : '<p class="refwarn">اختر عمودًا واحدًا على الأقل.</p>'}
+      <ol class="icl" id="icL">${a.map((k, i) => `<li class="${k !== ic.h0[i] ? 'mv' : ''}${ic.off.has(k) ? ' icoff' : ''}"><span class="z">${i + 1}</span><label class="icck"><input type="checkbox" data-ick="${i}"${ic.off.has(k) ? '' : ' checked'}><b>${esc(k)}</b></label><button type="button" data-icf="${i}"${i ? '' : ' disabled'} aria-label="${esc(k)} أولًا" title="أولًا">⤒</button><button type="button" data-icu="${i}"${i ? '' : ' disabled'} aria-label="تقديم ${esc(k)}">▲</button><button type="button" data-icd="${i}"${i < n - 1 ? '' : ' disabled'} aria-label="تأخير ${esc(k)}">▼</button><button type="button" data-icl="${i}"${i < n - 1 ? '' : ' disabled'} aria-label="${esc(k)} أخيرًا" title="أخيرًا">⤓</button></li>`).join('')}</ol>
+      <div class="vdb"><button type="button" class="primary" id="icOk"${ch ? '' : ' disabled'}>💾 حفظ</button><button type="button" id="icXl"${on ? '' : ' disabled'}>⬇ حفظ وتصدير الآن</button><button type="button" id="icNat"${nat ? '' : ' disabled'}>ترتيب الإقرار الأصلي</button><button type="button" id="icX">إغلاق</button></div>`;
     if (fk != null) { const i = a.indexOf(fk), li = document.querySelectorAll('#icL li')[i], b = li && (li.querySelector(`[data-ic${dir}]:not([disabled])`) || li.querySelector('button:not([disabled])')); if (b) b.focus(); }
   }
-  const icSave = () => { try { localStorage.setItem(XLK, JSON.stringify(ic.a)); } catch { } ic.h0 = ic.a.slice(); };
+  const icSave = () => { try { localStorage.setItem(XLK, JSON.stringify(ic.a)); localStorage.setItem(XLH, JSON.stringify([...ic.off])); } catch { } ic.h0 = ic.a.slice(); ic.off0 = new Set(ic.off); };
+  $('icDlg').addEventListener('change', e => { const c = e.target.closest('[data-ick]'); if (!c) return; const k = ic.a[+c.dataset.ick]; if (c.checked) ic.off.delete(k); else ic.off.add(k); icDraw(); const x = document.querySelector(`[data-ick="${c.dataset.ick}"]`); if (x) x.focus({ preventScroll: true }); });
   $('icDlg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'icX') { $('icDlg').close(); return; }
     if (b.id === 'icNat') { ic.a = ic.nat.slice(); icDraw(); return; }
-    if (b.id === 'icOk') { icSave(); icDraw(); toast('✓ حُفظ ترتيب أعمدة ملف Excel على هذا الجهاز'); return; }
+    if (b.id === 'icAll') { ic.off.clear(); icDraw(); return; }
+    if (b.id === 'icNone') { ic.off = new Set(ic.a); icDraw(); return; }
+    if (b.id === 'icOk') { icSave(); icDraw(); toast('✓ حُفظ اختيار أعمدة ملف Excel وترتيبها على هذا الجهاز'); return; }
     if (b.id === 'icXl') { icSave(); $('icDlg').close(); declXls(); return; }
     const a = ic.a, ds = b.dataset;
     for (const [k, f] of [['icf', () => 0], ['icu', i => i - 1], ['icd', i => i + 1], ['icl', () => a.length - 1]]) if (k in ds) { const i = +ds[k], x = a.splice(i, 1)[0]; a.splice(f(i), 0, x); icDraw(x, k.slice(2)); return; } });
@@ -5005,7 +5045,7 @@
         if (k === 'vat' || k === 's') return String(v);
         if (k === 'n') return typeof v === 'number' ? { n: v, s: 0 } : String(v);
         return v; };
-      const ord = xlApply(j.head).map(n => j.head.indexOf(n)); // ترتيب الأعمدة المحفوظ («⇅ إعادة ترتيب أعمدة الإقرار»)
+      const off = xlOff(); let ord = xlApply(j.head).filter(n => !off.has(n)).map(n => j.head.indexOf(n)); if (!ord.length) ord = j.head.map((_, i) => i); // الأعمدة المختارة فقط // ترتيب الأعمدة المحفوظ («⇅ إعادة ترتيب أعمدة الإقرار»)
       const body = j.rows.map(r => ord.map(i => cell(r[i], j.kinds[i]))); j.head = ord.map(i => j.head[i]); j.kinds = ord.map(i => j.kinds[i]);
       const widths = j.head.map((h, i) => j.kinds[i] === 'vat' ? 18 : /اسم|note|ملاحظ|file|url|doc/i.test(h) ? 30 : Math.min(28, Math.max(10, String(h).length + 2)));
       download(X.xlsx([{ name: 'الإقرار', rows: [j.head, ...body], widths }]), `الإقرار-كامل-${new Date().toISOString().slice(0, 10)}.xlsx`);

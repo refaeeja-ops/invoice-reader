@@ -494,7 +494,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 .tt tr.dfon td{background:#e7edff}.tt tr.dfrow{display:table-row}.tt tr.dfrow .dfp{position:sticky;right:0;max-width:calc(100vw - 64px)}.tt tr.dfrow>td{padding:0;background:#f7f8fb;border-bottom:3px solid var(--blue,#1d3aa8)}
 .dfp{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:14px;padding:12px;text-align:right}
 .dfbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.dfbar code{background:#fff;border:1px solid var(--line);border-radius:4px;padding:2px 6px;font-size:13px}.dfbar a.btn{text-decoration:none}
-.dfv{width:100%;height:560px;border:1px solid var(--line);border-radius:8px;background:#5d6170}
+.dfv{width:100%;height:70vh;max-height:820px;min-height:360px;overflow:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:8px;background:#5d6170}.dfpages{display:grid;gap:10px;padding:10px;justify-items:center}.dfpages canvas,.dfpages img{width:100%;height:auto;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.35)}.dfmsg{color:#fff;text-align:center;padding:40px 16px;margin:0;line-height:1.8}.dfmsg small{color:#dde}
 .dfside{display:grid;gap:8px;align-content:start}.dfkv{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:0;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:14px}.dfkv dt{color:var(--mute)}.dfkv dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
 .dfnav{display:flex;gap:8px}.dfside .note{white-space:normal;font-size:13px;margin:0}.dfnf{display:grid;gap:8px;justify-items:start;padding:12px}.dfnf b{color:var(--stamp)}
 @media (max-width:700px){.dfp{grid-template-columns:1fr}.dfv{height:440px}}
@@ -546,6 +546,7 @@ body.dbon{padding-bottom:140px}}
 .tt.dt td.ck{order:0;grid-column:auto;justify-content:flex-end}.tt.dt td.ck::before{content:'تحديد';order:-1}
 .tt.dt .c-sup{order:1;grid-column:1/-1;font-weight:700;font-size:15px}.tt.dt td.c-sup::before{display:none}
 .tt.dt td.de{padding:2px}.tt.dt .deb{min-height:36px}.tt.dt td.c-nt:empty{display:none}.tt.dt tr.dfrow{display:block;padding:0}.tt.dt tr.dfrow>td{display:block;padding:0}.tt.dt tr.dfrow>td::before{display:none}}
+.icsel{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}.icsel button{min-height:40px}.icck{display:flex;align-items:center;gap:8px;flex:1;cursor:pointer;min-height:44px}.icck input{width:22px;height:22px;accent-color:#1b2a6b;flex:none}#icL li.icoff b{color:var(--mute);text-decoration:line-through}
 .tt .tempty{text-align:center;color:var(--mute);padding:24px;white-space:normal}
 /* بطاقة الفاتورة: رقم الفاتورة أعرض، التاريخ والمبالغ أصغر، اسم المورد أعرض */
 @media (min-width:700px){.inv .grid{grid-template-columns:repeat(60,minmax(0,1fr))}
@@ -727,7 +728,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
   <span class="nvmore"><button type="button" id="nvMoreB" aria-haspopup="true" aria-expanded="false" aria-controls="nvMoreM">⋯ المزيد</button>
     <span class="nvmm" id="nvMoreM" role="menu" hidden>
       <button type="button" role="menuitem" data-mr="ref"><b>🔄 تحديث بيانات المنتجات والموردين</b><small>يقارن الموردين والمنتجات وربطها من ExpensesT (قراءة فقط) ويحدّث أوراقها في «نموذج الفواتير»</small></button>
-      <button type="button" role="menuitem" data-mr="cols"><b>⇅ إعادة ترتيب أعمدة الإقرار</b><small>ترتيب أعمدة ملف Excel المُصدَّر فقط (ورقة InvoiceT لا تتغير)</small></button>
+      <button type="button" role="menuitem" data-mr="cols"><b>⇅ أعمدة ملف Excel للإقرار</b><small>اختيار وترتيب أعمدة ملف Excel المُصدَّر فقط (ورقة InvoiceT لا تتغير)</small></button>
       <button type="button" role="menuitem" data-mr="xls"><b>⬇ تصدير الإقرار إلى Excel</b><small>كل الفواتير وكل الأعمدة: اسم المنتج، رقم المورد ورقمه الضريبي، رقم المشروع</small></button>
       <button type="button" role="menuitem" data-mr="set"><b>⚙️ الإعدادات</b><small>المجلدات، الربط، القوالب، ذاكرة الجهاز</small></button>
     </span></span>
@@ -922,7 +923,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     </section>
   </div>
 </section>
-<dialog id="icDlg" class="vdlg refdlg" aria-labelledby="icT"><h2 id="icT">⇅ ترتيب أعمدة ملف Excel للإقرار</h2><div id="icB" aria-live="polite"></div></dialog>
+<dialog id="icDlg" class="vdlg refdlg" aria-labelledby="icT"><h2 id="icT">⇅ اختيار وترتيب أعمدة ملف Excel للإقرار</h2><div id="icB" aria-live="polite"></div></dialog>
 <dialog id="refDlg" class="vdlg refdlg" aria-labelledby="refT"><h2 id="refT">🔄 تحديث بيانات المنتجات والموردين</h2><div id="refB" aria-live="polite"></div></dialog>
 <dialog id="setDlg" class="vdlg" aria-labelledby="setT"><h2 id="setT">⚙️ الإعدادات</h2><div id="setB"></div></dialog>
 <dialog id="srvDlg" class="vdlg" aria-labelledby="srvT"><h2 id="srvT">⛔ كود الإقرار قديم</h2><p id="srvMsg"></p><div class="vdb"><form method="dialog"><button>حسنًا</button></form></div></dialog>
@@ -940,7 +941,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612101755'; window.APP_VERSION = V;
+(function () { var V = '202612101801'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -953,15 +954,15 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612101755"></script>
-<script src="parse.js?v=202612101755"></script>
-<script src="export.js?v=202612101755"></script>
-<script src="digits.js?v=202612101755"></script>
-<script src="split.js?v=202612101755"></script>
-<script src="scan.js?v=202612101755"></script>
-<script src="scan-ui.js?v=202612101755"></script>
-<script src="simple.js?v=202612101755"></script>
-<script src="search-select.js?v=202612101755"></script>
+<script src="config.js?v=202612101801"></script>
+<script src="parse.js?v=202612101801"></script>
+<script src="export.js?v=202612101801"></script>
+<script src="digits.js?v=202612101801"></script>
+<script src="split.js?v=202612101801"></script>
+<script src="scan.js?v=202612101801"></script>
+<script src="scan-ui.js?v=202612101801"></script>
+<script src="simple.js?v=202612101801"></script>
+<script src="search-select.js?v=202612101801"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

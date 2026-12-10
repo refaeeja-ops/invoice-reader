@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261228;
+const CODE_VER = 20261229;
 const REF_SHEETS = ['SuppliersT', 'ProjectsT', 'ProductsT', 'SupplierProductT'];
 // ورقة بصمات الملفات (تُنشأ تلقائيًا): تمنع إرسال نفس ملف الفاتورة مرتين من أي جهاز أو مستخدم
 const HASH_SHEET = 'FileHashes', HASH_HEAD = ['FileHash', 'InvID', 'FilePath', 'EnteredBy', 'EnteredAt'];
@@ -804,6 +804,7 @@ function doPost(e) { FI_ST_MEMO_ = null;
   if (body.action === 'prodLists') return tgtRd(T => prodLists_(T)); // المنتجات والموردون والربط (قراءة فقط)
   if (body.action === 'refInfo') { try { return json_(refInfo_(SpreadsheetApp.getActiveSpreadsheet())); } catch (er) { return json_({ ok: false, ref: 1, error: String(er && er.message || er) }); } } // «⋯ المزيد»: ملف ExpensesT المحدد (قراءة فقط)
   if (body.action === 'refPlan') { try { return json_(refPlan_(SpreadsheetApp.getActiveSpreadsheet())); } catch (er) { return json_({ ok: false, ref: 1, code: er && er.code || '', error: String(er && er.message || er) }); } } // معاينة التحديث من ExpensesT (قراءة فقط من الملفين)
+  if (body.action === 'declFile') return tgtRd(T => declFile_(T, body)); // معاينة ملف فاتورة في جدول الإقرار داخل التطبيق (قراءة فقط، الملف المرتبط بصف InvoiceT فقط)
   if (body.action === 'declXls') return tgtRd(T => declXls_(T, body.headOnly)); // تصدير الإقرار إلى Excel (قراءة فقط)
   if (body.action === 'setupCheck') { try { return json_(setupCheck_(SpreadsheetApp.getActiveSpreadsheet())); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // فحص الإعداد (قراءة فقط)
   if (body.action === 'fiQueueGet') { try { return json_(fiQueueGet_(SpreadsheetApp.getActiveSpreadsheet(), body)); } catch (er) { return json_({ ok: false, fi: 1, error: String(er && er.message || er) }); } } // طابور الرفع: قراءة فقط
@@ -1089,6 +1090,18 @@ function inFolder_(f, folder) { const p = f.getParents(), id = folder.getId(); w
 function srcFile_(id, sf) {
   let f; try { f = DriveApp.getFileById(String(id || '')); } catch (e) { return null; }
   return inFolder_(f, sf) ? f : null;
+}
+// ملف فاتورة في الإقرار: يُعطى فقط الملف المكتوب في InvFileDoc (أو InvFileUrl) لصف InvoiceT بهذا الرقم، حتى يُعرض في التطبيق بلا حاجة لتسجيل Google في المتصفح
+function declFile_(T, b) {
+  const v = values_(sheet_(T, 'InvoiceT')); if (v.length < 2) return { ok: false, error: 'لا توجد صفوف في InvoiceT' };
+  const h = v[0].map(str_), ci = hIdx_(h, 'InvID'); let cu = hIdx_(h, INV_URL_COL); if (cu < 0) cu = hIdx_(h, 'InvFileUrl');
+  if (ci < 0 || cu < 0) return { ok: false, error: 'لا يوجد عمود InvID أو InvFileDoc في InvoiceT' };
+  const r = v.slice(1).find(x => idEq_(x[ci], b.id)); if (!r) return { ok: false, error: 'الفاتورة غير موجودة في الإقرار' };
+  const u = str_(r[cu]), m = u.match(/\/d\/([\w-]{20,})/) || u.match(/[?&]id=([\w-]{20,})/); if (!m) return { ok: false, error: 'لا يوجد رابط ملف Drive لهذه الفاتورة' };
+  let f; try { f = DriveApp.getFileById(m[1]); } catch (e) { return { ok: false, error: 'تعذّر فتح الملف في Drive (حُذف أو لا توجد صلاحية)' }; }
+  if (f.isTrashed()) return { ok: false, error: 'الملف في سلة المهملات في Drive' };
+  if (f.getSize() > 20e6) return { ok: false, big: 1, error: 'الملف أكبر من 20 ميجابايت: افتحه في Drive' };
+  return { ok: true, name: f.getName(), mime: f.getMimeType(), b64: Utilities.base64Encode(f.getBlob().getBytes()) };
 }
 function fiFile_(ss, b) {
   const S = fiState_(ss, true); if (!S.st.src.ok) return { ok: false, fi: 1, code: 'folders', state: S.st, error: 'مجلد المصدر غير موجود' };
