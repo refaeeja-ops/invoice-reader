@@ -3427,6 +3427,16 @@
   function memDraw() { try { okAllDraw(); } catch (e) { } const el = $('nvMem'); if (!el) return; const n = list.length;
     el.className = 'nvmem' + (n ? '' : ' ok'); el.textContent = n ? `على الجهاز: ${n} ${n === 1 ? 'فاتورة' : n === 2 ? 'فاتورتان' : n <= 10 ? 'فواتير' : 'فاتورة'}` : '✓ الجهاز نظيف';
     el.title = 'ما يحفظه التطبيق على هذا الجهاز' + (memUse != null ? ` · المساحة المستعملة الآن ${(memUse / 1048576).toFixed(1)} م.ب` : ''); }
+  // الضغط على «على الجهاز: N»: يفتح 🧾 الفواتير عند مكان هذه الفواتير (تحت المراجعة، أو المعتمدة التي لم تُحفظ بعد في الإقرار، أو المرفوضة والمحذوفة)
+  function memGo() {
+    const nr = list.filter(x => !x.verified).length, nv = list.length - nr;
+    if (!list.length && !trash.length) { toast('✓ لا توجد فواتير على هذا الجهاز'); return; }
+    const go = () => { if (nr) { nvGo('rev'); setTimeout(() => { const l = $('list'); if (l) l.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 40); }
+      else if (nv) nvGo('up');
+      else { nvGo('rev'); trShow = true; draw(); setTimeout(() => { const t = $('trSec'); if (t && !t.hidden) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 40); } };
+    go(); if (nr && nv) toast(`${nr} تحت المراجعة · ${nv} معتمدة تنتظر الحفظ في الإقرار (زر «عرض المعتمدة التي لم تُرفع»)`);
+  }
+  $('nvMem').addEventListener('click', memGo); $('nvMem').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); memGo(); } });
   // «✓ اعتمد السليمة (N)» فوق قائمة الفواتير: كل فاتورة كاملة بلا ملاحظات ولا تكرار تُعتمد بلمستين، ثم تُحفظ في الإقرار في الخلفية
   let okArm = 0;
   function okAllDraw() { const b = $('okAll'); if (!b) return; let n = 0; try { n = hmData().clean.filter(x => !x.verified).length; } catch (e) { }
