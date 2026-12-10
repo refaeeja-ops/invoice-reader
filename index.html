@@ -148,7 +148,10 @@ button,.btn{touch-action:manipulation}
 .fiw{background:#fff3cd;border:2px solid #111;color:#111;border-radius:6px;padding:8px 10px;font-weight:700}
 .fih{color:var(--mute);font-size:14px}.fimode{display:flex}.fimode button{flex:1}#fiDrv{display:grid;gap:12px}.filoc{display:grid;gap:10px}
 .filrow{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:6px;padding:8px 10px}.filrow span{display:grid;gap:2px}.filrow small{color:var(--mute);font-size:13px}.filrow small.ok{color:var(--ok);font-weight:700}.filrow small.bad{color:var(--stamp);font-weight:700}.filrow button{flex:none}.fibtns{display:flex;gap:8px}.fibtns button{flex:1}
-#ipdRej.rej{color:var(--stamp);border-color:var(--stamp)}
+.ipnav{color:var(--mute)}.ipmore>summary{min-height:40px;padding:0 12px;font-weight:700;white-space:nowrap}.ipmore .pop{min-width:250px}.ipmore .pop .del{color:var(--stamp)}.ipmore .pop hr{border:0;border-top:1px solid var(--cardline);margin:2px 4px;width:auto}
+.ipdlg{position:absolute;inset:0;z-index:60;background:rgba(15,18,34,.45);display:flex;align-items:center;justify-content:center;padding:16px}.ipdlg[hidden]{display:none}#ipd.rejon .ipact{visibility:hidden}
+.ipdbox{background:#fff;border-radius:16px;width:min(100%,480px);max-height:92%;overflow:auto;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.4)}.ipdbox .iprej{border:0;padding:0;margin:0;gap:10px}.ipdbox h3{margin:0;font-size:20px;color:var(--stamp);font-family:"Readex Pro","IBM Plex Sans Arabic",sans-serif}.ipdbox .rsn{display:grid;gap:6px}.ipdbox .rsn label{display:flex;align-items:center;gap:8px;border:1.5px solid var(--cardline);border-radius:10px;padding:8px 12px;min-height:44px;cursor:pointer}.ipdbox .rsn label:has(input:checked){border-color:var(--stamp);background:var(--warnbg)}.ipdbox .rsn input{width:20px;height:20px;min-height:0;margin:0;flex:none;accent-color:var(--stamp)}.ipdbox #ipdRejW{min-height:44px;font-size:16px}.ipact .ipnav{padding-inline:12px}
+.ipdbox .delbb{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ipdbox .delbb button{min-height:50px;font-weight:700}.ipdbox .delbb .keep{background:#111;color:#fff;border-color:#111}.ipdbox .delbb .del{background:#fff;color:var(--stamp);border-color:var(--stamp)}.ipdbox .delbb .del:not(:disabled){background:var(--stamp);color:#fff}
 .ipact button{white-space:nowrap}.ipact .okb{white-space:normal;line-height:1.25}.ipact.has-rej button:not(.okb){padding-inline:10px}.ipact.has-rej .okb{font-size:16px}#ipdD:empty{display:none}.ipskip{border:2px solid var(--blue);border-radius:6px;padding:10px 12px;display:grid;gap:6px;margin:6px 0;background:var(--soft)}.ipskip ul{margin:0;padding-inline-start:18px;display:grid;gap:3px;font-size:14px}#ipdD{margin-bottom:8px}
 .drvdup{background:#f4cccc;border:2px solid var(--stamp);color:#111;border-radius:6px;padding:8px 10px;font-weight:700;margin:6px 0}
 .iprej{border:2px solid var(--stamp);border-radius:6px;padding:10px;display:grid;gap:6px;margin:6px 0}.iprej input{font:inherit;border:1px solid var(--line);border-radius:5px;padding:7px 9px;min-height:44px}
@@ -647,12 +650,12 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 .ipf .bad{border-color:var(--stamp);background:var(--warnbg)}.ipfnote{display:block;color:var(--stamp);font-weight:700;font-size:13px;margin-top:3px}
 .ipbody .warn{margin:0}
 .ipbody .ghost{background:transparent;border:0;color:var(--blue);text-decoration:underline;min-height:40px;justify-self:start;padding:0;font-size:14px}
-.ipact{display:grid;grid-template-columns:auto auto auto 1fr;gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--cardline);background:var(--soft)}
+.ipact{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--cardline);background:var(--soft)}
 .ipact .okb{min-height:56px;font-size:18px}
 .ipact .okb,.ipact .okb:hover{background:#111;border-color:#111;color:#fff}.ipact .okb.arm,.ipact .okb.warn{font-size:14px;box-shadow:inset 0 -5px 0 #ffd23f}.ipact .okb.arm{outline:3px solid #ffd23f;outline-offset:1px}
 @media (max-width:1100px){.ipapp{grid-template-columns:minmax(0,1fr) 350px}}
 @media (max-width:900px){.ipapp{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,50%) minmax(0,50%)}.ipmid,.ipform{grid-column:1}.ipmid{border-inline-end:0;border-bottom:1px solid var(--cardline)}}
-@media (max-width:640px){.ipd{overflow:auto}.ipapp{display:flex;flex-direction:column;flex:none}.ipven{flex:none}.ipmid{height:52vh;flex:none}.ipform{min-height:0}.ipbody{overflow:visible}#ipdQ{width:100%}.ipbar .cnt{flex:none}}
+@media (max-width:640px){.ipact{grid-template-columns:1fr 1fr;position:fixed;inset-inline:0;bottom:0;z-index:50;box-shadow:0 -4px 14px rgba(0,0,0,.12)}.ipapp{padding-bottom:150px}.ipact .okb,.ipact .pkdone{grid-column:1/-1;order:-1}.ipdlg{position:fixed;align-items:flex-end;padding:0}.ipdbox{width:100%;border-radius:20px 20px 0 0;max-height:88dvh;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}.ipd{overflow:auto}.ipapp{display:flex;flex-direction:column;flex:none}.ipven{flex:none}.ipmid{height:52vh;flex:none}.ipform{min-height:0}.ipbody{overflow:visible}#ipdQ{width:100%}.ipbar .cnt{flex:none}}
 #ipd:not(.pick) .pkb{display:none}
 
 .cpline{grid-column:1/-1;margin:2px 0 0}.cpline button{width:100%}
@@ -865,15 +868,16 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     <p class="iempty" id="ipdNone" hidden></p>
     <section class="ipmid" aria-label="صورة الفاتورة" id="ipdMain"><div class="ipsteps" role="status"><b>📐 وضع التصحيح</b><span>اضغط «⌖ حدّد على الصورة» تحت الخانة الخطأ، ثم ارسم حول قيمتها الصحيحة واضغط «حفظ التعديلات».</span></div><div class="iphd"><span id="ipdFn"></span><span>اضغط أي خانة لتظليل مكانها في الفاتورة</span></div><div class="ipsib" id="ipdSib" hidden></div><div class="rvh ipv" id="ipdV"></div></section>
     <section class="ipform" aria-label="بيانات الفاتورة">
-      <div class="iph"><h3 id="ipdT"></h3><span id="ipdSt"></span></div>
+      <div class="iph"><h3 id="ipdT"></h3><span id="ipdSt"></span><details class="more ipmore" id="ipdMore"><summary class="btn" aria-label="خيارات أخرى للفاتورة">⋯ المزيد</summary><div class="pop" id="ipdMoreP"></div></details></div>
       <div class="ipsum" id="ipdSum"></div>
       <div class="iptabs" role="tablist" aria-label="أقسام اللوحة"><button type="button" role="tab" data-ipp="d" aria-selected="true">🧾 البيانات</button><button type="button" role="tab" data-ipp="t" aria-selected="false">📐 تصحيح القراءة <span id="ipdTcN"></span></button></div>
       <div class="ipbody" id="ipdBody"><div data-ippane="d">
-      <div class="ipf" id="ipdF"></div><div class="iplg" aria-label="مصدر القيمة"><span><i class="sw s-doc"></i>من الفاتورة</span><span><i class="sw s-tpl"></i>من القالب</span><span><i class="sw s-man"></i>عدّلتها أنت</span></div><div id="ipdW"></div><div id="ipdD"></div><button type="button" class="ghost" id="ipdList">فتح الفاتورة في القائمة (حذف، إعادة قراءة، ملاحظات)</button></div>
+      <div class="ipf" id="ipdF"></div><div class="iplg" aria-label="مصدر القيمة"><span><i class="sw s-doc"></i>من الفاتورة</span><span><i class="sw s-tpl"></i>من القالب</span><span><i class="sw s-man"></i>عدّلتها أنت</span></div><div id="ipdW"></div><div id="ipdD"></div></div>
       <div data-ippane="t" hidden><p class="iptst" id="ipdTcS"></p>
         <div class="iptb"><button type="button" id="ipdTpl" class="pri" aria-pressed="false"><b>📐 تصحيح</b><small>ارسم حول القيمة الخطأ</small></button><button type="button" id="ipdAiTpl"><b>✨ اقتراح ذكي</b><small>الذكاء يحدد كل الخانات</small></button><button type="button" id="ipdTplFull"><b>🔍 فتح الصورة</b><small>شاشة كاملة</small></button></div>
         <div class="iptchips" id="ipdTcC"></div></div></div>
-      <div class="ipact"><button type="button" id="ipdPrev" aria-label="الفاتورة السابقة">→ السابقة</button><button type="button" id="ipdRej" class="rej" hidden>🗑 حذف</button><button type="button" id="ipdUnv" hidden>↩ إلغاء الاعتماد</button><button type="button" class="okb" id="ipdOk">✓ اعتمد البيانات؟</button><button type="button" class="pkdone" id="ipdPickDone">✓ انتهيت من التصحيح</button></div>
+      <div class="ipact"><button type="button" id="ipdPrev" class="ipnav" aria-label="الفاتورة السابقة">→ السابقة</button><button type="button" id="ipdNx" class="ipnav" aria-label="الفاتورة التالية دون اعتماد">التالية ←</button><button type="button" id="ipdUnv" hidden>↩ إلغاء الاعتماد</button><button type="button" class="okb" id="ipdOk">✓ اعتمد البيانات؟</button><button type="button" class="pkdone" id="ipdPickDone">✓ انتهيت من التصحيح</button></div>
+      <div class="ipdlg" id="ipdDel" hidden><div class="ipdbox" role="dialog" aria-modal="true" aria-labelledby="ipdDelH" id="ipdDelB"></div></div>
     </section>
   </div>
 </section>
@@ -893,7 +897,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612101458'; window.APP_VERSION = V;
+(function () { var V = '202612101510'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -906,15 +910,15 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612101458"></script>
-<script src="parse.js?v=202612101458"></script>
-<script src="export.js?v=202612101458"></script>
-<script src="digits.js?v=202612101458"></script>
-<script src="split.js?v=202612101458"></script>
-<script src="scan.js?v=202612101458"></script>
-<script src="scan-ui.js?v=202612101458"></script>
-<script src="simple.js?v=202612101458"></script>
-<script src="search-select.js?v=202612101458"></script>
+<script src="config.js?v=202612101510"></script>
+<script src="parse.js?v=202612101510"></script>
+<script src="export.js?v=202612101510"></script>
+<script src="digits.js?v=202612101510"></script>
+<script src="split.js?v=202612101510"></script>
+<script src="scan.js?v=202612101510"></script>
+<script src="scan-ui.js?v=202612101510"></script>
+<script src="simple.js?v=202612101510"></script>
+<script src="search-select.js?v=202612101510"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

@@ -821,7 +821,7 @@
   // أي تعديل على فاتورة مدققة يرجعها «غير مدققة» مع إمكانية التراجع
   // حذف فاتورة (مع السبب) إلى «الفواتير المحذوفة». فاتورة «رفع جديد» تُعد مرفوضة: يُنقل ملفها إلى مجلد «مرفوضة» بعد انتهاء مهلة التراجع
   // سبب الحذف: اختيار من «مكررة» / «ليست فاتورة» / «أسباب أخرى» (يظهر حقل النص فقط مع «أسباب أخرى»)
-  const RSN = ['مكررة', 'ليست فاتورة'];
+  const RSN = ['مكررة', 'ليست فاتورة', 'صورة غير واضحة'];
   const rsnHtml = inId => `<div class="rsn" role="radiogroup" aria-label="سبب الحذف">${RSN.map(t => `<label><input type="radio" name="rsn-${esc(inId)}" data-rsn="${esc(inId)}" value="${t}"> ${t}</label>`).join('')}<label><input type="radio" name="rsn-${esc(inId)}" data-rsn="${esc(inId)}" value=""> أسباب أخرى</label></div>`;
   document.addEventListener('change', e => { const r = e.target.closest && e.target.closest('[data-rsn]'); if (!r) return; const t = document.getElementById(r.dataset.rsn); if (!t) return;
     t.hidden = !!r.value; t.value = r.value; t.dispatchEvent(new Event('input', { bubbles: true })); if (!r.value) t.focus(); });
@@ -2801,16 +2801,21 @@
     $('ipdSum').innerHTML = `<span>${esc(g.name)}</span><b>مجموع المورد: ${esc(money(g.t))}</b>`;
     $('ipdFn').innerHTML = `<bdi>${esc(x.file || '')}</bdi>` + (x.drv ? ` <small class="drvt">☁️ من «رفع جديد»${x.drv.parts > 1 ? ` · فاتورة ${x.drv.part} من ${x.drv.parts} في الملف` : ''}</small>` : '');
     $('ipdSib').innerHTML = sibHtml(x); $('ipdSib').hidden = !$('ipdSib').innerHTML;
-    $('ipdRej').hidden = !!x.verified; $('ipdUnv').hidden = true; // التراجع عن الاعتماد صار داخل «✏️ تعديل الفاتورة»
-    $('ipdRej').closest('.ipact').classList.toggle('has-rej', !$('ipdRej').hidden || !$('ipdUnv').hidden);
+    $('ipdUnv').hidden = true; // التراجع عن الاعتماد صار داخل «✏️ تعديل الفاتورة»
+    { // «⋯ المزيد»: المكان الوحيد للحذف في صفحة المراجعة (بعيدًا عن زر الاعتماد)
+      const id = esc(x.id), canDel = !x.verified && !ipd.pend.has(x.id), canRr = !x.verified && !upl(x);
+      const h = (canRr ? `<button type="button" data-reread="${id}"${live[x.id] ? ' disabled' : ''}>🔄 إعادة القراءة من الملف</button>` : '') + (canDel ? (canRr ? '<hr>' : '') + '<button type="button" class="del" id="ipdRej">🗑 حذف الفاتورة…</button>' : '');
+      const m = $('ipdMore'); if ($('ipdMoreP').dataset.h !== h) { $('ipdMoreP').innerHTML = h; $('ipdMoreP').dataset.h = h; } m.hidden = !h; if (!h) m.open = false; }
+    const rj = ipd.rej === x.id; $('ipdDel').hidden = !rj; $('ipd').classList.toggle('rejon', rj);
+    if (rj) { if (!$('ipdDelB').firstChild || $('ipdDelB').dataset.id !== x.id) { $('ipdDelB').innerHTML = delHtml(x); $('ipdDelB').dataset.id = x.id; } } else if ($('ipdDelB').firstChild) { $('ipdDelB').innerHTML = ''; $('ipdDelB').dataset.id = ''; }
     $('ipdW').innerHTML = (w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>') + (ns ? `<p class="nosupline">⚠ مورد غير موجود في جدول الموردين</p>` : '') + (x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : '') + (dupLive(x) ? `<p class="dupn">⛔ مكررة للفاتورة رقم ${esc(dupLive(x).ids.join('، '))} في الإقرار، فلا يمكن اعتمادها. <button type="button" data-dupshow="${esc(x.id)}">عرض الأصلية</button></p>` : '') + dupAppHtml(x).replace(/<button type="button" data-openipd[^>]*>[^<]*<\/button>/, '').replace(/<button type="button" class="del"[^>]*>[^<]*<\/button>/, '') + rrHtml(x);
-    $('ipdD').innerHTML = delHtml(x) + drvHtml(x) + (!x.verified && !upl(x) ? `<p class="iprr"><button type="button" data-reread="${esc(x.id)}"${live[x.id] ? ' disabled' : ''}>${live[x.id] ? '⏳ جارٍ إعادة القراءة…' : '🔄 إعادة القراءة من الملف'}</button></p>` : '');
-    const o = ipdOrder(); $('ipdPrev').disabled = o.indexOf(x) <= 0;
+    $('ipdD').innerHTML = drvHtml(x) + (!x.verified && !upl(x) ? `<p class="iprr"><button type="button" data-reread="${esc(x.id)}"${live[x.id] ? ' disabled' : ''}>${live[x.id] ? '⏳ جارٍ إعادة القراءة…' : '🔄 إعادة القراءة من الملف'}</button></p>` : '');
+    const o = ipdOrder(); $('ipdPrev').disabled = o.indexOf(x) <= 0; $('ipdNx').disabled = o.indexOf(x) >= o.length - 1;
     const b = $('ipdOk'); ipd.armed = false; b.classList.remove('arm');
     const more = ipdLeft(x); // الزر الأخضر يعمل فقط إن بقيت فواتير للمراجعة (أو تحذير مكررة ينتظر «إنهاء»)
     b.disabled = x.verified && !more && !r0dup(x);
     const incomplete = !x.verified && issues(x).length > 0; b.classList.toggle('warn', incomplete); // لون أصفر من البداية إن كانت بياناتها ناقصة
-    if (ipd.pend.has(x.id)) { b.disabled = true; b.classList.remove('warn'); b.textContent = '⏳ جارٍ النسخ…'; $('ipdRej').hidden = true; }
+    if (ipd.pend.has(x.id)) { b.disabled = true; b.classList.remove('warn'); b.textContent = '⏳ جارٍ النسخ…'; }
     else b.textContent = !x.verified ? (must(x).includes(DUP_M) ? '⛔ مكررة: عدّلها أو احذفها' : must(x).length ? '⛔ بياناتها الأساسية ناقصة' : incomplete ? '⚠ فيها ملاحظات: اعتمد البيانات؟' : '✓ اعتمد البيانات؟') : more ? '✓ معتمدة' : r0dup(x) ? '✓ إنهاء والعودة للقائمة' : '✓ لا توجد فواتير أخرى';
     const bad = ipdBad(x); F.forEach(([k]) => { const el = $('ipf-' + k); if (el) el.classList.toggle('bad', bad.has(k)); });
     { const el = $('ipf-vendor_tax_number'); if (el) { let n = el.parentNode.querySelector('.ipfnote'); const on = noSup(x) && !P.blockedVat(x.vendor_tax_number); // ملاحظة قصيرة تحت خانة الرقم الضريبي
@@ -2879,6 +2884,8 @@
   }
   $('ipdOpen').onclick = ipdOpen;
   $('ipdX').onclick = ipdClose;
+  $('ipdDel').addEventListener('click', e => { if (e.target.id === 'ipdDel') { ipd.rej = null; ipdDraw(); } }); // الضغط خارج نافذة الحذف يغلقها
+  $('ipdMoreP').addEventListener('click', e => { if (e.target.closest('[data-reread]')) $('ipdMore').open = false; });
   $('ipd').addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b || b.closest('.rvtb')) return;
     if (b.dataset.ipt) { ipdSetTab(b.dataset.ipt); return; }
@@ -2906,6 +2913,7 @@
       return;
     }
     if (b.id === 'ipdPrev') return ipdGo(-1);
+    if (b.id === 'ipdNx') return ipdGo(1);
     if (b.id === 'ipdUnv') { // إلغاء التدقيق
       const x = ipd.cur && list.find(y => y.id === ipd.cur); if (!x || !x.verified) return;
       const pv = x.vNote || ''; x.verified = false; x.vNote = ''; save(); draw(); ipdDraw();
@@ -2917,7 +2925,6 @@
     if (b.id === 'ipdPickEnd' || b.id === 'ipdPickDone') { ipd.pick = false; ipdPickUi(); return; }
     if (b.id === 'ipdTplFull') { if (ipd.cur) openReview(ipd.cur, 'inv'); return; }
     if (b.id === 'ipdAiTpl') { if (ipd.cur && !b.dataset.busy) { b.dataset.busy = 1; Promise.resolve(aiTplUpdate(ipd.cur, b.querySelector('b'))).finally(() => { delete b.dataset.busy; }); } return; }
-    if (b.id === 'ipdList') { rowOpen = ipd.cur; const id = ipdClose(); const c = id && $('c-' + id); if (c) c.scrollIntoView({ block: 'start' }); return; }
     if (b.id === 'ipdOk') {
       const x = list.find(y => y.id === ipd.cur); if (!x || ipd.busy) return;
       if (!x.verified) {
@@ -2944,7 +2951,7 @@
       }
       ipdNext(x); return;
     }
-    if (b.id === 'ipdRej') { const x = ipd.cur && list.find(y => y.id === ipd.cur); if (!x) return; ipd.rej = ipd.rej === x.id ? null : x.id; ipdDraw(); if (ipd.rej) { const t = rsnFirst('ipdRejW'); if (t) t.focus(); } return; }
+    if (b.id === 'ipdRej') { const x = ipd.cur && list.find(y => y.id === ipd.cur); if (!x || x.verified) return; $('ipdMore').open = false; ipd.rej = x.id; ipdDraw(); if (ipd.rej) { const t = rsnFirst('ipdRejW'); if (t) t.focus(); } return; }
     if (b.id === 'ipdRejNo') { ipd.rej = null; ipdDraw(); return; }
     if (b.id === 'ipdRejOk') {
       const x = ipd.cur && list.find(y => y.id === ipd.cur); if (!x) return; const w = ($('ipdRejW') || {}).value || '';
@@ -2979,7 +2986,7 @@
   $('ipd').addEventListener('focusin', e => { const el = e.target; if (!el.closest('#ipdF') || ipd.refocus) return; const k = el.dataset.ik; if (!k || !ipd.v) return; ipd.k = k; rv.cur[ipd.cur] = k; ipd.v.focus(k); });
   $('ipdSub').addEventListener('change', e => { ipd.filt = e.target.value; const x = list.find(y => y.id === ipd.cur); if (x && !ipdShown(x)) ipd.cur = null; ipdDraw(); });
   $('ipdQ').addEventListener('input', e => { ipd.q = e.target.value.trim(); const x = list.find(y => y.id === ipd.cur); if (x && !ipdShown(x)) ipd.cur = null; ipdDraw(); });
-  document.addEventListener('keydown', e => { if (!ipd.open || e.target.closest('input,select,textarea') || !$('pj').hidden) return; if (e.key === 'Escape') ipdClose(); else if (e.key === 'ArrowDown') { e.preventDefault(); ipdGo(1); } else if (e.key === 'ArrowUp') { e.preventDefault(); ipdGo(-1); } });
+  document.addEventListener('keydown', e => { if (ipd.open && ipd.rej) { if (e.key === 'Escape') { e.preventDefault(); ipd.rej = null; ipdDraw(); } return; } if (ipd.open && e.key === 'Escape' && $('ipdMore').open) { $('ipdMore').open = false; return; } if (!ipd.open || e.target.closest('input,select,textarea') || !$('pj').hidden) return; if (e.key === 'Escape') ipdClose(); else if (e.key === 'ArrowDown') { e.preventDefault(); ipdGo(1); } else if (e.key === 'ArrowUp') { e.preventDefault(); ipdGo(-1); } });
   if (location.hash === '#review') setTimeout(ipdOpen, 0);
 
   // ---------- «رفع جديد»: فواتير من مجلد في Google Drive (عن طريق سكربت الإقرار) ----------
@@ -3802,7 +3809,7 @@
   }
   function delHtml(x) { // حذف الفاتورة من لوحة المراجعة: السبب إلزامي
     if (ipd.rej !== x.id) return '';
-    return `<div class="iprej"><b>سبب الحذف (إلزامي)</b> <small>${x.drv ? 'يُنقل ملفها إلى مجلد «مرفوضة» داخل مجلد المصدر' + (x.drvCopy ? '، وتُحذف نسختها من مجلد الوجهة' : '') : 'تنتقل إلى «الفواتير المحذوفة» مع السبب، ويمكن استرجاعها'}${x.sentInvId ? ` · وتُحذف من الإقرار (InvoiceT، رقم ${esc(x.sentInvId)})` : ''}</small></label>${rsnHtml('ipdRejW')}<input id="ipdRejW" autocomplete="off" placeholder="اكتب السبب" aria-label="السبب" hidden>${srcOptHtml(x)}<div class="zbtns"><button type="button" class="del" id="ipdRejOk" disabled>حذف الفاتورة</button><button type="button" id="ipdRejNo">إلغاء</button></div></div>`;
+    return `<div class="iprej"><h3 id="ipdDelH">🗑 حذف الفاتورة${x.invoice_number ? ' رقم ' + esc(x.invoice_number) : ''}؟</h3><small>${x.drv ? 'يُنقل ملفها إلى مجلد «مرفوضة» داخل مجلد المصدر' + (x.drvCopy ? '، وتُحذف نسختها من مجلد الوجهة' : '') : 'تنتقل إلى «الفواتير المحذوفة» مع السبب، ويمكن استرجاعها'}${x.sentInvId ? ` · وتُحذف من الإقرار (InvoiceT، رقم ${esc(x.sentInvId)})` : ''}</small><b>سبب الحذف (إلزامي)</b>${rsnHtml('ipdRejW')}<input id="ipdRejW" autocomplete="off" placeholder="اكتب السبب" aria-label="السبب" hidden>${srcOptHtml(x)}<div class="delbb"><button type="button" class="keep" id="ipdRejNo">إلغاء، لا تحذف</button><button type="button" class="del" id="ipdRejOk" disabled>احذف الفاتورة</button></div></div>`;
   }
   function drvHtml(x) {
     if (!x.drv) return ''; const c = x.drvCopy;
