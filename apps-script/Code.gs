@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261215;
+const CODE_VER = 20261216;
 const REF_SHEETS = ['SuppliersT', 'ProjectsT', 'ProductsT', 'SupplierProductT'];
 // ورقة بصمات الملفات (تُنشأ تلقائيًا): تمنع إرسال نفس ملف الفاتورة مرتين من أي جهاز أو مستخدم
 const HASH_SHEET = 'FileHashes', HASH_HEAD = ['FileHash', 'InvID', 'FilePath', 'EnteredBy', 'EnteredAt'];
@@ -557,13 +557,15 @@ function asNext_(vals) {
   let top = ''; const taken = {};
   (vals || []).forEach(v => { const s = idS_(v); if (!s) return; taken[s.toUpperCase()] = 1; if (s.length >= 4 && (!top || s.toUpperCase() > top.toUpperCase())) top = s; });
   const h = top.slice(0, 4), base = /^\d+$/.test(h) ? Number(h) : 0; // NUMBER() لنص غير رقمي = فارغ (0)
-  return { n: base + 1, top, taken };
+  // الصيغة دائمًا XXXX-YY (قاعدة المستخدم): إن أعطت المعادلة أقل من 4 خانات (لا توجد أرقام طويلة بعد) نأخذ أكبر رقم في أول أي InvID + 1، ونكمل بالأصفار إلى 4 خانات
+  let n = base + 1; if (n < 1000) { let m = 0; (vals || []).forEach(v => { const k = idNum_(v); if (k > m) m = k; }); n = Math.max(n, m + 1); }
+  return { n, p: String(n).padStart(4, '0'), top, taken };
 }
 // الرقم الجديد كاملًا. UNIQUEID() في AppSheet حروف ست عشرية (0-9 و a-f)، فالجزء الثاني منها بأحرف كبيرة. لا يتكرر الرقم كاملًا أبدًا
 function asNewId_(vals, want) {
   const x = asNext_(vals), H = '0123456789ABCDEF';
-  const w = idS_(want).toUpperCase(); if (w && w.split('-')[0] === String(x.n) && /^\d+-[0-9A-F]{2}$/.test(w) && !x.taken[w]) return w; // الرقم الذي حُسب قبل قليل ما زال صالحًا (فلا يُعاد تسمية الملف)
-  for (let i = 0; i < 400; i++) { const id = x.n + '-' + H[Math.floor(Math.random() * 16)] + H[Math.floor(Math.random() * 16)]; if (!x.taken[id]) return id; }
+  const w = idS_(want).toUpperCase(); if (w && w.split('-')[0] === x.p && /^\d+-[0-9A-F]{2}$/.test(w) && !x.taken[w]) return w; // الرقم الذي حُسب قبل قليل ما زال صالحًا (فلا يُعاد تسمية الملف)
+  for (let i = 0; i < 400; i++) { const id = x.p + '-' + H[Math.floor(Math.random() * 16)] + H[Math.floor(Math.random() * 16)]; if (!x.taken[id]) return id; }
   throw new Error('تعذّر إيجاد رقم InvID غير مستخدم للرقم ' + x.n);
 }
 // عمود InvID من الورقة الآن (AppSheet يكتب في نفس الورقة): يُقرأ داخل القفل لحظة الكتابة
@@ -980,7 +982,7 @@ function tgtCheck_(b) {
   Object.keys(TGT_NEED_).forEach(n => { const sh = sheet_(b, n); if (!sh) { miss.push('ورقة ' + n); return; }
     const h = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0].map(str_); TGT_NEED_[n].forEach(c => { if (hIdx_(h, c) < 0) miss.push(n + '.' + c); });
     if (n === 'InvoiceT') { info.payType = hIdx_(h, 'PayType') >= 0; info.fileCol = hIdx_(h, INV_URL_COL) >= 0; } });
-  if (!miss.length) { const v = values_(sheet_(b, 'InvoiceT')); info.rows = Math.max(v.length - 1, 0); const x = asNext_(v.slice(1).map(r => r[hIdx_(v[0].map(str_), 'InvID')])); info.maxInv = x.top || '—'; info.next = x.n + '-??'; }
+  if (!miss.length) { const v = values_(sheet_(b, 'InvoiceT')); info.rows = Math.max(v.length - 1, 0); const x = asNext_(v.slice(1).map(r => r[hIdx_(v[0].map(str_), 'InvID')])); info.maxInv = x.top || '—'; info.next = x.p + '-??'; }
   return { ok: !miss.length, miss, info, name: b.getName(), url: b.getUrl() };
 }
 const REJ_FOLDER = 'مرفوضة', FI_LAST = 'FI_SERIAL_LAST', FI_RED = '#f4cccc';
