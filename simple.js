@@ -766,9 +766,16 @@
     if (b.dataset.edno) { if (edBusy[id]) return; delete edA[id]; delete edErr[id]; delete edGone[id]; delete edWipeAsk[id]; if (delAsk === id) delAsk = null; draw(); toast('تُجوهلت التعديلات'); return; }
     edSave(x, b);
   });
+  // فاتورة معتمدة لم تُرفع: سبب بقائها (إن وُجد) وزر «⬆ ارفع إلى الإقرار الآن»؛ بعد نجاح الرفع تُمسح من الجهاز
+  const upWhy = x => { try { if (!srvOn()) return 'التطبيق غير مربوط بالإقرار: افتح ⚙️ الإعدادات'; if (srvOld()) return 'كود الإقرار قديم: الصق Code.gs الجديد في «نموذج الفواتير» وانشر New version'; if (!navigator.onLine) return 'لا يوجد اتصال بالإنترنت';
+    const m = must(x); if (m.length) return mustMsg(m).replace(/^⛔\s*/, ''); if (x.upErr) return x.upErr; const w = upWarnLive(x); if (w) return 'تبدو مكررة لفاتورة في الإقرار رقم ' + w.ids.map(idT).join('، '); } catch (e) { } return ''; };
+  const upNowHtml = x => { if (!pendUp(x) || x.upQd) return ''; const why = upWhy(x);
+    return `<span class="upnow">${up && up.busy ? '<small>⏳ جارٍ الرفع…</small>' : `<button type="button" class="vgo" data-upnow="${esc(x.id)}">⬆ ارفع إلى الإقرار الآن</button>`}${why ? `<small class="bad">⚠ ${esc(why)}</small>` : ''}</span>`; };
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-upnow]'); if (!b) return; const x = list.find(y => y.id === b.dataset.upnow); if (!x || !pendUp(x)) return;
+    if (up.busy) { toast('⏳ الرفع جارٍ الآن، انتظر قليلًا'); return; } delete x.upErr; delete x._rt; delete x.upTry; up.sel.add(x.id); save(); toast('⬆ جارٍ رفع الفاتورة إلى الإقرار…'); upRun().catch(er => console.warn(er)); });
   // ---------- التدقيق: مدقق / غير مدقق (اللون على الزر فقط) ----------
   const verSeg = x => x.verified
-    ? `<span class="vst"><span class="vok">${upl(x) ? '☁ تم الرفع في الإقرار' + (upId(x) ? ' · رقم ' + esc(idT(upId(x))) : '') : (x.upQd ? '⏱ معتمدة · في طابور الرفع على الخادم (تُرفع حتى لو أُغلق الجهاز)' : '✓ معتمدة · بانتظار الرفع إلى الإقرار')}</span></span>`
+    ? `<span class="vst"><span class="vok">${upl(x) ? '☁ تم الرفع في الإقرار' + (upId(x) ? ' · رقم ' + esc(idT(upId(x))) : '') : (x.upQd ? '⏱ معتمدة · في طابور الرفع على الخادم (تُرفع حتى لو أُغلق الجهاز)' : '✓ معتمدة · بانتظار الرفع إلى الإقرار')}</span>${upNowHtml(x)}</span>`
     : `<span class="vst"><button type="button" class="vgo" data-ver="${esc(x.id)}" data-v="1">✓ اعتمد البيانات؟</button></span>`;
   // صندوق حوار مستقل يشرح ما سيحدث قبل الاعتماد أو التراجع عنه
   function verAsk(x, v) {
@@ -2786,7 +2793,7 @@
   function ipdInfo(x, g) {
     const w = issues(x), ns = noSup(x) && !P.blockedVat(x.vendor_tax_number), i = g.xs.indexOf(x);
     $('ipdT').textContent = `فاتورة ${i + 1} من ${g.xs.length}`;
-    $('ipdSt').innerHTML = x.srvMerged && upl(x) ? '<span class="ipill ok">🏁 مدموجة في ExpensesT</span>' : x.srvMiss && upl(x) ? '<span class="ipill bad">⛔ ليست في الإقرار</span>' : x.verified ? (upl(x) ? '<span class="ipill ok">☁ في الإقرار</span>' : '<span class="ipill ok">✓ معتمدة · بانتظار الرفع</span>') : upl(x) ? `<span class="ipill w">☁ في الإقرار${upId(x) ? ' ' + esc(idT(upId(x))) : ''} · عُدّلت</span>` : w.length ? `<span class="ipill bad">${w.length} ملاحظة</span>` : '<span class="ipill">جاهزة للاعتماد</span>';
+    $('ipdSt').innerHTML = x.srvMerged && upl(x) ? '<span class="ipill ok">🏁 مدموجة في ExpensesT</span>' : x.srvMiss && upl(x) ? '<span class="ipill bad">⛔ ليست في الإقرار</span>' : x.verified ? (upl(x) ? '<span class="ipill ok">☁ في الإقرار</span>' : '<span class="ipill ok">✓ معتمدة · بانتظار الرفع</span>' + upNowHtml(x)) : upl(x) ? `<span class="ipill w">☁ في الإقرار${upId(x) ? ' ' + esc(idT(upId(x))) : ''} · عُدّلت</span>` : w.length ? `<span class="ipill bad">${w.length} ملاحظة</span>` : '<span class="ipill">جاهزة للاعتماد</span>';
     $('ipdSum').innerHTML = `<span>${esc(g.name)}</span><b>مجموع المورد: ${esc(money(g.t))}</b>`;
     $('ipdFn').innerHTML = `<bdi>${esc(x.file || '')}</bdi>` + (x.drv ? ` <small class="drvt">☁️ من «رفع جديد»${x.drv.parts > 1 ? ` · فاتورة ${x.drv.part} من ${x.drv.parts} في الملف` : ''}</small>` : '');
     $('ipdSib').innerHTML = sibHtml(x); $('ipdSib').hidden = !$('ipdSib').innerHTML;
@@ -3346,7 +3353,7 @@
   let upSoonT = 0;
   function upSoon(ms) { clearTimeout(upSoonT); upSoonT = setTimeout(() => {
     if (up.busy) { upSoon(4000); return; } if (!GURL || !gs || !navigator.onLine || document.hidden) return; if (srv.ver == null) { gsPost({ action: 'zonesGet' }, { ms: 30000, noRetry: true }).then(j => { if (j && j.ok) { srvVer(j.ver); upSoon(500); } }).catch(e => console.warn(e)); return; } if (srvOld()) return; // بلا نوافذ تنبيه في الرفع التلقائي
-    const xs = list.filter(x => pendUp(x) && !x.upQd && !x.upErr && !upWarnLive(x) && !must(x).length && !edA[x.id]); if (!xs.length) return;
+    const xs = list.filter(x => pendUp(x) && !x.upQd && (!x.upErr || Date.now() - (x.upTry || 0) > 6e5) && !upWarnLive(x) && !must(x).length && !edA[x.id]); if (!xs.length) return; // التي تعذّر رفعها: محاولة تلقائية كل 10 دقائق
     xs.forEach(x => up.sel.add(x.id)); upRun().catch(e => console.warn(e)); }, ms || 2500); }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) upSoon(3000); }); addEventListener('online', () => upSoon(3000)); setTimeout(() => upSoon(8000), 0);
   async function upRun(auto) {
@@ -3360,7 +3367,7 @@
       if (!(e && (e.dup || e.code)) && (upHid || document.hidden || !navigator.onLine) && (x._rt || 0) < 2) { x._rt = (x._rt || 0) + 1; retry.push(x); return; } // انقطع بسبب القفل أو الخلفية: يُعاد إرساله عند الرجوع
       upQDone(x);
       if (e && e.dup) { const o = dupLive(Object.assign({}, x, { verified: false })); x.verified = false; delete x.upWarn; x.vNote = `⛔ لم تُرفع: مكررة للفاتورة رقم ${o ? o.ids.join('، ') : ''} في الإقرار. عدّل رقمها أو احذفها`; dups.push(x); up.sel.delete(x.id); }
-      else { x.upErr = (e && e.message) || 'تعذّر الاتصال بالإقرار'; bad.push(x); if (e && (e.code === 'folders' || e.code === 'exp' || e.code === 'tgt' || e.code === 'pw') || !navigator.onLine) stop = x.upErr; if (e && e.code === 'tgt') stopTgt = true; } };
+      else { x.upErr = (e && e.message) || 'تعذّر الاتصال بالإقرار'; x.upTry = Date.now(); bad.push(x); if (e && (e.code === 'folders' || e.code === 'exp' || e.code === 'tgt' || e.code === 'pw') || !navigator.onLine) stop = x.upErr; if (e && e.code === 'tgt') stopTgt = true; } };
     const win = x => { upQDone(x); drvSent(x); delete x.upErr; delete x.upWarn; delete x.vNote; ok.push(x); up.sel.delete(x.id); };
     const todo = xs.slice(); let bgN = 0, bgErr = '';
     // فواتير مجلد Drive الجديدة: تُوضع في طابور الرفع على الخادم (يرفعها المؤقت حتى لو أُغلق الآيباد)
