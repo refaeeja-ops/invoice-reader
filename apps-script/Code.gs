@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261222;
+const CODE_VER = 20261223;
 const REF_SHEETS = ['SuppliersT', 'ProjectsT', 'ProductsT', 'SupplierProductT'];
 // ورقة بصمات الملفات (تُنشأ تلقائيًا): تمنع إرسال نفس ملف الفاتورة مرتين من أي جهاز أو مستخدم
 const HASH_SHEET = 'FileHashes', HASH_HEAD = ['FileHash', 'InvID', 'FilePath', 'EnteredBy', 'EnteredAt'];
@@ -788,7 +788,7 @@ function doPost(e) { FI_ST_MEMO_ = null;
     let T1 = null, te = ''; try { T1 = tgt_(ss1); } catch (er) { te = er.message; }
     one('zonesGet', () => zonesGet_(ss1));
     if (T1) { one('projects', () => { const L = declLists_(T1); return { ok: true, projects: L.projects, pays: L.pays }; }); one('sup', () => supVats_(T1)); }
-    return json_({ ok: true, boot: 1, ver: CODE_VER, parts, tgt: { ok: !!T1, name: T1 ? T1.getName() : '', url: T1 ? T1.getUrl() : '', error: te } }); }
+    return json_({ ok: true, boot: 1, ver: CODE_VER, parts, tgt: { ok: !!T1, name: T1 ? T1.getName() : '', url: '', error: te } }); }
   if (body.action === 'dev') { try { return json_(devSync_(body, who)); } catch (er) { return json_({ ok: false, dev: 1, error: String(er && er.message || er) }); } } // الأجهزة: فواتير لم تُرفع في كل جهاز
   if (body.action === 'setPw') { try { return json_(setPw_(body, who)); } catch (er) { return json_({ ok: false, setpw: 1, error: String(er && er.message || er) }); } } // كلمة مرور إعدادات التطبيق
   // القراءة من الملف النهائي (الرابط في الإعدادات). بلا رابط: رسالة واضحة code 'tgt'
@@ -1000,7 +1000,7 @@ function tgtCheck_(b) {
     const h = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0].map(str_); TGT_NEED_[n].forEach(c => { if (hIdx_(h, c) < 0) miss.push(n + '.' + c); });
     if (n === 'InvoiceT') { info.payType = hIdx_(h, 'PayType') >= 0; info.fileCol = hIdx_(h, INV_URL_COL) >= 0; } });
   if (!miss.length) { const v = values_(sheet_(b, 'InvoiceT')); info.rows = Math.max(v.length - 1, 0); const x = asNext_(v.slice(1).map(r => r[hIdx_(v[0].map(str_), 'InvID')])); info.maxInv = x.top || '—'; info.next = x.p + '-??'; }
-  return { ok: !miss.length, miss, info, name: b.getName(), url: b.getUrl() };
+  return { ok: !miss.length, miss, info, name: b.getName(), url: '' }; // لا يُرسل رابط ملف الإقرار للتطبيق
 }
 const REJ_FOLDER = 'مرفوضة', FI_LAST = 'FI_SERIAL_LAST', FI_RED = '#f4cccc';
 // الرقم المؤقت (قرار المستخدم 9 ديسمبر، «الحل الوسط»): عند الرفع تأخذ الفاتورة رقمًا مؤقتًا يُحفظ في عمود InvID نفسه = 9000000 + N
@@ -1045,9 +1045,9 @@ function fiState0_(ss, lite, noMaster) { // lite: مجلد المصدر فقط (
   const st = {
     src: { set: !!s.id, ok: !!sf, name: sf ? sf.getName() : s.name || '', url: sf ? sf.getUrl() : '' },
     dst: { set: !!d.id, ok: !!df, name: df ? df.getName() : d.name || '', url: df ? df.getUrl() : '' },
-    exp: { set: true, ok: lite ? true : !!bk, name: bk ? bk.getName() : t.name || '', url: bk ? bk.getUrl() : '' },
-    tgt: { set: true, ok: lite ? true : !!bk, name: bk ? bk.getName() : t.name || '', url: bk ? bk.getUrl() : '' },
-    master: (() => { const m = lite || noMaster || !x.id ? null : bookOk_(x.id); return { set: !!x.id, ok: !!m, name: m ? m.getName() : x.name || '', url: m ? m.getUrl() : '' }; })() // ExpensesT: مصدر تحديث SuppliersT و ProductsT و SupplierProductT فقط
+    exp: { set: true, ok: lite ? true : !!bk, name: bk ? bk.getName() : t.name || '', url: '' },
+    tgt: { set: true, ok: lite ? true : !!bk, name: bk ? bk.getName() : t.name || '', url: '' },
+    master: (() => { const m = lite || noMaster || !x.id ? null : bookOk_(x.id); return { set: !!x.id, ok: !!m, name: m ? m.getName() : x.name || '', url: '' }; })() // ExpensesT: مصدر تحديث SuppliersT و ProductsT و SupplierProductT فقط
   };
   st.same = !!(s.id && s.id === d.id);
   if (lite) st.lite = true;

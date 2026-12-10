@@ -240,7 +240,7 @@
     opt = opt || {}; const cfg = opt.cfg || gs || {};
     if ((!opt.cfg || (gs && opt.cfg.email === gs.email && opt.cfg.token === gs.token)) && body && BOOT_ACTS[body.action] && !bootUsed[body.action] && performance.now() < 30000 && +(localStorage.getItem('invoice-simple-srvver') || 0) >= BOOT_VER) {
       bootUsed[body.action] = 1; if (!bootP) bootP = gsPost({ action: 'boot' }, { ms: 60000, noRetry: true }).catch(() => null);
-      const j = await bootP; if (j && j.tgt) { tgtInfo = j.tgt; try { nvSync(); } catch { } } if (j && j.boot && j.parts && j.parts[body.action]) return j.parts[body.action];
+      const j = await bootP; if (j && j.tgt) { tgtInfo = Object.assign({}, j.tgt, { url: '' }); try { nvSync(); } catch { } } if (j && j.boot && j.parts && j.parts[body.action]) return j.parts[body.action];
     }
     const stok = setTok(); if (stok) body = Object.assign({ stok }, body);
     for (let i = 0; ; i++) {
@@ -3027,7 +3027,7 @@
     const j = await gsPost(body, { ms: ms || 180000 });
     if (j && j.code === 'pw') pwExpired();
     if (!j.fi) throw new Error(j.ok === false && j.error ? j.error : 'الإقرار لا يدعم «رفع جديد» بعد: حدّث كود Apps Script وانشر نسخة جديدة (New version)');
-    if (j.state) { fi.st = j.state.lite ? null : j.state; const t = j.state.tgt; if (t && !j.state.lite) { tgtInfo = { ok: t.ok, name: t.name, url: t.url, error: t.set ? '' : 'لم يُحدد' }; try { nvSync(); } catch { } } }
+    if (j.state) { fi.st = j.state.lite ? null : j.state; const t = j.state.tgt; if (t && !j.state.lite) { tgtInfo = { ok: t.ok, name: t.name, url: '', error: t.set ? '' : 'لم يُحدد' }; try { nvSync(); } catch { } } }
     return j;
   }
   const invOf = x => { const n2s = v => { const t = n2(v); return typeof t === 'number' ? t : (t || ''); };
@@ -3499,15 +3499,15 @@
       h += cyRenHtml();
       const qs = I.quarters || [];
       h += `<p>اختر الربع أو الأرباع التي اكتمل رفع فواتيرها. يُعمل أولًا نسخة احتياطية ثم تقرير بالفروق، ولا يُكتب شيء قبل موافقتك.</p>`;
-      h += `<p class="upprog">🔒 ملف ExpensesT الأصلي لا يُكتب فيه شيء أبدًا. الدمج يتم في ${I.target ? `«<a href="${esc(I.target.url)}" target="_blank" rel="noopener">${esc(I.target.name)}</a>»` : '«نسخة الدمج»: نسخة ثابتة من ExpensesT تُنشأ عند أول دمج في مجلد النسخ الاحتياطية'}.</p>`;
+      h += `<p class="upprog">🔒 ملف ExpensesT الأصلي لا يُكتب فيه شيء أبدًا. الدمج يتم في ${I.target ? `«${esc(I.target.name)}»` : '«نسخة الدمج»: نسخة ثابتة من ExpensesT تُنشأ عند أول دمج في مجلد النسخ الاحتياطية'}.</p>`;
       h += qs.length ? `<div class="upl cyq">${qs.map(q => { const lb = cyLocalBlock(q.q).length, ob = ((hm && hm.devs) || []).filter(d => d.qs && d.qs[q.q] > 0), why = q.held ? `${q.held} قيد المراجعة في الإقرار` : lb ? `${lb} في هذا الجهاز لم تُرفع أو لم يُحفظ تعديلها` : ob.length ? ob.map(d => `${d.qs[q.q]} في جهاز «${d.name}» لم تُرفع`).join('، ') : !q.n ? 'كلها مدموجة' : '';
         return `<label class="upi"><input type="checkbox" data-cyq="${esc(q.q)}"${cy.sel.has(q.q) ? ' checked' : ''}${why || cy.busy ? ' disabled' : ''}><span><b>${esc(q.q)}</b> · ${q.n} فاتورة · المجموع ${cyN(q.total)} · الضريبة ${cyN(q.vat)}${q.merged ? ` · ${q.merged} مدموجة سابقًا` : ''}${why ? `<br><small class="bad">لا يمكن اختياره الآن: ${esc(why)}</small>` : ''}</span></label>`; }).join('')}</div>` : '<p>لا توجد فواتير في الإقرار.</p>';
       if (I.noDate) h += `<small>${I.noDate} فاتورة في الإقرار بلا تاريخ لا تظهر هنا.</small>`;
-      if (I.backup) h += `<small>آخر نسخة احتياطية: ${esc(I.backup.at.slice(0, 16).replace('T', ' '))} · <a href="${esc(I.backup.folder.url)}" target="_blank" rel="noopener">فتح مجلد النسخ</a></small>`;
+      if (I.backup) h += `<small>آخر نسخة احتياطية: ${esc(I.backup.at.slice(0, 16).replace('T', ' '))}</small>`;
       h += busy + err + `<div class="vdb"><button type="button" class="vgo" id="cyGo"${cy.sel.size && !cy.busy ? '' : ' disabled'}>التالي: نسخة احتياطية وتقرير الفروق</button><button type="button" id="cyClose">إغلاق</button></div>`;
     } else if (cy.step === 'diff' && cy.diff) {
       const D = cy.diff, C = D.count, need = D.need || [], left = need.filter(k => !cy.dec[k]).length;
-      h += `<p>الأرباع: <b>${esc(D.quarters.join('، '))}</b>${cy.bk ? ` · ✓ نسخة احتياطية: <a href="${esc(cy.bk.folder.url)}" target="_blank" rel="noopener">فتح المجلد</a>` : ''}. التقرير نفسه في ورقة «فروق الدمج» في الإقرار.</p>`;
+      h += `<p>الأرباع: <b>${esc(D.quarters.join('، '))}</b>${cy.bk ? ' · ✓ نسخة احتياطية محفوظة' : ''}. التقرير نفسه في ورقة «فروق الدمج» في الإقرار.</p>`;
       h += cyT(['الورقة', 'في الإقرار فقط (تُضاف)', 'في الملفين مع اختلاف', 'في ExpensesT فقط (للمراجعة)', 'أخرى'], [
         ['InvoiceT', C.inv.new, C.inv.differ, C.inv.expOnly, [C.inv.equal ? C.inv.equal + ' متطابقة' : '', C.inv.dup ? C.inv.dup + ' مكررة لا تُدمج' : '', C.inv.clash ? C.inv.clash + ' تعارض رقم' : ''].filter(Boolean).join('، ')],
         ['SuppliersT', C.sup.new, C.sup.differ, C.sup.expOnly, C.sup.map ? C.sup.map + ' موجود برقم آخر' : ''], ['ProductsT', C.prod.new, C.prod.differ, C.prod.expOnly, C.prod.map ? C.prod.map + ' موجود برقم آخر' : ''],
@@ -3829,7 +3829,7 @@
     const st = fi.st, w = warn != null ? warn : fiMode === 'local' ? '' : fiWarn(st);
     $('fiWarn').hidden = !w; $('fiWarn').textContent = w || '';
     FIK.forEach(([k, id]) => { const o = st && st[k] || { set: false }, el = $(id), sm = $(id + 'S');
-      el.classList.remove('bad'); el.value = o && o.ok ? o.url : '';
+      el.classList.remove('bad'); el.value = o && o.ok && k !== 'tgt' && !/docs\.google\.com\/spreadsheets/i.test(o.url || '') ? o.url : ''; // لا روابط لملف الإقرار في التطبيق (قرار المستخدم 10 ديسمبر)
       sm.className = o && o.set && !o.ok ? 'bad' : ''; sm.textContent = !o || !o.set ? 'لم يُحدد بعد' : o.ok ? '✓ الحالي: ' + o.name : '✗ «' + (o.name || 'المحدد سابقًا') + '» غير موجود أو لا يمكن الوصول إليه'; });
     setTimeout(() => { const e = FIK.map(([, id]) => $(id)).find(el => !el.value) || $('fiSrc'); e.focus(); }, 50);
   }
@@ -3972,7 +3972,7 @@
         const parts = [up.busy ? esc(up.prog || '⏳ تُرفع الفواتير المعتمدة إلى الإقرار في الخلفية…') : wait ? `⏳ ${wait} معتمدة تنتظر الرفع إلى الإقرار` : '', qd ? `⏱ ${qd} في طابور الرفع على الخادم` : '', stuck ? `<b>⚠ ${stuck} معتمدة لم تُرفع وتحتاج تدخلك</b>` : ''].filter(Boolean);
         el.hidden = !parts.length && nvCur !== 'up'; el.className = 'rvbg' + (stuck ? ' bad' : '');
         el.innerHTML = parts.join(' · ') + (nvCur === 'up' ? ' <button type="button" class="lnkb" data-rvs="rev">← رجوع إلى تحت المراجعة</button>' : nu ? ' <button type="button" class="lnkb" data-rvs="up">عرض المعتمدة التي لم تُرفع</button>' : ''); }
-      const f = $('nvFile'), t = tgtInfo; if (f && t) { f.className = 'nvf' + (t.ok ? '' : ' bad'); f.innerHTML = t.ok ? `الإقرار: ${t.url ? `<a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.name)}</a>` : esc(t.name)}` : '⚠ الإقرار غير محدد أو لا يُفتح: افتح ⚙️ الإعدادات'; } } catch (e) { }
+      const f = $('nvFile'), t = tgtInfo; if (f && t) { f.className = 'nvf' + (t.ok ? '' : ' bad'); f.innerHTML = t.ok ? `الإقرار: ${esc(t.name)}` : '⚠ الإقرار غير محدد أو لا يُفتح: افتح ⚙️ الإعدادات'; } } catch (e) { }
   }
   $('topNav').addEventListener('click', e => { const b = e.target.closest('[data-nv]'); if (b) nvGo(b.dataset.nv); });
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-rvs]'); if (b) nvGo(b.dataset.rvs); });
