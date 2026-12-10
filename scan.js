@@ -1,0 +1,356 @@
+/* scan.js — ماسح مستندات خفيف بلغة JavaScript فقط (بدون مكتبات، ~10 كيلوبايت)
+   DocScan.detect(canvas)            → أربع زوايا للورقة [{x,y}×4] بترتيب: أعلى يسار، أعلى يمين، أسفل يمين، أسفل يسار (أو null)
+   DocScan.warp(canvas, quad, max)   → canvas مقصوصة ومصححة المنظور
+   DocScan.enhance(canvas, mode)     → 'color' | 'clean' (تبييض الورقة وإزالة الظل) | 'bw' (أبيض وأسود عالي التباين)
+   DocScan.rotate(canvas)            → تدوير 90° مع عقارب الساعة */
+(function () {
+  'use strict';
+  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
+  function small(src, maxSide) {
+    const sw = src.videoWidth || src.naturalWidth || src.width, sh = src.videoHeight || src.naturalHeight || src.height;
+    const s = Math.min(1, maxSide / Math.max(sw, sh));
+    const c = mk(Math.max(1, Math.round(sw * s)), Math.max(1, Math.round(sh * s)));
+    c.getContext('2d', { willReadFrequently: true }).drawImage(src, 0, 0, c.width, c.height);
+    return { c, s, sw, sh };
+  }
+
+  function grayOf(c) {
+    const d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height).data;
+    const n = c.width * c.height, g = new Float32Array(n);
+    for (let i = 0, j = 0; i < n; i++, j += 4) g[i] = 0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2];
+    return g;
+  }
+
+  function boxBlur(a, w, h, r) {
+    const t = new Float32Array(a.length), o = new Float32Array(a.length), k = 2 * r + 1;
+    for (let y = 0; y < h; y++) {
+      let s = 0; const row = y * w;
+      for (let x = -r; x <= r; x++) s += a[row + Math.min(w - 1, Math.max(0, x))];
+      for (let x = 0; x < w; x++) {
+        t[row + x] = s / k;
+        s += a[row + Math.min(w - 1, x + r + 1)] - a[row + Math.max(0, x - r)];
+      }
+    }
+    for (let x = 0; x < w; x++) {
+      let s = 0;
+      for (let y = -r; y <= r; y++) s += t[Math.min(h - 1, Math.max(0, y)) * w + x];
+      for (let y = 0; y < h; y++) {
+        o[y * w + x] = s / k;
+        s += t[Math.min(h - 1, y + r + 1) * w + x] - t[Math.max(0, y - r) * w + x];
+      }
+    }
+    return o;
+  }
+
+  function sobel(g, w, h) {
+    const m = new Float32Array(g.length);
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      const gx = g[i - w + 1] + 2 * g[i + 1] + g[i + w + 1] - g[i - w - 1] - 2 * g[i - 1] - g[i + w - 1];
+      const gy = g[i + w - 1] + 2 * g[i + w] + g[i + w + 1] - g[i - w - 1] - 2 * g[i - w] - g[i - w + 1];
+      m[i] = Math.hypot(gx, gy);
+    }
+    return m;
+  }
+
+  function otsu(g) {
+    const hist = new Float64Array(256);
+    for (let i = 0; i < g.length; i++) hist[Math.min(255, g[i] | 0)]++;
+    let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
+    let sB = 0, wB = 0, best = 0, t = 128;
+    for (let i = 0; i < 256; i++) {
+      wB += hist[i]; if (!wB) continue; const wF = g.length - wB; if (!wF) break;
+      sB += i * hist[i]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF);
+      if (v > best) { best = v; t = i; }
+    }
+    return t;
+  }
+
+  function morph(m, w, h, r, dilate) { // مربع r — فصل للصفوف ثم الأعمدة
+    const t = new Uint8Array(m.length), o = new Uint8Array(m.length), want = dilate ? 1 : 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let v = dilate ? 0 : 1;
+      for (let k = -r; k <= r; k++) { const xx = x + k; if (xx < 0 || xx >= w) continue; if (m[y * w + xx] === want) { v = want; break; } }
+      t[y * w + x] = v;
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let v = dilate ? 0 : 1;
+      for (let k = -r; k <= r; k++) { const yy = y + k; if (yy < 0 || yy >= h) continue; if (t[yy * w + x] === want) { v = want; break; } }
+      o[y * w + x] = v;
+    }
+    return o;
+  }
+
+  // مكوّنات متصلة: يعيد لكل مكوّن كبير نقاط أطرافه (أقصى يسار/يمين في كل صف) ومساحته
+  function components(m, w, h, minArea) {
+    const lab = new Int32Array(m.length), out = [], stack = new Int32Array(m.length);
+    let id = 0;
+    for (let s = 0; s < m.length; s++) {
+      if (!m[s] || lab[s]) continue;
+      id++; let sp = 0, area = 0, border = 0; stack[sp++] = s; lab[s] = id;
+      const minX = new Int32Array(h).fill(w), maxX = new Int32Array(h).fill(-1);
+      while (sp) {
+        const i = stack[--sp], x = i % w, y = (i / w) | 0; area++;
+        if (x === 0 || y === 0 || x === w - 1 || y === h - 1) border++;
+        if (x < minX[y]) minX[y] = x; if (x > maxX[y]) maxX[y] = x;
+        if (x > 0 && m[i - 1] && !lab[i - 1]) { lab[i - 1] = id; stack[sp++] = i - 1; }
+        if (x < w - 1 && m[i + 1] && !lab[i + 1]) { lab[i + 1] = id; stack[sp++] = i + 1; }
+        if (y > 0 && m[i - w] && !lab[i - w]) { lab[i - w] = id; stack[sp++] = i - w; }
+        if (y < h - 1 && m[i + w] && !lab[i + w]) { lab[i + w] = id; stack[sp++] = i + w; }
+      }
+      if (area < minArea) continue;
+      const pts = [];
+      for (let y = 0; y < h; y++) if (maxX[y] >= 0) { pts.push([minX[y], y]); if (maxX[y] !== minX[y]) pts.push([maxX[y], y]); }
+      out.push({ area, border, pts });
+    }
+    return out;
+  }
+
+  function hull(p) {
+    p = p.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lo = [], up = [];
+    for (const q of p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+    for (let i = p.length - 1; i >= 0; i--) { const q = p[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+    up.pop(); lo.pop(); return lo.concat(up);
+  }
+
+  const polyArea = q => { let a = 0; for (let i = 0; i < q.length; i++) { const p = q[i], r = q[(i + 1) % q.length]; a += p[0] * r[1] - r[0] * p[1]; } return Math.abs(a) / 2; };
+
+  // أكبر رباعي داخل المضلع المحدب (زوايا الورقة هي رؤوس الغلاف)
+  function bestQuad(H) {
+    let P = H;
+    if (P.length > 28) { // تبسيط: نبقي الرؤوس ذات الزوايا الأحدّ
+      const sc = P.map((p, i) => {
+        const a = P[(i - 1 + P.length) % P.length], b = P[(i + 1) % P.length];
+        const v1 = [a[0] - p[0], a[1] - p[1]], v2 = [b[0] - p[0], b[1] - p[1]];
+        const cos = (v1[0] * v2[0] + v1[1] * v2[1]) / (Math.hypot(...v1) * Math.hypot(...v2) + 1e-9);
+        return { i, s: cos };
+      }).sort((x, y) => y.s - x.s).slice(0, 28).map(o => o.i).sort((x, y) => x - y);
+      P = sc.map(i => P[i]);
+    }
+    const n = P.length; if (n < 4) return null;
+    let best = null, ba = -1;
+    for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) for (let d = c + 1; d < n; d++) {
+      const ar = polyArea([P[a], P[b], P[c], P[d]]);
+      if (ar > ba) { ba = ar; best = [P[a], P[b], P[c], P[d]]; }
+    }
+    return best;
+  }
+
+  function order(q) { // أعلى يسار، أعلى يمين، أسفل يمين، أسفل يسار
+    const pts = q.map(p => ({ x: p[0] !== undefined ? p[0] : p.x, y: p[1] !== undefined ? p[1] : p.y }));
+    const cx = pts.reduce((s, p) => s + p.x, 0) / 4, cy = pts.reduce((s, p) => s + p.y, 0) / 4;
+    pts.sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx)); // يبدأ من الأعلى يسارًا تقريبًا
+    let k = 0, m = Infinity; pts.forEach((p, i) => { if (p.x + p.y < m) { m = p.x + p.y; k = i; } });
+    return pts.slice(k).concat(pts.slice(0, k));
+  }
+
+  // مقدار وجود حواف حقيقية على أضلاع الرباعي (للمقارنة بين المرشحين)
+  function edgeSupport(E, w, h, q, emax) {
+    let s = 0, n = 0;
+    for (let i = 0; i < 4; i++) {
+      const a = q[i], b = q[(i + 1) % 4], L = Math.hypot(b.x - a.x, b.y - a.y), steps = Math.max(8, L | 0);
+      for (let t = 0; t <= steps; t++) {
+        const x = a.x + (b.x - a.x) * t / steps, y = a.y + (b.y - a.y) * t / steps;
+        let m = 0;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+          const xx = Math.round(x + dx), yy = Math.round(y + dy);
+          if (xx > 0 && yy > 0 && xx < w - 1 && yy < h - 1) m = Math.max(m, E[yy * w + xx]);
+        }
+        s += Math.min(1, m / emax); n++;
+      }
+    }
+    return s / n;
+  }
+
+  // تحسين دقة الزوايا: نحرّك كل زاوية قليلًا حتى تنطبق الأضلاع على أقوى حافة مستقيمة
+  function lineScore(G, w, h, a, b, emax, cx, cy) { // فرق الإضاءة بين داخل الضلع وخارجه (حافة الورقة، لا خطوط الجدول)
+    const L = Math.hypot(b.x - a.x, b.y - a.y), steps = Math.max(10, (L / 1.5) | 0);
+    let nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L;
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; if ((cx - mx) * nx + (cy - my) * ny < 0) { nx = -nx; ny = -ny; } // نحو الداخل
+    const at = (x, y) => { const xi = Math.round(x), yi = Math.round(y); return xi < 0 || yi < 0 || xi >= w || yi >= h ? null : G[yi * w + xi]; };
+    let s = 0, n = 0; const o = 3;
+    for (let t = 1; t < steps; t++) {
+      const x = a.x + (b.x - a.x) * t / steps, y = a.y + (b.y - a.y) * t / steps;
+      const vi = at(x + nx * o, y + ny * o), vo = at(x - nx * o, y - ny * o); n++;
+      if (vi === null) continue;
+      s += Math.min(1, Math.abs(vi - (vo === null ? 0 : vo)) / emax);
+    }
+    return s / n;
+  }
+  function refine(E, w, h, q, emax) {
+    q = q.map(p => ({ x: p.x, y: p.y }));
+    const tot = () => { const cx = (q[0].x + q[1].x + q[2].x + q[3].x) / 4, cy = (q[0].y + q[1].y + q[2].y + q[3].y) / 4; let s = 0; for (let i = 0; i < 4; i++) s += lineScore(E, w, h, q[i], q[(i + 1) % 4], emax, cx, cy); return s; };
+    let cur = tot(); const q0 = q.map(p => ({ x: p.x, y: p.y })), lim = Math.max(w, h) * 0.05;
+    for (let step = Math.max(w, h) * 0.04; step >= 0.5; step /= 2) {
+      let moved = true, guard = 0;
+      while (moved && guard++ < 12) {
+        moved = false;
+        for (let i = 0; i < 4; i++) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+          const ox = q[i].x, oy = q[i].y;
+          q[i].x = Math.max(0, Math.min(w - 1, ox + dx * step)); q[i].y = Math.max(0, Math.min(h - 1, oy + dy * step));
+          if (Math.hypot(q[i].x - q0[i].x, q[i].y - q0[i].y) > lim) { q[i].x = ox; q[i].y = oy; continue; }
+          const v = tot();
+          if (v > cur + 1e-4) { cur = v; moved = true; } else { q[i].x = ox; q[i].y = oy; }
+        }
+      }
+    }
+    return q;
+  }
+
+  function detect(src, opts) {
+    opts = opts || {};
+    const { c, s } = small(src, opts.size || 420), w = c.width, h = c.height, N = w * h;
+    let g = grayOf(c); g = boxBlur(boxBlur(g, w, h, 2), w, h, 2);
+    const E = sobel(g, w, h);
+    const es = Array.from(E.filter((v, i) => i % 7 === 0)).sort((a, b) => a - b), emax = Math.max(40, es[(es.length * 0.97) | 0]);
+    const cands = [];
+    const addFrom = (mask, tag) => {
+      if (opts.debug) { const dc = mk(w, h), dx = dc.getContext('2d'), di = dx.createImageData(w, h); for (let i = 0; i < N; i++) { di.data[i * 4] = di.data[i * 4 + 1] = di.data[i * 4 + 2] = mask[i] * 255; di.data[i * 4 + 3] = 255; } dx.putImageData(di, 0, 0); (window._dbg = window._dbg || []).push(tag + '|' + dc.toDataURL()); }
+      for (const cp of components(mask, w, h, N * 0.08)) {
+        if (cp.area > N * 0.985) continue;
+        const H = hull(cp.pts); const q = bestQuad(H); if (!q) continue;
+        const qa = polyArea(q); if (qa < N * 0.1) continue;
+        const oq = order(q);
+        const fill = cp.area / Math.max(1, polyArea(H)); // مدى امتلاء الشكل (الورقة ممتلئة)
+        const sup = edgeSupport(E, w, h, oq, emax);
+        cands.push({ q: oq, score: sup * 0.75 + Math.min(1, fill) * 0.25 - (cp.border / (2 * (w + h))) * 0.6, tag, area: qa / N, sup });
+      }
+    };
+    // 1) الورقة أفتح من الخلفية
+    const t = otsu(g); let m = new Uint8Array(N); for (let i = 0; i < N; i++) m[i] = g[i] > t ? 1 : 0;
+    m = morph(morph(m, w, h, 2, false), w, h, 2, true); addFrom(m, 'bright');
+    // 2) الحواف: المنطقة المغلقة بالحواف (حين تكون الخلفية فاتحة أيضًا)
+    const thr = Math.max(25, es[(es.length * 0.85) | 0]);
+    let em = new Uint8Array(N); for (let i = 0; i < N; i++) em[i] = E[i] > thr ? 1 : 0;
+    em = morph(em, w, h, 2, true);
+    const bg = new Uint8Array(N), st = []; // تعبئة الخلفية من أطراف الصورة
+    const push = i => { if (!em[i] && !bg[i]) { bg[i] = 1; st.push(i); } };
+    for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+    for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+    while (st.length) { const i = st.pop(), x = i % w; if (x > 0) push(i - 1); if (x < w - 1) push(i + 1); if (i >= w) push(i - w); if (i < N - w) push(i + w); }
+    const inside = new Uint8Array(N); for (let i = 0; i < N; i++) inside[i] = bg[i] ? 0 : 1;
+    addFrom(inside, 'edges');
+    if (!cands.length) return null;
+    // نحسّن كل مرشح ثم نختار صاحب أوضح حواف على أضلاعه الأربعة (أضعف ضلع له وزن كبير)
+    if (opts.refine !== false) for (const cd of cands) {
+      cd.q = refine(g, w, h, cd.q, 60);
+      const cx = cd.q.reduce((a, p) => a + p.x, 0) / 4, cy = cd.q.reduce((a, p) => a + p.y, 0) / 4;
+      const ls = [0, 1, 2, 3].map(i => lineScore(g, w, h, cd.q[i], cd.q[(i + 1) % 4], 60, cx, cy));
+      cd.side = Math.min(...ls) * 0.6 + ls.reduce((a, b) => a + b, 0) / 4 * 0.4;
+      cd.score = cd.score * 0.4 + cd.side * 0.6;
+    }
+    cands.sort((a, b) => b.score - a.score);
+    if (opts.debug) console.log(JSON.stringify(cands.map(c => ({ tag: c.tag, s: +c.score.toFixed(2), sup: +c.sup.toFixed(2), side: c.side && +c.side.toFixed(2), a: +c.area.toFixed(2) }))));
+    const b = cands[0];
+    if (b.sup < (opts.minSupport || 0.35)) return null;
+    return { quad: b.q.map(p => ({ x: p.x / s, y: p.y / s })), score: b.score, how: b.tag };
+  }
+
+  function solve(A, B) { // حذف غاوس
+    const n = B.length;
+    for (let i = 0; i < n; i++) {
+      let p = i; for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[p][i])) p = r;
+      [A[i], A[p]] = [A[p], A[i]]; [B[i], B[p]] = [B[p], B[i]];
+      for (let r = i + 1; r < n; r++) { const f = A[r][i] / A[i][i]; for (let c = i; c < n; c++) A[r][c] -= f * A[i][c]; B[r] -= f * B[i]; }
+    }
+    const x = new Array(n);
+    for (let i = n - 1; i >= 0; i--) { let s = B[i]; for (let c = i + 1; c < n; c++) s -= A[i][c] * x[c]; x[i] = s / A[i][i]; }
+    return x;
+  }
+
+  function warp(src, quad, maxSide) {
+    maxSide = maxSide || 2400;
+    const sw = src.naturalWidth || src.width, sh = src.naturalHeight || src.height;
+    // نقرأ المصدر بحد أقصى 3200 بكسل لتوفير الذاكرة على الجوال
+    const ss = Math.min(1, 3200 / Math.max(sw, sh));
+    const sc = mk(Math.round(sw * ss), Math.round(sh * ss));
+    sc.getContext('2d').drawImage(src, 0, 0, sc.width, sc.height);
+    const q = quad.map(p => ({ x: p.x * ss, y: p.y * ss }));
+    const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    let W = Math.max(d(q[0], q[1]), d(q[3], q[2])), H = Math.max(d(q[0], q[3]), d(q[1], q[2]));
+    const k = Math.min(1, maxSide / Math.max(W, H)); W = Math.max(1, Math.round(W * k)); H = Math.max(1, Math.round(H * k));
+    const dst = [[0, 0], [W, 0], [W, H], [0, H]], A = [], B = [];
+    for (let i = 0; i < 4; i++) {
+      const [x, y] = dst[i], u = q[i].x, v = q[i].y;
+      A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); B.push(u);
+      A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); B.push(v);
+    }
+    const [a, b, c, dd, e, f, g, hh] = solve(A, B);
+    const sd = sc.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, sc.width, sc.height).data, SW = sc.width, SH = sc.height;
+    const out = mk(W, H), oc = out.getContext('2d'), od = oc.createImageData(W, H), o = od.data;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const z = g * x + hh * y + 1, u = (a * x + b * y + c) / z, v = (dd * x + e * y + f) / z;
+        const x0 = Math.max(0, Math.min(SW - 2, u | 0)), y0 = Math.max(0, Math.min(SH - 2, v | 0));
+        const fx = Math.max(0, Math.min(1, u - x0)), fy = Math.max(0, Math.min(1, v - y0));
+        const i00 = (y0 * SW + x0) * 4, i10 = i00 + 4, i01 = i00 + SW * 4, i11 = i01 + 4, j = (y * W + x) * 4;
+        for (let ch = 0; ch < 3; ch++) {
+          const top = sd[i00 + ch] + (sd[i10 + ch] - sd[i00 + ch]) * fx, bot = sd[i01 + ch] + (sd[i11 + ch] - sd[i01 + ch]) * fx;
+          o[j + ch] = top + (bot - top) * fy;
+        }
+        o[j + 3] = 255;
+      }
+    }
+    oc.putImageData(od, 0, 0);
+    return out;
+  }
+
+  // تقدير لون الورقة في كل منطقة (لإزالة الظل وتفاوت الإضاءة)
+  function background(c) {
+    const f = Math.max(8, Math.round(Math.max(c.width, c.height) / 90));
+    const w = Math.ceil(c.width / f), h = Math.ceil(c.height / f);
+    const s = mk(w, h), sx = s.getContext('2d', { willReadFrequently: true });
+    sx.imageSmoothingQuality = 'high'; sx.drawImage(c, 0, 0, w, h);
+    const d = sx.getImageData(0, 0, w, h);
+    for (let ch = 0; ch < 3; ch++) {
+      let a = new Float32Array(w * h); for (let i = 0; i < w * h; i++) a[i] = d.data[i * 4 + ch];
+      for (let it = 0; it < 2; it++) { // تمدد بأعظم قيمة: يزيل الكتابة الداكنة ويبقي لون الورقة
+        const b = new Float32Array(a.length);
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          let m = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+            const xx = Math.min(w - 1, Math.max(0, x + dx)), yy = Math.min(h - 1, Math.max(0, y + dy)); m = Math.max(m, a[yy * w + xx]);
+          }
+          b[y * w + x] = m;
+        }
+        a = b;
+      }
+      a = boxBlur(a, w, h, 2);
+      for (let i = 0; i < w * h; i++) d.data[i * 4 + ch] = a[i];
+    }
+    sx.putImageData(d, 0, 0);
+    const big = mk(c.width, c.height), bx = big.getContext('2d', { willReadFrequently: true });
+    bx.imageSmoothingQuality = 'high'; bx.drawImage(s, 0, 0, c.width, c.height);
+    return bx.getImageData(0, 0, c.width, c.height).data;
+  }
+
+  function enhance(src, mode) {
+    const out = mk(src.width, src.height), ox = out.getContext('2d', { willReadFrequently: true });
+    ox.drawImage(src, 0, 0);
+    if (mode === 'color' || !mode) return out;
+    const id = ox.getImageData(0, 0, out.width, out.height), p = id.data, bg = background(src);
+    for (let i = 0; i < p.length; i += 4) {
+      let r = Math.min(1, p[i] / Math.max(1, bg[i])), g = Math.min(1, p[i + 1] / Math.max(1, bg[i + 1])), b = Math.min(1, p[i + 2] / Math.max(1, bg[i + 2]));
+      if (mode === 'bw') {
+        let v = 0.299 * r + 0.587 * g + 0.114 * b;
+        v = v > 0.82 ? 1 : v < 0.45 ? 0 : (v - 0.45) / 0.37; // تباين قوي مع إبقاء حواف الحروف ناعمة
+        v = Math.pow(v, 1.6) * 255; p[i] = p[i + 1] = p[i + 2] = v;
+      } else { // clean
+        const k = x => { x = x > 0.9 ? 1 : x / 0.9; return Math.pow(x, 1.35) * 255; };
+        p[i] = k(r); p[i + 1] = k(g); p[i + 2] = k(b);
+      }
+    }
+    ox.putImageData(id, 0, 0);
+    return out;
+  }
+
+  function rotate(c) {
+    const o = mk(c.height, c.width), x = o.getContext('2d');
+    x.translate(o.width, 0); x.rotate(Math.PI / 2); x.drawImage(c, 0, 0);
+    return o;
+  }
+
+  window.DocScan = { detect, warp, enhance, rotate, order };
+})();

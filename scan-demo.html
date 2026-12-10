@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>تجربة: مسح الفاتورة كماسح مستندات</title>
+<style>
+  :root { --ink:#111; --mut:#444; --line:#bbb; --pri:#0b57d0; --ok:#0a7a2f; --bad:#b3261e; --bg:#fff; --soft:#f2f4f7; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 -apple-system, "Segoe UI", Tahoma, sans-serif; }
+  header { padding: 14px 16px 6px; }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 4px 0 0; color: var(--mut); font-size: 14px; }
+  .demo { background: #fff4ce; border: 1px solid #e0c060; border-radius: 10px; padding: 8px 12px; margin: 10px 16px; font-size: 13px; }
+  main { padding: 6px 16px 120px; max-width: 760px; margin: 0 auto; }
+  .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 54px; padding: 10px 14px; margin: 8px 0;
+         border: 2px solid var(--ink); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; text-align: center; position: relative; flex-direction: column; gap: 2px; }
+  .btn small { display: block; font-weight: 400; color: var(--mut); font-size: 12.5px; }
+  .btn.pri { background: var(--pri); border-color: var(--pri); color: #fff; }
+  .btn.pri small { color: #dfe8ff; }
+  .btn.ok { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .btn input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+  .row { display: flex; gap: 8px; }
+  .row .btn { flex: 1; min-height: 48px; margin: 6px 0; }
+  body.work header p, body.work .demo { display: none; }
+  .sec { display: none; }
+  .sec.on { display: block; }
+  .pages { display: flex; gap: 8px; overflow-x: auto; padding: 6px 0 10px; }
+  .pg { flex: 0 0 auto; width: 84px; text-align: center; font-size: 12px; position: relative; }
+  .pg img { width: 84px; height: 110px; object-fit: cover; border: 2px solid var(--ink); border-radius: 6px; display: block; background: #fff; }
+  .pg button { position: absolute; top: -6px; left: -6px; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; background: var(--bad); color: #fff; font-weight: 700; cursor: pointer; }
+  h2 { font-size: 17px; margin: 14px 0 6px; }
+  .note { color: var(--mut); font-size: 13.5px; margin: 6px 0; }
+  .chips { display: flex; gap: 6px; margin: 8px 0; }
+  .chips button { flex: 1; min-height: 44px; border: 2px solid var(--ink); background: #fff; border-radius: 22px; font: inherit; font-weight: 700; cursor: pointer; }
+  .chips button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  #resImg { width: 100%; border: 1px solid var(--line); border-radius: 6px; background: #fff; display: block; max-height: 62vh; object-fit: contain; }
+  .stat { font-size: 13px; color: var(--mut); margin: 4px 0; }
+  /* شاشة الكاميرا */
+  #live { position: fixed; inset: 0; background: #000; z-index: 20; display: none; }
+  #live.on { display: block; }
+  #live video, #live canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  #liveMsg { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 12px; right: 12px; text-align: center; color: #fff; background: rgba(0,0,0,.6); padding: 8px 10px; border-radius: 10px; font-weight: 700; }
+  .liveBar { position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); left: 0; right: 0; display: flex; align-items: center; justify-content: space-around; }
+  .liveBar button { background: rgba(0,0,0,.55); color: #fff; border: 2px solid #fff; border-radius: 24px; padding: 10px 14px; font: inherit; font-weight: 700; min-width: 90px; }
+  #shutter { width: 76px; height: 76px; min-width: 0; border-radius: 50%; background: #fff; border: 6px solid rgba(255,255,255,.5); background-clip: padding-box; padding: 0; }
+  #liveCount { position: absolute; top: 64px; right: 12px; color: #fff; background: var(--pri); border-radius: 14px; padding: 2px 10px; font-weight: 700; }
+  /* شاشة تعديل الحواف */
+  #edWrap { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; margin: 6px 0; }
+  #edWrap canvas { width: 100%; display: block; }
+  #loupe { position: fixed; width: 120px; height: 120px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--pri), 0 4px 12px rgba(0,0,0,.4); pointer-events: none; display: none; z-index: 30; }
+  .busy { position: fixed; inset: 0; background: rgba(255,255,255,.75); display: none; align-items: center; justify-content: center; z-index: 40; font-weight: 700; font-size: 18px; }
+  .busy.on { display: flex; }
+  .cmp { display: flex; gap: 8px; }
+  .cmp figure { flex: 1; margin: 0; text-align: center; font-size: 12.5px; color: var(--mut); }
+  .cmp img { width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+  a.dl { display: block; text-align: center; margin: 8px 0; font-weight: 700; color: var(--pri); }
+</style>
+</head>
+<body>
+<header>
+  <h1>📄 مسح الفاتورة كماسح مستندات</h1>
+  <p>يكتشف حواف الورقة، يقصّها ويعدّل الميل، يبيّض الورقة ويزيل الظل، ويجمع عدة صفحات في ملف واحد.</p>
+</header>
+<div class="demo">صفحة تجربة فقط: لا تغيّر التطبيق ولا ترسل أي شيء. كل المعالجة على جهازك وبدون أي خدمة مدفوعة.</div>
+<main>
+  <!-- البداية -->
+  <section class="sec on" id="sStart">
+    <button class="btn pri" id="bLive">📷 مسح بالكاميرا<small>تظهر حدود الفاتورة باللون الأخضر ويلتقطها تلقائيًا عند الثبات</small></button>
+    <label class="btn">📸 صورة بكاميرا الجهاز<small>أعلى دقة، ثم يُكتشف الحد ويُقصّ تلقائيًا</small><input id="iCam" type="file" accept="image/*" capture="environment"></label>
+    <div class="row">
+      <label class="btn">🖼 من الصور<input id="iPick" type="file" accept="image/*" multiple></label>
+      <button class="btn" id="bSample">🧪 صورة تجربة</button>
+    </div>
+    <div id="pagesBox" hidden>
+      <h2>الصفحات الممسوحة (<span id="pgN">0</span>)</h2>
+      <div class="pages" id="pages"></div>
+      <p class="note">اضغط على صفحة لتعديلها. كل الصفحات تصبح فاتورة واحدة (ملف PDF).</p>
+      <button class="btn ok" id="bFinish">✓ إنهاء وإنشاء ملف الفاتورة</button>
+    </div>
+  </section>
+
+  <!-- تعديل الحواف -->
+  <section class="sec" id="sEdit">
+    <h2>✂️ اسحب الزوايا الأربع إلى أطراف الفاتورة</h2>
+    <p class="note" id="edMsg"></p>
+    <div id="edWrap"><canvas id="edCv"></canvas></div>
+    <div class="row">
+      <button class="btn" id="bRedetect">🔍 اكتشاف تلقائي</button>
+      <button class="btn" id="bFull">⛶ الصورة كاملة</button>
+    </div>
+    <div class="row">
+      <button class="btn" id="bEdCancel">إلغاء</button>
+      <button class="btn pri" id="bEdOk">✓ قص وتصحيح</button>
+    </div>
+  </section>
+
+  <!-- النتيجة -->
+  <section class="sec" id="sRes">
+    <h2>الصفحة <span id="resN"></span></h2>
+    <div class="chips" role="group" aria-label="شكل الصفحة">
+      <button data-m="clean" aria-pressed="true">✨ محسّنة</button>
+      <button data-m="bw" aria-pressed="false">⚫ أبيض وأسود</button>
+      <button data-m="color" aria-pressed="false">🎨 أصلية</button>
+    </div>
+    <img id="resImg" alt="الصفحة بعد المسح">
+    <p class="stat" id="resStat"></p>
+    <div class="row">
+      <button class="btn" id="bRot">↻ تدوير</button>
+      <button class="btn" id="bReEdit">✂️ تعديل الحواف</button>
+      <button class="btn" id="bDel">🗑 حذف</button>
+    </div>
+    <div class="row">
+      <button class="btn" id="bMore">➕ صفحة أخرى</button>
+      <button class="btn ok" id="bDone">✓ تم</button>
+    </div>
+  </section>
+
+  <!-- الملف النهائي -->
+  <section class="sec" id="sOut">
+    <h2>✓ ملف الفاتورة جاهز</h2>
+    <p class="stat" id="outStat"></p>
+    <div class="cmp">
+      <figure><img id="cmpA" alt="الصورة الأصلية"><figcaption>الصورة من الكاميرا</figcaption></figure>
+      <figure><img id="cmpB" alt="بعد المسح"><figcaption>بعد المسح</figcaption></figure>
+    </div>
+    <a class="dl" id="dl" download>⬇ تنزيل الملف</a>
+    <p class="note">في التطبيق: هذا الملف يذهب مباشرة إلى القراءة (رمز QR، ثم القراءة السحابية أو المحلية) بدل الصورة الخام، تمامًا كأنك رفعت ملف PDF.</p>
+    <button class="btn" id="bNew">↺ مسح فاتورة جديدة</button>
+  </section>
+</main>
+
+<div id="live" aria-label="الكاميرا">
+  <video id="vid" playsinline muted autoplay></video>
+  <canvas id="ov"></canvas>
+  <div id="liveMsg">وجّه الكاميرا إلى الفاتورة</div>
+  <div id="liveCount" hidden></div>
+  <div class="liveBar">
+    <button id="bLiveClose">إغلاق</button>
+    <button id="shutter" aria-label="التقاط"></button>
+    <button id="bAuto" aria-pressed="true">تلقائي ✓</button>
+  </div>
+</div>
+<canvas id="loupe" width="120" height="120"></canvas>
+<div class="busy" id="busy">⏳ جارٍ المعالجة…</div>
+
+<script src="scan.js?v=202612101500"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const pages = []; // {src, quad, warp, mode, rot, out, url}
+  let cur = -1, edQuad = null, edSrc = null, edIdx = -1, firstRaw = null;
+
+  const show = id => { document.body.classList.toggle('work', id !== 'sStart'); document.querySelectorAll('.sec').forEach(s => s.classList.toggle('on', s.id === id)); window.scrollTo(0, 0); };
+  const busy = (on, t) => { $('busy').textContent = t || '⏳ جارٍ المعالجة…'; $('busy').classList.toggle('on', !!on); };
+  const tick = () => new Promise(r => setTimeout(r, 30));
+  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
+  function toCanvas(img, max) { // نحفظ الأصل بحد أقصى 3200 بكسل (يكفي للقراءة ويوفر الذاكرة)
+    const w = img.naturalWidth || img.videoWidth || img.width, h = img.naturalHeight || img.videoHeight || img.height;
+    const s = Math.min(1, (max || 3200) / Math.max(w, h)), c = mk(Math.round(w * s), Math.round(h * s));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c;
+  }
+  async function fileToCanvas(f) {
+    const url = URL.createObjectURL(f);
+    try { const im = new Image(); im.src = url; await im.decode(); return toCanvas(im); } finally { URL.revokeObjectURL(url); }
+  }
+  const fullQuad = c => { const m = Math.min(c.width, c.height) * 0.03; return [{ x: m, y: m }, { x: c.width - m, y: m }, { x: c.width - m, y: c.height - m }, { x: m, y: c.height - m }]; };
+
+  async function render(p) {
+    let c = DocScan.enhance(p.warp, p.mode);
+    for (let i = 0; i < p.rot; i++) c = DocScan.rotate(c);
+    p.out = c;
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+    if (p.url) URL.revokeObjectURL(p.url);
+    p.url = URL.createObjectURL(blob); p.size = blob.size;
+  }
+
+  async function addSource(src) { // صورة جديدة: اكتشاف ← قص ← تحسين ← النتيجة
+    busy(true, '⏳ اكتشاف حدود الفاتورة…'); await tick();
+    const t0 = performance.now();
+    const det = DocScan.detect(src);
+    if (!firstRaw) firstRaw = src.toDataURL('image/jpeg', 0.6);
+    if (!det) { busy(false); openEdit(src, fullQuad(src), -1, 'لم أجد حدود الورقة بوضوح، حرّك الزوايا يدويًا.'); return; }
+    const p = { src, quad: det.quad, mode: 'clean', rot: 0 };
+    busy(true, '⏳ قص وتصحيح الميل…'); await tick();
+    p.warp = DocScan.warp(src, p.quad, 2400);
+    await render(p);
+    p.ms = Math.round(performance.now() - t0);
+    pages.push(p); cur = pages.length - 1;
+    busy(false); showRes();
+  }
+
+  function showRes() {
+    const p = pages[cur]; if (!p) { showStart(); return; }
+    $('resN').textContent = (cur + 1) + ' من ' + pages.length;
+    $('resImg').src = p.url;
+    $('resStat').textContent = `الحجم ${p.out.width}×${p.out.height} بكسل · ${(p.size / 1024).toFixed(0)} كيلوبايت` + (p.ms ? ` · استغرقت المعالجة ${(p.ms / 1000).toFixed(1)} ث` : '');
+    document.querySelectorAll('.chips button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === p.mode));
+    show('sRes');
+  }
+
+  function showStart() {
+    const box = $('pages'); box.innerHTML = '';
+    pages.forEach((p, i) => {
+      const d = document.createElement('div'); d.className = 'pg';
+      d.innerHTML = `<img src="${p.url}" alt="صفحة ${i + 1}"><button aria-label="حذف الصفحة ${i + 1}">×</button>صفحة ${i + 1}`;
+      d.querySelector('img').onclick = () => { cur = i; showRes(); };
+      d.querySelector('button').onclick = () => { pages.splice(i, 1); showStart(); };
+      box.appendChild(d);
+    });
+    $('pgN').textContent = pages.length; $('pagesBox').hidden = !pages.length;
+    $('bLive').firstChild.textContent = pages.length ? '📷 مسح صفحة أخرى بالكاميرا' : '📷 مسح بالكاميرا';
+    $('bLive').querySelector('small').textContent = 'تظهر حدود الفاتورة باللون الأخضر ويلتقطها تلقائيًا عند الثبات';
+    show('sStart');
+  }
+
+  // ===== تعديل الحواف =====
+  const ed = { cv: $('edCv'), k: 1, drag: -1 };
+  function openEdit(src, quad, idx, msg) {
+    edSrc = src; edQuad = quad.map(p => ({ x: p.x, y: p.y })); edIdx = idx;
+    $('edMsg').textContent = msg || 'الزوايا مكتشفة تلقائيًا؛ عدّلها فقط إن لزم.';
+    show('sEdit'); requestAnimationFrame(drawEdit);
+  }
+  function drawEdit() {
+    const cv = ed.cv, wrapW = $('edWrap').clientWidth || 340, maxH = window.innerHeight * 0.62;
+    ed.k = Math.min(wrapW / edSrc.width, maxH / edSrc.height);
+    cv.width = Math.round(edSrc.width * ed.k); cv.height = Math.round(edSrc.height * ed.k);
+    cv.style.width = cv.width + 'px'; cv.style.margin = '0 auto';
+    const x = cv.getContext('2d'); x.drawImage(edSrc, 0, 0, cv.width, cv.height);
+    const q = edQuad.map(p => ({ x: p.x * ed.k, y: p.y * ed.k }));
+    x.save(); x.fillStyle = 'rgba(0,0,0,.45)'; x.beginPath(); x.rect(0, 0, cv.width, cv.height);
+    x.moveTo(q[0].x, q[0].y); for (let i = 3; i >= 0; i--) x.lineTo(q[i].x, q[i].y); x.closePath(); x.fill('evenodd'); x.restore();
+    x.strokeStyle = '#19c25b'; x.lineWidth = 3; x.beginPath(); q.forEach((p, i) => i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y)); x.closePath(); x.stroke();
+    q.forEach((p, i) => { x.beginPath(); x.arc(p.x, p.y, 14, 0, 7); x.fillStyle = i === ed.drag ? '#0b57d0' : 'rgba(255,255,255,.9)'; x.fill(); x.lineWidth = 3; x.strokeStyle = '#19c25b'; x.stroke(); });
+  }
+  function evPos(e) { const r = ed.cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / ed.k, y: (e.clientY - r.top) / ed.k, cx: e.clientX, cy: e.clientY }; }
+  function loupe(p) {
+    const L = $('loupe'), x = L.getContext('2d'), z = 3 / ed.k * 0.5; // تكبير حول الزاوية
+    L.style.display = 'block'; L.style.left = (p.cx - 60) + 'px'; L.style.top = (p.cy - 170) + 'px';
+    x.fillStyle = '#000'; x.fillRect(0, 0, 120, 120);
+    x.drawImage(edSrc, p.x - 60 * z, p.y - 60 * z, 120 * z, 120 * z, 0, 0, 120, 120);
+    x.strokeStyle = '#19c25b'; x.lineWidth = 2; x.beginPath(); x.moveTo(60, 40); x.lineTo(60, 80); x.moveTo(40, 60); x.lineTo(80, 60); x.stroke();
+  }
+  ed.cv.addEventListener('pointerdown', e => {
+    const p = evPos(e); let best = -1, bd = 40 / ed.k;
+    edQuad.forEach((q, i) => { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) { bd = d; best = i; } });
+    if (best < 0) return; ed.drag = best; ed.cv.setPointerCapture(e.pointerId); loupe(p); drawEdit(); e.preventDefault();
+  });
+  ed.cv.addEventListener('pointermove', e => {
+    if (ed.drag < 0) return; const p = evPos(e);
+    edQuad[ed.drag] = { x: Math.max(0, Math.min(edSrc.width, p.x)), y: Math.max(0, Math.min(edSrc.height, p.y)) };
+    loupe(p); drawEdit();
+  });
+  const endDrag = () => { ed.drag = -1; $('loupe').style.display = 'none'; if (edSrc) drawEdit(); };
+  ed.cv.addEventListener('pointerup', endDrag); ed.cv.addEventListener('pointercancel', endDrag);
+
+  $('bRedetect').onclick = () => { const d = DocScan.detect(edSrc); if (d) { edQuad = d.quad; $('edMsg').textContent = 'تم الاكتشاف التلقائي.'; } else $('edMsg').textContent = 'لم أجد حدودًا واضحة؛ اسحب الزوايا يدويًا.'; drawEdit(); };
+  $('bFull').onclick = () => { edQuad = fullQuad(edSrc); drawEdit(); };
+  $('bEdCancel').onclick = () => { edSrc = null; edIdx >= 0 ? showRes() : showStart(); };
+  $('bEdOk').onclick = async () => {
+    busy(true, '⏳ قص وتصحيح الميل…'); await tick();
+    const q = DocScan.order(edQuad);
+    let p = edIdx >= 0 ? pages[edIdx] : { src: edSrc, mode: 'clean', rot: 0 };
+    p.quad = q; p.warp = DocScan.warp(edSrc, q, 2400); p.ms = 0;
+    await render(p);
+    if (edIdx < 0) { pages.push(p); cur = pages.length - 1; } else cur = edIdx;
+    edSrc = null; busy(false); showRes();
+  };
+
+  // ===== النتيجة =====
+  document.querySelectorAll('.chips button').forEach(b => b.onclick = async () => {
+    const p = pages[cur]; p.mode = b.dataset.m; busy(true); await tick(); await render(p); busy(false); showRes();
+  });
+  $('bRot').onclick = async () => { const p = pages[cur]; p.rot = (p.rot + 1) % 4; busy(true); await tick(); await render(p); busy(false); showRes(); };
+  $('bReEdit').onclick = () => { const p = pages[cur]; openEdit(p.src, p.quad, cur); };
+  $('bDel').onclick = () => { pages.splice(cur, 1); cur = pages.length - 1; showStart(); };
+  $('bMore').onclick = () => openLive();
+  $('bDone').onclick = () => showStart();
+  $('bFinish').onclick = finish;
+  $('bNew').onclick = () => { pages.length = 0; firstRaw = null; showStart(); };
+
+  // ===== الملف النهائي (PDF من عدة صفحات) =====
+  function loadScript(src) { return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+  async function finish() {
+    if (!pages.length) return;
+    busy(true, '⏳ إنشاء ملف الفاتورة…'); await tick();
+    let blob, name;
+    if (pages.length === 1) { blob = await (await fetch(pages[0].url)).blob(); name = 'invoice-scan.jpg'; }
+    else {
+      if (!window.PDFLib) await loadScript('vendor/pdf-lib.min.js');
+      const doc = await PDFLib.PDFDocument.create();
+      for (const p of pages) {
+        const bytes = new Uint8Array(await (await fetch(p.url)).arrayBuffer());
+        const img = await doc.embedJpg(bytes), W = 595, H = W * img.height / img.width;
+        doc.addPage([W, H]).drawImage(img, { x: 0, y: 0, width: W, height: H });
+      }
+      blob = new Blob([await doc.save()], { type: 'application/pdf' }); name = 'invoice-scan.pdf';
+    }
+    const url = URL.createObjectURL(blob);
+    $('dl').href = url; $('dl').download = name; $('dl').textContent = '⬇ تنزيل ' + (pages.length > 1 ? 'ملف PDF' : 'الصورة');
+    $('outStat').textContent = `${pages.length} صفحة · ${name.endsWith('pdf') ? 'PDF' : 'JPEG'} · ${(blob.size / 1024).toFixed(0)} كيلوبايت`;
+    $('cmpA').src = firstRaw || ''; $('cmpB').src = pages[0].url;
+    busy(false); show('sOut');
+  }
+
+  // ===== الكاميرا المباشرة =====
+  const L = { stream: null, timer: 0, last: null, stable: 0, auto: true, busy: false };
+  async function openLive() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $('iCam').click(); return; }
+    try {
+      L.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } } });
+    } catch (e) { alert('لم يُسمح باستخدام الكاميرا داخل الصفحة. سنفتح كاميرا الجهاز بدلًا منها.'); $('iCam').click(); return; }
+    const v = $('vid'); v.srcObject = L.stream; $('live').classList.add('on');
+    try { await v.play(); } catch (e) {}
+    L.last = null; L.stable = 0;
+    $('liveCount').hidden = !pages.length; $('liveCount').textContent = 'الصفحات: ' + pages.length;
+    clearInterval(L.timer); L.timer = setInterval(liveTick, 220);
+  }
+  function closeLive() {
+    clearInterval(L.timer); $('live').classList.remove('on');
+    if (L.stream) L.stream.getTracks().forEach(t => t.stop()); L.stream = null;
+    const o = $('ov'); o.getContext('2d').clearRect(0, 0, o.width, o.height);
+  }
+  function liveTick() {
+    const v = $('vid'); if (!v.videoWidth || L.busy) return;
+    const o = $('ov'), r = o.getBoundingClientRect(); o.width = r.width; o.height = r.height;
+    const k = Math.min(o.width / v.videoWidth, o.height / v.videoHeight), ox = (o.width - v.videoWidth * k) / 2, oy = (o.height - v.videoHeight * k) / 2;
+    const x = o.getContext('2d'); x.clearRect(0, 0, o.width, o.height);
+    const d = DocScan.detect(v, { size: 300 });
+    if (!d) { L.last = null; L.stable = 0; $('liveMsg').textContent = 'وجّه الكاميرا إلى الفاتورة (ضعها على سطح داكن إن أمكن)'; return; }
+    const q = d.quad, diag = Math.hypot(v.videoWidth, v.videoHeight);
+    const mv = L.last ? Math.max(...q.map((p, i) => Math.hypot(p.x - L.last[i].x, p.y - L.last[i].y))) / diag : 1;
+    L.stable = mv < 0.02 ? L.stable + 1 : 0; L.last = q;
+    const need = 6, prog = Math.min(1, L.stable / need);
+    x.fillStyle = 'rgba(25,194,91,' + (0.15 + prog * 0.25) + ')'; x.strokeStyle = '#19c25b'; x.lineWidth = 4;
+    x.beginPath(); q.forEach((p, i) => { const X = ox + p.x * k, Y = oy + p.y * k; i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); x.closePath(); x.fill(); x.stroke();
+    $('liveMsg').textContent = L.auto ? (prog < 1 ? 'ثبّت الجوال… ' + Math.round(prog * 100) + '%' : 'جارٍ الالتقاط') : 'اضغط زر الالتقاط';
+    if (L.auto && L.stable >= need) capture();
+  }
+  async function capture() {
+    const v = $('vid'); if (!v.videoWidth || L.busy) return; L.busy = true;
+    const c = toCanvas(v); // إطار كامل الدقة
+    if (navigator.vibrate) navigator.vibrate(40);
+    closeLive(); L.busy = false;
+    await addSource(c);
+  }
+  $('bLive').onclick = openLive;
+  $('shutter').onclick = capture;
+  $('bLiveClose').onclick = () => { closeLive(); pages.length ? showStart() : show('sStart'); };
+  $('bAuto').onclick = () => { L.auto = !L.auto; $('bAuto').textContent = L.auto ? 'تلقائي ✓' : 'يدوي'; $('bAuto').setAttribute('aria-pressed', L.auto); L.stable = 0; };
+
+  // ===== صور من كاميرا الجهاز / الألبوم / التجربة =====
+  $('iCam').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await addSource(await fileToCanvas(f)); };
+  $('iPick').onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; for (const f of fs) await addSource(await fileToCanvas(f)); if (fs.length > 1) showStart(); };
+  $('bSample').onclick = async () => { busy(true, '⏳ تحميل صورة التجربة…'); const im = new Image(); im.src = 'scan-demo/sample.jpg'; await im.decode(); await addSource(toCanvas(im)); };
+  window.addEventListener('resize', () => { if (edSrc && $('sEdit').classList.contains('on')) drawEdit(); });
+  window._scanDemo = { pages, addSource, openEdit, finish, showStart }; // للتجربة الآلية
+})();
+</script>
+</body>
+</html>
