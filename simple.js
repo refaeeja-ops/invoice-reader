@@ -609,7 +609,7 @@
     const attrs = `data-id="${esc(x.id)}" data-k="${k}" id="f-${esc(x.id)}-${k}"${locked(x, k) ? ' readonly aria-readonly="true" title="🔒 لا يتغير بعد الرفع إلى الإقرار"' : ''}`;
     let input;
     if (type === 'date') input = `<input type="date" ${attrs} value="${esc(/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '')}">`;
-    else if (type === 'pay') input = `<select ${attrs}><option value="">اختر طريقة الدفع</option>${(blank(v) || PAYS.includes(v) ? PAYS : [v, ...PAYS]).map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+    else if (type === 'pay') input = `<select ${attrs}><option value="">${blank(v) ? 'اختر طريقة الدفع' : '✕ إلغاء الاختيار'}</option>${(blank(v) || PAYS.includes(v) ? PAYS : [v, ...PAYS]).map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
     else input = `<input ${attrs} value="${esc(type === 'num' && !blank(v) && isFinite(+v) ? money(v) : v)}"${type !== 'text' ? ' inputmode="decimal" class="num"' : ''} placeholder="${miss ? 'لم يُقرأ — أدخله' : ''}">`;
     return `<div class="f f-${k}${miss ? ' miss' : ''}${x.mis && x.mis[k] ? ' mis' : ''}${k === 'tax_amount' && vatOff(x.total, x.tax_amount) ? ' vbad' : ''}${(k === 'vendor_tax_number' || k === 'vendor_name') && noSup(x) ? ' nosup' : ''}${k === 'payment_method' && blank(v) ? ' nopay' : ''}${rv.cur[x.id] === k && isOpen(x.id) ? ' cur' : ''}"><span class="fh"><label for="f-${esc(x.id)}-${k}">${label}${locked(x, k) ? ' 🔒' : ''}</label></span>${input}${misHtml(x, k)}</div>`;
   };
@@ -1413,7 +1413,7 @@
   function projHtml(x) {
     const cur = x.project || '';
     return `<div class="f f-project${cur ? '' : ' nopj'}"><span class="fh"><label for="pj-${esc(x.id)}">المشروع</label></span>
-      <select id="pj-${esc(x.id)}" data-proj="${esc(x.id)}"><option value=""${cur ? '' : ' selected'}>اختر</option>${projOpts(cur)}</select></div>`;
+      <select id="pj-${esc(x.id)}" data-proj="${esc(x.id)}"><option value=""${cur ? '' : ' selected'}>${cur ? '✕ إلغاء الاختيار' : 'اختر'}</option>${projOpts(cur)}</select></div>`;
   }
   document.addEventListener('change', e => {
     const el = e.target; if (!el.dataset || !el.dataset.proj) return;
@@ -2739,7 +2739,7 @@
   }
   const ipdOrder = () => ipdGroups().flatMap(g => g.shown);
   const ipdProj = (x, cls) => { const cur = x.project || '';
-    return `<select data-proj="${esc(x.id)}" id="ipf-project" class="${cls || ''}"><option value=""${cur ? '' : ' selected'}>اختر المشروع</option>${projOpts(cur)}</select>`; };
+    return `<select data-proj="${esc(x.id)}" id="ipf-project" class="${cls || ''}"><option value=""${cur ? '' : ' selected'}>${cur ? '✕ إلغاء الاختيار' : 'اختر المشروع'}</option>${projOpts(cur)}</select>`; };
   // المنتج (اختياري): منتجات المورد من SupplierProductT أولًا، ثم كل المنتجات
   function ipdProd(x) {
     if (!srvOn()) return '';
@@ -2753,7 +2753,7 @@
     const byName = (a, b) => cmpAr(a.name, b.name), o = p => `<option value="${p.id}"${String(p.id) === cur ? ' selected' : ''}>${esc(p.name || 'منتج ' + p.id)}</option>`;
     const mine = PR.products.filter(p => ln.has(p.id)).sort(byName), rest = PR.products.filter(p => !ln.has(p.id)).sort(byName);
     const miss = cur && !PR.products.some(p => String(p.id) === cur) ? `<option value="${esc(cur)}" selected>منتج ${esc(cur)}</option>` : '';
-    return wrap(`<select id="ipf-product" data-prod="${esc(x.id)}"><option value=""${cur ? '' : ' selected'}>بدون منتج</option>${miss}${mine.length ? `<optgroup label="منتجات هذا المورد">${mine.map(o).join('')}</optgroup>` : ''}<optgroup label="${mine.length ? 'كل المنتجات الأخرى' : 'كل المنتجات'}">${rest.map(o).join('')}</optgroup></select>`);
+    return wrap(`<select id="ipf-product" data-prod="${esc(x.id)}"><option value=""${cur ? '' : ' selected'}>${cur ? '✕ إلغاء الاختيار' : 'بدون منتج'}</option>${miss}${mine.length ? `<optgroup label="منتجات هذا المورد">${mine.map(o).join('')}</optgroup>` : ''}<optgroup label="${mine.length ? 'كل المنتجات الأخرى' : 'كل المنتجات'}">${rest.map(o).join('')}</optgroup></select>`);
   }
   const SHARED = ['vendor_name', 'vendor_tax_number', 'payment_method', 'project'];
   // من أين جاءت القيمة: قالب المورد، أو عدّلها المستخدم، أو قُرئت من الفاتورة (رمز QR أو النص)
@@ -2763,7 +2763,7 @@
     const v = x[k] ?? '', a = `data-iid="${esc(x.id)}" data-ik="${k}" id="ipf-${k}" class="${bad.has(k) ? 'bad' : ''}"${locked(x, k) ? ' readonly aria-readonly="true" title="🔒 لا يتغير بعد الرفع إلى الإقرار"' : ''}`;
     let inp;
     if (type === 'date') inp = `<input type="date" ${a} value="${esc(/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '')}">`;
-    else if (type === 'pay') inp = `<select ${a}><option value="">اختر طريقة الدفع</option>${(blank(v) || PAYS.includes(v) ? PAYS : [v, ...PAYS]).map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+    else if (type === 'pay') inp = `<select ${a}><option value="">${blank(v) ? 'اختر طريقة الدفع' : '✕ إلغاء الاختيار'}</option>${(blank(v) || PAYS.includes(v) ? PAYS : [v, ...PAYS]).map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
     else if (type === 'proj') inp = ipdProj(x);
     else inp = `<input ${a} value="${esc(type === 'num' && !blank(v) && isFinite(+v) ? money(v) : v)}"${type !== 'text' ? ' inputmode="decimal" dir="ltr"' : ''} autocomplete="off" placeholder="${blank(v) && k !== 'payment_method' ? 'لم يُقرأ — أدخله' : ''}">`;
     const cp = '';
