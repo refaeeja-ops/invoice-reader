@@ -13,7 +13,7 @@
   const libs = () => window.loadLibs ? window.loadLibs().catch(e => console.warn(e)) : Promise.resolve();
 
 
-  const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), Math.min(6000, 1800 + String(m).length * 35)); };
+  const toast = m => { const t = $('toast'), d = [...document.querySelectorAll('dialog[open]')].pop(), p = d || document.body; if (t.parentNode !== p) p.appendChild(t); t.textContent = m; /* داخل النافذة المفتوحة حتى لا يختفي خلفها */ t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), Math.min(6000, 1800 + String(m).length * 35)); };
   function status(m, err) { $('status').textContent = m || ''; $('status').classList.toggle('err', !!err); }
   function progress(p) { $('prog').classList.toggle('on', p != null); $('barI').style.width = Math.round((p || 0) * 100) + '%'; }
 
@@ -5018,7 +5018,7 @@
     $('icB').innerHTML = `<p>هذا ترتيب الأعمدة في ملف Excel الذي يُصدَّر من «⬇ تصدير الإقرار إلى Excel». اختر الأعمدة التي تُصدَّر بالمربع ☑، وحرّك العمود بالأسهم، ثم «حفظ». يُحفظ الاختيار والترتيب على هذا الجهاز، وورقة InvoiceT في الإقرار لا تتغير.</p>
       <div class="icsel"><b>${on} من ${n} عمودًا ستُصدَّر</b><button type="button" id="icAll"${ic.off.size ? '' : ' disabled'}>☑ تحديد الكل</button><button type="button" id="icNone"${on ? '' : ' disabled'}>☐ إلغاء الكل</button></div>${on ? '' : '<p class="refwarn">اختر عمودًا واحدًا على الأقل.</p>'}
       <ol class="icl" id="icL">${a.map((k, i) => `<li class="${k !== ic.h0[i] ? 'mv' : ''}${ic.off.has(k) ? ' icoff' : ''}"><span class="z">${i + 1}</span><label class="icck"><input type="checkbox" data-ick="${i}"${ic.off.has(k) ? '' : ' checked'}><b>${esc(k)}</b></label><button type="button" data-icf="${i}"${i ? '' : ' disabled'} aria-label="${esc(k)} أولًا" title="أولًا">⤒</button><button type="button" data-icu="${i}"${i ? '' : ' disabled'} aria-label="تقديم ${esc(k)}">▲</button><button type="button" data-icd="${i}"${i < n - 1 ? '' : ' disabled'} aria-label="تأخير ${esc(k)}">▼</button><button type="button" data-icl="${i}"${i < n - 1 ? '' : ' disabled'} aria-label="${esc(k)} أخيرًا" title="أخيرًا">⤓</button></li>`).join('')}</ol>
-      <div class="vdb"><button type="button" class="primary" id="icOk"${ch ? '' : ' disabled'}>💾 حفظ</button><button type="button" id="icXl"${on ? '' : ' disabled'}>⬇ حفظ وتصدير الآن</button><button type="button" id="icNat"${nat ? '' : ' disabled'}>ترتيب الإقرار الأصلي</button><button type="button" id="icX">إغلاق</button></div>`;
+      <p id="icSt" class="icst" role="status" aria-live="polite" hidden></p><div class="vdb icvdb"><button type="button" class="primary" id="icOk"${ch ? '' : ' disabled'}>💾 حفظ</button><button type="button" id="icXl"${on ? '' : ' disabled'}>⬇ حفظ وتصدير الآن</button><button type="button" id="icNat"${nat ? '' : ' disabled'}>ترتيب الإقرار الأصلي</button><button type="button" id="icX">إغلاق</button></div>`;
     if (fk != null) { const i = a.indexOf(fk), li = document.querySelectorAll('#icL li')[i], b = li && (li.querySelector(`[data-ic${dir}]:not([disabled])`) || li.querySelector('button:not([disabled])')); if (b) b.focus(); }
   }
   const icSave = () => { try { localStorage.setItem(XLK, JSON.stringify(ic.a)); localStorage.setItem(XLH, JSON.stringify([...ic.off])); } catch { } ic.h0 = ic.a.slice(); ic.off0 = new Set(ic.off); };
@@ -5028,17 +5028,31 @@
     if (b.id === 'icNat') { ic.a = ic.nat.slice(); icDraw(); return; }
     if (b.id === 'icAll') { ic.off.clear(); icDraw(); return; }
     if (b.id === 'icNone') { ic.off = new Set(ic.a); icDraw(); return; }
-    if (b.id === 'icOk') { icSave(); icDraw(); toast('✓ حُفظ اختيار أعمدة ملف Excel وترتيبها على هذا الجهاز'); return; }
-    if (b.id === 'icXl') { icSave(); $('icDlg').close(); declXls(); return; }
+    if (b.id === 'icOk') { icSave(); icDraw(); icSt('✓ تم الحفظ على هذا الجهاز: ' + ic.a.filter(k => !ic.off.has(k)).length + ' عمودًا بهذا الترتيب. التصدير القادم يستخدمها.', 'ok'); return; }
+    if (b.id === 'icXl') { icSave(); icDraw(); icExport(); return; }
+    if (b.id === 'icSh') { icShare(); return; }
     const a = ic.a, ds = b.dataset;
     for (const [k, f] of [['icf', () => 0], ['icu', i => i - 1], ['icd', i => i + 1], ['icl', () => a.length - 1]]) if (k in ds) { const i = +ds[k], x = a.splice(i, 1)[0]; a.splice(f(i), 0, x); icDraw(x, k.slice(2)); return; } });
+  // حالة الحفظ والتصدير داخل نافذة الأعمدة (الإشعار العادي قد يختفي خلف النافذة على الجوال)
+  const icSt = (m, k) => { const e = $('icSt'); if (e) { e.className = 'icst ' + (k || ''); e.innerHTML = m; e.hidden = false; } };
+  let icLast = null;
+  const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  async function icExport() {
+    const bs = [...document.querySelectorAll('#icB .vdb button')]; bs.forEach(b => b.disabled = true);
+    icSt('⏳ جارٍ تجهيز ملف Excel من الإقرار… قد يستغرق دقيقة', 'busy');
+    const r = await declXls(); icDraw();
+    if (r && r.ok) { icLast = r; const sh = navigator.canShare && navigator.canShare({ files: [new File([r.blob], r.name, { type: r.blob.type })] });
+      icSt(`✓ تم: ${r.rows} فاتورة و${r.cols} عمودًا في الملف «<bdi dir="ltr">${esc(r.name)}</bdi>». ${IS_IOS ? 'في الآيفون والآيباد تجده في تطبيق «الملفات» ← التنزيلات، أو اضغط «حفظ / مشاركة».' : 'تجده في مجلد التنزيلات.'}` + (sh ? '<br><button type="button" id="icSh" class="primary">📤 حفظ / مشاركة الملف</button>' : ''), 'ok'); }
+    else icSt('⚠ ' + esc(r && r.error || 'تعذّر التصدير'), 'bad');
+  }
+  async function icShare() { const r = icLast; if (!r) return; try { await navigator.share({ files: [new File([r.blob], r.name, { type: r.blob.type })], title: r.name }); } catch (e) { if (e && e.name !== 'AbortError') icSt('⚠ تعذّرت المشاركة: ' + esc(e.message || e), 'bad'); } }
   // تصدير الإقرار كاملًا (كل الصفوف وكل الأعمدة) إلى Excel، من الخادم مباشرة
   let xlBusy = false;
   async function declXls() {
-    if (xlBusy) { toast('⏳ التصدير جارٍ…'); return; } if (!GURL || !gs) { toast('اربط التطبيق بالإقرار أولًا'); return; }
+    if (xlBusy) { toast('⏳ التصدير جارٍ…'); return { ok: false, error: 'التصدير جارٍ' }; } if (!GURL || !gs) { toast('اربط التطبيق بالإقرار أولًا'); return { ok: false, error: 'اربط التطبيق بالإقرار أولًا' }; }
     xlBusy = true; toast('⏳ جارٍ تجهيز ملف Excel من الإقرار…');
     try { const j = await gsPost({ action: 'declXls' }, { ms: 180000 });
-      if (!j || !j.xls) throw new Error(refOld(j && j.error) || PR_OLD); if (!j.rows.length) { toast('لا توجد فواتير في الإقرار'); return; }
+      if (!j || !j.xls) throw new Error(refOld(j && j.error) || PR_OLD); if (!j.rows.length) { toast('لا توجد فواتير في الإقرار'); return { ok: false, error: 'لا توجد فواتير في الإقرار' }; }
       const ser = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s); return m ? (Date.UTC(+m[1], m[2] - 1, +m[3]) - Date.UTC(1899, 11, 30)) / 864e5 : null; };
       const cell = (v, k) => { if (v == null || v === '') return '';
         if (typeof v === 'object' && 'd' in v) { const n = ser(v.d); return n != null ? { n, s: 3 } : v.d; }
@@ -5048,9 +5062,9 @@
       const off = xlOff(); let ord = xlApply(j.head).filter(n => !off.has(n)).map(n => j.head.indexOf(n)); if (!ord.length) ord = j.head.map((_, i) => i); // الأعمدة المختارة فقط // ترتيب الأعمدة المحفوظ («⇅ إعادة ترتيب أعمدة الإقرار»)
       const body = j.rows.map(r => ord.map(i => cell(r[i], j.kinds[i]))); j.head = ord.map(i => j.head[i]); j.kinds = ord.map(i => j.kinds[i]);
       const widths = j.head.map((h, i) => j.kinds[i] === 'vat' ? 18 : /اسم|note|ملاحظ|file|url|doc/i.test(h) ? 30 : Math.min(28, Math.max(10, String(h).length + 2)));
-      download(X.xlsx([{ name: 'الإقرار', rows: [j.head, ...body], widths }]), `الإقرار-كامل-${new Date().toISOString().slice(0, 10)}.xlsx`);
-      toast(`✓ جارٍ تنزيل ملف Excel: ${body.length} فاتورة و${j.head.length} عمودًا`);
-    } catch (e) { toast('⚠ تعذّر التصدير: ' + e.message); } finally { xlBusy = false; }
+      const blob = X.xlsx([{ name: 'الإقرار', rows: [j.head, ...body], widths }]), name = `الإقرار-كامل-${new Date().toISOString().slice(0, 10)}.xlsx`; download(blob, name);
+      toast(`✓ تم تنزيل ملف Excel: ${body.length} فاتورة و${j.head.length} عمودًا`); return { ok: true, blob, name, rows: body.length, cols: j.head.length };
+    } catch (e) { toast('⚠ تعذّر التصدير: ' + e.message); return { ok: false, error: 'تعذّر التصدير: ' + e.message }; } finally { xlBusy = false; }
   }
   // تحديث SuppliersT و ProductsT و SupplierProductT من ExpensesT: معاينة أولًا (قراءة فقط) ثم التطبيق بعد الموافقة
   let refSt = { plan: null, busy: false };
