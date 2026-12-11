@@ -720,6 +720,20 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 .xpfl{position:fixed;inset-block-end:16px;inset-inline-start:16px;z-index:60;width:min(330px,calc(100vw - 32px));background:#fff;border:2px solid #111;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.3);padding:10px 12px;font-size:14px}
 .xpfh{display:flex;justify-content:space-between;align-items:center;gap:6px}.xpfh b{font-size:15px}.xpfh span{display:flex;gap:4px;flex:none}.xpfl button{min-height:36px;padding:2px 10px;font-size:13px}.xpfr{display:flex;justify-content:space-between;gap:8px;margin:6px 0 4px}.xpfa{display:flex;gap:6px;justify-content:flex-end}.xpfl .tnote{margin:4px 0}
 .xpbar{display:flex;height:10px;background:#e3e7f1;border-radius:99px;overflow:hidden}.xpbar i{display:block;height:100%;background:var(--blue);transition:width .3s}@media(prefers-reduced-motion:reduce){.xpbar i{transition:none}}.xpfl.min .xpfb{display:none}
+.mrx .cnt{font-style:normal;font-size:12px;border-radius:99px;padding:0 8px;margin-inline-start:6px;background:var(--blue);color:#fff;font-weight:700}.mrx .cnt:empty{display:none}
+.nvmm .mrdel{border:2px solid #b3121f;background:#ffe9eb}.nvmm .mrdel b{color:#b3121f}.nvmm .mrdel .cnt{background:#b3121f}
+.nvmm .mrx:disabled{opacity:1;background:#f1f2f5;border-color:#ccd;filter:grayscale(1);cursor:not-allowed}.nvmm .mrx:disabled b{color:#555}
+.xppath{list-style:none;margin:0 0 14px;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}.xppath li{position:relative;text-align:center;font-size:13px;color:#4a5068}
+.xppath li::after{content:"";position:absolute;top:22px;inset-inline-start:calc(50% + 24px);width:calc(100% - 48px);height:3px;background:#cfd5e4}.xppath li:last-child::after{display:none}
+.xppath .c{display:grid;place-items:center;width:46px;height:46px;margin:0 auto 4px;border-radius:50%;border:2px solid #cfd5e4;background:#fff;font-size:22px}.xppath .t{display:block}
+.xppath li.done .c{border-color:#0b6a35;background:#e5f5ea;color:#0b6a35}.xppath li.done::after{background:#0b6a35}.xppath li.on .c{border-color:var(--blue);background:#eef2ff;box-shadow:0 0 0 4px #1838b833}.xppath li.on{color:#111;font-weight:700}
+@media(max-width:600px){.xppath .c{width:38px;height:38px;font-size:18px}.xppath li::after{top:18px;inset-inline-start:calc(50% + 20px);width:calc(100% - 40px)}.xppath .t{display:none}.xppath li.on .t{display:block}}
+.xphero{display:flex;gap:12px;align-items:flex-start;margin-bottom:8px}.xphero .big{font-size:36px;line-height:1}.xphero h3{margin:0;font-size:18px}.xphero .tnote{margin:2px 0 0}
+.xptabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}.xptabs button[aria-selected=true]{background:#111;color:#fff;border-color:#111}
+.xpscroll{overflow-x:auto}.xpmap{border-collapse:collapse;width:100%;font-size:14px}.xpmap th,.xpmap td{border-bottom:1px solid #dde1ec;padding:5px 8px;text-align:start;vertical-align:middle}.xpmap th{background:#eef1f5;white-space:nowrap}
+.xpmap select{min-height:38px;padding:4px 8px;font-size:15px;width:100%;max-width:230px}.xpsv{color:#4a5068;font-size:13px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xpchip{display:inline-block;font-size:12px;border-radius:99px;padding:1px 8px;border:1px solid;white-space:nowrap}.xpchip.same{color:#0b6a35;border-color:#0b6a35;background:#e5f5ea}.xpchip.man{color:var(--blue);border-color:var(--blue);background:#eef2ff}.xpchip.none{color:#555;border-color:#bbb;background:#f3f3f3}.xpchip.lock{color:#111;border-color:#111;background:#fff}
+.xpun{display:inline-block;font-size:13px;border:1px dashed #a9b1c8;border-radius:6px;padding:0 6px;margin:2px}
 .refdlg{max-width:760px}.refs{width:100%;border-collapse:collapse;margin:8px 0 12px;font-size:15px}.refs th,.refs td{border:1px solid #bbb;padding:6px 8px;text-align:start;vertical-align:top}.refs th{background:#eef1f5}.refs td.n{text-align:center;font-weight:700}.refs .z{color:#666;font-weight:400}
 .refd{margin:6px 0;border:1px solid #ccc;border-radius:8px;padding:4px 10px}.refd summary{cursor:pointer;font-weight:700;padding:4px 0}.refd ul{margin:4px 0 8px;padding-inline-start:20px;max-height:260px;overflow:auto}.refd li{margin:3px 0;font-size:14px}.refd .ch{display:block;color:#333}.refd .ch del{color:#a10f0f}.refd .ch ins{color:#0a6532;text-decoration:none;font-weight:700}
 .icl{list-style:none;margin:8px 0;padding:0;max-height:55vh;overflow:auto;border:1px solid #ccc;border-radius:8px}.icl li{display:flex;align-items:center;gap:6px;padding:4px 8px;border-bottom:1px solid #e3e3e3}.icl li.mv{background:#fff4e0}.icl li b{flex:1;font-weight:700;direction:ltr;text-align:start}.icl li .z{color:#666;min-width:2.2em}.icl button{min-width:40px;min-height:38px;padding:2px 6px}
@@ -737,7 +751,8 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
   <span class="nvmore"><button type="button" id="nvMoreB" aria-haspopup="true" aria-expanded="false" aria-controls="nvMoreM">⋯ المزيد</button>
     <span class="nvmm" id="nvMoreM" role="menu" hidden>
       <button type="button" role="menuitem" data-mr="ref"><b>🔄 تحديث بيانات المنتجات والموردين</b><small>يقارن الموردين والمنتجات وربطها من ExpensesT (قراءة فقط) ويحدّث أوراقها في «نموذج الفواتير»</small></button>
-      <button type="button" role="menuitem" data-mr="tr"><b>📤 نقل إلى سجلات المشاريع</b><small>ينقل فواتير ربع تختاره إلى ExpensesT مع الموردين والمنتجات والروابط الجديدة، بعد نسخة احتياطية كاملة</small></button>
+      <button type="button" role="menuitem" data-mr="tr" class="mrx"><b>🚚 ترحيل الفواتير إلى سجلات المشاريع <i class="cnt"></i></b><small>اختر ربعًا، ثم فحص وربط الأعمدة ونسخة احتياطية، ثم ترحيل في الخلفية</small></button>
+      <button type="button" role="menuitem" data-mr="trdel" class="mrx mrdel"><b>🗑️ حذف الفواتير المُرحَّلة من الإقرار <i class="cnt"></i></b><small>يحذف من الإقرار فقط ما تأكدنا من وجوده في ExpensesT، برمز التأكيد</small></button>
       <button type="button" role="menuitem" data-mr="cols"><b>⇅ أعمدة ملف Excel للإقرار</b><small>اختيار وترتيب أعمدة ملف Excel المُصدَّر فقط (ورقة InvoiceT لا تتغير)</small></button>
       <button type="button" role="menuitem" data-mr="xls"><b>⬇ تصدير الإقرار إلى Excel</b><small>كل الفواتير وكل الأعمدة: اسم المنتج، رقم المورد ورقمه الضريبي، رقم المشروع</small></button>
       <button type="button" role="menuitem" data-mr="set"><b>⚙️ الإعدادات</b><small>المجلدات، الربط، القوالب، ذاكرة الجهاز</small></button>
@@ -809,7 +824,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     <p class="tnote">الفاتورة تُنقل إلى الإقرار (InvoiceT) تلقائيًا عند اعتمادها، وتفاصيلها الأخرى إلى ورقة «تفاصيل الفواتير». اضغط أي صف لفتحها في لوحة المراجعة.</p><div class="twrap" id="uT"></div>
   </section>
   <section class="slip tsec" id="dSec" aria-label="الإقرار">
-    <div class="thd"><h2>الإقرار <small>(InvoiceT)</small> <span id="dN"></span></h2><span class="tact"><input type="search" id="dQ" placeholder="بحث في الإقرار" aria-label="بحث"><button type="button" id="dMan" class="primary">＋ إدخال يدوي</button><button type="button" id="dRe">🔄 تحديث</button><button type="button" id="dOrdB">⇅ ترتيب الأعمدة</button><button type="button" id="dXpClr">🧹 مسح المنقولة</button><button type="button" id="dXl" class="primary">⬇ تنزيل Excel</button></span></div>
+    <div class="thd"><h2>الإقرار <small>(InvoiceT)</small> <span id="dN"></span></h2><span class="tact"><input type="search" id="dQ" placeholder="بحث في الإقرار" aria-label="بحث"><button type="button" id="dMan" class="primary">＋ إدخال يدوي</button><button type="button" id="dRe">🔄 تحديث</button><button type="button" id="dXl" class="primary">⬇ تنزيل Excel</button></span></div>
     <div class="dflt" id="dFlt">
       <div class="dfr"><div><small>الفترة</small><div class="seg" id="dfM"><button type="button" data-dfm="" aria-pressed="true">الكل</button><button type="button" data-dfm="q" aria-pressed="false">ربع سنة</button><button type="button" data-dfm="r" aria-pressed="false">بين تاريخين</button></div></div>
         <label class="f" id="dfQW" hidden><span>ربع السنة</span><select id="dfQ"></select></label>
@@ -934,7 +949,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
   </div>
 </section>
 <dialog id="icDlg" class="vdlg refdlg" aria-labelledby="icT"><h2 id="icT">⇅ اختيار وترتيب أعمدة ملف Excel للإقرار</h2><div id="icB" aria-live="polite"></div></dialog>
-<dialog id="xpDlg" class="vdlg refdlg" aria-labelledby="xpT"><h2 id="xpT">📤 نقل إلى سجلات المشاريع</h2><div id="xpB" aria-live="polite"></div></dialog>
+<dialog id="xpDlg" class="vdlg refdlg" aria-labelledby="xpT"><h2 id="xpT">🚚 ترحيل الفواتير إلى سجلات المشاريع</h2><div id="xpB" aria-live="polite"></div></dialog>
 <div class="xpfl" id="xpFl" role="status" aria-live="polite" hidden></div>
 <dialog id="refDlg" class="vdlg refdlg" aria-labelledby="refT"><h2 id="refT">🔄 تحديث بيانات المنتجات والموردين</h2><div id="refB" aria-live="polite"></div></dialog>
 <dialog id="setDlg" class="vdlg" aria-labelledby="setT"><h2 id="setT">⚙️ الإعدادات</h2><div id="setB"></div></dialog>
@@ -953,7 +968,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612102203'; window.APP_VERSION = V;
+(function () { var V = '202612110725'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -966,15 +981,15 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612102203"></script>
-<script src="parse.js?v=202612102203"></script>
-<script src="export.js?v=202612102203"></script>
-<script src="digits.js?v=202612102203"></script>
-<script src="split.js?v=202612102203"></script>
-<script src="scan.js?v=202612102203"></script>
-<script src="scan-ui.js?v=202612102203"></script>
-<script src="simple.js?v=202612102203"></script>
-<script src="search-select.js?v=202612102203"></script>
+<script src="config.js?v=202612110725"></script>
+<script src="parse.js?v=202612110725"></script>
+<script src="export.js?v=202612110725"></script>
+<script src="digits.js?v=202612110725"></script>
+<script src="split.js?v=202612110725"></script>
+<script src="scan.js?v=202612110725"></script>
+<script src="scan-ui.js?v=202612110725"></script>
+<script src="simple.js?v=202612110725"></script>
+<script src="search-select.js?v=202612110725"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

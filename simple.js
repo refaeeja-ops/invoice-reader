@@ -4193,7 +4193,7 @@
     $('dOrdL').innerHTML = a.map((k, i) => `<li><b>${i + 1}. ${esc(DCOL[k][0])}</b><span><button type="button" data-ou="${k}"${i ? '' : ' disabled'} aria-label="تقديم ${esc(DCOL[k][0])}">▲</button><button type="button" data-od="${k}"${i < n - 1 ? '' : ' disabled'} aria-label="تأخير ${esc(DCOL[k][0])}">▼</button></span></li>`).join('');
     if (focusK) { const b = document.querySelector(`#dOrdL [data-o${dir}="${focusK}"]:not([disabled])`) || document.querySelector(`#dOrdL [data-o${dir === 'u' ? 'd' : 'u'}="${focusK}"]`); if (b) b.focus(); }
   }
-  $('dOrdB').onclick = () => { dOrdTmp = dOrd(); dOrdDraw(); $('dOrd').showModal(); };
+  if ($('dOrdB')) $('dOrdB').onclick = () => { dOrdTmp = dOrd(); dOrdDraw(); $('dOrd').showModal(); };
   $('dOrdL').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.ou || b.dataset.od, a = dOrdTmp, i = a.indexOf(k), j = b.dataset.ou ? i - 1 : i + 1;
     if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; dOrdDraw(k, b.dataset.ou ? 'u' : 'd'); });
   $('dOrdReset').onclick = () => { dOrdTmp = DORD0.slice(); dOrdDraw(); };
@@ -4382,7 +4382,7 @@
     if (mode === 'add') {
       B.innerHTML = `<label class="f"><span>اسم المنتج</span><input type="text" id="prName" autocomplete="off" maxlength="120" placeholder="مثال: لوحات توزيع"></label><div id="prM"></div>
         ${o.sup ? `<label class="prck"><input type="checkbox" id="prLk" checked> اربطه بالمورد «${esc(prS(o.sup))}»${o.inv ? ' واختره لهذه الفاتورة' : ''}</label>` : ''}
-        <p class="tnote">رقم المنتج يُعطى تلقائيًا (أكبر رقم + 100)، وقيمة Active = FALSE.</p>
+        <p class="tnote">رقم المنتج يُعطى تلقائيًا (أكبر رقم + 10)، وقيمة Active = FALSE.</p>
         <div class="vdb"><button type="button" class="vgo" id="prOk" disabled>إضافة المنتج</button><button type="button" data-prx>إلغاء</button></div>`;
       const inp = $('prName'), ok = $('prOk'), M = $('prM');
       const chk = () => { const v = inp.value.trim(); M.innerHTML = ''; ok.disabled = !v; if (!v) return null;
@@ -4486,7 +4486,7 @@
   function manSup(B) {
     B.innerHTML = manTabs('sup') + `<label class="f"><span>اسم المورد *</span><input type="text" id="msN" maxlength="150" autocomplete="off"></label>
       <label class="f"><span>الرقم الضريبي (15 رقمًا) *</span><input type="text" id="msV" dir="ltr" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="3xxxxxxxxxxxxx3"></label>`
-      + manFoot('حفظ وإضافة غيره', 'يُخزَّن في SuppliersT: SupID = أكبر رقم + 100، و VATID = أول 10 أرقام، و Active = TRUE. يُرفض إن وُجد مورد بنفس الرقم الضريبي أو الاسم.');
+      + manFoot('حفظ وإضافة غيره', 'يُخزَّن في SuppliersT: SupID = أكبر رقم + 10، و VATID = أول 10 أرقام، و Active = TRUE. يُرفض إن وُجد مورد بنفس الرقم الضريبي أو الاسم.');
     $('msN').oninput = $('msV').oninput = () => manLive('sup'); $('msN').focus();
     $('prOk').onclick = () => { const name = $('msN').value.trim(), vat = P.normDigits($('msV').value || '').replace(/\D/g, '');
       if (!name) return manBad(['msN'], '⚠ اكتب اسم المورد');
@@ -4498,7 +4498,7 @@
   }
   function manProd(B) {
     B.innerHTML = manTabs('add') + `<label class="f"><span>اسم المنتج *</span><input type="text" id="mpN" maxlength="120" autocomplete="off" placeholder="مثال: لوحات توزيع"></label>`
-      + manFoot('حفظ وإضافة غيره', 'ProductID = أكبر رقم + 100، و Active = FALSE. يُرفض إن وُجد منتج بنفس الاسم (مع تجاهل المسافات والهمزات والتاء المربوطة).');
+      + manFoot('حفظ وإضافة غيره', 'ProductID = أكبر رقم + 10، و Active = FALSE. يُرفض إن وُجد منتج بنفس الاسم (مع تجاهل المسافات والهمزات والتاء المربوطة).');
     $('mpN').oninput = () => manLive('add'); $('mpN').onkeydown = e => { if (e.key === 'Enter') $('prOk').click(); }; $('mpN').focus();
     $('prOk').onclick = () => { const name = $('mpN').value.trim().replace(/\s+/g, ' '); if (!name) return manBad(['mpN'], '⚠ اكتب اسم المنتج'); if (!manLive('add')) return;
       manPush({ kind: 'add', name, lbl: 'منتج: ' + name, body: { action: 'prod', op: 'add', name, linkSup: '' } }); $('mpN').value = ''; $('prM').innerHTML = ''; $('mpN').focus(); };
@@ -4999,6 +4999,7 @@
     if (k === 'set') { setGate(setHub); return; }
     if (k === 'ref') { setGate(refOpen); return; }
     if (k === 'tr') { setGate(xpOpen); return; }
+    if (k === 'trdel') { setGate(xpClrOpen); return; }
     if (k === 'cols') { icOpen(); return; }
     if (k === 'xls') { declXls(); return; } });
   const refOld = e => /غير معروف/.test(e || '') ? PR_OLD : e;
@@ -5139,7 +5140,7 @@
         if (!j || !j.ref) throw new Error(refOld(j && j.error) || PR_OLD); if (!j.ok) throw new Error(j.error);
         toast('✓ حُفظ ملف ExpensesT: ' + j.exp.name); refPlanLoad();
       } catch (er) { n.textContent = '⚠ ' + er.message; } finally { b.disabled = false; } } });
-  // ---------- «📤 نقل إلى سجلات المشاريع»: فواتير ربع تختاره ← ExpensesT (إضافة فقط)، بعد نسخة احتياطية سليمة. النقل على الخادم في الخلفية ----------
+  // ---------- «🚚 ترحيل الفواتير إلى سجلات المشاريع»: فواتير ربع تختاره ← ExpensesT (إضافة فقط)، بعد نسخة احتياطية سليمة. الترحيل على الخادم في الخلفية ----------
   const xp = { q: '', info: null, plan: null, job: null, poll: 0, pumping: false, min: false, hide: '' };
   const xpB = () => $('xpB'), xpId = v => `<bdi dir="ltr">${esc(v == null ? '' : v)}</bdi>`;
   const qLbl = q => { const m = /^Q(\d)-(\d{4})$/.exec(q || ''); return m ? `الربع ${m[1]} · ${m[2]}` : esc(q || ''); };
@@ -5150,6 +5151,9 @@
   const xpDupL = d => `<li>${xpId(d.id)} ${esc(d.sup)} ${xpId(d.vat)} رقم الفاتورة ${xpId(d.no)} — ${d.twin ? 'مكررة داخل الإقرار مع ' : 'في ExpensesT برقم '}${xpId(d.orig)}</li>`;
   const xpIdL = d => `<li>${xpId(d.id)} ${esc(d.sup)} رقم الفاتورة ${xpId(d.no)} — هذا الرقم في ExpensesT لفاتورة أخرى${d.orig ? ' (' + esc(d.orig) + ')' : ''}</li>`;
   const xpWarnL = w => `<li>${xpId(w.id)} ${esc(w.sup)} رقم الفاتورة ${xpId(w.no)}: ${esc(w.why)}</li>`;
+  const XP_STEPS = [['📅', 'الربع'], ['🔍', 'الفحص'], ['🔗', 'ربط الأعمدة'], ['💾', 'النسخة الاحتياطية'], ['🚚', 'الترحيل'], ['✅', 'النتيجة']];
+  const xpPath = n => `<ol class="xppath" aria-label="خطوات الترحيل">${XP_STEPS.map((x, i) => `<li class="${i < n ? 'done' : i === n ? 'on' : ''}"${i === n ? ' aria-current="step"' : ''}><span class="c" aria-hidden="true">${i < n ? '✓' : x[0]}</span><span class="t">${x[1]}</span></li>`).join('')}</ol>`;
+  const xpHero = (ic, t, p) => `<div class="xphero"><span class="big" aria-hidden="true">${ic}</span><div><h3>${t}</h3>${p ? `<p class="tnote">${p}</p>` : ''}</div></div>`;
   async function xpOpen() { if (!GURL || !gs) { toast('اربط التطبيق بالإقرار أولًا'); return; } const d = $('xpDlg'); if (!d.open) d.showModal(); xpLoad(); }
   async function xpLoad() {
     xpB().innerHTML = '<p class="note">⏳ أقرأ أرباع الإقرار…</p>';
@@ -5162,12 +5166,12 @@
   }
   function xpDraw1() {
     const j = xp.info, J = xp.job, run = J && J.st === 'run';
-    xpB().innerHTML = `<p>ينقل فواتير الربع الذي تختاره (حسب تاريخ الفاتورة) من الإقرار إلى <b>${esc(j.exp.name)}</b>، مع الموردين والمنتجات والروابط الجديدة. إضافة فقط: لا يُعدَّل ولا يُحذف فيه أي صف.</p>
-      ${run ? `<p class="refwarn">⏳ يوجد نقل جارٍ الآن (${qLbl(J.q)}): ${J.done} من ${J.total}. تابعه في المربع الصغير أسفل الشاشة.</p>` : ''}
-      ${J && (J.st === 'err' || J.st === 'stopped') ? `<p class="refwarn">⚠ آخر نقل (${qLbl(J.q)}) ${J.st === 'err' ? 'توقف بخطأ' : 'أُوقف'} بعد ${J.done} من ${J.total}${J.err ? ': ' + esc(J.err) : ''}. ما نُقل محفوظ ومُعلَّم، وإعادة نقل نفس الربع تكمل الباقي.</p>` : ''}
-      <div class="xpqs" role="group" aria-label="ربع السنة">${j.quarters.length ? j.quarters.map(q => { const left = q.n - q.t; return `<button type="button" class="xpq" data-xpq="${esc(q.q)}" aria-pressed="${xp.q === q.q}"${left ? '' : ' disabled'}><b>${qLbl(q.q)}</b><span>${left ? left + ' فاتورة لم تُنقل' : '✓ نُقل كاملًا'}</span><small>${q.n} فاتورة${q.t ? ' · نُقل ' + q.t + (q.last ? ' (آخر نقل ' + esc(q.last) + ')' : '') : ''}</small></button>`; }).join('') : '<p class="note">لا توجد فواتير في الإقرار.</p>'}</div>
-      ${j.noDate ? `<p class="tnote">${j.noDate} فاتورة بلا تاريخ لا تظهر في أي ربع، فلا تُنقل.</p>` : ''}
-      <div class="vdb"><button type="button" class="primary" id="xpChk"${xp.q && !run ? '' : ' disabled'}>التالي: فحص الربع</button>${J && J.st !== 'run' ? '<button type="button" id="xpLast">نتيجة آخر نقل</button>' : ''}<button type="button" id="xpClr">🧹 مسح المنقولة من الإقرار…</button><button type="button" id="xpX">إغلاق</button></div>`;
+    xpB().innerHTML = xpPath(0) + xpHero('📅', 'اختر ربع السنة', `حسب تاريخ الفاتورة. يُرحَّل إلى <b>${esc(j.exp.name)}</b> مع الموردين والمنتجات والروابط الجديدة. إضافة فقط: لا يُعدَّل ولا يُحذف فيه أي صف.`) + `
+      ${run ? `<p class="refwarn">⏳ يوجد ترحيل جارٍ الآن (${qLbl(J.q)}): ${J.done} من ${J.total}. تابعه في المربع الصغير أسفل الشاشة.</p>` : ''}
+      ${J && (J.st === 'err' || J.st === 'stopped') ? `<p class="refwarn">⚠ آخر ترحيل (${qLbl(J.q)}) ${J.st === 'err' ? 'توقف بخطأ' : 'أُوقف'} بعد ${J.done} من ${J.total}${J.err ? ': ' + esc(J.err) : ''}. ما رُحِّل محفوظ ومُعلَّم، وإعادة ترحيل نفس الربع تكمل الباقي.</p>` : ''}
+      <div class="xpqs" role="group" aria-label="ربع السنة">${j.quarters.length ? j.quarters.map(q => { const left = q.n - q.t; return `<button type="button" class="xpq" data-xpq="${esc(q.q)}" aria-pressed="${xp.q === q.q}"${left ? '' : ' disabled'}><b>${qLbl(q.q)}</b><span>${left ? left + ' فاتورة لم تُرحَّل' : '✓ رُحِّل كاملًا'}</span><small>${q.n} فاتورة${q.t ? ' · رُحِّل ' + q.t + (q.last ? ' (آخر ترحيل ' + esc(q.last) + ')' : '') : ''}</small></button>`; }).join('') : '<p class="note">لا توجد فواتير في الإقرار.</p>'}</div>
+      ${j.noDate ? `<p class="tnote">${j.noDate} فاتورة بلا تاريخ لا تظهر في أي ربع، فلا تُرحَّل.</p>` : ''}
+      <div class="vdb"><button type="button" class="primary" id="xpChk"${xp.q && !run ? '' : ' disabled'}>التالي: 🔍 الفحص</button>${J && J.st !== 'run' ? '<button type="button" id="xpLast">نتيجة آخر ترحيل</button>' : ''}<button type="button" id="xpX">إغلاق</button></div>`;
   }
   async function xpCheck() {
     xpB().innerHTML = `<p class="note">⏳ أقرأ ExpensesT والإقرار وأقارن ${qLbl(xp.q)}… (قراءة فقط، لا يتغير شيء الآن)</p>`;
@@ -5178,54 +5182,83 @@
     const nRef = j.sup.add + j.prod.add + j.link.add, n = j.inv + j.already, err = [j.sup.error, j.prod.error, j.link.error].filter(Boolean);
     const clash = [].concat(j.sup.clash.map(c => Object.assign({ k: 'مورد' }, c)), j.prod.clash.map(c => Object.assign({ k: 'منتج' }, c)), j.link.clash.map(c => Object.assign({ k: 'ربط' }, c)));
     const adds = [].concat(j.sup.addL.map(a => 'مورد ' + a.id + ': ' + a.label), j.prod.addL.map(a => 'منتج ' + a.id + ': ' + a.label), j.link.addL.map(a => 'ربط ' + a.id + ': ' + a.label));
-    xpB().innerHTML = `<p>${qLbl(j.q)} ← <b>${esc(j.exp)}</b>. هذه معاينة: لم يتغير شيء بعد.</p>
-      <div class="xpk"><div class="ok"><b>${n}</b><span>فاتورة ستُنقل</span></div><div class="sk"><b>${j.nDup + j.nIdClash}</b><span>لن تُنقل (مكررة أو رقمها مستخدم)</span></div><div><b>${j.sup.add}</b><span>مورد جديد</span></div><div><b>${j.prod.add}</b><span>منتج جديد</span></div><div><b>${j.link.add}</b><span>ربط جديد</span></div>${clash.length ? `<div class="bad"><b>${clash.length}</b><span>سجل متعارض: لن يُنقل</span></div>` : ''}</div>
+    xpB().innerHTML = xpPath(1) + xpHero('🔍', 'فحص ' + qLbl(j.q), `إلى <b>${esc(j.exp)}</b>. قراءة فقط من الملفين: لم يتغير شيء بعد.`) + `
+      <div class="xpk"><div class="ok"><b>${n}</b><span>فاتورة ستُرحَّل</span></div><div class="sk"><b>${j.nDup + j.nIdClash}</b><span>لن تُرحَّل (مكررة أو رقمها مستخدم)</span></div><div><b>${j.sup.add}</b><span>مورد جديد</span></div><div><b>${j.prod.add}</b><span>منتج جديد</span></div><div><b>${j.link.add}</b><span>ربط جديد</span></div>${clash.length ? `<div class="bad"><b>${clash.length}</b><span>سجل متعارض: لن يُنقل</span></div>` : ''}</div>
       ${err.length ? `<p class="refwarn">${esc(err.join('، '))}</p>` : ''}
-      ${j.done ? `<p class="tnote">${j.done} فاتورة من هذا الربع نُقلت سابقًا.</p>` : ''}${j.already ? `<p class="tnote">${j.already} فاتورة موجودة في ExpensesT بنفس InvID ونفس المورد ورقم الفاتورة: تُعلَّم منقولة دون إضافتها مرة ثانية.</p>` : ''}
-      ${xpList('⚠️ سجلات لن تُنقل: أرقامها مستخدمة في ExpensesT لسجلات أخرى', clash, clash.length, xpClashL, 'bad')}
-      ${j.nWarn ? `<p class="refwarn">${j.nWarn} فاتورة تُنقل وفيها رقم مورد أو منتج متعارض، فستشير في ExpensesT إلى سجل آخر. قائمتها أدناه وفي ورقة «سجل النقل» لتصحيحها يدويًا.</p>` : ''}
-      ${xpList('فواتير تُنقل برقم مورد أو منتج متعارض', j.warn, j.nWarn, xpWarnL)}
-      ${xpList('مكررة (نفس الرقم الضريبي للمورد ونفس رقم الفاتورة): تبقى في الإقرار ولا تُنقل', j.dup, j.nDup, xpDupL, 'sk')}
-      ${xpList('InvID مستخدم في ExpensesT لفاتورة أخرى: لا تُنقل', j.idClash, j.nIdClash, xpIdL, 'bad')}
+      ${j.done ? `<p class="tnote">${j.done} فاتورة من هذا الربع رُحِّلت سابقًا.</p>` : ''}${j.already ? `<p class="tnote">${j.already} فاتورة موجودة في ExpensesT بنفس InvID ونفس المورد ورقم الفاتورة: تُعلَّم مُرحَّلة دون إضافتها مرة ثانية.</p>` : ''}
+      ${xpList('⚠️ سجلات لن تُرحَّل: أرقامها مستخدمة في ExpensesT لسجلات أخرى', clash, clash.length, xpClashL, 'bad')}
+      ${j.nWarn ? `<p class="refwarn">${j.nWarn} فاتورة تُرحَّل وفيها رقم مورد أو منتج متعارض، فستشير في ExpensesT إلى سجل آخر. قائمتها أدناه وفي ورقة «سجل النقل» لتصحيحها يدويًا.</p>` : ''}
+      ${xpList('فواتير تُرحَّل برقم مورد أو منتج متعارض', j.warn, j.nWarn, xpWarnL)}
+      ${xpList('مكررة (نفس الرقم الضريبي للمورد ونفس رقم الفاتورة): تبقى في الإقرار ولا تُرحَّل', j.dup, j.nDup, xpDupL, 'sk')}
+      ${xpList('InvID مستخدم في ExpensesT لفاتورة أخرى: لا تُرحَّل', j.idClash, j.nIdClash, xpIdL, 'bad')}
       ${xpList('ما سيُضاف غير الفواتير', adds, nRef, t => `<li>${esc(t)}</li>`)}
-      ${Object.keys(j.missCols || {}).length ? `<p class="tnote">أعمدة في الإقرار ليست في ExpensesT (لا تُنقل، ولا يُضاف أي عمود إلى ExpensesT): ${Object.entries(j.missCols).map(([k, v]) => esc(k) + ': ' + esc(v.join('، '))).join(' | ')}</p>` : ''}
-      <p class="tnote">عند الضغط: نسخة كاملة من ExpensesT في مجلد «نسخ ExpensesT الاحتياطية» والتحقق أنها مطابقة للأصل، ثم يبدأ النقل في الخلفية. إن لم تتطابق النسخة لا يُنقل شيء.</p>
-      <div class="vdb">${n || nRef ? `<button type="button" class="primary" id="xpGo">📤 نسخة احتياطية ثم نقل ${n} فاتورة</button>` : '<p class="refok">لا يوجد ما يُنقل في هذا الربع.</p>'}<button type="button" id="xpBack">رجوع</button><button type="button" id="xpX">إغلاق</button></div>`;
+      <div class="vdb">${n || nRef ? `<button type="button" class="primary" id="xpMap">التالي: 🔗 ربط الأعمدة</button>` : '<p class="refok">لا يوجد ما يُرحَّل في هذا الربع.</p>'}<button type="button" id="xpBack">رجوع</button><button type="button" id="xpX">إغلاق</button></div>`;
     $('xpDlg').scrollTop = 0;
   }
+  // 🔗 ربط الأعمدة (قرار المستخدم 11 ديسمبر): لكل عمود في ExpensesT يُختار عمود الإقرار الذي يُكتب فيه. لا تتغير عناوين الأعمدة ولا ترتيبها في أي من الملفين
+  // الفواتير والموردون فقط (المنتجات وروابطها تُرحَّل كما هي: قرار المستخدم)
+  const XP_MAP_TABS = [['InvoiceT', '🧾 الفواتير (InvoiceT)'], ['SuppliersT', '🏢 الموردون (SuppliersT)']];
+  async function xpMapOpen() {
+    xpB().innerHTML = xpPath(2) + '<p class="note">⏳ أقرأ أعمدة الملفين…</p>';
+    try { const j = await gsPost({ action: 'trMapGet' }, { ms: 120000 }); if (!j || !j.tr) throw new Error(refOld(j && j.error) || PR_OLD); if (!j.ok) throw new Error(j.error);
+      xp.map = j; xp.mapEd = {}; xp.mapTab = xp.mapTab || 'InvoiceT'; xpMapDraw(); } catch (e) { xpErr(e.message, '<button type="button" id="xpBackChk">رجوع</button>'); }
+  }
+  const xpMapCur = (T, c) => { const e = (xp.mapEd[T.name] || {})[c.t]; return e !== undefined ? e : c.src; };
+  function xpMapDraw(msg) {
+    const T = xp.map.tabs.find(t => t.name === xp.mapTab) || xp.map.tabs[0], dirty = Object.keys(xp.mapEd).some(k => Object.keys(xp.mapEd[k]).length);
+    const used = new Set(T.cols.filter(c => c.t).map(c => xpMapCur(T, c)).filter(Boolean).map(v => v.toLowerCase())), un = T.decl.filter(d => !used.has(d.toLowerCase()));
+    const rows = T.cols.map(c => { if (!c.t) return `<tr><td class="z">(عمود بلا عنوان)</td><td>—</td><td></td><td><span class="xpchip none">يبقى فارغًا</span></td></tr>`;
+      const v = xpMapCur(T, c), same = v && v.toLowerCase() === c.t.toLowerCase();
+      const chip = c.locked ? '<span class="xpchip lock">🔒 أساسي</span>' : !v ? '<span class="xpchip none">يبقى فارغًا</span>' : same ? '<span class="xpchip same">نفس الاسم</span>' : '<span class="xpchip man">اخترته</span>';
+      return `<tr><td><bdi dir="ltr">${esc(c.t)}</bdi></td><td>${c.locked ? `<bdi dir="ltr">${esc(v)}</bdi>` : `<select data-xpm="${esc(c.t)}" aria-label="عمود الإقرار الذي يُكتب في ${esc(c.t)}"><option value="">— لا شيء (يبقى فارغًا) —</option>${T.decl.map(d => `<option${v && d.toLowerCase() === v.toLowerCase() ? ' selected' : ''}>${esc(d)}</option>`).join('')}</select>`}</td><td class="xpsv"><bdi>${esc(v ? T.sample[v] || '' : '')}</bdi></td><td>${chip}</td></tr>`; }).join('');
+    xpB().innerHTML = xpPath(2) + xpHero('🔗', 'ربط الأعمدة', 'لكل عمود في ExpensesT اختر عمود الإقرار الذي يُكتب فيه. الافتراضي: العمود الذي له نفس الاسم. لا تتغير عناوين الأعمدة ولا ترتيبها في أي من الملفين. الربط محفوظ لكل الأجهزة.')
+      + `<div class="xptabs" role="tablist">${XP_MAP_TABS.map(([k, l]) => `<button type="button" role="tab" data-xpt="${k}" aria-selected="${T.name === k}">${l}</button>`).join('')}</div>`
+      + (T.noSheet ? '<p class="refwarn">الورقة غير موجودة في أحد الملفين.</p>' : `<div class="xpscroll"><table class="xpmap"><thead><tr><th>العمود في ExpensesT</th><th>يُؤخذ من عمود الإقرار</th><th>مثال (آخر صف في الإقرار)</th><th>الحالة</th></tr></thead><tbody>${rows}</tbody></table></div>`)
+      + `<p class="tnote"><b>أعمدة في الإقرار لن تُرحَّل (${un.length}):</b> ${un.map(u => `<bdi dir="ltr" class="xpun">${esc(u)}</bdi>`).join(' ') || '—'}</p>`
+      + (msg ? `<p class="${/^⚠/.test(msg) ? 'refwarn' : 'refok'}">${esc(msg)}</p>` : '')
+      + `<p class="tnote">التالي: نسخة كاملة من ExpensesT في مجلد «نسخ ExpensesT الاحتياطية» والتحقق أنها مطابقة للأصل، ثم يبدأ الترحيل في الخلفية. إن لم تتطابق النسخة لا يُرحَّل شيء.</p>`
+      + `<div class="vdb"><button type="button" class="primary" id="xpGo">${dirty ? '💾 حفظ الربط، ثم ' : ''}التالي: 💾 النسخة الاحتياطية والترحيل</button><button type="button" id="xpMapNat">↺ نفس الاسم للكل</button><button type="button" id="xpBackChk">رجوع</button><button type="button" id="xpX">إغلاق</button></div>`;
+  }
+  async function xpMapSave() {
+    const put = {}; xp.map.tabs.filter(t => XP_MAP_TABS.some(x => x[0] === t.name)).forEach(T => { const m = {}; T.cols.forEach(c => { if (c.t && !c.locked) m[c.t] = xpMapCur(T, c) || ''; }); put[T.name] = m; });
+    const j = await gsPost({ action: 'trMapSet', map: put }, { ms: 120000, noRetry: true });
+    if (j && j.code === 'pw') throw new Error('🔒 ' + j.error); if (!j || !j.tr) throw new Error(refOld(j && j.error) || PR_OLD); if (!j.ok) throw new Error(j.error);
+    xp.map = j; xp.mapEd = {};
+  }
   async function xpGo() {
-    xpB().innerHTML = '<ul class="xpchk"><li>⏳ نسخ ملف ExpensesT كاملًا إلى مجلد النسخ الاحتياطية، ثم مطابقة الأوراق والصفوف والأعمدة وأول وآخر InvID… قد يستغرق دقيقة أو دقيقتين</li></ul>';
+    if (xp.mapEd && Object.keys(xp.mapEd).some(k => Object.keys(xp.mapEd[k]).length)) { try { await xpMapSave(); } catch (e) { xpMapDraw('⚠ ' + e.message); return; } }
+    xpB().innerHTML = xpPath(3) + xpHero('💾', 'نسخة احتياطية والتحقق', '') + '<ul class="xpchk"><li>⏳ نسخ ملف ExpensesT كاملًا إلى مجلد النسخ الاحتياطية، ثم مطابقة الأوراق والصفوف والأعمدة وأول وآخر InvID… قد يستغرق دقيقة أو دقيقتين</li></ul>';
     try { const j = await gsPost({ action: 'trStart', q: xp.q }, { ms: 360000, noRetry: true });
       if (j && j.code === 'pw') { $('xpDlg').close(); toast('🔒 ' + j.error); return; }
       if (!j || !j.tr) throw new Error(refOld(j && j.error) || PR_OLD);
       if (!j.ok) { if (j.job) xpSet(j.job); xpErr(j.code === 'backup' ? '⛔ ' + j.error : j.error, '<button type="button" id="xpBack">رجوع</button>'); return; }
       xp.hide = ''; xpSet(j.job); const b = j.job.bk || {};
-      xpB().innerHTML = `<p class="refok">✅ النسخة الاحتياطية سليمة: «${esc(b.name)}» (${b.sheets} أوراق، InvoiceT ${b.rows} صفًا، InvID من ${xpId(b.ends)}).</p>
-        <p>بدأ النقل في الخلفية: الموردون والمنتجات والروابط الجديدة أولًا، ثم الفواتير بالتاريخ. التقدم في المربع الصغير أسفل الشاشة، ويمكنك إغلاق هذه النافذة ومتابعة عملك.</p>
-        ${j.job.noTrig ? '<p class="refwarn">إكمال النقل بعد إغلاق التطبيق غير مفعّل بعد: أبقِ التطبيق مفتوحًا حتى ينتهي، أو فعّله مرة واحدة من قائمة «قارئ الفواتير» في الإقرار ← «⏱ تفعيل الرفع في الخلفية».</p>' : ''}
+      xpB().dataset.live = j.job.id; xpB().innerHTML = xpPath(4) + xpHero('🚚', 'الترحيل في الخلفية', '') + `<p class="refok">✅ النسخة الاحتياطية سليمة: «${esc(b.name)}» (${b.sheets} أوراق، InvoiceT ${b.rows} صفًا، InvID من ${xpId(b.ends)}).</p>
+        <p>بدأ الترحيل في الخلفية: الموردون والمنتجات والروابط الجديدة أولًا، ثم الفواتير بالتاريخ. التقدم في المربع الصغير أسفل الشاشة، ويمكنك إغلاق هذه النافذة ومتابعة عملك.</p>
+        ${j.job.noTrig ? '<p class="refwarn">إكمال الترحيل بعد إغلاق التطبيق غير مفعّل بعد: أبقِ التطبيق مفتوحًا حتى ينتهي، أو فعّله مرة واحدة من قائمة «قارئ الفواتير» في الإقرار ← «⏱ تفعيل الرفع في الخلفية».</p>' : ''}
         <div class="vdb"><button type="button" class="primary" id="xpX">إغلاق النافذة والمتابعة في الخلفية</button></div>`;
     } catch (e) { xpErr(e.message, '<button type="button" id="xpBack">رجوع</button>'); }
   }
   function xpDrawDone(J) {
     if (!J) { xpLoad(); return; } const r = J.refs || { sup: 0, prod: 0, link: 0 };
-    xpB().innerHTML = (J.st === 'done' ? `<p class="refok">✅ اكتمل نقل ${qLbl(J.q)}: ${J.done} فاتورة، ${r.sup} مورد، ${r.prod} منتج، ${r.link} ربط.</p>`
-      : J.st === 'run' ? `<p>⏳ النقل جارٍ (${qLbl(J.q)}): ${J.done} من ${J.total}.</p>`
-      : `<p class="refwarn">${J.st === 'stopped' ? '⏹ أُوقف' : '⚠ توقف'} نقل ${qLbl(J.q)} بعد ${J.done} من ${J.total}${J.err ? ': ' + esc(J.err) : ''}. ما نُقل محفوظ ومُعلَّم، وإعادة نقل نفس الربع تكمل الباقي.</p>`)
-      + `<p class="tnote">بعد كل دفعة تحقّق التطبيق أن كل InvID موجود في ExpensesT قبل كتابة وقت النقل في عمود TransferredAt. النسخة الاحتياطية: «${esc(J.bk && J.bk.name || '')}» في مجلد «نسخ ExpensesT الاحتياطية». التفاصيل كاملة في ورقة «سجل النقل» بالإقرار.</p>`
-      + xpList('⚠️ سجلات لم تُنقل: أرقامها مستخدمة في ExpensesT لسجلات أخرى', J.clash, J.clash.length, xpClashL, 'bad')
-      + xpList('فواتير نُقلت برقم مورد أو منتج متعارض (صحّحها في ExpensesT)', J.warn, J.warn.length, xpWarnL, J.warn.length ? 'bad' : '')
-      + xpList('مكررة لم تُنقل (بقيت في الإقرار)', J.dup, J.nDup, xpDupL)
-      + xpList('InvID مستخدم في ExpensesT لفاتورة أخرى: لم تُنقل', J.idClash, J.nIdClash, xpIdL)
-      + `<div class="vdb">${J.st !== 'run' ? '<button type="button" id="xpBack">نقل ربع آخر</button>' : ''}<button type="button" id="xpX">إغلاق</button></div>`;
+    xpB().innerHTML = xpPath(J.st === 'run' ? 4 : 5) + (J.st === 'done' ? `<p class="refok">✅ اكتمل ترحيل ${qLbl(J.q)}: ${J.done} فاتورة، ${r.sup} مورد، ${r.prod} منتج، ${r.link} ربط.</p>`
+      : J.st === 'run' ? `<p>⏳ الترحيل جارٍ (${qLbl(J.q)}): ${J.done} من ${J.total}.</p>`
+      : `<p class="refwarn">${J.st === 'stopped' ? '⏹ أُوقف' : '⚠ توقف'} ترحيل ${qLbl(J.q)} بعد ${J.done} من ${J.total}${J.err ? ': ' + esc(J.err) : ''}. ما رُحِّل محفوظ ومُعلَّم، وإعادة ترحيل نفس الربع تكمل الباقي.</p>`)
+      + `<p class="tnote">بعد كل دفعة تحقّق التطبيق أن كل InvID موجود في ExpensesT قبل كتابة وقت الترحيل في عمود TransferredAt. النسخة الاحتياطية: «${esc(J.bk && J.bk.name || '')}» في مجلد «نسخ ExpensesT الاحتياطية». التفاصيل كاملة في ورقة «سجل النقل» بالإقرار.</p>`
+      + xpList('⚠️ سجلات لم تُرحَّل: أرقامها مستخدمة في ExpensesT لسجلات أخرى', J.clash, J.clash.length, xpClashL, 'bad')
+      + xpList('فواتير رُحِّلت برقم مورد أو منتج متعارض (صحّحها في ExpensesT)', J.warn, J.warn.length, xpWarnL, J.warn.length ? 'bad' : '')
+      + xpList('مكررة لم تُرحَّل (بقيت في الإقرار)', J.dup, J.nDup, xpDupL)
+      + xpList('InvID مستخدم في ExpensesT لفاتورة أخرى: لم تُرحَّل', J.idClash, J.nIdClash, xpIdL)
+      + `<div class="vdb">${J.st !== 'run' ? '<button type="button" id="xpBack">📅 ترحيل ربع آخر</button><button type="button" class="danger" id="xpClr">🗑️ حذف الفواتير المُرحَّلة من الإقرار…</button>' : ''}<button type="button" id="xpX">إغلاق</button></div>`;
   }
-  // المربع العائم: المطلوب، المنقول، InvID الجاري. يبقى حتى يُغلق بعد انتهاء النقل
+  // المربع العائم: المطلوب، المنقول، InvID الجاري. يبقى حتى يُغلق بعد انتهاء الترحيل
   function xpFl() {
     const el = $('xpFl'), J = xp.job; if (!el) return;
     if (!J || (J.st !== 'run' && (xp.hide === J.id + J.st || (J.end && Date.now() - Date.parse(J.end) > 6 * 3600e3)))) { el.hidden = true; return; }
     const p = J.total ? Math.round(J.done / J.total * 100) : 100, st = { run: '⏳ يعمل', done: '✅ اكتمل', stopped: '⏹ أُوقف', err: '⚠ توقف بخطأ' }[J.st] || J.st;
     el.hidden = false; el.classList.toggle('min', xp.min);
-    el.innerHTML = `<div class="xpfh"><b>📤 النقل إلى سجلات المشاريع · ${qLbl(J.q)}</b><span><button type="button" id="xpFlMin" aria-label="${xp.min ? 'تكبير' : 'تصغير'}">${xp.min ? '▢' : '▁'}</button>${J.st !== 'run' ? '<button type="button" id="xpFlX" aria-label="إغلاق">✕</button>' : ''}</span></div>
-      <div class="xpfb"><div class="xpfr"><span>المطلوب: <b>${J.total}</b></span><span>نُقل: <b>${J.done}</b></span></div><div class="xpbar"><i style="width:${p}%"></i></div>
+    el.innerHTML = `<div class="xpfh"><b>🚚 الترحيل إلى سجلات المشاريع · ${qLbl(J.q)}</b><span><button type="button" id="xpFlMin" aria-label="${xp.min ? 'تكبير' : 'تصغير'}">${xp.min ? '▢' : '▁'}</button>${J.st !== 'run' ? '<button type="button" id="xpFlX" aria-label="إغلاق">✕</button>' : ''}</span></div>
+      <div class="xpfb"><div class="xpfr"><span>المطلوب: <b>${J.total}</b></span><span>رُحِّل: <b>${J.done}</b></span></div><div class="xpbar"><i style="width:${p}%"></i></div>
       <div class="xpfr"><span>${J.st === 'run' ? 'الآن: <b>' + xpId(J.cur || (J.refs ? '…' : 'الموردون والمنتجات')) + '</b>' : ''}</span><span>${st}</span></div>
       ${J.st === 'run' ? '<p class="tnote">يعمل على الخادم. يمكنك إكمال عملك أو إغلاق الصفحة.</p>' : ''}${J.st === 'err' ? `<p class="refwarn">${esc(J.err)}</p>` : ''}
       <div class="xpfa">${J.st === 'run' ? '<button type="button" id="xpFlStop">⏹ إيقاف</button>' : ''}<button type="button" id="xpFlD">التفاصيل</button></div></div>`;
@@ -5233,10 +5266,10 @@
   function xpSet(J) {
     const was = xp.job; xp.job = J || null; xpFl();
     if (J && J.st === 'run') { xpPump(); if (!xp.poll) xp.poll = setTimeout(xpPoll, 3000); }
-    if (J && was && was.id === J.id && was.st === 'run' && J.st !== 'run') { tabD.data = null; if (curTab === 'd') loadTab('d', true); if ($('xpDlg').open) xpDrawDone(J); toast(J.st === 'done' ? '✅ اكتمل النقل إلى سجلات المشاريع: ' + J.done + ' فاتورة' : '⚠ توقف النقل إلى سجلات المشاريع'); }
+    if (J && was && was.id === J.id && was.st === 'run' && J.st !== 'run') { tabD.data = null; if (curTab === 'd') loadTab('d', true); if ($('xpDlg').open) xpDrawDone(J); toast(J.st === 'done' ? '✅ اكتمل الترحيل إلى سجلات المشاريع: ' + J.done + ' فاتورة' : '⚠ توقف الترحيل إلى سجلات المشاريع'); }
     else if (J && $('xpDlg').open && $('xpB').dataset.live === J.id) xpDrawDone(J);
   }
-  // ما دام التطبيق مفتوحًا يدفع النقل خطوة بعد خطوة (المؤقت على الخادم يكمله إن أُغلق)، ويقرأ التقدم كل 3 ثوانٍ
+  // ما دام التطبيق مفتوحًا يدفع الترحيل خطوة بعد خطوة (المؤقت على الخادم يكمله إن أُغلق)، ويقرأ التقدم كل 3 ثوانٍ
   async function xpPump() { if (xp.pumping) return; xp.pumping = true;
     try { while (xp.job && xp.job.st === 'run') { let j = null;
       try { j = await gsPost({ action: 'trStep' }, { ms: 150000, noRetry: true }); } catch { await xpWait(6000); continue; }
@@ -5245,49 +5278,64 @@
   async function xpPoll() { xp.poll = 0; if (!xp.job || xp.job.st !== 'run') return;
     try { const j = await gsPost({ action: 'trStatus' }, { ms: 30000, noRetry: true }); if (j && j.tr && j.ok) xpSet(j.job); } catch { }
     if (xp.job && xp.job.st === 'run' && !xp.poll) xp.poll = setTimeout(xpPoll, 3000); }
-  // مسح المنقولة من الإقرار: يدوي فقط، بكلمة مرور الإعدادات + رمز التأكيد. الخادم يتحقق من وجود كل فاتورة في ExpensesT لحظة المسح
+  // حذف المُرحَّلة من الإقرار: يدوي فقط، بكلمة مرور الإعدادات + رمز التأكيد. الخادم يتحقق من وجود كل فاتورة في ExpensesT لحظة الحذف
   async function xpClrOpen() { if (!GURL || !gs) { toast('اربط التطبيق بالإقرار أولًا'); return; } const d = $('xpDlg'); if (!d.open) d.showModal();
-    xpB().dataset.live = ''; xpB().innerHTML = '<p class="note">⏳ أعدّ الفواتير المنقولة وأتحقق من وجودها في ExpensesT… (قراءة فقط)</p>';
+    xpB().dataset.live = ''; xpB().innerHTML = '<p class="note">⏳ أعدّ الفواتير المُرحَّلة وأتحقق من وجودها في ExpensesT… (قراءة فقط)</p>';
     try { const j = await gsPost({ action: 'trClear', dry: 1 }, { ms: 180000 });
       if (j && j.code === 'pw') { d.close(); toast('🔒 ' + j.error); return; }
       if (!j || !j.tr) throw new Error(refOld(j && j.error) || PR_OLD); if (!j.ok) throw new Error(j.error);
       xp.clrN = j.n;
-      xpB().innerHTML = j.n ? `<h3 class="reft">🧹 مسح ${j.n} فاتورة منقولة من الإقرار</h3>
-        <p>يمسح من ورقة InvoiceT في الإقرار فقط الفواتير التي لها وقت في TransferredAt <b>وتأكد التطبيق الآن أنها موجودة في ExpensesT</b>. لا يمس الموردين ولا المنتجات ولا ملفات الفواتير في Drive، ولا يغيّر شيئًا في ExpensesT. تُؤخذ نسخة من الإقرار قبل المسح. لا يمكن التراجع من التطبيق.</p>
-        ${j.kept.length ? `<p class="refwarn">${j.kept.length} فاتورة عليها وقت نقل لكني لم أجدها في ExpensesT، فلن تُمسح: ${j.kept.slice(0, 30).map(xpId).join('، ')}</p>` : ''}
+      xpB().innerHTML = j.n ? `<h3 class="reft">🗑️ حذف ${j.n} فاتورة مُرحَّلة من الإقرار</h3>
+        <p>يحذف من ورقة InvoiceT في الإقرار فقط الفواتير التي لها وقت في TransferredAt <b>وتأكد التطبيق الآن أنها موجودة في ExpensesT</b>. لا يمس الموردين ولا المنتجات ولا ملفات الفواتير في Drive، ولا يغيّر شيئًا في ExpensesT. تُؤخذ نسخة من الإقرار قبل الحذف. لا يمكن التراجع من التطبيق.</p>
+        ${j.kept.length ? `<p class="refwarn">${j.kept.length} فاتورة عليها وقت ترحيل لكني لم أجدها في ExpensesT، فلن تُحذف: ${j.kept.slice(0, 30).map(xpId).join('، ')}</p>` : ''}
         <label class="f"><span>اكتب رمز التأكيد</span><input id="xpCode" inputmode="numeric" autocomplete="off" placeholder="الرمز"></label>
-        <div class="vdb"><button type="button" class="danger" id="xpClrGo" disabled>مسح ${j.n} فاتورة</button><button type="button" id="xpX">إلغاء</button></div>`
-        : `<p>لا توجد فواتير منقولة ومؤكدة في ExpensesT لمسحها.${j.kept.length ? ` (${j.kept.length} عليها وقت نقل ولم أجدها في ExpensesT، فلا تُمسح)` : ''}</p><div class="vdb"><button type="button" id="xpX">إغلاق</button></div>`;
+        <div class="vdb"><button type="button" class="danger" id="xpClrGo" disabled>حذف ${j.n} فاتورة</button><button type="button" id="xpX">إلغاء</button></div>`
+        : `<p>لا توجد فواتير مُرحَّلة ومؤكدة في ExpensesT لمسحها.${j.kept.length ? ` (${j.kept.length} عليها وقت ترحيل ولم أجدها في ExpensesT، فلا تُحذف)` : ''}</p><div class="vdb"><button type="button" id="xpX">إغلاق</button></div>`;
       const c = $('xpCode'); if (c) c.focus();
     } catch (e) { xpErr(e.message); }
   }
   async function xpClrGo() {
     const code = ($('xpCode') || {}).value || ''; if (!(await bdCodeOk(code))) { toast('الرمز غير صحيح'); return; }
-    xpB().innerHTML = '<p class="note">⏳ نسخة من الإقرار، ثم مسح الفواتير المنقولة… قد يستغرق دقيقة</p>';
+    xpB().innerHTML = '<p class="note">⏳ نسخة من الإقرار، ثم حذف الفواتير المُرحَّلة… قد يستغرق دقيقة</p>';
     try { const j = await gsPost({ action: 'trClear', code, n: xp.clrN }, { ms: 300000, noRetry: true });
       if (j && j.code === 'pw') { $('xpDlg').close(); toast('🔒 ' + j.error); return; }
       if (!j || !j.tr) throw new Error(refOld(j && j.error) || PR_OLD); if (!j.ok) throw new Error(j.error);
-      xpB().innerHTML = `<p class="refok">✅ مُسحت ${j.cleared} فاتورة منقولة من الإقرار.${j.bk ? ` نسخة الإقرار قبل المسح: «${esc(j.bk.name)}».` : ''}</p>${j.kept && j.kept.length ? `<p class="tnote">بقيت ${j.kept.length} عليها وقت نقل ولم أجدها في ExpensesT.</p>` : ''}<div class="vdb"><button type="button" id="xpX">تم</button></div>`;
-      tabD.data = null; if (curTab === 'd') loadTab('d', true); toast('✅ مُسحت ' + j.cleared + ' فاتورة منقولة من الإقرار');
+      xpB().innerHTML = `<p class="refok">✅ حُذفت ${j.cleared} فاتورة مُرحَّلة من الإقرار.${j.bk ? ` نسخة الإقرار قبل الحذف: «${esc(j.bk.name)}».` : ''}</p>${j.kept && j.kept.length ? `<p class="tnote">بقيت ${j.kept.length} عليها وقت ترحيل ولم أجدها في ExpensesT.</p>` : ''}<div class="vdb"><button type="button" id="xpX">تم</button></div>`;
+      tabD.data = null; if (curTab === 'd') loadTab('d', true); xpMenuAt = 0; toast('✅ حُذفت ' + j.cleared + ' فاتورة مُرحَّلة من الإقرار');
     } catch (e) { xpErr(e.message); }
   }
   $('xpDlg').addEventListener('click', e => { const q = e.target.closest('[data-xpq]'); if (q) { xp.q = q.dataset.xpq; xpDraw1(); const c = $('xpChk'); if (c) c.focus(); return; }
     const b = e.target.closest('button'); if (!b) return; xpB().dataset.live = '';
     if (b.id === 'xpX') { $('xpDlg').close(); return; }
     if (b.id === 'xpAgain' || b.id === 'xpBack') { xpLoad(); return; }
-    if (b.id === 'xpChk') { xpCheck(); return; }
+    if (b.id === 'xpChk' || b.id === 'xpBackChk') { xpCheck(); return; }
+    if (b.id === 'xpMap') { xpMapOpen(); return; }
+    if (b.id === 'xpMapNat') { xp.map.tabs.forEach(T => { const e = xp.mapEd[T.name] = {}; T.cols.forEach(c => { if (c.t && !c.locked) { const n = T.decl.find(d => d.toLowerCase() === c.t.toLowerCase()) || ''; if (n !== c.src) e[c.t] = n; } }); }); xpMapDraw(); return; }
+    if (b.dataset.xpt) { xp.mapTab = b.dataset.xpt; xpMapDraw(); return; }
     if (b.id === 'xpGo') { b.disabled = true; xpGo(); return; }
     if (b.id === 'xpLast') { xpB().dataset.live = xp.job ? xp.job.id : ''; xpDrawDone(xp.job); return; }
     if (b.id === 'xpClr') { setGate(xpClrOpen); return; }
     if (b.id === 'xpClrGo') { b.disabled = true; xpClrGo(); return; } });
+  $('xpDlg').addEventListener('change', e => { const sl = e.target.closest('[data-xpm]'); if (!sl || !xp.map) return; const T = xp.map.tabs.find(t => t.name === xp.mapTab), c = T.cols.find(x => x.t === sl.dataset.xpm);
+    const ed = xp.mapEd[T.name] = xp.mapEd[T.name] || {}; if (sl.value === c.src) delete ed[c.t]; else ed[c.t] = sl.value; xpMapDraw(); const n = document.querySelector(`[data-xpm="${CSS.escape(c.t)}"]`); if (n) n.focus(); });
   document.addEventListener('input', async e => { if (e.target.id !== 'xpCode') return; const ok = await bdCodeOk(e.target.value); const g = $('xpClrGo'); if (g && $('xpCode') === e.target) g.disabled = !ok; });
   $('xpFl').addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'xpFlMin') { xp.min = !xp.min; xpFl(); return; }
     if (b.id === 'xpFlX') { xp.hide = xp.job ? xp.job.id + xp.job.st : ''; xpFl(); return; }
     if (b.id === 'xpFlD') { const d = $('xpDlg'); if (!d.open) d.showModal(); xpB().dataset.live = xp.job ? xp.job.id : ''; xpDrawDone(xp.job); return; }
     if (b.id === 'xpFlStop') { setGate(async () => { try { const j = await gsPost({ action: 'trStop' }, { ms: 60000 }); if (j && j.code === 'pw') { toast('🔒 ' + j.error); return; } if (j && j.tr && j.ok) xpSet(j.job); else toast('⚠ ' + (j && j.error || 'تعذّر الإيقاف')); } catch (er) { toast('⚠ ' + er.message); } }); } });
-  if ($('dXpClr')) $('dXpClr').onclick = () => setGate(xpClrOpen);
-  // عند فتح التطبيق: إن كان نقل جارٍ (أو انتهى قريبًا) يظهر المربع الصغير
+  // حالة زري الترحيل والحذف في «⋯ المزيد»: معطّل إن لم يوجد ما يُرحَّل أو يُحذف (طلب المستخدم 11 ديسمبر)
+  let xpMenuAt = 0;
+  async function xpMenuSync(force) {
+    const a = document.querySelector('[data-mr="tr"]'), d = document.querySelector('[data-mr="trdel"]'); if (!a || !d || !GURL || !gs) return;
+    if (!force && Date.now() - xpMenuAt < 20000) return; xpMenuAt = Date.now();
+    try { const j = await gsPost({ action: 'trInfo' }, { ms: 60000, noRetry: true }); if (!j || !j.tr || !j.ok) return;
+      const run = j.job && j.job.st === 'run';
+      a.disabled = !j.left && !run; a.querySelector('.cnt').textContent = j.left ? j.left + ' جاهزة' : ''; a.querySelector('small').textContent = run ? '⏳ ترحيل جارٍ الآن' : j.left ? 'اختر ربعًا، ثم فحص وربط الأعمدة ونسخة احتياطية، ثم ترحيل في الخلفية' : 'لا توجد فواتير لم تُرحَّل';
+      d.disabled = !j.moved || run; d.querySelector('.cnt').textContent = j.moved ? j.moved + ' مُرحَّلة' : ''; d.querySelector('small').textContent = run ? 'انتظر حتى ينتهي الترحيل' : j.moved ? 'يحذف من الإقرار فقط ما تأكدنا من وجوده في ExpensesT، برمز التأكيد' : 'لا توجد فواتير مُرحَّلة';
+    } catch { } }
+  $('nvMoreB').addEventListener('click', () => { if (!$('nvMoreM').hidden) xpMenuSync(); });
+  // عند فتح التطبيق: إن كان ترحيل جارٍ (أو انتهى قريبًا) يظهر المربع الصغير
   setTimeout(async () => { if (!GURL || !gs) return; try { const j = await gsPost({ action: 'trStatus' }, { ms: 30000, noRetry: true }); if (j && j.tr && j.ok) xpSet(j.job); } catch { } }, 4000);
   pwExpired = () => { try { ['invoice-simple-set-ok', 'invoice-simple-set-tok'].forEach(k => sessionStorage.removeItem(k)); } catch { } setGate(() => toast('🔓 فُتحت الإعدادات. أعد المحاولة')); };
   document.querySelectorAll('[data-hmgo]').forEach(b => { b.onclick = () => { showTab(b.dataset.hmgo); window.scrollTo(0, 0); }; });

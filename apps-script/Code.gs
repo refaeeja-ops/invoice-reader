@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261232;
+const CODE_VER = 20261233;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -241,7 +241,7 @@ function reqMiss_(d, loose) {
   return m;
 }
 // قفزة الأرقام الجديدة لـ SupID و ProductID = 100 بدل 1، حتى لا يتعارض رقم يضيفه التطبيق مع رقم يضيفه AppSheet في نفس الوقت (قرار المستخدم 10 ديسمبر)
-const ID_JUMP_ = 100;
+const ID_JUMP_ = 10;
 // أكبر رقم في عمود (يُقرأ من الورقة لحظة الكتابة داخل القفل، لا من نسخة محفوظة)
 function maxIdLive_(sh, c0) { const n = sh.getLastRow() - 1; if (n < 1 || c0 < 0) return 0; return sh.getRange(2, c0 + 1, n, 1).getValues().reduce((m, r) => Math.max(m, Number(str_(r[0])) || 0), 0); }
 // AppSheet يكتب في InvoiceT بلا قفل السكربت: قبل تعديل صف أو حذفه نتأكد أن رقم InvID ما زال في الصف نفسه، وإلا نتوقف دون كتابة (يُعاد المحاولة لاحقًا)
@@ -256,7 +256,7 @@ function commit_(ss, list, who, opt) {
   const invSh = sheet_(bk, 'InvoiceT'), supSh = sheet_(bk, 'SuppliersT');
   if (!invSh || !supSh) throw new Error('لم أجد ورقة InvoiceT أو SuppliersT في «' + bk.getName() + '»');
   const det = detSheet_(ss), dv = opt.dv || values_(det), now = new Date(); // opt.dv/iv/sv/arch: جداول قرأها المستدعي (تفادي قراءتها مرة أخرى)
-  // الموردون: المطابقة بالرقم الضريبي المختصر، والجديد برقم Max(SupID)+100 (يُقرأ الأكبر من الورقة لحظة الإضافة)
+  // الموردون: المطابقة بالرقم الضريبي المختصر، والجديد برقم Max(SupID)+10 (يُقرأ الأكبر من الورقة لحظة الإضافة)
   const sv = opt.sv && opt.sv.length ? opt.sv : values_(supSh), sh = sv[0].map(str_);
   if (B) { const m = ['SupID', 'SupfName', 'VATID'].filter(n => hIdx_(sh, n) < 0); if (m.length) throw new Error('أعمدة ناقصة في SuppliersT بالملف النهائي: ' + m.join('، ')); }
   else ['SupID', 'SupfName', 'VATID', 'Active', 'EnteredBy'].forEach(n => { if (hIdx_(sh, n) < 0) ensureCol_(supSh, sh, n); });
@@ -382,7 +382,7 @@ function commitMsg_(out) {
 
 // (أرشيف) ينسخ ما تبقّى في ورقة «فواتير التطبيق» إلى InvoiceT. كل فاتورة تُنسخ مرة واحدة فقط:
 // يُكتب رقمها في InvoiceT في عمود «InvID في InvoiceT» بورقة التطبيق. المورد يُطابق برقمه الضريبي المختصر في SuppliersT،
-// وإن لم يوجد يُضاف مورد جديد برقم Max(SupID)+100.
+// وإن لم يوجد يُضاف مورد جديد برقم Max(SupID)+10.
 const APP_COPY_COL = 'InvID في InvoiceT';
 const hIdx_ = (head, name) => head.findIndex(h => h.toLowerCase().replace(/\s/g, '') === name.toLowerCase().replace(/\s/g, ''));
 function copyAppToInvoiceT() {
@@ -699,7 +699,7 @@ function prodOp_(ss, b, who) {
     if (!a) return 'لم يتغيّر شيء';
     const row = L.h.map(() => ''), put = (n, v) => { if (c(n) > 0) row[c(n) - 1] = v; };
     put('SupID', s); put('ProductID', p); put('Active', true); put('EnteredBy', by);
-    let lid = 0; if (c('ID') > 0) { lid = L.t.slice(1).reduce((m, r) => Math.max(m, Number(str_(r[c('ID') - 1])) || 0), 0) + 1; put('ID', lid); } // رقم الربط = أكبر رقم + 1
+    let lid = 0; if (c('ID') > 0) { lid = Math.max(L.t.slice(1).reduce((m, r) => Math.max(m, Number(str_(r[c('ID') - 1])) || 0), 0), linkMaxExp_(ss)) + LINK_JUMP_; put('ID', lid); } // رقم الربط = أكبر رقم في الملفين + 10 (قاعدة المستخدم 11 ديسمبر)
     const at = L.sh.getLastRow() + 1; L.sh.getRange(at, 1, 1, row.length).setValues([row]); L.t.push(row); d.links.push({ s, p, a: true, row: at }); return 'رُبط المنتج بالمورد' + (lid ? ' (رقم الربط ' + lid + ')' : '');
   };
   const P = d.P, pc = n => hIdx_(P.h, n) + 1;
@@ -708,7 +708,7 @@ function prodOp_(ss, b, who) {
     if (b.op === 'add') {
       const name = cleanName(b.name); if (!name || name.length > 120) return { ok: false, error: 'اكتب اسم المنتج' };
       const h = dup(name); if (h) return { ok: false, code: 'dup', dupId: h.id, error: 'الاسم مستخدم سابقًا: «' + h.name + '» (رقم ' + h.id + ')' };
-      const id = Math.max(d.products.reduce((m, p) => Math.max(m, p.id), 0), maxIdLive_(P.sh, pc('ProductID') - 1)) + ID_JUMP_, row = P.h.map(() => ''); // أكبر رقم + 100
+      const id = Math.max(d.products.reduce((m, p) => Math.max(m, p.id), 0), maxIdLive_(P.sh, pc('ProductID') - 1)) + ID_JUMP_, row = P.h.map(() => ''); // أكبر رقم + 10
       row[pc('ProductID') - 1] = id; row[pc('ProductName') - 1] = name; if (pc('Active') > 0) row[pc('Active') - 1] = false; if (pc('EnteredBy') > 0) row[pc('EnteredBy') - 1] = by;
       P.sh.getRange(P.sh.getLastRow() + 1, 1, 1, row.length).setValues([row]); d.products.push({ id, name, active: false });
       msgs.push('أُضيف المنتج «' + name + '» برقم ' + id);
@@ -808,8 +808,8 @@ function doPost(e) { FI_ST_MEMO_ = null;
   if (body.action === 'prodLists') return tgtRd(T => prodLists_(T)); // المنتجات والموردون والربط (قراءة فقط)
   if (body.action === 'refInfo') { try { return json_(refInfo_(SpreadsheetApp.getActiveSpreadsheet())); } catch (er) { return json_({ ok: false, ref: 1, error: String(er && er.message || er) }); } } // «⋯ المزيد»: ملف ExpensesT المحدد (قراءة فقط)
   if (body.action === 'refPlan') { try { return json_(refPlan_(SpreadsheetApp.getActiveSpreadsheet())); } catch (er) { return json_({ ok: false, ref: 1, code: er && er.code || '', error: String(er && er.message || er) }); } } // معاينة التحديث من ExpensesT (قراءة فقط من الملفين)
-  if (/^tr(Info|Check|Status)$/.test(body.action || '')) { try { return json_(body.action === 'trInfo' ? trInfo_(SpreadsheetApp.getActiveSpreadsheet()) : body.action === 'trStatus' ? { ok: true, tr: 1, job: trJobOut_(trJob_()) } : trCheck_(SpreadsheetApp.getActiveSpreadsheet(), body)); } catch (er) { return json_({ ok: false, tr: 1, code: er && er.code || '', error: String(er && er.message || er) }); } } // «📤 نقل إلى سجلات المشاريع»: قراءة فقط
-  if (/^tr(Start|Stop|Clear)$/.test(body.action || '') && !setTokOk_(body)) return json_({ ok: false, tr: 1, code: 'pw', error: 'افتح ⚙️ الإعدادات بكلمة المرور أولًا، ثم أعد المحاولة' });
+  if (/^tr(Info|Check|Status|MapGet)$/.test(body.action || '')) { try { return json_(body.action === 'trInfo' ? trInfo_(SpreadsheetApp.getActiveSpreadsheet()) : body.action === 'trMapGet' ? trMapGet_(SpreadsheetApp.getActiveSpreadsheet()) : body.action === 'trStatus' ? { ok: true, tr: 1, job: trJobOut_(trJob_()) } : trCheck_(SpreadsheetApp.getActiveSpreadsheet(), body)); } catch (er) { return json_({ ok: false, tr: 1, code: er && er.code || '', error: String(er && er.message || er) }); } } // «📤 نقل إلى سجلات المشاريع»: قراءة فقط
+  if (/^tr(Start|Stop|Clear|MapSet)$/.test(body.action || '') && !setTokOk_(body)) return json_({ ok: false, tr: 1, code: 'pw', error: 'افتح ⚙️ الإعدادات بكلمة المرور أولًا، ثم أعد المحاولة' });
   if (body.action === 'declFile') return tgtRd(T => declFile_(T, body)); // معاينة ملف فاتورة في جدول الإقرار داخل التطبيق (قراءة فقط، الملف المرتبط بصف InvoiceT فقط)
   if (body.action === 'declXls') return tgtRd(T => declXls_(T, body.headOnly)); // تصدير الإقرار إلى Excel (قراءة فقط)
   if (body.action === 'setupCheck') { try { return json_(setupCheck_(SpreadsheetApp.getActiveSpreadsheet())); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // فحص الإعداد (قراءة فقط)
@@ -841,7 +841,7 @@ function doPost(e) { FI_ST_MEMO_ = null;
       return json_({ ok: true, fi: 1, many: 1, results });
     }
     if (body.action === 'fiQueueCancel') { try { return json_(fiQueueCancel_(ss, body)); } catch (er) { return json_({ ok: false, fi: 1, error: String(er && er.message || er) }); } } // سحب فاتورة من طابور الرفع قبل أن يبدأ رفعها
-    if (/^tr(Start|Step|Stop|Clear)$/.test(body.action || '')) { try { return json_(body.action === 'trStart' ? trStart_(ss, body, who) : body.action === 'trStop' ? trStop_(ss, who) : body.action === 'trClear' ? trClear_(ss, body, who) : { ok: true, tr: 1, job: trJobOut_(trStep_(ss, TR_STEP_MS)) }); } catch (er) { return json_({ ok: false, tr: 1, code: er && er.code || '', error: String(er && er.message || er) }); } } // النقل إلى سجلات المشاريع (ExpensesT)
+    if (/^tr(Start|Step|Stop|Clear|MapSet)$/.test(body.action || '')) { try { return json_(body.action === 'trMapSet' ? trMapSet_(ss, body, who) : body.action === 'trStart' ? trStart_(ss, body, who) : body.action === 'trStop' ? trStop_(ss, who) : body.action === 'trClear' ? trClear_(ss, body, who) : { ok: true, tr: 1, job: trJobOut_(trStep_(ss, TR_STEP_MS)) }); } catch (er) { return json_({ ok: false, tr: 1, code: er && er.code || '', error: String(er && er.message || er) }); } } // النقل إلى سجلات المشاريع (ExpensesT)
     if (body.action === 'invSet') return json_(invSet_(ss, body, who));
     if (body.action === 'invEdit') { try { return json_(invEdit_(ss, body, who)); } catch (er) { return json_({ ok: false, code: er && er.code || '', error: String(er && er.message || er) }); } } // تعديل بيانات فاتورة من صفحة الملف النهائي
     if (body.action === 'supAdd') { try { return json_(supAdd_(ss, body, who)); } catch (er) { return json_({ ok: false, code: er && er.code || '', error: String(er && er.message || er) }); } } // مورد جديد يدويًا
@@ -1590,7 +1590,7 @@ function enableBgUpload() {
 
 // ======================================================================================
 // ---------- الإدخال اليدوي في الملف النهائي (قرار المستخدم 9 ديسمبر): مورد جديد، فاتورة يدوية ----------
-// القوائم في التطبيق تعرض الأسماء ويُخزَّن الرقم. كل رقم جديد = أكبر رقم موجود + 1 (و + 100 لـ SupID و ProductID)، يُحسب داخل القفل لحظة الكتابة
+// القوائم في التطبيق تعرض الأسماء ويُخزَّن الرقم. كل رقم جديد = أكبر رقم موجود + 1 (و + 10 لـ SupID و ProductID)، يُحسب داخل القفل لحظة الكتابة
 // ======================================================================================
 function supAdd_(ss, b, who) {
   const T = tgt_(ss), sh = sheet_(T, 'SuppliersT'); if (!sh) return { ok: false, error: 'لا توجد ورقة SuppliersT في الملف النهائي' };
@@ -1790,7 +1790,7 @@ function refPlan0_(ss) {
           if (ch.length) res.upd.push({ id: key, label, row: L.row, ch }); return; }
         if (!have.SuppliersT.has(s) || !have.ProductsT.has(p)) { res.orphan.push({ id: key, label: label + (!have.SuppliersT.has(s) ? ' — المورد غير موجود' : ' — المنتج غير موجود') }); return; }
         let nid = MI >= 0 ? refInt_(r[MI]) : null, note = '';
-        if (LI >= 0) { if (nid == null || lIds.has(nid)) { const was = nid; nid = ++maxId; note = was != null ? 'رقم الربط ' + was + ' مستخدم هنا، فأخذ ' + nid : ''; } lIds.add(nid); }
+        if (LI >= 0) { if (nid == null || lIds.has(nid)) { const was = nid; maxId += LINK_JUMP_; nid = maxId; note = was != null ? 'رقم الربط ' + was + ' مستخدم هنا، فأخذ ' + nid : ''; } lIds.add(nid); }
         res.add.push({ id: key, label: label + (note ? ' — ' + note : ''), vals: cols.map(c => [c.li, /^supid$/i.test(c.n) ? s : /^productid$/i.test(c.n) ? p : /^id$/i.test(c.n) ? nid : r[c.mi]]) }); });
       res.kept = Object.keys(lPair).filter(k => !seen[k]).length;
     }
@@ -1888,7 +1888,8 @@ function trInfo_(ss) {
       if (ct >= 0 && str_(r[ct])) { o.t++; const s = r[ct] instanceof Date ? Utilities.formatDate(r[ct], Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm') : str_(r[ct]); if (s > o.last) o.last = s; } }); }
   const qs = Object.keys(q).map(k => q[k]).sort((a, b) => (b.q.slice(3) + b.q[1]).localeCompare(a.q.slice(3) + a.q[1]));
   const x = cfgRead_(ss)[CFG_EXP] || {};
-  return { ok: true, tr: 1, quarters: qs, noDate, exp: { set: !!x.id, name: x.name || '' }, job: trJobOut_(trJob_()) };
+  const left = qs.reduce((a, o) => a + o.n - o.t, 0), moved = qs.reduce((a, o) => a + o.t, 0);
+  return { ok: true, tr: 1, quarters: qs, noDate, left, moved, exp: { set: !!x.id, name: x.name || '' }, job: trJobOut_(trJob_()) };
 }
 const trJobOut_ = J => J ? { id: J.id, q: J.q, st: J.st, total: J.total, done: J.done, cur: J.cur || '', at: J.at, end: J.end || '', by: J.by, err: J.err || '', bk: J.bk, exp: J.exp && J.exp.name,
   refs: J.refs || null, nDup: J.nDup || 0, nIdClash: J.nIdClash || 0, clash: J.clash || [], warn: J.warn || [], dup: J.dup || [], idClash: J.idClash || [], noTrig: !!J.noTrig, beat: J.beat || 0 } : null;
@@ -1899,7 +1900,7 @@ function trPlan_(ss, X, q) {
   TR_TABS.forEach(n => { if (!E[n].sh || !E[n].v.length) throw new Error('لا توجد ورقة ' + n + ' في «' + X.getName() + '»'); });
   if (!D.InvoiceT.v.length) throw new Error('لا توجد ورقة InvoiceT في الإقرار');
   const P = { q, D, E, sup: null, prod: null, link: null, inv: [], dup: [], idClash: [], already: [], nDone: 0, warn: [], missCols: {} };
-  TR_TABS.forEach(n => { if (D[n].h.length) { const m = D[n].h.filter(h => h && h !== TR_COL && trC_(E[n], h) < 0); if (m.length) P.missCols[n] = m; } });
+  TR_TABS.forEach(n => { if (D[n].h.length) { const used = trUsed_(n, E[n].h, D[n].h); const m = D[n].h.filter(h => h && h !== TR_COL && !used[h.toLowerCase()]); if (m.length) P.missCols[n] = m; } });
   const supLbl = (T, r) => { const n = str_(r[trC_(T, 'SupfName')]), v = trC_(T, 'VATID') >= 0 ? vatShort_(r[trC_(T, 'VATID')]) : null; return n + (v != null ? ' (' + v + ')' : ''); };
   const ref = (name, idc, same, lbl) => {
     const d = D[name], e = E[name], R = { add: [], same: 0, clash: [], bad: {} };
@@ -1928,7 +1929,7 @@ function trPlan_(ss, X, q) {
       if (ePair[k]) { R.same++; return; }
       if (P.sup.bad[s] || P.prod.bad[p]) { R.clash.push({ id: id != null ? id : k, here: lbl, there: 'رقم ' + (P.sup.bad[s] ? 'المورد ' + s : 'المنتج ' + p) + ' لسجل آخر هناك' }); return; }
       if (id != null && ei >= 0 && eId[id]) { R.clash.push({ id, here: lbl, there: 'رقم الربط ' + id + ' هناك لـ مورد ' + eId[id][0] + ' ↔ منتج ' + eId[id][1] }); return; }
-      R.add.push({ id: id != null ? id : k, r, label: lbl }); });
+      R.add.push({ id: id != null ? id : k, r, label: lbl + (id == null && ei >= 0 ? ' (بلا رقم: يأخذ رقمًا جديدًا)' : ''), noId: id == null && di >= 0, row: d.v.indexOf(r) + 1 }); });
     return R; })();
   // الفواتير
   const DI = D.InvoiceT, EI = E.InvoiceT, c = n => trC_(DI, n), ce = n => trC_(EI, n);
@@ -1964,11 +1965,13 @@ function trCheck_(ss, b) { const q = str_(b.q); if (!/^Q[1-4]-\d{4}$/.test(q)) r
   const X = trExp_(ss), P = trPlan_(ss, X, q); return trPlanOut_(P, X); }
 
 // إضافة صفوف إلى ورقة في ExpensesT بأسماء الأعمدة (الأعمدة المشتركة فقط). أعمدة المعادلات في آخر صف لا تُكتب، وتُنسخ معادلتها
-function trAppend_(T, src, rows) {
+function trAppend_(T, src, rows, tab) {
   if (!rows.length) return 0;
   const sh = T.sh, lc = Math.max(sh.getLastColumn(), T.h.length), lr = sh.getLastRow(), fx = lr >= 2 ? sh.getRange(lr, 1, 1, lc).getFormulas()[0] : [];
   const fCols = {}; fx.forEach((f, i) => { if (f) fCols[i] = 1; });
-  const map = T.h.map(n => n && n !== TR_COL ? trC_(src, n) : -1);
+  const M = trMap_()[tab || T.name] || {}, lk = TR_LOCK_[tab || T.name] || [];
+  const map = T.h.map(n => { if (!n || n === TR_COL) return -1; const k = n.toLowerCase().replace(/\s/g, ''); const own = Object.keys(M).find(x => x.toLowerCase().replace(/\s/g, '') === k);
+    if (own == null || lk.some(l => l.toLowerCase() === k)) return trC_(src, n); return M[own] ? trC_(src, M[own]) : -1; }); // ربط الأعمدة: العمود الذي اختاره المستخدم، وإلا نفس الاسم
   const out = rows.map(r => T.h.concat(new Array(Math.max(0, lc - T.h.length)).fill('')).map((n, i) => fCols[i] || map[i] < 0 ? '' : r[map[i]]));
   const r0 = lr + 1, idc = trC_(T, 'InvID');
   if (idc >= 0) sh.getRange(r0, idc + 1, out.length, 1).setNumberFormat('@'); // InvID نص دائمًا
@@ -2027,6 +2030,7 @@ function trStep_(ss, ms) {
   try {
     const X = trExp_(ss, J.exp.id), P = trPlan_(ss, X, J.q), E = P.E, D = P.D, log = [];
     if (!J.refs) {
+      trLinkIds_(P); // ربط بلا رقم: أكبر رقم في الملفين + 10، ويُكتب في الإقرار أيضًا
       const n = { sup: trAppend_(E.SuppliersT, D.SuppliersT, P.sup.add.map(a => a.r)), prod: trAppend_(E.ProductsT, D.ProductsT, P.prod.add.map(a => a.r)), link: trAppend_(E.SupplierProductT, D.SupplierProductT, P.link.add.map(a => a.r)) };
       J.refs = n; SpreadsheetApp.flush();
       P.sup.add.forEach(a => log.push(['مورد جديد', a.id, a.label])); P.prod.add.forEach(a => log.push(['منتج جديد', a.id, a.label])); P.link.add.forEach(a => log.push(['ربط جديد', a.id, a.label]));
@@ -2082,6 +2086,49 @@ function trClear_(ss, b, who) {
   return { ok: true, tr: 1, cleared: rows.length, kept, bk: { name: bk.name, url: bk.url } };
 }
 const trLocked_ = (h, r) => { const c = hIdx_(h, TR_COL); return c >= 0 && !!str_(r[c]); };
-const TR_LOCK_MSG_ = 'هذه الفاتورة نُقلت إلى سجلات المشاريع (ExpensesT)، فلا تُعدَّل من التطبيق. عدّلها في سجلات المشاريع';
+const TR_LOCK_MSG_ = 'هذه الفاتورة رُحِّلت إلى سجلات المشاريع (ExpensesT)، فلا تُعدَّل من التطبيق. عدّلها في سجلات المشاريع';
 function trIsMoved_(T, id) { const sh = sheet_(T, 'InvoiceT'), v = values_(sh); if (!v.length) return false; const h = v[0].map(str_), ci = hIdx_(h, 'InvID'); if (ci < 0 || hIdx_(h, TR_COL) < 0) return false;
   const r = v.find((x, i) => i > 0 && idEq_(x[ci], id)); return !!r && trLocked_(h, r); }
+
+// ---------- ربط الأعمدة للترحيل (قرار المستخدم 11 ديسمبر): لكل عمود في ExpensesT يُختار عمود الإقرار الذي يُكتب فيه ----------
+// لا يغيّر عناوين الأعمدة ولا ترتيبها في أي من الملفين. الافتراضي: العمود الذي له نفس الاسم. يُحفظ في خصائص السكربت (واحد لكل الأجهزة)
+const LINK_JUMP_ = 10; // رقم ربط جديد = أكبر رقم + 10 (قاعدة المستخدم 11 ديسمبر)
+const TR_MAP = 'TR_MAP';
+const TR_LOCK_ = { InvoiceT: ['InvID', 'InvoiceNo', 'SupID', 'InvDate'], SuppliersT: ['SupID', 'SupfName', 'VATID'], ProductsT: ['ProductID', 'ProductName'], SupplierProductT: ['SupID', 'ProductID', 'ID'] };
+function trMap_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(TR_MAP) || '{}') || {}; } catch (e) { return {}; } }
+// أعمدة الإقرار المستخدمة في الترحيل (بالأحرف الصغيرة)
+function trUsed_(tab, eh, dh) { const M = trMap_()[tab] || {}, lk = (TR_LOCK_[tab] || []).map(x => x.toLowerCase()), used = {}, dl = dh.map(h => h.toLowerCase());
+  eh.forEach(n => { if (!n) return; const k = n.toLowerCase(), own = Object.keys(M).find(x => x.toLowerCase() === k); const src = own == null || lk.indexOf(k) >= 0 ? n : M[own]; if (src && dl.indexOf(String(src).toLowerCase()) >= 0) used[String(src).toLowerCase()] = 1; });
+  return used; }
+function linkMaxExp_(ss) { try { const X = refExpBook_(ss), T = trTab_(X, 'SupplierProductT'), c = trC_(T, 'ID'); if (c < 0) return 0; return T.v.slice(1).reduce((m, r) => Math.max(m, refInt_(r[c]) || 0), 0); } catch (e) { return 0; } }
+// روابط بلا رقم (ID): تأخذ أكبر رقم في الملفين + 10، ويُكتب الرقم في صف الإقرار قبل الإضافة إلى ExpensesT
+function trLinkIds_(P) {
+  const d = P.D.SupplierProductT, e = P.E.SupplierProductT, di = trC_(d, 'ID'), ei = trC_(e, 'ID'); if (di < 0 || ei < 0) return;
+  const todo = P.link.add.filter(a => a.noId); if (!todo.length) return;
+  let mx = Math.max(d.v.slice(1).reduce((m, r) => Math.max(m, refInt_(r[di]) || 0), 0), e.v.slice(1).reduce((m, r) => Math.max(m, refInt_(r[ei]) || 0), 0));
+  todo.forEach(a => { mx += LINK_JUMP_; a.r[di] = mx; d.sh.getRange(a.row, di + 1).setValue(mx); a.id = mx; a.label = a.label.replace(' (بلا رقم: يأخذ رقمًا جديدًا)', ' (رقم جديد ' + mx + ')'); });
+  SpreadsheetApp.flush();
+}
+// قراءة فقط: أعمدة الملفين في الأوراق الأربع + الربط المحفوظ + مثال من أول صف في الإقرار
+function trMapGet_(ss) {
+  const X = trExp_(ss), M = trMap_(), tabs = TR_TABS.map(n => { const D = trTab_(ss, n), E = trTab_(X, n), lk = TR_LOCK_[n] || [];
+    const tz = Session.getScriptTimeZone(), show = v => v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : str_(v).slice(0, 60);
+    const ex = D.v.length > 1 ? D.v[D.v.length - 1] : [];
+    const sample = {}; D.h.forEach((h, i) => { if (h) sample[h] = show(ex[i]); });
+    const own = M[n] || {}, cols = E.h.map((h, i) => { if (!h) return { t: '', i, blank: 1 }; const k = h.toLowerCase(), o = Object.keys(own).find(x => x.toLowerCase() === k), locked = lk.some(l => l.toLowerCase() === k);
+      const di = trC_(D, h); return { t: h, i, locked, src: locked || o == null ? (di >= 0 ? D.h[di] : '') : own[o] || '', set: !locked && o != null }; });
+    return { name: n, exp: E.h, decl: D.h.filter(h => h && h !== TR_COL), cols, sample, noSheet: !E.sh || !D.sh }; });
+  return { ok: true, tr: 1, map: 1, exp: X.getName(), tabs };
+}
+function trMapSet_(ss, b, who) {
+  const X = trExp_(ss), all = trMap_(), put = b.map || {}, bad = [];
+  Object.keys(put).forEach(n => { if (TR_TABS.indexOf(n) < 0) return; const D = trTab_(ss, n), E = trTab_(X, n), lk = (TR_LOCK_[n] || []).map(x => x.toLowerCase()), m = {};
+    Object.keys(put[n] || {}).forEach(t => { const tk = String(t).toLowerCase(); if (lk.indexOf(tk) >= 0) return; if (trC_(E, t) < 0) { bad.push(n + ': ' + t + ' ليس في ExpensesT'); return; }
+      const sv = str_(put[n][t]); if (sv && (sv === TR_COL || trC_(D, sv) < 0)) { bad.push(n + ': ' + sv + ' ليس في الإقرار'); return; }
+      if (sv.toLowerCase() !== tk) m[t] = sv; }); // يُحفظ فقط ما يخالف «نفس الاسم»
+    all[n] = m; });
+  if (bad.length) return { ok: false, tr: 1, error: 'لم يُحفظ الربط: ' + bad.join('، ') };
+  PropertiesService.getScriptProperties().setProperty(TR_MAP, JSON.stringify(all));
+  try { trLog_(ss, { q: '', by: who }, [['حفظ ربط الأعمدة', '', JSON.stringify(all).slice(0, 4000)]]); } catch (e) { }
+  return trMapGet_(ss);
+}
