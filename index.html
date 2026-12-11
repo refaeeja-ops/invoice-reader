@@ -398,6 +398,7 @@ button.hmli{cursor:pointer}button.hmli:hover{border-color:var(--blue)}
 .hmnav button{font-size:14px}
 .okt{color:var(--ok)}
 .iprr{margin:8px 0 0}
+.ipvat{font-variant-numeric:tabular-nums;color:#444;font-size:13px}
 .hmh{all:unset;cursor:pointer;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;min-height:38px;padding-top:4px}
 .hmh:focus-visible{outline:3px solid var(--blue);outline-offset:2px;border-radius:4px}
 .hmh b{font-family:"Readex Pro","IBM Plex Sans Arabic",sans-serif;font-size:19px}
@@ -968,7 +969,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612111035'; window.APP_VERSION = V;
+(function () { var V = '202612111100'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -981,15 +982,15 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612111035"></script>
-<script src="parse.js?v=202612111035"></script>
-<script src="export.js?v=202612111035"></script>
-<script src="digits.js?v=202612111035"></script>
-<script src="split.js?v=202612111035"></script>
-<script src="scan.js?v=202612111035"></script>
-<script src="scan-ui.js?v=202612111035"></script>
-<script src="simple.js?v=202612111035"></script>
-<script src="search-select.js?v=202612111035"></script>
+<script src="config.js?v=202612111100"></script>
+<script src="parse.js?v=202612111100"></script>
+<script src="export.js?v=202612111100"></script>
+<script src="digits.js?v=202612111100"></script>
+<script src="split.js?v=202612111100"></script>
+<script src="scan.js?v=202612111100"></script>
+<script src="scan-ui.js?v=202612111100"></script>
+<script src="simple.js?v=202612111100"></script>
+<script src="search-select.js?v=202612111100"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

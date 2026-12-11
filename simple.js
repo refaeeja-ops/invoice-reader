@@ -2816,7 +2816,8 @@
     $('ipdT').textContent = `فاتورة ${i + 1} من ${g.xs.length}`;
     $('ipdSt').innerHTML = x.srvMerged && upl(x) ? '<span class="ipill ok">🏁 مدموجة في ExpensesT</span>' : x.srvMiss && upl(x) ? '<span class="ipill bad">⛔ ليست في الإقرار</span>' : x.verified ? (upl(x) ? '<span class="ipill ok">☁ في الإقرار</span>' : '<span class="ipill ok">✓ معتمدة · بانتظار الرفع</span>' + upNowHtml(x)) : upl(x) ? `<span class="ipill w">☁ في الإقرار${upId(x) ? ' ' + esc(idT(upId(x))) : ''} · عُدّلت</span>` : w.length ? `<span class="ipill bad">${w.length} ملاحظة</span>` : '<span class="ipill">جاهزة للاعتماد</span>';
     if (x.upQd && !upl(x)) $('ipdSt').insertAdjacentHTML('beforeend', ` <span class="ipill">⏱ في طابور الخادم</span> <button type="button" class="lnkb" data-qdpull="${esc(x.id)}">اسحبها من الطابور</button>`);
-    $('ipdSum').innerHTML = `<span>${esc(g.name)}</span><b>مجموع المورد: ${esc(money(g.t))}</b>`;
+    { const vt = P.normDigits(String(x.vendor_tax_number ?? '')).trim(); // الرقم الضريبي بجانب اسم المورد في الأعلى
+      $('ipdSum').innerHTML = `<span>${esc(g.name)}${vt ? ` · <bdi dir="ltr" class="ipvat">${esc(vt)}</bdi>` : ''}</span><b>مجموع المورد: ${esc(money(g.t))}</b>`; }
     $('ipdFn').innerHTML = `<bdi>${esc(x.file || '')}</bdi>` + (x.drv ? ` <small class="drvt">☁️ من «رفع جديد»${x.drv.parts > 1 ? ` · فاتورة ${x.drv.part} من ${x.drv.parts} في الملف` : ''}</small>` : '');
     $('ipdSib').innerHTML = sibHtml(x); $('ipdSib').hidden = !$('ipdSib').innerHTML;
     $('ipdUnv').hidden = true; // التراجع عن الاعتماد صار داخل «✏️ تعديل الفاتورة»
@@ -2827,7 +2828,7 @@
     const rj = ipd.rej === x.id; $('ipdDel').hidden = !rj; $('ipd').classList.toggle('rejon', rj);
     if (rj) { if (!$('ipdDelB').firstChild || $('ipdDelB').dataset.id !== x.id) { $('ipdDelB').innerHTML = delHtml(x); $('ipdDelB').dataset.id = x.id; } } else if ($('ipdDelB').firstChild) { $('ipdDelB').innerHTML = ''; $('ipdDelB').dataset.id = ''; }
     $('ipdW').innerHTML = (w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>') + (ns ? `<p class="nosupline">⚠ مورد غير موجود في جدول الموردين</p>` : '') + (x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : '') + (dupLive(x) ? `<p class="dupn">⛔ مكررة للفاتورة رقم ${esc(dupLive(x).ids.join('، '))} في الإقرار، فلا يمكن اعتمادها. <button type="button" data-dupshow="${esc(x.id)}">عرض الأصلية</button></p>` : '') + dupAppHtml(x).replace(/<button type="button" data-openipd[^>]*>[^<]*<\/button>/, '').replace(/<button type="button" class="del"[^>]*>[^<]*<\/button>/, '') + rrHtml(x);
-    $('ipdD').innerHTML = drvHtml(x) + (!x.verified && !upl(x) ? `<p class="iprr"><button type="button" data-reread="${esc(x.id)}"${live[x.id] ? ' disabled' : ''}>${live[x.id] ? '⏳ جارٍ إعادة القراءة…' : '🔄 إعادة القراءة من الملف'}</button></p>` : '');
+    $('ipdD').innerHTML = drvHtml(x) + (live[x.id] ? '<p class="iprr">⏳ جارٍ إعادة القراءة…</p>' : ''); // زر إعادة القراءة في «⋯ المزيد» فقط
     const o = ipdOrder(); $('ipdPrev').disabled = o.indexOf(x) <= 0; $('ipdNx').disabled = o.indexOf(x) >= o.length - 1;
     const b = $('ipdOk'); ipd.armed = false; b.classList.remove('arm');
     const more = ipdLeft(x); // الزر الأخضر يعمل فقط إن بقيت فواتير للمراجعة (أو تحذير مكررة ينتظر «إنهاء»)
