@@ -70,6 +70,7 @@ button:disabled{opacity:.5;cursor:default}
 .lbstage{flex:1;overflow:auto;direction:ltr;text-align:center;background:#222}
 .lbstage img{display:block;margin:0 auto;max-width:none;background:#fff}
 #lbNone{color:#fff;padding:30px;text-align:center}
+.offbar{margin:0;padding:10px 14px;background:#fff3d6;color:#5a3a00;border-bottom:3px solid #b37400;font-size:14px;line-height:1.6}.offbar[hidden]{display:none}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%) translateY(120px);opacity:0;visibility:hidden;background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:6px;transition:transform .25s;z-index:60;max-width:92vw}
 .toast.on{transform:translateX(-50%);opacity:1;visibility:visible}
 .undo{position:fixed;bottom:18px;inset-inline:0;margin:auto;width:max-content;max-width:92vw;background:var(--ink);color:var(--paper);padding:6px 6px 6px 14px;border-radius:6px;display:flex;gap:12px;align-items:center;z-index:61}
@@ -748,6 +749,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
   <h1>قراءة الفواتير</h1>
   <p>صوّر أو أضف الفاتورة، راجعها، ثم «✓ اعتمد»: تُحفظ في الإقرار وتُحذف من الجهاز.</p>
 </header>
+<div class="offbar" id="offBar" role="status" hidden><b>📴 أنت دون اتصال بالإنترنت.</b> يمكنك فتح التطبيق ومسح الفواتير وإضافتها ومراجعتها، وتُحفظ على هذا الجهاز. أما القراءة السحابية والرفع إلى الإقرار وتحديث قوائم الموردين فتنتظر عودة الاتصال، وتُستأنف تلقائيًا.</div>
 <nav class="topnav" id="topNav" aria-label="أقسام التطبيق">
   <button type="button" data-nv="rev">🧾 الفواتير <i class="nvb" id="nvRev"></i></button>
   <button type="button" data-nv="dec">📊 الإقرار</button>
@@ -969,7 +971,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612111524'; window.APP_VERSION = V;
+(function () { var V = '202612111604'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -982,15 +984,15 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612111524"></script>
-<script src="parse.js?v=202612111524"></script>
-<script src="export.js?v=202612111524"></script>
-<script src="digits.js?v=202612111524"></script>
-<script src="split.js?v=202612111524"></script>
-<script src="scan.js?v=202612111524"></script>
-<script src="scan-ui.js?v=202612111524"></script>
-<script src="simple.js?v=202612111524"></script>
-<script src="search-select.js?v=202612111524"></script>
+<script src="config.js?v=202612111604"></script>
+<script src="parse.js?v=202612111604"></script>
+<script src="export.js?v=202612111604"></script>
+<script src="digits.js?v=202612111604"></script>
+<script src="split.js?v=202612111604"></script>
+<script src="scan.js?v=202612111604"></script>
+<script src="scan-ui.js?v=202612111604"></script>
+<script src="simple.js?v=202612111604"></script>
+<script src="search-select.js?v=202612111604"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

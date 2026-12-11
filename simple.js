@@ -97,7 +97,7 @@
     if (workers[lang]) return workers[lang];
     status(lang === 'ara+eng' ? 'جارٍ تجهيز قارئ النص العربي والإنجليزي…' : 'جارٍ تجهيز قارئ الأرقام الهندية… (مرة واحدة فقط)');
     workers[lang] = Tesseract.createWorker(lang, 1, {
-      workerPath: abs('vendor/worker.min.js'), corePath: abs('vendor/core'), langPath: abs('vendor/lang'), gzip: true,
+      workerPath: abs('vendor/worker.min.js'), corePath: abs('vendor/core'), langPath: abs('vendor/lang'), gzip: true, workerBlobURL: false,
       logger: m => { if (m.status === 'recognizing text') setProg(ocrBase + m.progress * ocrSpan); }
     }).then(async w => { await w.setParameters({ preserve_interword_spaces: '1' }); return w; });
     try { return await workers[lang]; } catch (e) { delete workers[lang]; throw e; }
@@ -242,6 +242,7 @@
       bootUsed[body.action] = 1; if (!bootP) bootP = gsPost({ action: 'boot' }, { ms: 60000, noRetry: true }).catch(() => null);
       const j = await bootP; if (j && j.tgt) { tgtInfo = Object.assign({}, j.tgt, { url: '' }); try { nvSync(); } catch { } } if (j && j.boot && j.parts && j.parts[body.action]) return j.parts[body.action];
     }
+    if (!navigator.onLine) throw new Error('لا يوجد اتصال بالإنترنت: سيتم ذلك عند عودة الاتصال'); // دون اتصال: نفشل فورًا بدل الانتظار
     const stok = setTok(); if (stok) body = Object.assign({ stok }, body);
     for (let i = 0; ; i++) {
       const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), opt.ms || 90000);
@@ -264,7 +265,7 @@
   const AIK = 'invoice-simple-ai-v2'; // القراءة السحابية (Gemini) متوقفة افتراضيًا بطلب المستخدم 9 ديسمبر، وتعمل فقط إذا شغّلها من «الإعداد»
   const ai = { off: false, state: '', model: '', pauseUntil: 0, n: 0 };
   ai.off = true; try { ai.off = localStorage.getItem(AIK) !== 'on'; localStorage.removeItem('invoice-simple-ai-v1'); } catch { }
-  const aiReady = () => !ai.off && gs && GURL && ai.state !== 'nokey' && ai.state !== 'old' && ai.state !== 'badkey' && Date.now() >= ai.pauseUntil;
+  const aiReady = () => navigator.onLine && !ai.off && gs && GURL && ai.state !== 'nokey' && ai.state !== 'old' && ai.state !== 'badkey' && Date.now() >= ai.pauseUntil;
   function jpeg64(c, max) {
     const r = Math.min(1, max / Math.max(c.width, c.height));
     let t = c; if (r < 1) { t = document.createElement('canvas'); t.width = Math.round(c.width * r); t.height = Math.round(c.height * r); const g = t.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, t.width, t.height); }
@@ -1543,7 +1544,7 @@
   let zw = null, zq = Promise.resolve();
   async function zoneWorker() {
     await libs();
-    if (!zw) zw = Tesseract.createWorker('ara+eng', 1, { workerPath: abs('vendor/worker.min.js'), corePath: abs('vendor/core'), langPath: abs('vendor/lang'), gzip: true })
+    if (!zw) zw = Tesseract.createWorker('ara+eng', 1, { workerPath: abs('vendor/worker.min.js'), corePath: abs('vendor/core'), langPath: abs('vendor/lang'), gzip: true, workerBlobURL: false })
       .then(async w => { await w.setParameters({ preserve_interword_spaces: '1' }); return w; });
     try { return await zw; } catch (e) { zw = null; throw e; }
   }
@@ -5355,8 +5356,13 @@
   // قوائم «⋯» (details.more): تُغلق عند الضغط خارجها أو بعد اختيار بند منها
   document.addEventListener('click', e => { document.querySelectorAll('details.more[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.pop button, .pop label')) setTimeout(() => { d.open = false; }, 250); }); });
 
-  // إزالة أي Service Worker قديم حتى تظهر آخر نسخة دائمًا
-  if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => { });
+  // العمل دون اتصال: sw.js يحفظ نسخة من التطبيق ومكتباته. الصفحة تُجلب من الشبكة أولًا، فالتحديثات تصل كالمعتاد.
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) try {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { const warm = () => { const w = r.active || navigator.serviceWorker.controller; if (w && navigator.onLine) w.postMessage('warm'); }; navigator.serviceWorker.ready.then(() => setTimeout(warm, 15000)); }).catch(e => console.warn('sw', e));
+  } catch (e) { }
+  // شريط «دون اتصال»: ما يعمل وما ينتظر عودة الإنترنت
+  const offBar = () => { const b = $('offBar'); if (b) b.hidden = navigator.onLine; };
+  addEventListener('online', () => { offBar(); toast('عاد الاتصال بالإنترنت: يُستأنف الرفع والتحديث تلقائيًا'); }); addEventListener('offline', offBar); offBar();
   draw();
   window.__invoiceApp = { addFiles, zones: () => zones, rr: rrS, tpl: { pickAnchor, readZone, regionWords, anchorRect, loadSrc, getRec }, redraw: () => draw(), extract, get busy() { return busy || queue.length > 0; }, get list() { return list; } };
 })();
