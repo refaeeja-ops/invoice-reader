@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261237;
+const CODE_VER = 20261238;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -702,7 +702,8 @@ function asNewId_(vals, want) {
 function invIdCol_(invSh) { const h = invSh.getRange(1, 1, 1, Math.max(invSh.getLastColumn(), 1)).getValues()[0].map(str_), c = hIdx_(h, 'InvID'), lr = invSh.getLastRow();
   if (c < 0) throw new Error('لم أجد عمود InvID في ورقة InvoiceT'); return lr > 1 ? invSh.getRange(2, c + 1, lr - 1, 1).getValues().map(r => r[0]) : []; }
 const invKey_ = s => normD_(str_(s)).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '').replace(/^0+(?=.)/, '');
-const dKey_ = v => v instanceof Date ? Utilities.formatDate(v, (typeof Session !== 'undefined' && Session.getScriptTimeZone()) || 'GMT', 'yyyy-MM-dd') : str_(v).slice(0, 10);
+const dKey_ = v => { if (v instanceof Date) return Utilities.formatDate(v, (typeof Session !== 'undefined' && Session.getScriptTimeZone()) || 'GMT', 'yyyy-MM-dd');
+  const t = str_(v), m = /^(\d{4})[\/.\-](\d{1,2})[\/.\-](\d{1,2})/.exec(t); return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : t.slice(0, 10); }; // تاريخ نصي مثل 2026/10/20 يُقرأ أيضًا
 // مفتاح التكرار: المورّد + رقم الفاتورة. للمورد غير المسجل (SupID فارغ) نضيف التاريخ حتى لا تتصادم فواتير موردين مختلفين
 const dupKey_ = (sup, no, date) => str_(sup) === '' ? '|' + invKey_(no) + '|' + dKey_(date) : str_(sup) + '|' + invKey_(no);
 
@@ -2185,7 +2186,8 @@ function trAppend_(T, src, rows, tab) {
   const M = trMap_()[tab || T.name] || {}, lk = TR_LOCK_[tab || T.name] || [];
   const map = T.h.map(n => { if (!n || n === TR_COL) return -1; const k = n.toLowerCase().replace(/\s/g, ''); const own = Object.keys(M).find(x => x.toLowerCase().replace(/\s/g, '') === k);
     if (own == null || lk.some(l => l.toLowerCase() === k)) return trC_(src, n); return M[own] ? trC_(src, M[own]) : -1; }); // ربط الأعمدة: العمود الذي اختاره المستخدم، وإلا نفس الاسم
-  const out = rows.map(r => T.h.concat(new Array(Math.max(0, lc - T.h.length)).fill('')).map((n, i) => fCols[i] || map[i] < 0 ? '' : r[map[i]]));
+  const dc = /^invoicet$/i.test(T.name) ? trC_(T, 'InvDate') : -1, asDate = v => { if (v instanceof Date || !/^\d{4}[\/.\-]\d{1,2}[\/.\-]\d{1,2}$/.test(str_(v))) return v; const k = dKey_(v); return new Date(k + 'T00:00:00'); }; // التاريخ النصي يُكتب تاريخًا في ExpensesT
+  const out = rows.map(r => T.h.concat(new Array(Math.max(0, lc - T.h.length)).fill('')).map((n, i) => fCols[i] || map[i] < 0 ? '' : i === dc ? asDate(r[map[i]]) : r[map[i]]));
   const r0 = lr + 1, idc = trC_(T, 'InvID');
   if (idc >= 0) sh.getRange(r0, idc + 1, out.length, 1).setNumberFormat('@'); // InvID نص دائمًا
   let i = 0; while (i < lc) { if (fCols[i]) { i++; continue; } let j = i; while (j + 1 < lc && !fCols[j + 1]) j++;

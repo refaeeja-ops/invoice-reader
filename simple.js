@@ -5491,7 +5491,8 @@
     if (!force && Date.now() - xpMenuAt < 20000) return; xpMenuAt = Date.now();
     try { const j = await gsPost({ action: 'trInfo' }, { ms: 60000, noRetry: true }); if (!j || !j.tr || !j.ok) return;
       const run = j.job && j.job.st === 'run';
-      a.disabled = !j.left && !run; a.querySelector('.cnt').textContent = j.left ? j.left + ' جاهزة' : ''; a.querySelector('small').textContent = run ? '⏳ ترحيل جارٍ الآن' : j.left ? 'اختر ربعًا، ثم فحص وربط الأعمدة ونسخة احتياطية، ثم ترحيل في الخلفية' : 'لا توجد فواتير لم تُرحَّل';
+      if (j.left == null && Array.isArray(j.quarters)) { j.left = j.quarters.reduce((s, o) => s + (o.n || 0) - (o.t || 0), 0); j.moved = j.quarters.reduce((s, o) => s + (o.t || 0), 0); } // كود إقرار أقدم لا يرسل العددين
+      a.disabled = !j.left && !run; a.querySelector('.cnt').textContent = j.left ? j.left + ' جاهزة' : ''; a.querySelector('small').textContent = run ? '⏳ ترحيل جارٍ الآن' : j.left ? 'اختر ربعًا، ثم فحص وربط الأعمدة ونسخة احتياطية، ثم ترحيل في الخلفية' : j.noDate ? `${j.noDate} فاتورة بلا تاريخ صحيح لا تُرحَّل: صحّح التاريخ في تبويب الإقرار` : 'لا توجد فواتير لم تُرحَّل';
       d.disabled = !j.moved || run; d.querySelector('.cnt').textContent = j.moved ? j.moved + ' مُرحَّلة' : ''; d.querySelector('small').textContent = run ? 'انتظر حتى ينتهي الترحيل' : j.moved ? 'يحذف من الإقرار فقط ما تأكدنا من وجوده في ExpensesT، برمز التأكيد' : 'لا توجد فواتير مُرحَّلة';
     } catch { } }
   $('nvMoreB').addEventListener('click', () => { if (!$('nvMoreM').hidden) xpMenuSync(); });
