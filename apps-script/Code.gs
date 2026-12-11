@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261236;
+const CODE_VER = 20261237;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -551,7 +551,9 @@ function showHelp() {
     SpreadsheetApp.getUi().ButtonSet.OK);
 }
 
+let T0_ = 0; // بداية الطلب: زمن التنفيذ على الخادم يُرسل للتطبيق (srvMs) لقياس السرعة
 function json_(o) {
+  if (T0_ && o && typeof o === 'object' && !Array.isArray(o) && o.srvMs === undefined) o.srvMs = Date.now() - T0_;
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
 function sheet_(ss, name) {
@@ -597,8 +599,15 @@ function refXKey_(name, h, r) {
 }
 // الجدول المدمج (قراءة فقط): صفوف ExpensesT أولًا، ثم صفوف الإقرار التي ليست نسخة من سجل في ExpensesT.
 // عمود __src: x = من ExpensesT، new = جديد في الإقرار، dup = موجود في ExpensesT برقم آخر، clash = رقمه في ExpensesT لسجل آخر، loc = مشروع محلي. __row = رقم صفه في الإقرار
+// RV_M_: نسخة هذا الطلب من القوائم المدمجة، للطلبات التي تقرأ فقط (boot، tabData، ...): تُبنى مرة واحدة بدل عدة مرات
+let RV_M_ = null;
 function refVals_(ss, name, R) {
-  R = R || refX_(ss); const L = values_(sheet_(ss, name)), E = R.t && R.t[name] || [];
+  R = R || refX_(ss);
+  if (RV_M_) { const k = ss.getId() + '|' + name + '|' + (R.at || 0) + (R.live ? 'l' : ''); if (!RV_M_[k]) RV_M_[k] = refVals0_(ss, name, R); return RV_M_[k]; }
+  return refVals0_(ss, name, R);
+}
+function refVals0_(ss, name, R) {
+  const L = values_(sheet_(ss, name)), E = R.t && R.t[name] || [];
   if (!E.length) return L; // لا يوجد ExpensesT ولا نسخة: أوراق الإقرار كما كانت
   const lh = L.length ? L[0].map(str_) : [], eh = E[0].map(str_), H = lh.filter(Boolean).length ? lh.slice() : eh.slice();
   eh.forEach(n => { if (n && hIdx_(H, n) < 0) H.push(n); }); const nS = H.length; H.push('__src', '__row');
@@ -753,8 +762,7 @@ function declLists_(ss) {
   const byId = {}; all.forEach(p => { byId[p.id] = p; });
   const tgt = id => { const p = byId[id]; return p && p.merge && p.merge !== id ? p.merge : id; };
   const sup = {}; rd('SupplierProductT').forEach(r => { if (no(r.active)) return; const s = int(r.supid), p = int(r.productid); if (s == null || p == null) return; const t = tgt(p); (sup[s] = sup[s] || []); if (sup[s].indexOf(t) < 0) sup[s].push(t); });
-  // طرق الدفع = القيم الموجودة في عمود Paymethod في الملف النهائي، الأكثر استخدامًا أولًا، ومعها «مدين» (قرار المستخدم 9 ديسمبر)
-  const cnt = {}; { const t = values_(sheet_(ss, 'InvoiceT')); if (t.length) { const c = hIdx_(t[0].map(str_), 'Paymethod'); if (c >= 0) t.slice(1).forEach(r => { const v = str_(r[c]); if (v && !/^غير محدد$/.test(v)) cnt[v] = (cnt[v] || 0) + 1; }); } }
+  // طرق الدفع قائمة ثابتة (قاعدة المستخدم 10 ديسمبر): لم نعد نقرأ InvoiceT كاملة لعدّها (أسرع)
   const pays = PAYS_.slice(); // ثابتة (قاعدة المستخدم 10 ديسمبر)
   return { projects, products: all.filter(p => !p.merge || p.merge === p.id).map(p => Object.assign({ id: p.id, name: p.name }, p.nw ? { nw: 1 } : {})), sup, pays, refx: refXInfo_(refX_(ss)) };
 }
@@ -837,20 +845,27 @@ function prodOp_(ss, b, who) {
   return { ok: false, error: 'طلب غير معروف' };
 }
 // تعديل مشروع أو منتج فاتورة في InvoiceT (ونفس الفاتورة في VatReport إن وُجدت) — داخل القفل
-function invSet_(ss0, body, who) {
+// pre: {L, t} قرأها invSetMany_ مرة واحدة لكل الدفعة (أسرع). body.prev: القيم التي رآها الجهاز عند التحميل؛ إن غيّرها جهاز آخر لا نكتب فوقها
+function invSet_(ss0, body, who, pre) {
   const id = idS_(body.invId); if (!idOk_(id)) return { ok: false, error: 'رقم الفاتورة غير صحيح' };
   let ss; try { ss = tgt_(ss0); } catch (e) { return { ok: false, code: 'tgt', error: e.message }; } // التعديل في الملف النهائي (ومنه صفوف AppSheet: قرار المستخدم)
-  const L = declLists_(ss), set = {};
+  const L = pre && pre.L || declLists_(ss), set = {};
   if ('projectId' in body) { const v = body.projectId === '' || body.projectId == null ? '' : Number(body.projectId); if (v !== '' && !L.projects.some(p => p.id === v)) return { ok: false, error: 'المشروع غير موجود في ProjectsT' }; set.project = v; }
   if ('productId' in body) { const v = body.productId === '' || body.productId == null ? '' : Number(body.productId); if (v !== '' && !L.products.some(p => p.id === v)) return { ok: false, error: 'المنتج غير موجود في ProductsT' }; set.product = v; }
   if ('paymethod' in body) { const v = String(body.paymethod == null ? '' : body.paymethod).trim(); if (v && !payOk_(v)) return { ok: false, error: 'طريقة الدفع غير صحيحة: الخيارات ' + PAYS_.join('، ') }; set.pay = v; }
   const pjName = 'project' in set ? ((L.projects.find(p => p.id === set.project) || {}).name || '') : null;
   const pdName = 'product' in set ? ((L.products.find(p => p.id === set.product) || {}).name || '') : null;
+  let clash = null;
   const upd = (sh, vat) => {
-    const t = values_(sh); if (!t.length) return 0; const h = t[0].map(str_), ci = hIdx_(h, 'InvID'); if (ci < 0) return 0;
+    const t = pre && pre.t || values_(sh); if (!t.length) return 0; const h = t[0].map(str_), ci = hIdx_(h, 'InvID'); if (ci < 0) return 0;
     const ri = t.findIndex((r, i) => i > 0 && idEq_(r[ci], id)); if (ri < 0) return 0;
     if (trLocked_(h, t[ri])) return -1; // نُقلت إلى سجلات المشاريع
-    const put = (c, v) => { if (c >= 0) sh.getRange(ri + 1, c + 1).setValue(v); };
+    // حماية عدة أجهزة: القيمة في الإقرار الآن تختلف عمّا رآه هذا الجهاز (وعن القيمة الجديدة) = عدّلها جهاز آخر بعد التحميل: لا نكتب فوقها
+    if (body.prev && typeof body.prev === 'object') { const P = body.prev, pdc = hIdx_(h, 'Product') >= 0 ? hIdx_(h, 'Product') : hIdx_(h, 'ProductID'), cur = {}, now = c => c >= 0 ? str_(t[ri][c]) : '';
+      [['pj', 'project', hIdx_(h, 'ProjectID')], ['pd', 'product', pdc], ['pm', 'pay', hIdx_(h, 'Paymethod')]].forEach(([k, sk, c]) => { if (!(sk in set) || !(k in P) || c < 0) return;
+        const n = now(c); if (n !== str_(P[k]) && n !== str_(set[sk])) cur[k] = n; });
+      if (Object.keys(cur).length) { clash = cur; return -2; } }
+    const put = (c, v) => { if (c >= 0) { sh.getRange(ri + 1, c + 1).setValue(v); t[ri][c] = v; } };
     const pji = hIdx_(h, 'ProjectID');
     if ('project' in set) { put(pji, set.project); if (vat) { if (/^productname$/i.test(h[pji + 1] || '')) put(pji + 1, pjName); else put(hIdx_(h, 'ProjectName'), pjName); } }
     if ('pay' in set) put(hIdx_(h, 'Paymethod'), safe_(set.pay));
@@ -860,7 +875,8 @@ function invSet_(ss0, body, who) {
     }
     return 1;
   };
-  const inv = sheet_(ss, 'InvoiceT'), u0 = inv ? upd(inv, false) : 0; if (u0 === -1) return { ok: false, code: 'moved', error: TR_LOCK_MSG_ }; if (!u0) return { ok: false, error: 'لم أجد الفاتورة ' + id + ' في InvoiceT بالملف النهائي' };
+  const inv = pre && pre.sh || sheet_(ss, 'InvoiceT'), u0 = inv ? upd(inv, false) : 0; if (u0 === -1) return { ok: false, code: 'moved', error: TR_LOCK_MSG_ };
+  if (u0 === -2) return { ok: false, code: 'conflict', invId: id, cur: clash, error: 'عدّل جهاز آخر هذه الفاتورة بعد تحميل الجدول، فلم يُكتب فوق تعديله. حدّث الجدول وراجعها' }; if (!u0) return { ok: false, error: 'لم أجد الفاتورة ' + id + ' في InvoiceT بالملف النهائي' };
   const v = 0; // VatReport في الملف النهائي معادلات يديرها AppSheet: لا نكتب فيها
   const appId = '';
   return { ok: true, invId: id, vat: !!v, app: !!appId, appId, pay: 'pay' in set };
@@ -880,9 +896,10 @@ function ensureCol_(sh, head, name) {
   head.push(name); sh.getRange(1, head.length).setValue(name);
 }
 
-function doPost(e) { FI_ST_MEMO_ = null;
+function doPost(e) { T0_ = Date.now(); FI_ST_MEMO_ = null; RV_M_ = null;
   let body;
   try { body = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: 'بيانات غير صالحة' }); }
+  if (/^(boot|sup|projects|tabData|prodLists|declFile|declXls|invCheck)$/.test(body && body.action || '')) RV_M_ = {}; // قراءة فقط: لا يُكتب شيء في القوائم أثناء الطلب
   if (!auth_(body.email, body.token)) return json_({ ok: false, error: 'هذا البريد غير مسموح له أو الرمز غير صحيح' });
   const who = normEmail_(body.email);
   if (body.action === 'ai') return json_(aiRead_(body)); // القراءة السحابية لا تحتاج قفل الإقرار
@@ -941,15 +958,23 @@ function doPost(e) { FI_ST_MEMO_ = null;
       catch (er) { return json_({ ok: false, fi: 1, error: String(er && er.message || er) }); }
     }
     if (body.action === 'fiApproveMany') { // رفع عدة فواتير في طلب واحد (نفس قواعد fiApprove لكل فاتورة). يتوقف قبل حد الوقت، والتطبيق يرسل الباقي
-      const t0 = Date.now(), items = Array.isArray(body.items) ? body.items.slice(0, 10) : [], results = [];
+      const t0 = Date.now(), items = Array.isArray(body.items) ? body.items.slice(0, 10) : [], results = [], pre = {};
       for (const it of items) { if (results.length && Date.now() - t0 > 90000) break;
-        let r; try { r = fiApprove_(ss, it, who); } catch (er) { r = { ok: false, fi: 1, error: String(er && er.message || er) }; }
+        let r; try { r = fiApprove_(ss, it, who, pre); } catch (er) { r = { ok: false, fi: 1, error: String(er && er.message || er) }; }
+        if (!r.ok && !/^(dup|missing|locked)$/.test(r.code || '')) { pre.invV = null; pre.dv = null; pre.supV = null; } // بعد أي فشل: الفاتورة التالية تقرأ كل شيء من جديد
         results.push(r); if (!r.ok && (r.code === 'folders' || r.code === 'exp')) break; }
       return json_({ ok: true, fi: 1, many: 1, results });
     }
     if (body.action === 'fiQueueCancel') { try { return json_(fiQueueCancel_(ss, body)); } catch (er) { return json_({ ok: false, fi: 1, error: String(er && er.message || er) }); } } // سحب فاتورة من طابور الرفع قبل أن يبدأ رفعها
     if (/^tr(Start|Step|Stop|Clear|MapSet)$/.test(body.action || '')) { try { return json_(body.action === 'trMapSet' ? trMapSet_(ss, body, who) : body.action === 'trStart' ? trStart_(ss, body, who) : body.action === 'trStop' ? trStop_(ss, who) : body.action === 'trClear' ? trClear_(ss, body, who) : { ok: true, tr: 1, job: trJobOut_(trStep_(ss, TR_STEP_MS)) }); } catch (er) { return json_({ ok: false, tr: 1, code: er && er.code || '', error: String(er && er.message || er) }); } } // النقل إلى سجلات المشاريع (ExpensesT)
     if (body.action === 'invSet') return json_(invSet_(ss, body, who));
+    if (body.action === 'invSetMany') { // حفظ تعديلات الإقرار كلها في طلب واحد: القوائم وInvoiceT تُقرأ مرة واحدة (داخل القفل)
+      const items = Array.isArray(body.items) ? body.items.slice(0, 300) : [], t0 = Date.now(), results = [];
+      let T; try { T = tgt_(ss); } catch (e) { return json_({ ok: false, code: 'tgt', error: e.message }); }
+      const sh = sheet_(T, 'InvoiceT'), pre = { L: declLists_(T), sh, t: sh ? values_(sh) : [] };
+      for (const it of items) { if (Date.now() - t0 > 240000) break; let r; try { r = invSet_(ss, it, who, pre); } catch (er) { r = { ok: false, error: String(er && er.message || er) }; } results.push(r); }
+      return json_({ ok: true, many: 1, results, ms: Date.now() - t0 });
+    }
     if (body.action === 'invEdit') { try { return json_(invEdit_(ss, body, who)); } catch (er) { return json_({ ok: false, code: er && er.code || '', error: String(er && er.message || er) }); } } // تعديل بيانات فاتورة من صفحة الملف النهائي
     if (body.action === 'supAdd') { try { return json_(supAdd_(ss, body, who)); } catch (er) { return json_({ ok: false, code: er && er.code || '', error: String(er && er.message || er) }); } } // مورد جديد يدويًا
     if (body.action === 'invAddMany') { // عدة فواتير يدوية في طلب واحد (أسرع: اتصال وقفل وفتح ملف مرة واحدة)
@@ -1206,16 +1231,18 @@ function srcFile_(id, sf) {
   return inFolder_(f, sf) ? f : null;
 }
 // ملف فاتورة في الإقرار: يُعطى فقط الملف المكتوب في InvFileDoc (أو InvFileUrl) لصف InvoiceT بهذا الرقم، حتى يُعرض في التطبيق بلا حاجة لتسجيل Google في المتصفح
-function declFile_(T, b) {
-  const v = values_(sheet_(T, 'InvoiceT')); if (v.length < 2) return { ok: false, error: 'لا توجد صفوف في InvoiceT' };
-  const h = v[0].map(str_), ci = hIdx_(h, 'InvID'); let cu = hIdx_(h, INV_URL_COL); if (cu < 0) cu = hIdx_(h, 'InvFileUrl');
+function declFile_(T, b) { // b.have: وقت تعديل النسخة المحفوظة في الجهاز؛ إن لم يتغير الملف لا يُرسل من جديد (same)
+  const sh = sheet_(T, 'InvoiceT'); if (!sh || sh.getLastRow() < 2) return { ok: false, error: 'لا توجد صفوف في InvoiceT' };
+  const h = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(str_), ci = hIdx_(h, 'InvID'); let cu = hIdx_(h, INV_URL_COL); if (cu < 0) cu = hIdx_(h, 'InvFileUrl');
   if (ci < 0 || cu < 0) return { ok: false, error: 'لا يوجد عمود InvID أو InvFileDoc في InvoiceT' };
-  const r = v.slice(1).find(x => idEq_(x[ci], b.id)); if (!r) return { ok: false, error: 'الفاتورة غير موجودة في الإقرار' };
-  const u = str_(r[cu]), m = u.match(/\/d\/([\w-]{20,})/) || u.match(/[?&]id=([\w-]{20,})/); if (!m) return { ok: false, error: 'لا يوجد رابط ملف Drive لهذه الفاتورة' };
+  const n = sh.getLastRow() - 1, ids = sh.getRange(2, ci + 1, n, 1).getValues(), k = ids.findIndex(x => idEq_(x[0], b.id)); if (k < 0) return { ok: false, error: 'الفاتورة غير موجودة في الإقرار' }; // عمودان فقط بدل الورقة كلها
+  const u = str_(sh.getRange(k + 2, cu + 1).getValue()), m = u.match(/\/d\/([\w-]{20,})/) || u.match(/[?&]id=([\w-]{20,})/); if (!m) return { ok: false, error: 'لا يوجد رابط ملف Drive لهذه الفاتورة' };
   let f; try { f = DriveApp.getFileById(m[1]); } catch (e) { return { ok: false, error: 'تعذّر فتح الملف في Drive (حُذف أو لا توجد صلاحية)' }; }
   if (f.isTrashed()) return { ok: false, error: 'الملف في سلة المهملات في Drive' };
+  const mt = String(f.getLastUpdated().getTime()) + ':' + f.getSize();
+  if (b.have && String(b.have) === mt) return { ok: true, same: 1, fid: m[1], mt };
   if (f.getSize() > 20e6) return { ok: false, big: 1, error: 'الملف أكبر من 20 ميجابايت: افتحه في Drive' };
-  return { ok: true, name: f.getName(), mime: f.getMimeType(), b64: Utilities.base64Encode(f.getBlob().getBytes()) };
+  return { ok: true, name: f.getName(), mime: f.getMimeType(), fid: m[1], mt, b64: Utilities.base64Encode(f.getBlob().getBytes()) };
 }
 function fiFile_(ss, b) {
   const S = fiState_(ss, true); if (!S.st.src.ok) return { ok: false, fi: 1, code: 'folders', state: S.st, error: 'مجلد المصدر غير موجود' };
@@ -1271,16 +1298,22 @@ function invCheck_(ss, b) {
     if (hit) { found[str_(it.id)] = hit; const u = hit.map(n => url[n]).find(Boolean); if (u) files[str_(it.id)] = u; }
     else if (n && (gone[n] || (ren[n] && gone[ren[n]]))) merged[str_(it.id)] = ren[n] && gone[ren[n]] ? ren[n] : n; // ليست مفقودة: دُمجت في ExpensesT
     else { missing.push(str_(it.id)); if (v !== null && k && gk[v + '|' + k]) mergedKey[str_(it.id)] = gk[v + '|' + k]; } }); // mergedKey: نفس المورد والرقم دُمج سابقًا في ExpensesT (تنبيه فقط)
+  // اشتباه تكرار (تنبيه فقط، لا يمنع الرفع): نفس المورد ونفس التاريخ ونفس الإجمالي، لكن رقم الفاتورة مختلف. item.d = التاريخ، item.t = الإجمالي
+  const soft = {}; { const cd0 = hIdx_(ih, 'InvDate'), ca0 = hIdx_(ih, 'Invamount'), cents = v => { const n = Number(String(v == null ? '' : v).replace(/,/g, '')); return v === '' || v == null || !isFinite(n) ? null : Math.round(n * 100); };
+    if (cd0 >= 0 && ca0 >= 0 && items.some(it => it.d && it.t != null && it.t !== '')) { const by = {};
+      iv.slice(1).forEach(r => { const v = sup[str_(r[cp])], c = cents(r[ca0]), d = dKey_(r[cd0]); if (v == null || c == null || !d) return; (by[v + '|' + d + '|' + c] = by[v + '|' + d + '|' + c] || []).push([str_(r[ci]), invKey_(r[cn])]); });
+      items.forEach(it => { const v = vatShort_(vatDigits_(it.vat)), c = cents(it.t), d = str_(it.d).slice(0, 10), k = invKey_(it.no); if (found[str_(it.id)] || v === null || c == null || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+        const hit = (by[v + '|' + d + '|' + c] || []).filter(([n, kk]) => kk !== k).map(([n]) => n); if (hit.length) soft[str_(it.id)] = hit.slice(0, 5); }); } }
   // b.orig: تفاصيل الفاتورة الأصلية لكل مكررة محتملة (للمقارنة جنبًا إلى جنب في التطبيق): من InvoiceT واسم المورد من SuppliersT ورابط ملفها
   let origs = null;
   if (b.orig) { origs = {}; const cd = hIdx_(ih, 'InvDate'), ca = hIdx_(ih, 'Invamount'), cv = hIdx_(ih, 'InvVat'), cf = hIdx_(ih, INV_FILE_COL), cb = hIdx_(ih, 'EnteredBy'), cnt = hIdx_(ih, 'InvNote');
     const sn = {}; if (sv.length) { const sh = sv[0].map(str_), cs = hIdx_(sh, 'SupID'), cnm = hIdx_(sh, 'SupfName'); if (cs >= 0 && cnm >= 0) sv.slice(1).forEach(r => { sn[str_(r[cs])] = str_(r[cnm]); }); }
     const g = (r, c) => c >= 0 ? r[c] : '', day = v => v instanceof Date ? Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd') : str_(v), num = v => v === '' || v == null ? '' : v;
-    const want = {}; Object.keys(found).forEach(k => found[k].forEach(n => { want[n] = 1; }));
+    const want = {}; Object.keys(found).forEach(k => found[k].forEach(n => { want[n] = 1; })); Object.keys(soft).forEach(k => soft[k].forEach(n => { want[n] = 1; }));
     iv.slice(1).forEach(r => { const n = str_(r[ci]); if (!want[n] || origs[n]) return;
       origs[n] = { invId: n, no: str_(g(r, cn)), date: day(g(r, cd)), total: num(g(r, ca)), vat: num(g(r, cv)), vendor: sn[str_(g(r, cp))] || '', vatNo: sup[str_(g(r, cp))] != null ? String(sup[str_(g(r, cp))]) : '',
         file: str_(g(r, cf)), url: url[n] || '', note: str_(g(r, cnt)), by: /^application/i.test(str_(g(r, cb))) ? 'التطبيق' : str_(g(r, cb)) ? 'يدويًا' : '' }; }); }
-  return { ok: true, ver: CODE_VER, checked: items.length, missing, found, files, merged, mergedKey, origs, at: new Date().toISOString() }; // found: أرقام InvID لكل فاتورة (يقارنها التطبيق برقمه). files: رابط ملفها في مجلد الوجهة
+  return { ok: true, ver: CODE_VER, checked: items.length, missing, found, files, merged, mergedKey, origs, soft, at: new Date().toISOString() }; // found: أرقام InvID لكل فاتورة (يقارنها التطبيق برقمه). files: رابط ملفها في مجلد الوجهة
 }
 // صف InvoiceT برقم n هو صف هذه الفاتورة نفسها: ملاحظاته تحمل معرّف التطبيق، أو نفس المورد ونفس رقم الفاتورة
 function ownRow_(invV, n, id, vat, no, book, supV) {
@@ -1302,7 +1335,17 @@ function origInfo_(ss, book, invV, n, supV) {
 // اعتماد أي فاتورة (مهما كان مصدرها: ملفات، كاميرا، لصق، مجلد Drive، مجلد الكمبيوتر) في خطوة واحدة داخل القفل:
 // الرقم ← ملف في مجلد الوجهة باسم «الرقم الضريبي-InvID» ← السجل في InvoiceT. إن فشل السجل تُحذف النسخة الجديدة ولا يُستهلك الرقم.
 // b.b64: الملف من التطبيق؛ وإلا b.srcId: ملف في مجلد المصدر في Drive. b.nofile: لا ملف محفوظ لهذه الفاتورة (تُعتمد بلا نسخة)
-function fiApprove_(ss, b, who) {
+// pre (من fiApproveMany_ فقط، والقفل محجوز طوال الطلب): جداول قُرئت مرة واحدة للدفعة كلها. قبل كل فاتورة نتأكد أنها ما زالت مطابقة للورقة:
+// إن تغيّر عدد الصفوف أو الأعمدة (أضاف AppSheet أو غيره صفًا) تُقرأ كاملة من جديد، وأعمدة InvID ورقم الفاتورة والمورد تُقرأ من الورقة الآن لكل فاتورة (فحص التكرار مباشر)
+function fiPreInv_(pre, sh) {
+  const lr = sh.getLastRow(), lc = sh.getLastColumn(), v = pre.invV;
+  if (!v || !v.length || lr !== v.length || lc !== v[0].length) return (pre.invV = values_(sh));
+  if (lr > 1) { const h = v[0].map(str_); ['InvID', 'InvoiceNo', 'SupID', 'VATID'].forEach(n => { const c = hIdx_(h, n); if (c < 0) return;
+    sh.getRange(2, c + 1, lr - 1, 1).getValues().forEach((r, i) => { v[i + 1][c] = r[0]; }); }); }
+  return v;
+}
+function fiPreDet_(pre, det) { const lr = det.getLastRow(), v = pre.dv; if (!v || lr !== v.length || (v.length && det.getLastColumn() !== v[0].length)) pre.dv = values_(det); return pre.dv; }
+function fiApprove_(ss, b, who, pre) {
   const S = fiState_(ss, false, true);
   if (!S.bk) { try { tgt_(ss); } catch (e) { return { ok: false, fi: 1, code: 'tgt', state: S.st, error: e.message }; } }
   if (!S.st.ready) return { ok: false, fi: 1, code: 'folders', state: S.st, error: 'حدّد مجلد الوجهة في Drive من ⚙️ الإعدادات' };
@@ -1313,11 +1356,14 @@ function fiApprove_(ss, b, who) {
   { const miss = reqMiss_(inv, !!b.manual); if (miss.length) return { ok: false, fi: 1, code: 'missing', missing: miss, error: 'لا تُعتمد الفاتورة قبل استكمال: ' + miss.join('، ') }; }
   if (vat && BLOCKED_VAT_.indexOf(Number(vat.slice(0, 10))) >= 0) return { ok: false, fi: 1, error: 'الرقم الضريبي ' + vat + ' ليس رقم المورد (رقمنا كمشترٍ). صحّحه ثم اعتمد الفاتورة' };
   // كل جدول يُقرأ مرة واحدة فقط في هذا الاعتماد
-  const det = detSheet_(ss), dv = values_(det), old = detRow_(det, id, dv, tag); let oldInv = old ? idS_(old.r[DC.inv]) : '';
-  const one = S.bk.getId() === ss.getId(), supV = supFor_(S.bk, [inv.VATID]);
+  const det = detSheet_(ss), dv = pre ? fiPreDet_(pre, det) : values_(det), old = detRow_(det, id, dv, tag); let oldInv = old ? idS_(old.r[DC.inv]) : '';
+  const one = S.bk.getId() === ss.getId();
+  let supV; if (pre && pre.supV && pre.supV.length) { const sh = pre.supV[0].map(str_), cv = hIdx_(sh, 'VATID'), k = vatShort_(vat); // المورد معروف في نسخة الدفعة: لا قراءة جديدة
+    if (cv >= 0 && (k === null || pre.supV.some((r, i) => i > 0 && vatShort_(r[cv]) === k))) supV = pre.supV; }
+  if (!supV) { supV = supFor_(S.bk, [inv.VATID]); if (pre) pre.supV = supV; }
   let archC = null; const arch = () => archC || (archC = one ? archLinks_(ss) : {}); // الأرشيف «فواتير التطبيق» يُقرأ فقط عند الحاجة (فواتير قديمة بلا صف في «تفاصيل الفواتير»)
   const invSh = sheet_(S.bk, 'InvoiceT'); if (!invSh) return { ok: false, fi: 1, error: 'لم أجد ورقة InvoiceT في الملف «' + S.bk.getName() + '»' };
-  const invV = values_(invSh);
+  const invV = pre ? fiPreInv_(pre, invSh) : values_(invSh);
   if (oldInv && !ownRow_(invV, oldInv, id, vat, inv.InvoiceNo, S.bk, supV) && !(b.edit && ownRow_(invV, oldInv, id, vatDigits_(b.edit.vat), b.edit.no, S.bk, supV))) oldInv = ''; // الصف بهذا الرقم ليس صف هذه الفاتورة
   // اعتُمدت سابقًا: نفس رقمها. وإلا الرقم التالي بعد أكبر رقم في InvoiceT وفي الأرقام المحجوزة في «تفاصيل الفواتير»
   let serial = oldInv, isNew = false;
@@ -1351,7 +1397,7 @@ function fiApprove_(ss, b, who) {
   let name = b.nofile ? '' : nameOf(serial);
   // الملف في مجلد ربع تاريخ الفاتورة داخل مجلد الوجهة: نُعيد تسمية النسخة السابقة (وننقلها إن تغيّر الربع)، وإلا ننشئ نسخة جديدة
   let file = null, created = false, oldName = '', oldParent = null, qd = null;
-  const qDir = () => (qd || (qd = subFolder_(S.df, qName_(inv.Date)))).f;
+  const qDir = () => (qd || (qd = pre && pre.q && pre.q[qName_(inv.Date)] || subFolder_(S.df, qName_(inv.Date)))).f; // مجلد الربع: يُبحث عنه مرة واحدة لكل دفعة
   const oldId = old ? driveId_(old.r[DC.url]) : driveId_(b.url || '');
   if (oldId) { try { file = DriveApp.getFileById(oldId); if (file.isTrashed()) file.setTrashed(false); oldName = file.getName(); name = oldName; // الملفات الموجودة لا يُعاد تسميتها (قاعدة 8 ديسمبر)
     const p = parentOf_(file), q = qDir(); if (!p || p.getId() !== q.getId()) { oldParent = p; file.moveTo(q); } } catch (e) { file = null; } }
@@ -1382,6 +1428,7 @@ function fiApprove_(ss, b, who) {
   }
   det.getRange(res.row, 1, 1, DET_HEAD.length).setBackground(dups.length ? FI_RED : null);
   if (isNew) P.setProperty(FI_LAST, String(serial));
+  if (pre && qd) { pre.q = pre.q || {}; pre.q[qName_(inv.Date)] = { f: qd.f, made: false }; } // لا يُحذف عند فشل فاتورة لاحقة (فيه هذه الفاتورة)
   // اسم المورد في SuppliersT لا يتغير من الفاتورة أبدًا (updName يُتجاهل): يُعدَّل من SuppliersT يدويًا فقط (قرار المستخدم 10 ديسمبر)
   const nameUpd = '';
   return { ok: true, fi: 1, serial, name, url: file ? file.getUrl() : '', dupOf: dups, note, row: res.row, invId: res.invId, nameUpd, supImp: res.supImp || null };

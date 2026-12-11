@@ -742,6 +742,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 .refd{margin:6px 0;border:1px solid #ccc;border-radius:8px;padding:4px 10px}.refd summary{cursor:pointer;font-weight:700;padding:4px 0}.refd ul{margin:4px 0 8px;padding-inline-start:20px;max-height:260px;overflow:auto}.refd li{margin:3px 0;font-size:14px}.refd .ch{display:block;color:#333}.refd .ch del{color:#a10f0f}.refd .ch ins{color:#0a6532;text-decoration:none;font-weight:700}
 .icl{list-style:none;margin:8px 0;padding:0;max-height:55vh;overflow:auto;border:1px solid #ccc;border-radius:8px}.icl li{display:flex;align-items:center;gap:6px;padding:4px 8px;border-bottom:1px solid #e3e3e3}.icl li.mv{background:#fff4e0}.icl li b{flex:1;font-weight:700;direction:ltr;text-align:start}.icl li .z{color:#666;min-width:2.2em}.icl button{min-width:40px;min-height:38px;padding:2px 6px}
 .refok{background:#dcf3e4;border:1.5px solid #5fb383;border-radius:8px;padding:8px 12px}.refwarn{background:#fff4e0;border:1.5px solid #e3b25a;border-radius:8px;padding:8px 12px}
+.spdt{border-collapse:collapse;width:100%;font-size:14px}.spdt th,.spdt td{border:1px solid #c9cdd6;padding:5px 8px;text-align:start}.spdt th{background:#eef1f6}
 </style>
 </head>
 <body>
@@ -758,6 +759,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
       <button type="button" role="menuitem" data-mr="tr" class="mrx"><b>🚚 ترحيل الفواتير إلى سجلات المشاريع <i class="cnt"></i></b><small>اختر ربعًا، ثم فحص وربط الأعمدة ونسخة احتياطية، ثم ترحيل في الخلفية</small></button>
       <button type="button" role="menuitem" data-mr="trdel" class="mrx mrdel"><b>🗑️ حذف الفواتير المُرحَّلة من الإقرار <i class="cnt"></i></b><small>يحذف من الإقرار فقط ما تأكدنا من وجوده في ExpensesT، برمز التأكيد</small></button>
       <button type="button" role="menuitem" data-mr="xls"><b>⬇ تصدير الإقرار إلى Excel</b><small>كل الفواتير، مع اختيار الأعمدة وترتيبها (ورقة InvoiceT لا تتغير)</small></button>
+      <button type="button" role="menuitem" data-mr="spd"><b>⏱ سرعة الاتصال بالإقرار</b><small>متوسط وقت كل عملية على هذا الجهاز</small></button>
       <button type="button" role="menuitem" data-mr="set"><b>⚙️ الإعدادات</b><small>المجلدات، الربط، القوالب، ذاكرة الجهاز</small></button>
     </span></span>
   <span class="nvmem" id="nvMem" role="button" tabindex="0" title="ما يحفظه التطبيق على هذا الجهاز: اضغط لعرض هذه الفواتير"></span>
@@ -951,6 +953,8 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     </section>
   </div>
 </section>
+<dialog id="sdDlg" class="vdlg refdlg" aria-labelledby="sdT"><h2 id="sdT">⚠ اشتباه تكرار</h2><div id="sdB" aria-live="polite"></div></dialog>
+<dialog id="spdDlg" class="vdlg refdlg" aria-labelledby="spdT"><h2 id="spdT">⏱ سرعة الاتصال بالإقرار</h2><div id="spdB" aria-live="polite"></div></dialog>
 <dialog id="icDlg" class="vdlg refdlg" aria-labelledby="icT"><h2 id="icT">⬇ تصدير الإقرار إلى Excel</h2><div id="icB" aria-live="polite"></div></dialog>
 <dialog id="xpDlg" class="vdlg refdlg" aria-labelledby="xpT"><h2 id="xpT">🚚 ترحيل الفواتير إلى سجلات المشاريع</h2><div id="xpB" aria-live="polite"></div></dialog>
 <div class="xpfl" id="xpFl" role="status" aria-live="polite" hidden></div>
@@ -971,7 +975,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612111606'; window.APP_VERSION = V;
+(function () { var V = '202612111637'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -984,15 +988,15 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612111606"></script>
-<script src="parse.js?v=202612111606"></script>
-<script src="export.js?v=202612111606"></script>
-<script src="digits.js?v=202612111606"></script>
-<script src="split.js?v=202612111606"></script>
-<script src="scan.js?v=202612111606"></script>
-<script src="scan-ui.js?v=202612111606"></script>
-<script src="simple.js?v=202612111606"></script>
-<script src="search-select.js?v=202612111606"></script>
+<script src="config.js?v=202612111637"></script>
+<script src="parse.js?v=202612111637"></script>
+<script src="export.js?v=202612111637"></script>
+<script src="digits.js?v=202612111637"></script>
+<script src="split.js?v=202612111637"></script>
+<script src="scan.js?v=202612111637"></script>
+<script src="scan-ui.js?v=202612111637"></script>
+<script src="simple.js?v=202612111637"></script>
+<script src="search-select.js?v=202612111637"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
