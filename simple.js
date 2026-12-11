@@ -3235,6 +3235,7 @@
     x.drvCopy = { serial: j.serial, name: j.name || '', url, dupOf: j.dupOf || [], fresh: true }; if (!j.name) x.drvCopy.nofile = true;
     if (j.name) x.file = x.file_name = j.name; x.serial = j.serial; x._drvSent = j.row || 1; if (j.invId) x._drvInv = j.invId;
     if (j.note && !String(x.note || '').includes(j.note)) x.note = [x.note, j.note].filter(Boolean).join(' | ');
+    if (j.supImp) toast(`ℹ المورد «${j.supImp.name}» موجود في سجلات المشاريع (ExpensesT)، فاستُورد إلى الإقرار بنفس رقمه SupID ${j.supImp.id} بدل رقم جديد`); // قرار المستخدم 11 ديسمبر
     save(); return !had;
   }
   // يعتمد الفواتير واحدة واحدة عبر الإقرار (بدون ربط بالإقرار: تُعتمد في التطبيق فقط)

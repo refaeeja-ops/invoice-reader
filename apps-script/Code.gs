@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261234;
+const CODE_VER = 20261235;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -249,6 +249,22 @@ function rowGuard_(sh, col0, id, row) {
   if (!row || col0 < 0) return;
   if (!idEq_(sh.getRange(row, col0 + 1).getValue(), id)) throw Object.assign(new Error('تغيّرت ورقة InvoiceT أثناء الحفظ (تعديل من AppSheet؟)، فلم يُكتب شيء. أعد المحاولة بعد لحظات'), { code: 'moved' });
 }
+// قرار المستخدم 11 ديسمبر: قبل إضافة مورد جديد إلى SuppliersT في الإقرار يُبحث عنه في SuppliersT بملف ExpensesT الأصلي (قراءة فقط) بالرقم الضريبي القصير.
+// إن وُجد يُستورد بنفس رقمه وبياناته (إن لم يكن رقمه مستخدمًا في الإقرار لمورد آخر)، مع تنبيه للمستخدم. لا يُكتب شيء في ExpensesT
+function expSupFind_(ss, sk, memo) {
+  if (sk == null) return null;
+  if (!memo.v) { memo.v = []; memo.h = []; try { const T = trTab_(refExpBook_(ss), 'SuppliersT'); memo.v = T.v; memo.h = T.h; } catch (e) { memo.err = String(e && e.message || e); } }
+  const cv = hIdx_(memo.h, 'VATID'), ci = hIdx_(memo.h, 'SupID'); if (cv < 0 || ci < 0) return null;
+  const r = memo.v.find((x, i) => i > 0 && vatShort_(x[cv]) === sk); if (!r || refInt_(r[ci]) == null) return null;
+  return { id: refInt_(r[ci]), name: hIdx_(memo.h, 'SupfName') >= 0 ? str_(r[hIdx_(memo.h, 'SupfName')]) : '', r, h: memo.h };
+}
+// صف SuppliersT في الإقرار من صف ExpensesT: الأعمدة بنفس الاسم، والرقم الضريبي القصير
+function expSupRow_(ex, dh, sk, by) {
+  const row = dh.map(n => { if (!n || /^mergebatch$/i.test(n)) return ''; const i = hIdx_(ex.h, n); return i < 0 ? '' : ex.r[i]; });
+  const put = (n, v, keep) => { const i = hIdx_(dh, n); if (i >= 0 && !(keep && row[i] !== '' && row[i] != null)) row[i] = v; };
+  put('SupID', ex.id); put('VATID', sk); put('Active', true, 1); put('EnteredBy', by, 1);
+  return row;
+}
 function commit_(ss, list, who, opt) {
   opt = opt || {};
   // opt.book: الملف النهائي (ExpensesT أو نسخته) الذي يكتب فيه التطبيق مباشرة (قرار المستخدم 9 ديسمبر). لا تُضاف فيه أعمدة جديدة أبدًا
@@ -260,8 +276,8 @@ function commit_(ss, list, who, opt) {
   const sv = opt.sv && opt.sv.length ? opt.sv : values_(supSh), sh = sv[0].map(str_);
   if (B) { const m = ['SupID', 'SupfName', 'VATID'].filter(n => hIdx_(sh, n) < 0); if (m.length) throw new Error('أعمدة ناقصة في SuppliersT بالملف النهائي: ' + m.join('، ')); }
   else ['SupID', 'SupfName', 'VATID', 'Active', 'EnteredBy'].forEach(n => { if (hIdx_(sh, n) < 0) ensureCol_(supSh, sh, n); });
-  const S = n => hIdx_(sh, n), supByVat = {}; let maxSup = 0, maxSupLive = 0;
-  sv.slice(1).forEach(r => { const id = Number(r[S('SupID')]); if (id > maxSup) maxSup = id; const n = vatShort_(r[S('VATID')]); if (n !== null && supByVat[n] === undefined) supByVat[n] = r[S('SupID')]; });
+  const S = n => hIdx_(sh, n), supByVat = {}, supIds = {}, expMemo = {}; let maxSup = 0, maxSupLive = 0;
+  sv.slice(1).forEach(r => { const id = Number(r[S('SupID')]); if (id > maxSup) maxSup = id; if (id) supIds[id] = 1; const n = vatShort_(r[S('VATID')]); if (n !== null && supByVat[n] === undefined) supByVat[n] = r[S('SupID')]; });
   // InvoiceT
   const iv = opt.iv && opt.iv.length ? opt.iv : values_(invSh), ih = iv[0].map(str_);
   if (B) { const m = ['InvID', 'InvoiceNo', 'SupID', 'InvDate', 'Invamount', 'InvVat'].filter(n => hIdx_(ih, n) < 0); if (m.length) throw new Error('أعمدة ناقصة في InvoiceT بالملف النهائي: ' + m.join('، ')); }
@@ -318,12 +334,22 @@ function commit_(ss, list, who, opt) {
     }
     const miss = reqMiss_(d, opt.loose); if (miss.length) { out.push({ id, skipped: 'بيانات أساسية ناقصة: ' + miss.join('، ') }); return; }
     if (sk === null) { const bl = vat && BLOCKED_VAT_.indexOf(Number(vat.slice(0, 10))) >= 0; out.push({ id, skipped: bl ? 'الرقم الضريبي ' + vat + ' ليس رقم المورد (رقمنا كمشترٍ)' : 'رقم ضريبي غير صالح «' + (vat || 'فارغ') + '»' }); return; }
+    let supImp = null;
     if (sup === undefined || sup === '') {
-      if (!maxSupLive) { maxSup = Math.max(maxSup, maxIdLive_(supSh, S('SupID'))); maxSupLive = 1; } sup = (maxSup += ID_JUMP_); const row = sh.map(() => '');
-      const sp = (n, v) => { if (S(n) >= 0) row[S(n)] = v; };
-      sp('SupID', sup); sp('SupfName', str_(d.Vendor) || 'مورد بدون اسم'); sp('VATID', sk); sp('Active', true); sp('EnteredBy', appBy_(who)); if (B) sp('RegDate', now);
+      if (!maxSupLive) { maxSup = Math.max(maxSup, maxIdLive_(supSh, S('SupID'))); maxSupLive = 1; }
+      const ex = expSupFind_(ss, sk, expMemo); let row;
+      if (ex && !supIds[ex.id]) { // موجود في ExpensesT: يُستورد بنفس رقمه وبياناته
+        sup = ex.id; row = expSupRow_(ex, sh, sk, appBy_(who)); maxSup = Math.max(maxSup, sup);
+        supImp = { id: sup, name: str_(row[S('SupfName')]) };
+        supLines.push(['مورد مستورد من ExpensesT', 'SupID ' + sup + ': ' + row[S('SupfName')] + ' | ' + sk + ' (موجود في ExpensesT فاستُورد بنفس رقمه)']);
+      } else {
+        sup = (maxSup += ID_JUMP_); row = sh.map(() => '');
+        const sp = (n, v) => { if (S(n) >= 0) row[S(n)] = v; };
+        sp('SupID', sup); sp('SupfName', str_(d.Vendor) || 'مورد بدون اسم'); sp('VATID', sk); sp('Active', true); sp('EnteredBy', appBy_(who)); if (B) sp('RegDate', now);
+        supLines.push(['مورد جديد', 'SupID ' + sup + ': ' + row[S('SupfName')] + ' | ' + sk + (ex ? ' — ⚠ موجود في ExpensesT برقم ' + ex.id + ' لكن الرقم مستخدم هنا لمورد آخر' : expMemo.err ? ' — لم يُفحص ExpensesT: ' + expMemo.err : '')]);
+      }
       const r0 = supSh.getLastRow() + 1; supSh.getRange(r0, S('VATID') + 1).setNumberFormat('0'); supSh.getRange(r0, 1, 1, sh.length).setValues([row]);
-      supByVat[sk] = sup; supLines.push(['مورد جديد', 'SupID ' + sup + ': ' + row[S('SupfName')] + ' | ' + sk]);
+      supByVat[sk] = sup; supIds[sup] = 1;
     }
     const key = str_(sup) + '|' + invKey_(no);
     // التكرار: فاتورة أخرى بنفس المورد ونفس الرقم (عند الإضافة وعند التحديث أيضًا)
@@ -362,7 +388,7 @@ function commit_(ss, list, who, opt) {
       rowNo = invSh.getLastRow() + 1; fmt(rowNo); invSh.getRange(rowNo, I('InvID') + 1).setNumberFormat('@'); if (I(INV_UP_COL) >= 0) invSh.getRange(rowNo, I(INV_UP_COL) + 1).setNumberFormat('yyyy-mm-dd hh:mm'); invSh.getRange(rowNo, 1, 1, ih.length).setValues([row]); SpreadsheetApp.flush(); rowGuard_(invSh, I('InvID'), nid, rowNo); iv.push(row); rowById[K(nid)] = rowNo; existing[key] = nid; // تحقق أن صفنا لم يكتب فوقه AppSheet في اللحظة نفسها
     }
     invId = nid; const detNo = detPut('نشطة');
-    out.push({ id, invId: nid, row: detNo, invRow: rowNo, updated: !!ir });
+    out.push({ id, invId: nid, row: detNo, invRow: rowNo, updated: !!ir, supImp });
     lines.push([ir ? 'فاتورة حُدّثت' : 'فاتورة جديدة', 'InvID ' + nid + ': فاتورة ' + no + ' | ' + (d.Vendor || '') + ' | SupID ' + sup]);
   });
   const nNew = out.filter(o => o.invId && !o.updated && !o.removed && !o.kept && !o.held && !o.dup).length;
@@ -1277,7 +1303,7 @@ function fiApprove_(ss, b, who) {
   if (isNew) P.setProperty(FI_LAST, String(serial));
   // اسم المورد في SuppliersT لا يتغير من الفاتورة أبدًا (updName يُتجاهل): يُعدَّل من SuppliersT يدويًا فقط (قرار المستخدم 10 ديسمبر)
   const nameUpd = '';
-  return { ok: true, fi: 1, serial, name, url: file ? file.getUrl() : '', dupOf: dups, note, row: res.row, invId: res.invId, nameUpd };
+  return { ok: true, fi: 1, serial, name, url: file ? file.getUrl() : '', dupOf: dups, note, row: res.row, invId: res.invId, nameUpd, supImp: res.supImp || null };
 }
 // ما تغيّر من الخانات المقفلة بعد الرفع: رقم الفاتورة، المورد (الرقم الضريبي)، التاريخ. صف InvoiceT برقم n مقارنةً بقيم الفاتورة الآن
 function lockedCh_(invV, n, inv, vat, supV) {
@@ -1603,6 +1629,10 @@ function supAdd_(ss, b, who) {
   const k = vatShort_(vat), nk = nameKey_(name);
   const d = v.slice(1).find(r => vatShort_(r[c('VATID')]) === k || (str_(r[c('SupfName')]) && nameKey_(r[c('SupfName')]) === nk));
   if (d) return { ok: false, code: 'dup', supId: str_(d[c('SupID')]), error: 'المورد موجود: «' + str_(d[c('SupfName')]) + '» برقم SupID ' + str_(d[c('SupID')]) + '. لا يُضاف مرة أخرى' };
+  const ex = expSupFind_(ss, k, {}), used = ex && v.slice(1).some(r => refInt_(r[c('SupID')]) === ex.id);
+  if (ex && !used) { const row = expSupRow_(ex, h, k, who), r0 = sh.getLastRow() + 1; sh.getRange(r0, c('VATID') + 1).setNumberFormat('0'); sh.getRange(r0, 1, 1, h.length).setValues([row]); supUncache_(T);
+    log_(ss, [['مورد مستورد من ExpensesT (يدوي)', 'SupID ' + ex.id + ': ' + str_(row[c('SupfName')]) + ' | ' + k]], 0, 1);
+    return { ok: true, supId: ex.id, name: str_(row[c('SupfName')]), vat: String(k), imported: 1, msg: 'المورد موجود في سجلات المشاريع (ExpensesT) باسم «' + str_(row[c('SupfName')]) + '» برقم SupID ' + ex.id + '، فاستُورد بنفس رقمه وبياناته بدل إضافته برقم جديد' }; }
   const id = v.slice(1).reduce((m, r) => Math.max(m, Number(str_(r[c('SupID')])) || 0), 0) + ID_JUMP_, row = h.map(() => ''), put = (n, x) => { if (c(n) >= 0) row[c(n)] = x; };
   put('SupID', id); put('SupfName', safe_(name)); put('VATID', k); put('Active', true); put('RegDate', new Date()); put('EnteredBy', who);
   const r0 = sh.getLastRow() + 1; sh.getRange(r0, c('VATID') + 1).setNumberFormat('0'); sh.getRange(r0, 1, 1, h.length).setValues([row]); supUncache_(T);
