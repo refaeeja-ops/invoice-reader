@@ -458,7 +458,7 @@
   // ---------- الحفظ: البيانات في localStorage، والصور والملف الأصلي في IndexedDB ----------
   const KEY = 'invoice-simple-v1';
   // حالة لوحة المراجعة (الجدول)
-  const ipd = { pend: new Set(), chain: Promise.resolve(), open: false, cur: null, tab: 'rev', filt: '', q: '', v: null, vid: null, k: '', armed: false, busy: false, rej: null };
+  const ipd = { pend: new Set(), chain: Promise.resolve(), open: false, cur: null, tab: 'rev', filt: '', q: '', v: null, vid: null, k: '', armed: false, busy: false, rej: null, mode: 'brw' };
   let list = [];
   try { list = JSON.parse(localStorage.getItem(KEY)) || []; } catch { list = []; }
   const TK = 'invoice-simple-trash-v1';
@@ -2278,7 +2278,7 @@
     let pages = [], box = null;
     const prefLbl = () => { bFit.textContent = vpref.fit === 'w' ? '⬚ كاملة' : '↔ العرض'; bAuto.setAttribute('aria-pressed', !!vpref.auto); };
     prefLbl();
-    const fitW = () => { const a = (img.naturalWidth || 1) / (img.naturalHeight || 1.3), w = vp.clientWidth - 24; return Math.max(160, vpref.fit === 'w' ? w : Math.min(w, (vp.clientHeight - 24) * a)); };
+    const fitW = () => { const a = (img.naturalWidth || 1) / (img.naturalHeight || 1.3), w = vp.clientWidth - 24; return Math.max(160, (me.fitOv || vpref.fit) === 'w' ? w : Math.min(w, (vp.clientHeight - 24) * a)); };
     const zBtns = z => { zl.textContent = Math.round(z * 100) + '%'; host.querySelector('[data-z="-"]').disabled = z <= 1; host.querySelector('[data-z="+"]').disabled = z >= 8; };
     function setZoom(z, cx, cy) {
       z = Math.max(1, Math.min(8, z)); const a = paper.getBoundingClientRect();
@@ -2295,11 +2295,11 @@
     let mks = null; // [k...]: إطارات منقطة لأماكن الخانات (وضع تصحيح المكان)
     function drawBox() {
       paper.querySelectorAll('.rvbox,.rvmb').forEach(e => e.remove());
-      if (mks) mks.forEach(k => { const b0 = boxFor(x, k, pages.length); if (!b0 || b0.pg !== st.pg || (box && box.tag === b0.tag)) return; /* الخانة المظللة لا تتكرر */ const b = rotBox(b0, st.rot), d = document.createElement('div'); d.className = 'rvmb';
+      if (mks) mks.forEach(k => { const b0 = boxFor(x, k, pages.length); if (!b0 || b0.pg !== st.pg || (box && box.tag === b0.tag)) return; /* الخانة المظللة لا تتكرر */ const b = rotBox(b0, st.rot), d = document.createElement('div'); d.className = 'rvmb'; d.dataset.k = k;
         Object.assign(d.style, { left: b.x * 100 + '%', top: b.y * 100 + '%', width: b.w * 100 + '%', height: b.h * 100 + '%' }); d.innerHTML = `<span>${esc(label(k))}</span>`; paper.insertBefore(d, pad); });
       const b = vbox(); if (b) { const d = document.createElement('div'); d.className = 'rvbox';
         Object.assign(d.style, { left: (b.x - .006) * 100 + '%', top: (b.y - .004) * 100 + '%', width: (b.w + .012) * 100 + '%', height: (b.h + .008) * 100 + '%' });
-        d.innerHTML = `<span>${esc(box.tag)}</span>`; paper.insertBefore(d, pad); }
+        if (box.k) d.dataset.k = box.k; d.innerHTML = `<span>${esc(box.tag)}</span>`; paper.insertBefore(d, pad); }
     }
     function scrollToBox(center) {
       const bx = vbox(); if (!bx) return;
@@ -2312,7 +2312,7 @@
     function zoomToBox() {
       const bx = vbox(); if (!bx || !img.naturalWidth) return scrollToBox();
       const W = fitW(), H = W * img.naturalHeight / img.naturalWidth;
-      const z = Math.max(1, Math.min(4, (vp.clientWidth * .7) / (W * Math.max(bx.w, .05)), (vp.clientHeight * .33) / (H * Math.max(bx.h, .01))));
+      const ip = host.id === 'ipdV', z = Math.max(1, Math.min(ip ? 2.6 : 4, (vp.clientWidth * (ip ? .5 : .7)) / (W * Math.max(bx.w, .05)), (vp.clientHeight * (ip ? .28 : .33)) / (H * Math.max(bx.h, .01)))); // في صفحة المراجعة تكبير أخف يُبقي ما حول الخانة ظاهرًا
       cancelAnimationFrame(za); setZoom(z); zBtns(z); scrollToBox(true);
     }
     function drawThumbs() {
@@ -2332,20 +2332,25 @@
     }
     const me = {
       marks(ks) { mks = ks; drawBox(); },
-      focus(k) {
-        box = boxFor(x, k, pages.length);
-        cap.textContent = !k ? '' : box ? `المكان المظلل: ${label(k)}` : `مكان «${label(k)}» غير معروف بعد. استخدم زر التحديد ⌖ بجانب الخانة.`;
+      focus(k, force) {
+        box = boxFor(x, k, pages.length); if (box) box.k = k;
+        cap.textContent = !k ? '' : box ? `المكان المظلل: ${label(k)}` : host.id === 'ipdV' ? `مكان «${label(k)}» غير معروف في هذا الملف. اكتبها، أو حدد مكانها من «تحديث القراءة يدوي».` : `مكان «${label(k)}» غير معروف بعد. استخدم زر التحديد ⌖ بجانب الخانة.`;
         if (!pages.length) return;
-        const go = () => { drawBox(); if (vpref.auto) zoomToBox(); else scrollToBox(); };
+        const go = () => { drawBox(); if (force || vpref.auto) zoomToBox(); else scrollToBox(); };
         if (box && box.pg !== st.pg) showPg(box.pg, false, go); else go();
       }
     };
+    // الصفحة الأولى (أو الحالية) كاملة أو بعرضها، بلا تكبير، مع إطارات الخانات ks إن وُجدت
+    me.reset = (ks, first, fit) => { me.fitOv = fit || null; box = null; mks = ks || null; cap.textContent = '';
+      if (!pages.length) { if (first) st.pg = 0; st.zoom = 1; st.l = st.t = 0; return; }
+      const go = () => { cancelAnimationFrame(za); st.zoom = 1; paper.style.width = fitW() + 'px'; zBtns(1); vp.scrollTop = 0; vp.scrollLeft = 0; drawBox(); };
+      if (first && st.pg !== 0) showPg(0, false, go); else go(); };
     rvLoadPages(x).then(p => {
       if (rvLive[id] !== me && ipd.v !== me) return; pages = p;
       if (!pages.length) { host.querySelector('.rvtb').hidden = true;
         vp.innerHTML = `<div class="rvnone"><p>لا توجد صورة محفوظة لهذه الفاتورة على هذا الجهاز.</p><p>اختر ملفها (${esc(x.file_name || x.file || 'ملف الفاتورة')}) لإرفاقه، دون تغيير البيانات المقروءة:</p>
           <label class="btn primary">📎 إرفاق ملف الفاتورة<input type="file" accept="image/*,application/pdf" data-attach="${esc(id)}"></label></div>`; return; }
-      const k = rv.cur[id]; box = boxFor(x, k, pages.length);
+      const k = rv.cur[id]; box = boxFor(x, k, pages.length); if (box) box.k = k;
       if (k) cap.textContent = box ? `المكان المظلل: ${label(k)}` : '';
       drawThumbs(); showPg(st.pg, true);
     });
@@ -2353,8 +2358,8 @@
     const setFull = on => { host.classList.toggle('rvfull', on); bFull.setAttribute('aria-pressed', on); bFull.textContent = on ? '✕ خروج' : '⛶'; requestAnimationFrame(() => { paper.style.width = fitW() * st.zoom + 'px'; drawBox(); }); };
     host.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !host.contains(b)) return;
       if (b.dataset.z) anim(b.dataset.z === '+' ? st.zoom * 1.4 : b.dataset.z === '-' ? st.zoom / 1.4 : 1);
-      if (b.dataset.p) showPg(st.pg + +b.dataset.p);
-      if (b.dataset.tp) showPg(+b.dataset.tp);
+      if (b.dataset.p) { showPg(st.pg + +b.dataset.p); if (me.onPage) me.onPage(); }
+      if (b.dataset.tp) { showPg(+b.dataset.tp); if (me.onPage) me.onPage(); }
       if (b.dataset.fit !== undefined) { vpref.fit = vpref.fit === 'w' ? 'p' : 'w'; saveVpref(); prefLbl(); st.zoom = 1; paper.style.width = fitW() + 'px'; zBtns(1); vp.scrollTop = 0; drawBox(); }
       if (b.dataset.rot) { st.rot = (st.rot + 90) % 360; st.zoom = 1; drawThumbs(); showPg(st.pg, false); }
       if (b.dataset.auto !== undefined) { vpref.auto = !vpref.auto; saveVpref(); prefLbl(); if (vpref.auto && vbox()) zoomToBox(); }
@@ -2366,7 +2371,7 @@
       if (m) { e.preventDefault(); e.stopPropagation(); vp.scrollBy(m[0], m[1]); } else if (e.key === '+' || e.key === '=') { e.preventDefault(); anim(st.zoom * 1.25); }
       else if (e.key === '-') { e.preventDefault(); anim(st.zoom / 1.25); } else if (e.key === '0') anim(1);
       else if (e.key === 'r' || e.key === 'R') host.querySelector('[data-rot]').click(); else if (e.key === 'f' || e.key === 'F') bFull.click();
-      else if (e.key === 'PageDown') { e.preventDefault(); showPg(st.pg + 1); } else if (e.key === 'PageUp') { e.preventDefault(); showPg(st.pg - 1); } });
+      else if (e.key === 'PageDown') { e.preventDefault(); showPg(st.pg + 1); if (me.onPage) me.onPage(); } else if (e.key === 'PageUp') { e.preventDefault(); showPg(st.pg - 1); if (me.onPage) me.onPage(); } });
     me.ro = new ResizeObserver(() => { if (img.naturalWidth) paper.style.width = fitW() * st.zoom + 'px'; }); me.ro.observe(vp);
     // سحب للتحريك، وإصبعان للتكبير، ونقرتان للتكبير السريع، مع انزلاق خفيف بعد الإفلات
     const pts = new Map(); let pan = null, pinch = null, hold = false, lastTap = null;
@@ -2391,6 +2396,8 @@
       if (!pan) return; const h = pan.h, a = h[0], b = h[h.length - 1], dt = b.t - a.t, p0 = pan; pan = null;
       // نقرة سريعة: نقرتان متتاليتان تكبّران عند الموضع أو ترجعان للملاءمة
       if (e.type === 'pointerup' && Math.hypot(e.clientX - p0.x, e.clientY - p0.y) < 10 && e.timeStamp - p0.t0 < 300) {
+        if (me.onTap && !lastTap) { const hit = [...paper.querySelectorAll('.rvbox,.rvmb')].find(d => { const r = d.getBoundingClientRect(); return d.dataset.k && e.clientX >= r.left - 6 && e.clientX <= r.right + 6 && e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6; });
+          if (hit) { me.onTap(hit.dataset.k); return; } }
         if (lastTap && e.timeStamp - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) { lastTap = null; anim(st.zoom > 1.3 ? 1 : 2.5, e.clientX, e.clientY); }
         else lastTap = { t: e.timeStamp, x: e.clientX, y: e.clientY };
         return;
@@ -2796,10 +2803,11 @@
   function ipdField(x, [k, lb, type], bad, many) {
     const v = x[k] ?? '', a = `data-iid="${esc(x.id)}" data-ik="${k}" id="ipf-${k}" class="${bad.has(k) ? 'bad' : ''}"${locked(x, k) ? ' readonly aria-readonly="true" title="🔒 لا يتغير بعد الرفع إلى الإقرار"' : ''}`;
     let inp;
-    if (type === 'date') inp = `<input type="date" ${a} value="${esc(/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '')}">`;
+    if (type === 'date') { const iso = /^\d{4}-\d{2}-\d{2}$/.test(v), lk = locked(x, k); // نص يُكتب بلوحة الأرقام، ومختار التاريخ يفتح فقط من زر التقويم
+      inp = `<span class="dtw"><input ${a} value="${esc(iso ? v.split('-').reverse().join('/') : v)}" inputmode="numeric" dir="ltr" enterkeyhint="next" autocomplete="off" placeholder="يوم/شهر/سنة">${lk ? '' : `<span class="cal" title="اختر من التقويم"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2"/><rect x="7" y="13" width="4" height="4" fill="currentColor"/></svg><input type="date" data-dp="${esc(x.id)}" tabindex="-1" aria-label="اختر التاريخ من التقويم" value="${esc(iso ? v : '')}"></span>`}</span>`; }
     else if (type === 'pay') inp = `<select ${a}><option value="">${blank(v) ? 'اختر طريقة الدفع' : '✕ إلغاء الاختيار'}</option>${(blank(v) || PAYS.includes(v) ? PAYS : [v, ...PAYS]).map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
     else if (type === 'proj') inp = ipdProj(x);
-    else inp = `<input ${a} value="${esc(type === 'num' && !blank(v) && isFinite(+v) ? money(v) : v)}"${type !== 'text' ? ' inputmode="decimal" dir="ltr"' : ''} autocomplete="off" placeholder="${blank(v) && k !== 'payment_method' ? 'لم يُقرأ — أدخله' : ''}">`;
+    else inp = `<input ${a} value="${esc(type === 'num' && !blank(v) && isFinite(+v) ? money(v) : v)}"${type !== 'text' ? ' inputmode="decimal" dir="ltr"' : ''} autocomplete="off" enterkeyhint="next" placeholder="${blank(v) && k !== 'payment_method' ? 'لم يُقرأ — أدخله' : ''}">`;
     const cp = '';
     const sc = ipdSrc(x, k), zb = sc ? `<em class="sic" title="${{ 's-doc': 'من الفاتورة', 's-tpl': 'من قالب المورد', 's-man': 'عدّلتها أنت' }[sc]}">${{ 's-doc': '📄', 's-tpl': '📐', 's-man': '✍️' }[sc]}</em>` : '';
     const has = tplHas(x, k), pk = k === 'project' ? '' : locked(x, k) ? '<span class="pkw lk">🔒 مرفوعة في الإقرار: لا تُصحَّح</span>' : `<button type="button" class="pkw" data-pick="${esc(x.id)}" data-pk="${k}" aria-label="حدّد مكان ${esc(lb)} على صورة الفاتورة وحدّث قالب المورد">⌖ حدّد على الصورة <small title="${has ? 'مكانها محفوظ في قالب المورد' : 'مكانها غير محفوظ في القالب'}">${has ? '✓' : '○'}</small></button>`;
@@ -2874,23 +2882,42 @@
       s.textContent = n ? `✓ يعرف التطبيق مكان ${n} من ${F.length} خانات لهذا المورد، وتُقرأ بها فواتيره القادمة.` : 'لا يعرف التطبيق بعد أماكن الخانات لهذا المورد. استخدم «تصحيح» أو «اقتراح ذكي».'; s.className = 'iptst' + (n ? '' : ' no');
       $('ipdTcC').innerHTML = F.map(([k, lb]) => `<span class="${tplHas(x, k) ? 'y' : ''}">${tplHas(x, k) ? '✓' : '○'} ${esc(lb)}</span>`).join(''); }
     ipdPane();
-    if (ipd.vid !== x.id) { if (ipd.v) ipd.v.ro.disconnect(); ipd.vid = x.id; if (ipd.k) rv.cur[x.id] = ipd.k; ipd.v = makeViewer($('ipdV'), x); }
+    if (ipd.vid !== x.id) { if (ipd.v) ipd.v.ro.disconnect(); ipd.vid = x.id; if (ipd.k) rv.cur[x.id] = ipd.k; else delete rv.cur[x.id]; ipd.v = makeViewer($('ipdV'), x);
+      ipd.v.onTap = ipdTapK; ipd.v.onPage = () => { if (ipd.mode !== 'brw') ipdMode('brw'); else ipd.v.reset(null, false, 'p'); }; // التنقل بين الصفحات يعيد «تصفح» والصفحة كاملة
+      if (ipd.mode === 'brw') ipd.v.reset(null, true, 'p'); else if (!ipd.k) ipd.v.reset(ipd.mode === 'chk' || ipd.mode === 'fix' ? F.map(([k]) => k) : null, true); }
+    $('ipdAll').hidden = ipd.mode !== 'chk' || !ipd.k;
+    { const Pv = (k, v) => `<div><span>${esc(label(k) || k)}</span><b dir="auto">${esc(blank(v) ? '—' : v)}</b></div>`; // ملخص للقراءة فقط في وضع «تصفح»
+      $('ipdBrw').innerHTML = Pv('vendor_name', x.vendor_name) + Pv('invoice_number', x.invoice_number) + Pv('invoice_date', x.invoice_date) + Pv('total', blank(x.total) ? '' : money(x.total)) + Pv('tax_amount', blank(x.tax_amount) ? '' : money(x.tax_amount)) + Pv('payment_method', x.payment_method) + `<div><span>المشروع</span><b dir="auto">${esc(x.project ? projLabel(x.project) : '—')}</b></div>`; }
     ipdMarks();
     if (act && $(act)) { ipd.refocus = true; $(act).focus({ preventScroll: true }); ipd.refocus = false; } // إعادة التركيز بعد إعادة الرسم لا تحرّك الصورة ولا تغيّر تكبيرها
     const cur = $('ipdVl').querySelector('[aria-current]'); if (cur) cur.scrollIntoView({ block: 'nearest' });
   }
   window.addEventListener('beforeunload', e => { if (ipd.pend.size || up.busy) { e.preventDefault(); e.returnValue = ''; } }); // فواتير قيد الحفظ في الإقرار
   // وضع تصحيح المكان: الأماكن المعروفة لكل الخانات تظهر على الصورة بإطارات منقطة عليها اسم الخانة
+  // إطارات أماكن الخانات: كلها في «تحديث القراءة»، وكلها في «التدقيق» حين لا تُختار خانة، ولا شيء في «تصفح»
   function ipdMarks() { if (!ipd.v || !ipd.v.marks) return; const x = ipd.cur && list.find(y => y.id === ipd.cur);
-    ipd.v.marks(ipd.pick && x ? F.map(([k]) => k) : null); }
-  function ipdPane(p) { if (p) ipd.pane = p; const c = ipd.pane || 'd';
-    $('ipd').querySelectorAll('[data-ipp]').forEach(b => b.setAttribute('aria-selected', b.dataset.ipp === c)); $('ipd').querySelectorAll('[data-ippane]').forEach(d => { d.hidden = d.dataset.ippane !== c; }); }
+    ipd.v.marks(x && (ipd.mode === 'fix' || (ipd.mode === 'chk' && !ipd.k)) ? F.map(([k]) => k) : null); }
+  function ipdPane(p) { if (p) ipd.pane = p; $('ipd').querySelectorAll('[data-ippane]').forEach(d => { d.hidden = d.dataset.ippane === 't' && ipd.mode !== 'fix'; }); }
+  // الأوضاع الثلاثة أعلى الصفحة: brw تصفح (الصفحة كاملة بلا تظليل) / chk تدقيق وإدخال يدوي / fix تحديث القراءة يدوي (تحديد مكان الخانة)
+  function ipdMode(m, first) {
+    ipd.mode = m; const r = $('ipm-' + m); if (r) r.checked = true; const el = $('ipd');
+    ['brw', 'chk', 'fix'].forEach(z => el.classList.toggle('m-' + z, z === m)); el.classList.remove('typing');
+    if (m !== 'chk' || first) { ipd.k = ''; if (ipd.cur) delete rv.cur[ipd.cur]; }
+    $('ipdAll').hidden = m !== 'chk' || !ipd.k; ipd.pick = m === 'fix'; $('ipd').classList.toggle('pick', ipd.pick); ipdPane();
+    if (!ipd.v) return;
+    if (m === 'brw') ipd.v.reset(null, first, 'p');
+    else if (m === 'chk' && ipd.k) { ipd.v.fitOv = null; ipd.v.marks(null); ipd.v.focus(ipd.k, true); }
+    else ipd.v.reset(F.map(([k]) => k), m === 'chk' || first);
+  }
+  function ipdShowAll() { ipd.k = ''; if (ipd.cur) delete rv.cur[ipd.cur]; $('ipd').classList.remove('typing'); $('ipdAll').hidden = true; if (ipd.mode === 'chk' && ipd.v) ipd.v.reset(F.map(([k]) => k), true); }
+  // الضغط على مكان خانة في الصورة: في التدقيق ينتقل التركيز إلى خانتها، وفي تحديث القراءة يفتح تحديد مكانها
+  function ipdTapK(k) { if (ipd.mode === 'chk') { const el = $('ipf-' + k); if (el) el.focus(); } else if (ipd.mode === 'fix') { const b = $('ipdF').querySelector(`[data-pick][data-pk="${k}"]`); if (b) b.click(); } }
   function ipdPickUi() { $('ipd').classList.toggle('pick', !!ipd.pick); const b = $('ipdTpl'); if (b) b.setAttribute('aria-pressed', !!ipd.pick); ipdMarks(); }
-  function ipdOpen() { if (!ipd.open) { ipd.tab = isVerTab() ? 'ver' : 'rev'; ipd.filt = ''; ipd.pane = 'd'; } ipd.open = true; ipd.pick = false; ipdPickUi(); $('ipd').hidden = false; document.body.style.overflow = 'hidden'; if (location.hash !== '#review') history.replaceState(null, '', '#review'); ipdDraw(); }
+  function ipdOpen() { if (!ipd.open) { ipd.tab = isVerTab() ? 'ver' : 'rev'; ipd.filt = ''; ipd.pane = 'd'; } ipd.open = true; ipdMode('brw', true); $('ipd').hidden = false; document.body.style.overflow = 'hidden'; if (location.hash !== '#review') history.replaceState(null, '', '#review'); ipdDraw(); }
   function ipdClose() { ipd.open = false; $('ipd').hidden = true; if (undoBar.s) { undoBar.s = false; undoBar.t = setTimeout(() => { $('undo').hidden = true; if (undoBar.c) { undoBar.c(); undoBar.c = null; } }, 10000); } /* إشعار الاعتماد الثابت: بعد إغلاق صفحة المراجعة يختفي بعد 7 ثوانٍ */ document.body.style.overflow = ''; if (ipd.v) { ipd.v.ro.disconnect(); ipd.v = null; } ipd.vid = null;
     if (location.hash === '#review') history.replaceState(null, '', location.pathname + location.search); const id = ipd.cur; draw();
     return id; }
-  function ipdSel(id) { const x = list.find(y => y.id === id); if (x && !ipdShown(x)) { if (!ipdTab(x)) ipd.tab = x.verified ? 'ver' : 'rev'; ipd.filt = ''; } ipd.cur = id; ipd.k = ''; ipdDraw(); $('ipdBody').scrollTop = 0; }
+  function ipdSel(id) { const x = list.find(y => y.id === id); if (x && !ipdShown(x)) { if (!ipdTab(x)) ipd.tab = x.verified ? 'ver' : 'rev'; ipd.filt = ''; } ipd.cur = id; ipd.k = ''; ipdDraw(); ipdMode('brw', true); $('ipdBody').scrollTop = 0; } // الانتقال إلى فاتورة أخرى يعيد وضع «تصفح» والصفحة كاملة
   function ipdGo(d) { const o = ipdOrder(), i = o.findIndex(x => x.id === ipd.cur); const n = o[i + d]; if (n) ipdSel(n.id); }
   function ipdNext(x) { const o = ipdOrder(), i = o.indexOf(x); const todo = y => !y.verified && !ipd.pend.has(y.id); const n = o.slice(i + 1).find(todo) || o.find(y => todo(y) && y !== x); if (n) ipdSel(n.id); else if (ipd.pend.size) ipdDraw(); else if (!ipdMaybeDone()) { ipdDraw(); toast(ipdReading() ? 'بقية الملفات قيد القراءة، ستظهر هنا عند جاهزيتها' : 'تم اعتماد كل الفواتير المعروضة ✓'); } }
   // هل بقي شيء للمراجعة؟ (فاتورة غير مدققة، أو ملفات قيد القراءة)
@@ -2946,8 +2973,8 @@
       return;
     }
     if (b.dataset.ipp) { ipdPane(b.dataset.ipp); $('ipdBody').scrollTop = 0; return; }
-    if (b.id === 'ipdTpl') { ipd.pick = true; ipdPane('d'); ipdPickUi(); const f = $('ipdF').querySelector('.pkw'); if (f) f.focus({ preventScroll: true }); return; }
-    if (b.id === 'ipdPickEnd' || b.id === 'ipdPickDone') { ipd.pick = false; ipdPickUi(); return; }
+    if (b.id === 'ipdTpl') { ipdMode('fix'); const f = $('ipdF').querySelector('.pkw'); if (f) f.focus({ preventScroll: true }); return; }
+    if (b.id === 'ipdPickEnd' || b.id === 'ipdPickDone') { ipdMode('chk'); return; }
     if (b.id === 'ipdTplFull') { if (ipd.cur) openReview(ipd.cur, 'inv'); return; }
     if (b.id === 'ipdAiTpl') { if (ipd.cur && !b.dataset.busy) { b.dataset.busy = 1; Promise.resolve(aiTplUpdate(ipd.cur, b.querySelector('b'))).finally(() => { delete b.dataset.busy; }); } return; }
     if (b.id === 'ipdOk') {
@@ -2987,6 +3014,8 @@
   });
   $('ipd').addEventListener('change', e => {
     const el = e.target;
+    if (el.name === 'ipm') { ipdMode(el.value); return; }
+    if (el.dataset.dp) { const m = el.value.match(/^(\d{4})-(\d{2})-(\d{2})$/), t = $('ipf-invoice_date'); if (m && t) { t.value = `${m[3]}/${m[2]}/${m[1]}`; t.dispatchEvent(new Event('change', { bubbles: true })); } return; }
     if (el.dataset.proj) { setTimeout(ipdDraw, 0); return; } // يحفظه معالج المشروع العام
     const id = el.dataset.iid, k = el.dataset.ik; if (!id || !k) return;
     const x = list.find(y => y.id === id); if (!x) return;
@@ -2995,6 +3024,9 @@
     let v = el.value.trim();
     if (k === 'total' || k === 'tax_amount') v = n2(v);
     if (k === 'vendor_tax_number') v = P.normDigits(v).replace(/\s/g, '');
+    if (k === 'invoice_date') { const d = P.normDigits(v).replace(/\s/g, ''); let m;
+      if ((m = d.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/))) v = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+      else if ((m = d.match(/^(\d{4})[\/.\-](\d{1,2})[\/.\-](\d{1,2})$/))) v = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`; }
     if (String(x[k] ?? '') === String(v ?? '')) return;
     const old = x[k], oe = !!(x.edited && x.edited[k]), ov = !!x.verified, on = x.vNote || '', oz = x.zsrc && x.zsrc[k];
     x[k] = v; (x.edited = x.edited || {})[k] = 1; if (x.zsrc) delete x.zsrc[k]; if (x.mis && x.mis[k]) { delete x.mis[k]; if (!Object.keys(x.mis).length) delete x.mis; }
@@ -3005,7 +3037,22 @@
   });
   $('ipd').addEventListener('input', e => { if (e.target.id === 'ipdRejW') { const k = $('ipdRejOk'); if (k) k.disabled = !e.target.value.trim(); } });
   $('ipd').addEventListener('change', e => { if (e.target.id === 'ipdIs') { ipdSel(e.target.value); return; } if (e.target.id !== 'ipdVs') return; const g = ipdGroups().find(z => z.k === e.target.value); if (!g) return; const a = g.shown.length ? g.shown : g.xs; ipdSel((a.find(y => !y.verified) || a[0]).id); });
-  $('ipd').addEventListener('focusin', e => { const el = e.target; if (!el.closest('#ipdF') || ipd.refocus) return; const k = el.dataset.ik; if (!k || !ipd.v) return; ipd.k = k; rv.cur[ipd.cur] = k; ipd.v.focus(k); });
+  $('ipd').addEventListener('focusin', e => { const el = e.target; if (!el.closest('#ipdF')) return; if (ipd.mode === 'chk' && el.matches('input[data-ik]')) $('ipd').classList.add('typing'); if (ipd.refocus) return; const k = el.dataset.ik || (el.dataset.proj ? 'project' : ''); if (!k || !ipd.v || ipd.mode === 'brw') return;
+    ipd.k = k; rv.cur[ipd.cur] = k; $('ipdAll').hidden = ipd.mode !== 'chk'; ipd.v.marks(null); ipd.v.focus(k, ipd.mode === 'chk'); if (ipd.mode === 'fix') ipdMarks(); });
+  $('ipd').addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement; if (!a || !a.closest || !a.closest('#ipdF')) $('ipd').classList.remove('typing'); }, 150));
+  // Enter ينقل إلى الخانة التالية (ومعها تظليل مكانها)، و Esc يعرض كل الخانات
+  $('ipdF').addEventListener('keydown', e => { const el = e.target; if (!el.matches('input[data-ik],select[data-ik],select[data-proj]')) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); el.blur(); ipdShowAll(); return; }
+    if (e.key !== 'Enter' || el.tagName !== 'INPUT') return; e.preventDefault();
+    const a = [...$('ipdF').querySelectorAll('input[data-ik]:not([readonly]),select[data-ik],select[data-proj]')].filter(z => z.offsetParent && !z.disabled), n = a[a.indexOf(el) + 1];
+    if (n) { n.focus(); if (n.select) n.select(); } else { el.blur(); ipdShowAll(); } });
+  $('ipdAll').onclick = () => { if (document.activeElement) document.activeElement.blur(); ipdShowAll(); };
+  // شريط فوق لوحة المفاتيح في الجوال: السابقة / التالية / تم (لا يأخذ التركيز من الخانة)
+  $('ipdKb').addEventListener('pointerdown', e => { if (e.target.closest('[data-kb]') && e.target.closest('[data-kb]').dataset.kb !== '0') e.preventDefault(); });
+  $('ipdKb').addEventListener('click', e => { const b = e.target.closest('[data-kb]'); if (!b) return; const d = +b.dataset.kb, el = document.activeElement;
+    if (!d) { if (el) el.blur(); ipdShowAll(); return; }
+    const a = [...$('ipdF').querySelectorAll('input[data-ik]:not([readonly]),select[data-ik],select[data-proj]')].filter(z => z.offsetParent && !z.disabled), i = a.indexOf(el), n = a[i < 0 ? 0 : i + d];
+    if (n) { n.focus(); if (n.select) n.select(); } });
   $('ipdSub').addEventListener('change', e => { ipd.filt = e.target.value; const x = list.find(y => y.id === ipd.cur); if (x && !ipdShown(x)) ipd.cur = null; ipdDraw(); });
   $('ipdQ').addEventListener('input', e => { ipd.q = e.target.value.trim(); const x = list.find(y => y.id === ipd.cur); if (x && !ipdShown(x)) ipd.cur = null; ipdDraw(); });
   document.addEventListener('keydown', e => { if (ipd.open && ipd.rej) { if (e.key === 'Escape') { e.preventDefault(); ipd.rej = null; ipdDraw(); } return; } if (ipd.open && e.key === 'Escape' && $('ipdMore').open) { $('ipdMore').open = false; return; } if (!ipd.open || e.target.closest('input,select,textarea') || !$('pj').hidden) return; if (e.key === 'Escape') ipdClose(); else if (e.key === 'ArrowDown') { e.preventDefault(); ipdGo(1); } else if (e.key === 'ArrowUp') { e.preventDefault(); ipdGo(-1); } });
