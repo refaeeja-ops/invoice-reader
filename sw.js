@@ -20,7 +20,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('message', e => {
   if (e.data !== 'warm') return;
   e.waitUntil(caches.open(LIB).then(async c => {
-    for (const p of LIBS) { const u = new URL(p, BASE).href; if (await c.match(u)) continue; try { const r = await fetch(u, { cache: 'no-cache' }); if (r.ok) await c.put(u, r); } catch { return; } }
+    for (const p of LIBS) { const u = new URL(p, BASE).href; if (await c.match(u)) continue; try { const r = await fetch(u, { cache: 'no-cache' }); if (r.ok && !r.redirected) await c.put(u, r); } catch { return; } }
   }));
 });
 
@@ -55,7 +55,8 @@ async function cacheFirst(name, req, key) {
   const c = await caches.open(name), hit = await c.match(key || req);
   if (hit) return hit;
   const r = await fetch(req);
-  if (r.ok || r.type === 'opaque') { const cp = r.clone(); c.put(key || req, cp).catch(() => { }); }
+  // Cloudflare Access: عند انتهاء الجلسة يُعاد التوجيه لصفحة الدخول، فلا نحفظ إلا ردًا سليمًا من الموقع نفسه (والخطوط فقط قد تكون opaque)
+  if ((r.ok && !r.redirected) || (r.type === 'opaque' && name === FONT)) { const cp = r.clone(); c.put(key || req, cp).catch(() => { }); }
   return r;
 }
 
@@ -69,6 +70,6 @@ self.addEventListener('fetch', e => {
   if (p.startsWith('vendor/')) { e.respondWith(cacheFirst(LIB, req, u.origin + u.pathname)); return; }
   if (/[?&]v=\d+/.test(u.search)) { e.respondWith(cacheFirst(APP, req)); return; }
   // باقي ملفات الموقع: من الشبكة، ومن الذاكرة إن انقطعت
-  e.respondWith(fetch(req).then(r => { if (r.ok) { const cp = r.clone(); caches.open(APP).then(c => c.put(req, cp)); } return r; })
+  e.respondWith(fetch(req).then(r => { if (r.ok && !r.redirected) { const cp = r.clone(); caches.open(APP).then(c => c.put(req, cp)); } return r; })
     .catch(() => caches.match(req).then(h => h || Promise.reject(new Error('offline')))));
 });
