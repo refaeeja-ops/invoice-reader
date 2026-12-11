@@ -37,7 +37,7 @@ async function page(req, path) {
   try {
     const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 8000);
     const r = await fetch(req, { signal: ctl.signal }); clearTimeout(tm);
-    if (r.ok) {
+    if (r.ok && !r.redirected) { // صفحة دخول Cloudflare لا تُحفظ مكان التطبيق
       const cp = r.clone();
       cp.text().then(async t => {
         await c.put(main ? new URL('./', BASE).href : key, new Response(t, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
