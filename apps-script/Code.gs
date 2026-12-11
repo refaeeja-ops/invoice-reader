@@ -2068,7 +2068,7 @@ function trRef2_(D, E, name, idc, kf, lbl, cols, needKey) {
   const seen = {};
   d.v.slice(1).forEach(r => { if (!trFull_(r)) return; const id = refInt_(r[di]); if (id == null || seen[id]) return; seen[id] = 1;
     const k = kf(d, r);
-    if (k == null) { if (needKey) { R.badVat[id] = lbl(d, r) || String(id); return; } if (eBy[id]) R.same++; else R.add.push({ id, r, label: lbl(d, r) }); return; }
+    if (k == null) { if (needKey) { if (eBy[id] && lbl(e, eBy[id]) === lbl(d, r)) { R.same++; return; } R.badVat[id] = lbl(d, r) || String(id); return; } if (eBy[id]) R.same++; else R.add.push({ id, r, label: lbl(d, r) }); return; }
     const o = eKey[k];
     if (o != null) { if (o === id) { R.same++; return; }
       const t = dBy[o]; if (t && kf(d, t) !== k) { R.bad[id] = 1; R.clash.push({ id, here: lbl(d, r), there: lbl(e, eBy[o]) + ' برقم ' + o + '، والرقم ' + o + ' في الإقرار لسجل آخر (' + lbl(d, t) + ')', f: diff(r, eBy[o]) }); return; }
@@ -2162,7 +2162,7 @@ function trPlan_(ss, X, q) {
     if (kk && seenK[kk]) { P.dup.push(Object.assign(info, { orig: seenK[kk], twin: 1 })); return; }
     if (kk) seenK[kk] = id;
     const p = pc >= 0 ? refInt_(r[pc]) : null, why = trWhy_(P, s, p, dV, eV);
-    if (why) { P.blk.push(Object.assign(info, { why })); return; }
+    if (why) { P.blk.push(Object.assign(info, { why, sid: s })); return; }
     if (s != null && P.sup.remap[s] != null) info.ns = P.sup.remap[s];
     if (p != null && P.prod.remap[p] != null) info.np = P.prod.remap[p];
     P.inv.push(info); });
@@ -2171,7 +2171,7 @@ function trPlan_(ss, X, q) {
 }
 const trLim_ = (a, n) => (a || []).slice(0, n || 200).map(o => { const x = Object.assign({}, o); delete x.r; delete x.row; return x; });
 function trPlanOut_(P, X) {
-  const R = x => ({ add: x.add.length, same: x.same, clash: x.clash.slice(0, 200), addL: trLim_(x.add, 100), error: x.error || '', rm: (x.rm || []).slice(0, 200), badVat: Object.keys(x.badVat || {}).map(k => ({ id: +k, label: x.badVat[k] })).slice(0, 200) });
+  const R = x => ({ add: x.add.length, same: x.same, clash: x.clash.slice(0, 200), addL: trLim_(x.add, 100), error: x.error || '', rm: (x.rm || []).slice(0, 200), badVat: Object.keys(x.badVat || {}).filter(k => P.blk.some(b => String(b.sid) === k)).map(k => ({ id: +k, label: x.badVat[k] })).slice(0, 200) }); // فقط موردو فواتير هذا الربع
   return { ok: true, tr: 1, q: P.q, exp: X.getName(), inv: P.inv.length, already: P.already.length, done: P.nDone, dup: trLim_(P.dup), nDup: P.dup.length, idClash: trLim_(P.idClash), nIdClash: P.idClash.length,
     warn: trLim_(P.warn), nWarn: P.warn.length, blk: trLim_(P.blk), nBlk: P.blk.length, sup: R(P.sup), prod: R(P.prod), link: R(P.link), missCols: P.missCols };
 }
