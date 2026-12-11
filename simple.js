@@ -4029,7 +4029,7 @@
       if (f.dfP && String(r[E.pj] ?? '') !== f.dfP) return false; if (f.dfPr && String(r[E.pd] ?? '') !== f.dfPr) return false;
       if (f.dfPm && String(E.pm >= 0 ? r[E.pm] ?? '' : '').trim() !== f.dfPm) return false;
       if (f.dfSrc && ex >= 0 && (f.dfSrc === 'as') !== !blank(r[ex])) return false;
-      if (f.dfMiss === 'pj' && !blank(r[E.pj])) return false; if (f.dfMiss === 'pr' && !blank(r[E.pd])) return false;
+      if (f.dfMiss === 'pj' && !blank(r[E.pj])) return false; if (f.dfMiss === 'pr' && !blank(r[E.pd])) return false; if (f.dfMiss === 'tre' && !(E.tn >= 0 && /^⛔/.test(String(r[E.tn] || '')))) return false;
       return true; });
   }
   function dfUi(j, E, rows) {
@@ -4037,7 +4037,7 @@
     if (dfMode === 'q') L('m', 'ربع السنة: ' + dfV('dfQ')); if (dfMode === 'r' && (dfV('dfD1') || dfV('dfD2'))) L('m', `من ${dfV('dfD1') || 'البداية'} إلى ${dfV('dfD2') || 'اليوم'}`);
     if (dfV('dfS')) L('dfS', 'المورد: ' + opt('dfS')); if (dfV('dfNo')) L('dfNo', 'رقم الفاتورة: ' + dfV('dfNo')); if (dfV('dfId')) L('dfId', 'InvID: ' + dfV('dfId'));
     if (dfV('dfA1') || dfV('dfA2')) L('amt', `المبلغ ${dfV('dfA1') || 0} – ${dfV('dfA2') || '∞'}`); if (dfV('dfP')) L('dfP', 'المشروع: ' + opt('dfP')); if (dfV('dfPr')) L('dfPr', 'المنتج: ' + opt('dfPr'));
-    if (dfV('dfPm')) L('dfPm', 'الدفع: ' + dfV('dfPm')); if (dfV('dfSrc')) L('dfSrc', dfV('dfSrc') === 'as' ? 'من AppSheet' : 'من التطبيق'); if (dfV('dfMiss')) L('dfMiss', dfV('dfMiss') === 'pj' ? 'بلا مشروع' : 'بلا منتج');
+    if (dfV('dfPm')) L('dfPm', 'الدفع: ' + dfV('dfPm')); if (dfV('dfSrc')) L('dfSrc', dfV('dfSrc') === 'as' ? 'من AppSheet' : 'من التطبيق'); if (dfV('dfMiss')) L('dfMiss', dfV('dfMiss') === 'pj' ? 'بلا مشروع' : dfV('dfMiss') === 'tre' ? 'لم تُرحَّل بسبب خطأ' : 'بلا منتج');
     if (tq($('dQ').value).trim()) L('dQ', 'بحث: ' + $('dQ').value.trim());
     $('dfCh').innerHTML = ch.map(([k, t]) => `<span class="dfch">${esc(t)}<button type="button" data-dfx="${k}" aria-label="إزالة الفلتر">✕</button></span>`).join('') + (ch.length > 1 ? '<button type="button" data-dfx="all">مسح كل الفلاتر</button>' : '');
     if (!ch.length) { $('dfSum').innerHTML = ''; return; }
@@ -4081,6 +4081,9 @@
         return `<td class="de ${CK[i]}" data-l="${L[0]}"><button type="button" class="deb${blank(v) ? ' empty' : ''}${ch ? ' chg' : ''}" data-de="${esc(r[E.id])}" data-dk="${k}" title="تعديل ${L[0]}">${blank(v) ? L[1] : esc(nm)} <span aria-hidden="true">✎</span></button></td>`; }
       const cl = E ? CK[i] || '' : numCell(v) ? 'n' : '';
       return `<td${cl ? ` class="${cl}"` : ''}${E ? ` data-l="${esc(DL[i] || j.head[i])}"` : ''}>${esc(v == null ? '' : v)}</td>`; };
+    // رسالة الترحيل (TransferNote): «⛔» لم تُرحَّل بسبب خطأ والفاتورة غير معتمدة، «ℹ» تغيّر رقم المورد أو المنتج
+    const trnRow = (r, n) => { const v = E.tn >= 0 ? String(r[E.tn] || '') : ''; if (!/^[⛔ℹ]/.test(v)) return ''; const er = /^⛔/.test(v);
+      return `<tr class="trnr${er ? ' err' : ''}"><td colspan="${n}">${er ? '⛔ <b>غير معتمدة</b> — ' + esc(v.replace(/^⛔\s*/, '')) : esc(v)}</td></tr>`; };
     const hd = i => E && DL[i] ? DL[i] : j.head[i];
     const R = E ? dSortRows(j, E, rows) : rows; // الترتيب بالضغط على العنوان (لا يُغيّر شيئًا في الإقرار)
     if (E) dSelPrune(j, E);
@@ -4091,12 +4094,12 @@
       return `<th class="srt${on ? ' sorted' : ''}" aria-sort="${on ? (tabD.sort.dir === 1 ? 'ascending' : 'descending') : 'none'}"><button type="button" class="hb" data-sk="${k}" title="ترتيب حسب ${esc(hd(i))}">${esc(hd(i))} <span class="ar" aria-hidden="true">${on ? (tabD.sort.dir === 1 ? '▲' : '▼') : '⇅'}</span></button></th>`; };
     const ckTd = r => { const id = String(r[E.id]), on = tabD.sel.has(id), ok = canSel(r);
       return `<td class="ck"><input type="checkbox" class="dck" data-dsel="${esc(id)}" aria-label="تحديد الفاتورة ${esc(idT(r[E.id]))}"${on ? ' checked' : ''}${!ok && !on ? ` disabled title="${deIn.has(id) ? 'قيد الحفظ' : 'مورد مختلف: التعديل الجماعي لفواتير مورد واحد فقط'}"` : ''}></td>`; };
-    const trC = r => { const id = String(r[E.id]), c = []; if (deP[r[E.id]]) c.push('chg'); else if (String(tabD.fo) === id) c.push('dfon'); if (tabD.sel.has(id)) c.push('dsel'); else if (ss != null && String(r[E.sup]) !== ss) c.push('doff'); return c.length ? ` class="${c.join(' ')}"` : ''; };
+    const trC = r => { const id = String(r[E.id]), c = []; if (deP[r[E.id]]) c.push('chg'); else if (String(tabD.fo) === id) c.push('dfon'); if (tabD.sel.has(id)) c.push('dsel'); else if (ss != null && String(r[E.sup]) !== ss) c.push('doff'); if (E.tn >= 0 && /^⛔/.test(String(r[E.tn] || ''))) c.push('trerr'); return c.length ? ` class="${c.join(' ')}"` : ''; };
     // تبويب الموردين: عمود «المنتجات» (المربوطة في SupplierProductT) وزر «ربط بمنتج» لكل مورد
     const si = t === 's' && j.lists ? hI(j, 'SupID') : -1;
     const spCell = r => { const sid = String(r[si] ?? ''), ps = (j.lists.sup[sid] || []).map(id => (j.lists.products.find(p => String(p.id) === String(id)) || {}).name || id);
       return `<td class="c-sp" data-l="المنتجات">${ps.map(n => `<span class="prchip">${esc(n)}</span>`).join('')}${sid ? `<button type="button" class="slk" data-sl="${esc(sid)}">🔗 ربط بمنتج</button>` : ''}</td>`; };
-    $(o.T).innerHTML = `<table class="tt${E ? ' dt' + (cols[0] === E.id ? ' idf' : '') : ''}"><thead><tr>${ckTh}${cols.map(i => E ? thH(i) : `<th>${esc(hd(i))}</th>`).join('')}${si >= 0 ? '<th>المنتجات</th>' : ''}</tr></thead><tbody>${R.slice(0, 500).map(r => `<tr${E ? trC(r) : ''}>${E ? ckTd(r) : ''}${cols.map(i => cell(r, i)).join('')}${si >= 0 ? spCell(r) : ''}</tr>` + (E && String(tabD.fo) === String(r[E.id]) ? dfPanel(j, E, r, cols.length + 1) : '')).join('') || `<tr><td class="tempty" colspan="${cols.length + (si >= 0 ? 1 : 0) + (E ? 1 : 0) || 1}">${q ? 'لا نتائج لهذا البحث' : 'لا توجد بيانات'}</td></tr>`}</tbody></table>`;
+    $(o.T).innerHTML = `<table class="tt${E ? ' dt' + (cols[0] === E.id ? ' idf' : '') : ''}"><thead><tr>${ckTh}${cols.map(i => E ? thH(i) : `<th>${esc(hd(i))}</th>`).join('')}${si >= 0 ? '<th>المنتجات</th>' : ''}</tr></thead><tbody>${R.slice(0, 500).map(r => `<tr${E ? trC(r) : ''}>${E ? ckTd(r) : ''}${cols.map(i => cell(r, i)).join('')}${si >= 0 ? spCell(r) : ''}</tr>` + (E ? trnRow(r, cols.length + 1) : '') + (E && String(tabD.fo) === String(r[E.id]) ? dfPanel(j, E, r, cols.length + 1) : '')).join('') || `<tr><td class="tempty" colspan="${cols.length + (si >= 0 ? 1 : 0) + (E ? 1 : 0) || 1}">${q ? 'لا نتائج لهذا البحث' : 'لا توجد بيانات'}</td></tr>`}</tbody></table>`;
     if (t === 'd') { deBar(); dSortUi(E); dBulkBar(j, E, RS); tabD.rowsShown = E ? RS.map(r => String(r[E.id])) : [];  if (E && tabD.fo != null) dfLoad(String(tabD.fo)); }
     if (t === 'd' && E && (nvCur === 'fin' || nvCur === 'dec') && dRep !== 't') dRepDraw(j, E, rows);
   }
@@ -4269,7 +4272,7 @@
     $('dbDlg').close(); drawTab('d'); toast(`طُبّق على ${n} ${n === 1 ? 'فاتورة' : 'فواتير'}. اضغط «💾 حفظ التعديلات» للحفظ في الإقرار`);
   };
   const hI = (j, n) => j.head.findIndex(h => String(h).toLowerCase() === n.toLowerCase());
-  function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); const dt = hI(j, 'InvDate') >= 0 ? hI(j, 'InvDate') : hI(j, 'Date'); return id < 0 ? null : { id, pj, pd, dt, am: hI(j, 'Invamount'), vt: hI(j, 'invVat'), nt: hI(j, 'InvNote'), sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد'), wn: hI(j, 'الاسم في الفاتورة'), pm: hI(j, 'Paymethod'), up: hI(j, 'InvEnteryDate') >= 0 ? hI(j, 'InvEnteryDate') : hI(j, 'UploadedAt') >= 0 ? hI(j, 'UploadedAt') : hI(j, 'RevDate'), fu: hI(j, 'InvFileDoc') >= 0 ? hI(j, 'InvFileDoc') : hI(j, 'InvFileUrl'), ff: hI(j, 'InvFile') }; }
+  function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); const dt = hI(j, 'InvDate') >= 0 ? hI(j, 'InvDate') : hI(j, 'Date'); return id < 0 ? null : { id, pj, pd, dt, am: hI(j, 'Invamount'), vt: hI(j, 'invVat'), nt: hI(j, 'InvNote'), sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد'), wn: hI(j, 'الاسم في الفاتورة'), pm: hI(j, 'Paymethod'), up: hI(j, 'InvEnteryDate') >= 0 ? hI(j, 'InvEnteryDate') : hI(j, 'UploadedAt') >= 0 ? hI(j, 'UploadedAt') : hI(j, 'RevDate'), fu: hI(j, 'InvFileDoc') >= 0 ? hI(j, 'InvFileDoc') : hI(j, 'InvFileUrl'), ff: hI(j, 'InvFile'), tn: hI(j, 'TransferNote') }; }
   function deName(j, isPj, v) { if (blank(v)) return ''; const a = isPj ? j.lists.projects : j.lists.products, x = a.find(p => String(p.id) === String(v)); return x ? x.name : String(v); }
   function deOpen(invId, k) {
     if (deIn.has(String(invId))) { toast('⏳ هذه الفاتورة قيد الحفظ في الإقرار، انتظر حتى ينتهي'); return; }
@@ -4984,8 +4987,7 @@
     if (k === 'ref') { setGate(refOpen); return; }
     if (k === 'tr') { setGate(xpOpen); return; }
     if (k === 'trdel') { setGate(xpClrOpen); return; }
-    if (k === 'cols') { icOpen(); return; }
-    if (k === 'xls') { declXls(); return; } });
+    if (k === 'cols' || k === 'xls') { icOpen(); return; } }); // بند واحد للتصدير: الأعمدة وترتيبها ثم التصدير (قرار المستخدم 11 ديسمبر)
   const refOld = e => /غير معروف/.test(e || '') ? PR_OLD : e;
   // ترتيب أعمدة ملف Excel المُصدَّر فقط (قرار المستخدم 10 ديسمبر: ورقة InvoiceT لا تتغير). يُحفظ على هذا الجهاز بأسماء الأعمدة
   const XLK = 'invoice-xls-cols-v1', XLH = 'invoice-xls-hide-v1', ic = { h0: [], a: [], off: new Set(), off0: new Set() }; // XLH: أعمدة لا تُصدَّر (يختارها المستخدم، على هذا الجهاز)
@@ -5002,10 +5004,10 @@
   function icDraw(fk, dir) {
     const sc = ($('icL') || {}).scrollTop || 0; setTimeout(() => { const l = $('icL'); if (l && fk == null) l.scrollTop = sc; }, 0);
     const a = ic.a, n = a.length, on = a.filter(k => !ic.off.has(k)).length, ch = (a.some((k, i) => k !== ic.h0[i]) || ic.off.size !== ic.off0.size || [...ic.off].some(k => !ic.off0.has(k))) && on > 0, nat = a.some((k, i) => k !== ic.nat[i]);
-    $('icB').innerHTML = `<p>هذا ترتيب الأعمدة في ملف Excel الذي يُصدَّر من «⬇ تصدير الإقرار إلى Excel». اختر الأعمدة التي تُصدَّر بالمربع ☑، وحرّك العمود بالأسهم، ثم «حفظ». يُحفظ الاختيار والترتيب على هذا الجهاز، وورقة InvoiceT في الإقرار لا تتغير.</p>
+    $('icB').innerHTML = `<p>اختر الأعمدة التي تُصدَّر بالمربع ☑، وحرّك العمود بالأسهم، ثم «⬇ تصدير». يُحفظ الاختيار والترتيب على هذا الجهاز للمرة القادمة، وورقة InvoiceT في الإقرار لا تتغير.</p>
       <div class="icsel"><b>${on} من ${n} عمودًا ستُصدَّر</b><button type="button" id="icAll"${ic.off.size ? '' : ' disabled'}>☑ تحديد الكل</button><button type="button" id="icNone"${on ? '' : ' disabled'}>☐ إلغاء الكل</button></div>${on ? '' : '<p class="refwarn">اختر عمودًا واحدًا على الأقل.</p>'}
       <ol class="icl" id="icL">${a.map((k, i) => `<li class="${k !== ic.h0[i] ? 'mv' : ''}${ic.off.has(k) ? ' icoff' : ''}"><span class="z">${i + 1}</span><label class="icck"><input type="checkbox" data-ick="${i}"${ic.off.has(k) ? '' : ' checked'}><b>${esc(k)}</b></label><button type="button" data-icf="${i}"${i ? '' : ' disabled'} aria-label="${esc(k)} أولًا" title="أولًا">⤒</button><button type="button" data-icu="${i}"${i ? '' : ' disabled'} aria-label="تقديم ${esc(k)}">▲</button><button type="button" data-icd="${i}"${i < n - 1 ? '' : ' disabled'} aria-label="تأخير ${esc(k)}">▼</button><button type="button" data-icl="${i}"${i < n - 1 ? '' : ' disabled'} aria-label="${esc(k)} أخيرًا" title="أخيرًا">⤓</button></li>`).join('')}</ol>
-      <p id="icSt" class="icst" role="status" aria-live="polite" hidden></p><div class="vdb icvdb"><button type="button" class="primary" id="icOk"${ch ? '' : ' disabled'}>💾 حفظ</button><button type="button" id="icXl"${on ? '' : ' disabled'}>⬇ حفظ وتصدير الآن</button><button type="button" id="icNat"${nat ? '' : ' disabled'}>ترتيب الإقرار الأصلي</button><button type="button" id="icX">إغلاق</button></div>`;
+      <p id="icSt" class="icst" role="status" aria-live="polite" hidden></p><div class="vdb icvdb"><button type="button" class="primary" id="icXl"${on ? '' : ' disabled'}>⬇ تصدير إلى Excel</button><button type="button" id="icOk"${ch ? '' : ' disabled'}>💾 حفظ الاختيار فقط</button><button type="button" id="icNat"${nat ? '' : ' disabled'}>ترتيب الإقرار الأصلي</button><button type="button" id="icX">إغلاق</button></div>`;
     if (fk != null) { const i = a.indexOf(fk), li = document.querySelectorAll('#icL li')[i], b = li && (li.querySelector(`[data-ic${dir}]:not([disabled])`) || li.querySelector('button:not([disabled])')); if (b) b.focus(); }
   }
   const icSave = () => { try { localStorage.setItem(XLK, JSON.stringify(ic.a)); localStorage.setItem(XLH, JSON.stringify([...ic.off])); } catch { } ic.h0 = ic.a.slice(); ic.off0 = new Set(ic.off); };
@@ -5134,6 +5136,12 @@
   const xpClashL = c => `<li><b>${esc(c.k || '')} ${xpId(c.id)}</b>: في الإقرار «${esc(c.here)}»، وفي ExpensesT «${esc(c.there)}»</li>`;
   const xpDupL = d => `<li>${xpId(d.id)} ${esc(d.sup)} ${xpId(d.vat)} رقم الفاتورة ${xpId(d.no)} — ${d.twin ? 'مكررة داخل الإقرار مع ' : 'في ExpensesT برقم '}${xpId(d.orig)}</li>`;
   const xpIdL = d => `<li>${xpId(d.id)} ${esc(d.sup)} رقم الفاتورة ${xpId(d.no)} — هذا الرقم في ExpensesT لفاتورة أخرى${d.orig ? ' (' + esc(d.orig) + ')' : ''}</li>`;
+  const xpBlkL = b => `<li>${xpId(b.id)} ${esc(b.sup)} رقم الفاتورة ${xpId(b.no)}: ${esc(b.why)}</li>`;
+  const xpRmL = a => `<li>${esc(a.k || '')} «${esc(a.label)}»: ${xpId(a.id)} في الإقرار ← ${xpId(a.to)} في ExpensesT</li>`;
+  // جدول الفروق بين الملفين لكل سجل متعارض (قرار المستخدم 11 ديسمبر)
+  const xpDiffT = (t, arr) => { if (!arr.length) return ''; const rows = arr.map(c => { const f = c.f && c.f.length ? c.f : [['', c.here, c.there]];
+      return f.map((x, i) => `<tr>${i ? '' : `<td rowspan="${f.length}"><b>${esc(c.k || '')} ${xpId(c.id)}</b></td>`}<td><bdi dir="ltr">${esc(x[0])}</bdi></td><td${x[1] !== x[2] ? ' class="xpd"' : ''}>${esc(x[1])}</td><td${x[1] !== x[2] ? ' class="xpd"' : ''}>${esc(x[2])}</td></tr>`).join(''); }).join('');
+    return `<details class="refd bad" open><summary>${esc(t)} (${arr.length})</summary><div class="xpscroll"><table class="xpmap xpdiff"><thead><tr><th>السجل</th><th>الحقل</th><th>في الإقرار</th><th>في ExpensesT</th></tr></thead><tbody>${rows}</tbody></table></div></details>`; };
   const xpWarnL = w => `<li>${xpId(w.id)} ${esc(w.sup)} رقم الفاتورة ${xpId(w.no)}: ${esc(w.why)}</li>`;
   const XP_STEPS = [['📅', 'الربع'], ['🔍', 'الفحص'], ['🔗', 'ربط الأعمدة'], ['💾', 'النسخة الاحتياطية'], ['🚚', 'الترحيل'], ['✅', 'النتيجة']];
   const xpPath = n => `<ol class="xppath" aria-label="خطوات الترحيل">${XP_STEPS.map((x, i) => `<li class="${i < n ? 'done' : i === n ? 'on' : ''}"${i === n ? ' aria-current="step"' : ''}><span class="c" aria-hidden="true">${i < n ? '✓' : x[0]}</span><span class="t">${x[1]}</span></li>`).join('')}</ol>`;
@@ -5167,16 +5175,18 @@
     const clash = [].concat(j.sup.clash.map(c => Object.assign({ k: 'مورد' }, c)), j.prod.clash.map(c => Object.assign({ k: 'منتج' }, c)), j.link.clash.map(c => Object.assign({ k: 'ربط' }, c)));
     const adds = [].concat(j.sup.addL.map(a => 'مورد ' + a.id + ': ' + a.label), j.prod.addL.map(a => 'منتج ' + a.id + ': ' + a.label), j.link.addL.map(a => 'ربط ' + a.id + ': ' + a.label));
     xpB().innerHTML = xpPath(1) + xpHero('🔍', 'فحص ' + qLbl(j.q), `إلى <b>${esc(j.exp)}</b>. قراءة فقط من الملفين: لم يتغير شيء بعد.`) + `
-      <div class="xpk"><div class="ok"><b>${n}</b><span>فاتورة ستُرحَّل</span></div><div class="sk"><b>${j.nDup + j.nIdClash}</b><span>لن تُرحَّل (مكررة أو رقمها مستخدم)</span></div><div><b>${j.sup.add}</b><span>مورد جديد</span></div><div><b>${j.prod.add}</b><span>منتج جديد</span></div><div><b>${j.link.add}</b><span>ربط جديد</span></div>${clash.length ? `<div class="bad"><b>${clash.length}</b><span>سجل متعارض: لن يُنقل</span></div>` : ''}</div>
+      <div class="xpk"><div class="ok"><b>${n}</b><span>فاتورة ستُرحَّل</span></div>${j.nBlk ? `<div class="bad"><b>${j.nBlk}</b><span>لن تُرحَّل بسبب خطأ</span></div>` : ''}<div class="sk"><b>${j.nDup + j.nIdClash}</b><span>لن تُرحَّل (مكررة أو رقمها مستخدم)</span></div><div><b>${j.sup.add}</b><span>مورد جديد</span></div><div><b>${j.prod.add}</b><span>منتج جديد</span></div><div><b>${j.link.add}</b><span>ربط جديد</span></div>${clash.length ? `<div class="bad"><b>${clash.length}</b><span>سجل متعارض: لن يُنقل</span></div>` : ''}</div>
       ${err.length ? `<p class="refwarn">${esc(err.join('، '))}</p>` : ''}
       ${j.done ? `<p class="tnote">${j.done} فاتورة من هذا الربع رُحِّلت سابقًا.</p>` : ''}${j.already ? `<p class="tnote">${j.already} فاتورة موجودة في ExpensesT بنفس InvID ونفس المورد ورقم الفاتورة: تُعلَّم مُرحَّلة دون إضافتها مرة ثانية.</p>` : ''}
-      ${xpList('⚠️ سجلات لن تُرحَّل: أرقامها مستخدمة في ExpensesT لسجلات أخرى', clash, clash.length, xpClashL, 'bad')}
-      ${j.nWarn ? `<p class="refwarn">${j.nWarn} فاتورة تُرحَّل وفيها رقم مورد أو منتج متعارض، فستشير في ExpensesT إلى سجل آخر. قائمتها أدناه وفي ورقة «سجل النقل» لتصحيحها يدويًا.</p>` : ''}
-      ${xpList('فواتير تُرحَّل برقم مورد أو منتج متعارض', j.warn, j.nWarn, xpWarnL)}
+      ${xpDiffT('⚠️ تعارض بين الإقرار و ExpensesT: لا يُضاف، ولا تُرحَّل فواتيره', clash.filter(c => c.k !== 'ربط'))}
+      ${xpList('⛔ موردون بلا رقم ضريبي صحيح: لا تُرحَّل فواتيرهم', (j.sup.badVat || []).map(b => ({ k: 'مورد', id: b.id, label: b.label })), (j.sup.badVat || []).length, b => `<li>${xpId(b.id)} ${esc(b.label)}</li>`, 'bad')}
+      ${xpList('⛔ فواتير لن تُرحَّل بسبب خطأ: تصبح «غير معتمدة» وعليها رسالة السبب في تبويب الإقرار', j.blk || [], j.nBlk || 0, xpBlkL, 'bad')}
+      ${xpList('♻️ موجودة في ExpensesT برقم آخر: لا تُضاف، وتُرحَّل فواتيرها برقم ExpensesT، ويتغير رقمها في الإقرار', [].concat((j.sup.rm || []).map(a => Object.assign({ k: 'مورد' }, a)), (j.prod.rm || []).map(a => Object.assign({ k: 'منتج' }, a))), (j.sup.rm || []).length + (j.prod.rm || []).length, xpRmL, 'sk')}
+      ${xpList('روابط لن تُرحَّل', clash.filter(c => c.k === 'ربط'), clash.filter(c => c.k === 'ربط').length, xpClashL)}
       ${xpList('مكررة (نفس الرقم الضريبي للمورد ونفس رقم الفاتورة): تبقى في الإقرار ولا تُرحَّل', j.dup, j.nDup, xpDupL, 'sk')}
       ${xpList('InvID مستخدم في ExpensesT لفاتورة أخرى: لا تُرحَّل', j.idClash, j.nIdClash, xpIdL, 'bad')}
       ${xpList('ما سيُضاف غير الفواتير', adds, nRef, t => `<li>${esc(t)}</li>`)}
-      <div class="vdb">${n || nRef ? `<button type="button" class="primary" id="xpMap">التالي: 🔗 ربط الأعمدة</button>` : '<p class="refok">لا يوجد ما يُرحَّل في هذا الربع.</p>'}<button type="button" id="xpBack">رجوع</button><button type="button" id="xpX">إغلاق</button></div>`;
+      <div class="vdb">${n || nRef || j.nBlk || (j.sup.rm || []).length || (j.prod.rm || []).length ? `<button type="button" class="primary" id="xpMap">التالي: 🔗 ربط الأعمدة</button>` : '<p class="refok">لا يوجد ما يُرحَّل في هذا الربع.</p>'}<button type="button" id="xpBack">رجوع</button><button type="button" id="xpX">إغلاق</button></div>`;
     $('xpDlg').scrollTop = 0;
   }
   // 🔗 ربط الأعمدة (قرار المستخدم 11 ديسمبر): لكل عمود في ExpensesT يُختار عمود الإقرار الذي يُكتب فيه. لا تتغير عناوين الأعمدة ولا ترتيبها في أي من الملفين
@@ -5229,7 +5239,10 @@
       : J.st === 'run' ? `<p>⏳ الترحيل جارٍ (${qLbl(J.q)}): ${J.done} من ${J.total}.</p>`
       : `<p class="refwarn">${J.st === 'stopped' ? '⏹ أُوقف' : '⚠ توقف'} ترحيل ${qLbl(J.q)} بعد ${J.done} من ${J.total}${J.err ? ': ' + esc(J.err) : ''}. ما رُحِّل محفوظ ومُعلَّم، وإعادة ترحيل نفس الربع تكمل الباقي.</p>`)
       + `<p class="tnote">بعد كل دفعة تحقّق التطبيق أن كل InvID موجود في ExpensesT قبل كتابة وقت الترحيل في عمود TransferredAt. النسخة الاحتياطية: «${esc(J.bk && J.bk.name || '')}» في مجلد «نسخ ExpensesT الاحتياطية». التفاصيل كاملة في ورقة «سجل النقل» بالإقرار.</p>`
-      + xpList('⚠️ سجلات لم تُرحَّل: أرقامها مستخدمة في ExpensesT لسجلات أخرى', J.clash, J.clash.length, xpClashL, 'bad')
+      + xpDiffT('⚠️ تعارض بين الإقرار و ExpensesT: لم يُضف', J.clash.filter(c => c.k !== 'ربط'))
+      + xpList('⛔ لم تُرحَّل بسبب خطأ: صارت «غير معتمدة» وعليها رسالة السبب في تبويب الإقرار. صحّح الخطأ ثم رحّل الربع مرة أخرى', J.blk || [], J.nBlk || 0, xpBlkL, 'bad')
+      + xpList('♻️ تغيّر رقمها في الإقرار إلى رقمها في ExpensesT', J.rm || [], (J.rm || []).length, xpRmL, 'sk')
+      + xpList('روابط لم تُرحَّل', J.clash.filter(c => c.k === 'ربط'), J.clash.filter(c => c.k === 'ربط').length, xpClashL)
       + xpList('فواتير رُحِّلت برقم مورد أو منتج متعارض (صحّحها في ExpensesT)', J.warn, J.warn.length, xpWarnL, J.warn.length ? 'bad' : '')
       + xpList('مكررة لم تُرحَّل (بقيت في الإقرار)', J.dup, J.nDup, xpDupL)
       + xpList('InvID مستخدم في ExpensesT لفاتورة أخرى: لم تُرحَّل', J.idClash, J.nIdClash, xpIdL)
