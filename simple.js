@@ -2782,21 +2782,7 @@
   const ipdOrder = () => ipdGroups().flatMap(g => g.shown);
   const ipdProj = (x, cls) => { const cur = x.project || '';
     return `<select data-proj="${esc(x.id)}" id="ipf-project" class="${cls || ''}"><option value=""${cur ? '' : ' selected'}>${cur ? '✕ إلغاء الاختيار' : 'اختر المشروع'}</option>${projOpts(cur)}</select>`; };
-  // المنتج (اختياري): منتجات المورد من SupplierProductT أولًا، ثم كل المنتجات
-  function ipdProd(x) {
-    if (!srvOn()) return '';
-    const wrap = inner => `<div class="f"><span class="fl"><label for="ipf-product">المنتج <small class="muted">(اختياري)</small></label></span>${inner}</div>`;
-    if (!PR) {
-      if (!ipd.prLoading && !ipd.prErr) { ipd.prLoading = 1; prLoad().then(() => { if (ipd.open) ipdDraw(); }).catch(e => { ipd.prErr = (e && e.message) || 'تعذّرت القراءة'; if (ipd.open) ipdDraw(); }).finally(() => { ipd.prLoading = 0; }); }
-      return wrap(`<select id="ipf-product" disabled><option>${ipd.prErr ? '⚠ ' + esc(ipd.prErr) : 'جارٍ تحميل المنتجات…'}</option></select>`);
-    }
-    const v = vatShort(x.vendor_tax_number), s = v ? PR.sups.find(z => z.vat != null && String(z.vat) === v) : null;
-    const ln = new Set(s ? PR.links.filter(l => l.s === s.id && l.a).map(l => l.p) : []), cur = x.productId == null ? '' : String(x.productId);
-    const byName = (a, b) => cmpAr(a.name, b.name), o = p => `<option value="${p.id}"${String(p.id) === cur ? ' selected' : ''}>${esc(p.name || 'منتج ' + p.id)}</option>`;
-    const mine = PR.products.filter(p => ln.has(p.id)).sort(byName), rest = PR.products.filter(p => !ln.has(p.id)).sort(byName);
-    const miss = cur && !PR.products.some(p => String(p.id) === cur) ? `<option value="${esc(cur)}" selected>منتج ${esc(cur)}</option>` : '';
-    return wrap(`<select id="ipf-product" data-prod="${esc(x.id)}"><option value=""${cur ? '' : ' selected'}>${cur ? '✕ إلغاء الاختيار' : 'بدون منتج'}</option>${miss}${mine.length ? `<optgroup label="منتجات هذا المورد">${mine.map(o).join('')}</optgroup>` : ''}<optgroup label="${mine.length ? 'كل المنتجات الأخرى' : 'كل المنتجات'}">${rest.map(o).join('')}</optgroup></select>`);
-  }
+  // اختيار المنتج أُزيل من صفحة المراجعة حسب المورد (طلب المستخدم 2026-12-11)؛ يُحدَّد من تبويب «📊 الإقرار»
   const SHARED = ['vendor_name', 'vendor_tax_number', 'payment_method', 'project'];
   // من أين جاءت القيمة: قالب المورد، أو عدّلها المستخدم، أو قُرئت من الفاتورة (رمز QR أو النص)
   function ipdSrc(x, k) { if (k === 'project') return ''; if (x.zsrc && x.zsrc[k]) return 's-tpl'; if (x.edited && x.edited[k]) return 's-man'; return blank(x[k]) ? '' : 's-doc'; }
@@ -2875,7 +2861,7 @@
     if (!x) { $('ipdNone').textContent = list.length ? (ipd.filt ? 'لا توجد فواتير بهذا الاختيار.' : ipd.tab === 'ver' ? 'لا توجد فواتير معتمدة بعد.' : 'لا توجد فواتير تحت المراجعة. كلها معتمدة ✓') : 'لا توجد فواتير بعد. ارفع فواتير ثم افتح اللوحة.'; if (ipd.v) { ipd.v.ro.disconnect(); ipd.v = null; } ipd.vid = null; return; }
     const g = G.find(z => z.k === (vKey(x) || '?')), bad = ipdBad(x), act = document.activeElement && document.activeElement.id && document.activeElement.id.startsWith('ipf-') ? document.activeElement.id : '';
     const Fx = Object.fromEntries(F.map(f => [f[0], f])), many = g.xs.length > 1, f1 = k => ipdField(x, k === 'project' ? ['project', 'المشروع', 'proj'] : Fx[k], bad, many);
-    $('ipdF').innerHTML = (x.srvMiss && upl(x) ? missNote(x) : '') + (!x.verified && upl(x) && !x.srvMiss ? `<p class="edt ipro">☁ هذه الفاتورة مرفوعة في الإقرار${upId(x) ? ' برقم ' + esc(idT(upId(x))) : ''}، ثم أُلغي اعتمادها للتعديل. سجلها باقٍ في الإقرار كما هو حتى تضغط «اعتمد البيانات؟» فيُحدَّث نفس السجل. رقم الفاتورة والمورد وتاريخها لا تتغير بعد الرفع. ${wdBtn(x)}</p>` : '') + (x.verified ? (pendUp(x) ? `<p class="edt ipro">✓ معتمدة · بانتظار الرفع إلى الإقرار. <button type="button" data-ver="${esc(x.id)}" data-v="0">↩ تراجع عن الاعتماد للتعديل</button></p>` : x.srvMiss ? '' : `<p class="edt ipro">☁ مرفوعة في الإقرار${upId(x) ? ' برقم ' + esc(idT(upId(x))) : ''}: خاناتها للقراءة فقط. <button type="button" data-ipedit="${esc(x.id)}">✏️ تعديل الفاتورة</button> ${wdBtn(x)}</p>`) + '<fieldset class="ro" disabled>' : '') + f1('vendor_name') + f1('vendor_tax_number') + f1('invoice_number') + f1('invoice_date') + f1('total') + f1('tax_amount') + f1('payment_method') + f1('project') + ipdProd(x) + (x.verified ? '</fieldset>' : '') + (many && !x.verified ? `<p class="cpline"><button type="button" data-ipcpall="1">⧉ نسخ المورد والدفع والمشروع لكل فواتير المورد</button></p>` : '');
+    $('ipdF').innerHTML = (x.srvMiss && upl(x) ? missNote(x) : '') + (!x.verified && upl(x) && !x.srvMiss ? `<p class="edt ipro">☁ هذه الفاتورة مرفوعة في الإقرار${upId(x) ? ' برقم ' + esc(idT(upId(x))) : ''}، ثم أُلغي اعتمادها للتعديل. سجلها باقٍ في الإقرار كما هو حتى تضغط «اعتمد البيانات؟» فيُحدَّث نفس السجل. رقم الفاتورة والمورد وتاريخها لا تتغير بعد الرفع. ${wdBtn(x)}</p>` : '') + (x.verified ? (pendUp(x) ? `<p class="edt ipro">✓ معتمدة · بانتظار الرفع إلى الإقرار. <button type="button" data-ver="${esc(x.id)}" data-v="0">↩ تراجع عن الاعتماد للتعديل</button></p>` : x.srvMiss ? '' : `<p class="edt ipro">☁ مرفوعة في الإقرار${upId(x) ? ' برقم ' + esc(idT(upId(x))) : ''}: خاناتها للقراءة فقط. <button type="button" data-ipedit="${esc(x.id)}">✏️ تعديل الفاتورة</button> ${wdBtn(x)}</p>`) + '<fieldset class="ro" disabled>' : '') + f1('vendor_name') + f1('vendor_tax_number') + f1('invoice_number') + f1('invoice_date') + f1('total') + f1('tax_amount') + f1('payment_method') + f1('project') + (x.verified ? '</fieldset>' : '') + (many && !x.verified ? `<p class="cpline"><button type="button" data-ipcpall="1">⧉ نسخ المورد والدفع والمشروع لكل فواتير المورد</button></p>` : '');
     ipdInfo(x, g);
     { const n = F.filter(([k]) => tplHas(x, k)).length, s = $('ipdTcS'); $('ipdTcN').textContent = `(${n}/${F.length})`;
       s.textContent = n ? `✓ يعرف التطبيق مكان ${n} من ${F.length} خانات لهذا المورد، وتُقرأ بها فواتيره القادمة.` : 'لا يعرف التطبيق بعد أماكن الخانات لهذا المورد. استخدم «تصحيح» أو «اقتراح ذكي».'; s.className = 'iptst' + (n ? '' : ' no');
@@ -2995,9 +2981,6 @@
   $('ipd').addEventListener('change', e => {
     const el = e.target;
     if (el.dataset.proj) { setTimeout(ipdDraw, 0); return; } // يحفظه معالج المشروع العام
-    if (el.dataset.prod) { const x = list.find(y => y.id === el.dataset.prod); if (!x) return;
-      if (x.verified) { el.value = x.productId == null ? '' : String(x.productId); toast('الفاتورة معتمدة: تراجع عن اعتمادها أولًا لتغيير المنتج'); return; }
-      x.productId = el.value === '' ? '' : Number(el.value); save(); toast(el.value ? 'اختير المنتج: ' + el.selectedOptions[0].textContent : 'أُزيل المنتج من الفاتورة'); return; }
     const id = el.dataset.iid, k = el.dataset.ik; if (!id || !k) return;
     const x = list.find(y => y.id === id); if (!x) return;
     if (locked(x, k)) { el.value = x[k] ?? ''; toast(lockMsg(x)); return; }
