@@ -733,6 +733,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 .xptabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}.xptabs button[aria-selected=true]{background:#111;color:#fff;border-color:#111}
 .xpscroll{overflow-x:auto}.xpmap{border-collapse:collapse;width:100%;font-size:14px}.xpmap th,.xpmap td{border-bottom:1px solid #dde1ec;padding:5px 8px;text-align:start;vertical-align:middle}.xpmap th{background:#eef1f5;white-space:nowrap}
 .xpmap select{min-height:38px;padding:4px 8px;font-size:15px;width:100%;max-width:230px}.xpsv{color:#4a5068;font-size:13px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rxn{display:block;margin-top:4px}.rxn.w{color:#7a5a00;background:#fff7d6;border:1px solid #7a5a00;border-radius:6px;padding:6px 10px}
 .xpdiff td.xpd{background:#fff1c2;font-weight:700}tr.trnr td{font-size:13px;padding:2px 10px 6px;color:#1838b8;border-top:0}tr.trnr.err td{color:#b3121f;background:#ffe9eb}tr.trerr>td{background:#fff5f6}@media (max-width:600px){.tt.dt tr.trnr{display:block;padding:0 10px 8px;margin-top:-6px;border-top:0}.tt.dt tr.trnr td{display:block;width:auto;padding:6px 8px;border-radius:6px;grid-column:1/-1}}.xpk .bad{border-color:#b3121f;background:#ffe9eb}
 .xpchip{display:inline-block;font-size:12px;border-radius:99px;padding:1px 8px;border:1px solid;white-space:nowrap}.xpchip.same{color:#0b6a35;border-color:#0b6a35;background:#e5f5ea}.xpchip.man{color:var(--blue);border-color:var(--blue);background:#eef2ff}.xpchip.none{color:#555;border-color:#bbb;background:#f3f3f3}.xpchip.lock{color:#111;border-color:#111;background:#fff}
 .xpun{display:inline-block;font-size:13px;border:1px dashed #a9b1c8;border-radius:6px;padding:0 6px;margin:2px}
@@ -752,7 +753,6 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
   <button type="button" data-nv="dec">📊 الإقرار</button>
   <span class="nvmore"><button type="button" id="nvMoreB" aria-haspopup="true" aria-expanded="false" aria-controls="nvMoreM">⋯ المزيد</button>
     <span class="nvmm" id="nvMoreM" role="menu" hidden>
-      <button type="button" role="menuitem" data-mr="ref"><b>🔄 تحديث بيانات المنتجات والموردين</b><small>يقارن الموردين والمنتجات وربطها من ExpensesT (قراءة فقط) ويحدّث أوراقها في «نموذج الفواتير»</small></button>
       <button type="button" role="menuitem" data-mr="tr" class="mrx"><b>🚚 ترحيل الفواتير إلى سجلات المشاريع <i class="cnt"></i></b><small>اختر ربعًا، ثم فحص وربط الأعمدة ونسخة احتياطية، ثم ترحيل في الخلفية</small></button>
       <button type="button" role="menuitem" data-mr="trdel" class="mrx mrdel"><b>🗑️ حذف الفواتير المُرحَّلة من الإقرار <i class="cnt"></i></b><small>يحذف من الإقرار فقط ما تأكدنا من وجوده في ExpensesT، برمز التأكيد</small></button>
       <button type="button" role="menuitem" data-mr="xls"><b>⬇ تصدير الإقرار إلى Excel</b><small>كل الفواتير، مع اختيار الأعمدة وترتيبها (ورقة InvoiceT لا تتغير)</small></button>
@@ -969,7 +969,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612111410'; window.APP_VERSION = V;
+(function () { var V = '202612111524'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -982,15 +982,15 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612111410"></script>
-<script src="parse.js?v=202612111410"></script>
-<script src="export.js?v=202612111410"></script>
-<script src="digits.js?v=202612111410"></script>
-<script src="split.js?v=202612111410"></script>
-<script src="scan.js?v=202612111410"></script>
-<script src="scan-ui.js?v=202612111410"></script>
-<script src="simple.js?v=202612111410"></script>
-<script src="search-select.js?v=202612111410"></script>
+<script src="config.js?v=202612111524"></script>
+<script src="parse.js?v=202612111524"></script>
+<script src="export.js?v=202612111524"></script>
+<script src="digits.js?v=202612111524"></script>
+<script src="split.js?v=202612111524"></script>
+<script src="scan.js?v=202612111524"></script>
+<script src="scan-ui.js?v=202612111524"></script>
+<script src="simple.js?v=202612111524"></script>
+<script src="search-select.js?v=202612111524"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

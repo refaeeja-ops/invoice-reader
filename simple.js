@@ -4061,6 +4061,13 @@
     const oldB = t === 'd' && j.older && !tabD.all; $(o.note).textContent = (oldB ? `تُعرض فواتير آخر 6 أشهر (منذ ${j.since})، و${j.older} فاتورة أقدم لم تُحمَّل. ` : '') + (j.old ? 'تعرض أعمدة مختصرة: لعرض كل الأعمدة الصق Code.gs الجديد في الإقرار وانشر نسخة جديدة (New version). ' : '') + (t === 'd' && j.total > j.rows.length + (j.older || 0) ? `يُعرض أحدث ${j.rows.length} من ${j.total} صف، والبحث فيها فقط. ` : '') + (q ? `نتائج البحث: ${rows.length}` : '');
     if (oldB && dfMode === 'r' && (dfV('dfD1') ? dfV('dfD1') < j.since : dfV('dfD2'))) setTimeout(dLoadAll, 0); // فترة تبدأ قبل آخر 6 أشهر: تُحمَّل الأقدم تلقائيًا
     if (oldB) { const b = document.createElement('button'); b.type = 'button'; b.className = 'lnkb'; b.textContent = `⬇ تحميل الفواتير الأقدم (${j.older})`; b.onclick = dLoadAll; $(o.note).appendChild(b); }
+    { const rx = j.refx || (j.lists && j.lists.refx); if (rx) { // القوائم من سجلات المشاريع (قرار المستخدم 11 ديسمبر)
+        const n = $(o.note), sp = document.createElement('span'), ago = rx.at ? Math.max(0, Math.round((Date.now() - new Date(rx.at).getTime()) / 60000)) : null;
+        sp.className = 'rxn' + (rx.stale || rx.none ? ' w' : '');
+        sp.textContent = rx.none ? `⚠ تعذّر الوصول إلى سجلات المشاريع، والقوائم من أوراق الإقرار. ${rx.err || ''}` : rx.stale ? `⚠ تعذّر الوصول إلى سجلات المشاريع الآن: القوائم من نسخة محفوظة قبل ${ago} دقيقة. رفع فواتير الموردين المعروفين يعمل، وإضافة مورد أو منتج جديد متوقفة حتى يعود الاتصال.` : t === 's' ? `✅ القوائم من سجلات المشاريع — آخر قراءة قبل ${ago} دقيقة.` : '';
+        if (sp.textContent) { n.appendChild(sp); const b = document.createElement('button'); b.type = 'button'; b.className = 'lnkb'; b.textContent = '🔄 قراءة الآن';
+          b.onclick = async () => { b.disabled = true; b.textContent = '⏳ أقرأ سجلات المشاريع…'; try { const k = await gsPost({ action: 'refxNow' }, { ms: 120000 }); if (k && !k.ok) toast('⚠ ' + (k.error || 'تعذّر الوصول إلى سجلات المشاريع')); } catch (e) { toast('⚠ ' + e.message); } loadTab(t, true); };
+          n.appendChild(b); } } }
     const E = t === 'd' && j.lists ? deCols(j) : null; // المشروع والمنتج قابلان للتعديل: يظهر الاسم ويُحفظ الرقم
     // ترتيب الأعمدة: الرقم، رقم الفاتورة، المورد (الاسم)، المشروع، المنتج، ثم الباقي — حتى تظهر على الجوال
     let cols = j.head.map((_, i) => i);

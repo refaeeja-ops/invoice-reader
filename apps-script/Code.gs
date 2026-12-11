@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261235;
+const CODE_VER = 20261236;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -253,7 +253,8 @@ function rowGuard_(sh, col0, id, row) {
 // إن وُجد يُستورد بنفس رقمه وبياناته (إن لم يكن رقمه مستخدمًا في الإقرار لمورد آخر)، مع تنبيه للمستخدم. لا يُكتب شيء في ExpensesT
 function expSupFind_(ss, sk, memo) {
   if (sk == null) return null;
-  if (!memo.v) { memo.v = []; memo.h = []; try { const T = trTab_(refExpBook_(ss), 'SuppliersT'); memo.v = T.v; memo.h = T.h; } catch (e) { memo.err = String(e && e.message || e); } }
+  if (!memo.v) { memo.v = []; memo.h = []; const R = refX_(ss, { live: 1 }); // قراءة الآن (وتُحدَّث النسخة المؤقتة)
+    if (R.live && R.t && R.t.SuppliersT) { memo.v = R.t.SuppliersT; memo.h = memo.v.length ? memo.v[0].map(str_) : []; } else memo.err = R.err || 'تعذّر فتح ExpensesT'; }
   const cv = hIdx_(memo.h, 'VATID'), ci = hIdx_(memo.h, 'SupID'); if (cv < 0 || ci < 0) return null;
   const r = memo.v.find((x, i) => i > 0 && vatShort_(x[cv]) === sk); if (!r || refInt_(r[ci]) == null) return null;
   return { id: refInt_(r[ci]), name: hIdx_(memo.h, 'SupfName') >= 0 ? str_(r[hIdx_(memo.h, 'SupfName')]) : '', r, h: memo.h };
@@ -273,10 +274,12 @@ function commit_(ss, list, who, opt) {
   if (!invSh || !supSh) throw new Error('لم أجد ورقة InvoiceT أو SuppliersT في «' + bk.getName() + '»');
   const det = detSheet_(ss), dv = opt.dv || values_(det), now = new Date(); // opt.dv/iv/sv/arch: جداول قرأها المستدعي (تفادي قراءتها مرة أخرى)
   // الموردون: المطابقة بالرقم الضريبي المختصر، والجديد برقم Max(SupID)+10 (يُقرأ الأكبر من الورقة لحظة الإضافة)
-  const sv = opt.sv && opt.sv.length ? opt.sv : values_(supSh), sh = sv[0].map(str_);
-  if (B) { const m = ['SupID', 'SupfName', 'VATID'].filter(n => hIdx_(sh, n) < 0); if (m.length) throw new Error('أعمدة ناقصة في SuppliersT بالملف النهائي: ' + m.join('، ')); }
-  else ['SupID', 'SupfName', 'VATID', 'Active', 'EnteredBy'].forEach(n => { if (hIdx_(sh, n) < 0) ensureCol_(supSh, sh, n); });
-  const S = n => hIdx_(sh, n), supByVat = {}, supIds = {}, expMemo = {}; let maxSup = 0, maxSupLive = 0;
+  const sv = opt.sv && opt.sv.length ? opt.sv : supFor_(bk, list.map(d => d && d.VATID)), sh = sv[0].map(str_); // القائمة المدمجة: ExpensesT + الجديد في الإقرار
+  const LH = supSh.getLastColumn() ? supSh.getRange(1, 1, 1, supSh.getLastColumn()).getValues()[0].map(str_) : []; // أعمدة ورقة الإقرار (يُكتب فيها المورد الجديد)
+  if (B) { const m = ['SupID', 'SupfName', 'VATID'].filter(n => hIdx_(LH, n) < 0); if (m.length) throw new Error('أعمدة ناقصة في SuppliersT بالملف النهائي: ' + m.join('، ')); }
+  else ['SupID', 'SupfName', 'VATID', 'Active', 'EnteredBy'].forEach(n => { if (hIdx_(LH, n) < 0) ensureCol_(supSh, LH, n); });
+  ['SupID', 'SupfName', 'VATID'].forEach(n => { if (hIdx_(sh, n) < 0) sh.push(n); });
+  const SL = n => hIdx_(LH, n), S = n => hIdx_(sh, n), supByVat = {}, supIds = {}, expMemo = {}; let maxSup = 0, maxSupLive = 0;
   sv.slice(1).forEach(r => { const id = Number(r[S('SupID')]); if (id > maxSup) maxSup = id; if (id) supIds[id] = 1; const n = vatShort_(r[S('VATID')]); if (n !== null && supByVat[n] === undefined) supByVat[n] = r[S('SupID')]; });
   // InvoiceT
   const iv = opt.iv && opt.iv.length ? opt.iv : values_(invSh), ih = iv[0].map(str_);
@@ -336,20 +339,22 @@ function commit_(ss, list, who, opt) {
     if (sk === null) { const bl = vat && BLOCKED_VAT_.indexOf(Number(vat.slice(0, 10))) >= 0; out.push({ id, skipped: bl ? 'الرقم الضريبي ' + vat + ' ليس رقم المورد (رقمنا كمشترٍ)' : 'رقم ضريبي غير صالح «' + (vat || 'فارغ') + '»' }); return; }
     let supImp = null;
     if (sup === undefined || sup === '') {
-      if (!maxSupLive) { maxSup = Math.max(maxSup, maxIdLive_(supSh, S('SupID'))); maxSupLive = 1; }
+      if (!maxSupLive) { maxSup = Math.max(maxSup, maxIdLive_(supSh, SL('SupID'))); maxSupLive = 1; }
       const ex = expSupFind_(ss, sk, expMemo); let row;
-      if (ex && !supIds[ex.id]) { // موجود في ExpensesT: يُستورد بنفس رقمه وبياناته
-        sup = ex.id; row = expSupRow_(ex, sh, sk, appBy_(who)); maxSup = Math.max(maxSup, sup);
-        supImp = { id: sup, name: str_(row[S('SupfName')]) };
-        supLines.push(['مورد مستورد من ExpensesT', 'SupID ' + sup + ': ' + row[S('SupfName')] + ' | ' + sk + ' (موجود في ExpensesT فاستُورد بنفس رقمه)']);
+      if (expMemo.err && (cfgRead_(ss)[CFG_EXP] || {}).id) { out.push({ id, skipped: 'تعذّر الوصول إلى سجلات المشاريع (ExpensesT) للتأكد أن المورد ' + sk + ' غير موجود هناك، فلم تُعتمد الفاتورة. أعد المحاولة بعد عودة الاتصال' }); return; } // قرار المستخدم 11 ديسمبر
+      if (ex && !supIds[ex.id]) { // موجود في ExpensesT (أُضيف هناك حديثًا): تُسجَّل الفاتورة برقمه هناك. لا نسخة في الإقرار: القوائم من ExpensesT مباشرة
+        sup = ex.id; maxSup = Math.max(maxSup, sup); supImp = { id: sup, name: ex.name };
+        supLines.push(['مورد من ExpensesT', 'SupID ' + sup + ': ' + ex.name + ' | ' + sk + ' (موجود في سجلات المشاريع فاستُخدم رقمه)']);
+        supByVat[sk] = sup; supIds[sup] = 1; { const mr = sh.map(n => { const j = hIdx_(ex.h, n); return j < 0 ? '' : ex.r[j]; }); sv.push(mr); }
       } else {
-        sup = (maxSup += ID_JUMP_); row = sh.map(() => '');
-        const sp = (n, v) => { if (S(n) >= 0) row[S(n)] = v; };
+        sup = (maxSup += ID_JUMP_); row = LH.map(() => '');
+        const sp = (n, v) => { if (SL(n) >= 0) row[SL(n)] = v; };
         sp('SupID', sup); sp('SupfName', str_(d.Vendor) || 'مورد بدون اسم'); sp('VATID', sk); sp('Active', true); sp('EnteredBy', appBy_(who)); if (B) sp('RegDate', now);
-        supLines.push(['مورد جديد', 'SupID ' + sup + ': ' + row[S('SupfName')] + ' | ' + sk + (ex ? ' — ⚠ موجود في ExpensesT برقم ' + ex.id + ' لكن الرقم مستخدم هنا لمورد آخر' : expMemo.err ? ' — لم يُفحص ExpensesT: ' + expMemo.err : '')]);
+        supLines.push(['مورد جديد', 'SupID ' + sup + ': ' + row[SL('SupfName')] + ' | ' + sk + (ex ? ' — ⚠ موجود في ExpensesT برقم ' + ex.id + ' لكن الرقم مستخدم هنا لمورد آخر' : expMemo.err ? ' — لم يُفحص ExpensesT: ' + expMemo.err : '')]);
+        const r0 = supSh.getLastRow() + 1; supSh.getRange(r0, SL('VATID') + 1).setNumberFormat('0'); supSh.getRange(r0, 1, 1, LH.length).setValues([row]);
+        { const mr = sh.map(n => { const j = hIdx_(LH, n); return j < 0 ? '' : row[j]; }); sv.push(mr); }
+        supByVat[sk] = sup; supIds[sup] = 1;
       }
-      const r0 = supSh.getLastRow() + 1; supSh.getRange(r0, S('VATID') + 1).setNumberFormat('0'); supSh.getRange(r0, 1, 1, sh.length).setValues([row]);
-      supByVat[sk] = sup; supIds[sup] = 1;
     }
     const key = str_(sup) + '|' + invKey_(no);
     // التكرار: فاتورة أخرى بنفس المورد ونفس الرقم (عند الإضافة وعند التحديث أيضًا)
@@ -393,7 +398,7 @@ function commit_(ss, list, who, opt) {
   });
   const nNew = out.filter(o => o.invId && !o.updated && !o.removed && !o.kept && !o.held && !o.dup).length;
   if (lines.length || supLines.length) log_(ss, supLines.concat(lines), nNew, supLines.length);
-  if (B && supLines.length) supUncache_(B);
+  if (supLines.length) supUncache_(bk);
   return out;
 }
 // ملخص للتطبيق
@@ -552,6 +557,66 @@ function json_(o) {
 function sheet_(ss, name) {
   return ss.getSheets().filter(s => s.getName().trim().toLowerCase() === name.toLowerCase())[0] || null;
 }
+// ======================================================================================
+// القوائم من سجلات المشاريع مباشرة (قرار المستخدم 11 ديسمبر): الموردون والمنتجات والربط والمشاريع تُقرأ من ExpensesT الأصلي (قراءة فقط)،
+// ونسخة مؤقتة 60 دقيقة على الخادم (تبقى حتى 6 ساعات للاستعمال عند تعذّر الوصول). أوراق الإقرار تحمل الجديد فقط حتى يُرحَّل
+// ======================================================================================
+const REFX_TABS_ = ['SuppliersT', 'ProductsT', 'SupplierProductT', 'ProjectsT'], REFX_FRESH_ = 3600 * 1000, REFX_KEY_ = 'refx';
+let REFX_M_ = null; // نسخة هذا التنفيذ
+function refXLive_(ss) {
+  const X = refExpBook_(ss), tz = Session.getScriptTimeZone(), o = { at: Date.now(), t: {} };
+  REFX_TABS_.forEach(n => { o.t[n] = values_(sheet_(X, n)).map(r => r.map(v => v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : v)); });
+  try { const C = CacheService.getScriptCache(), t = JSON.stringify(o), n = Math.ceil(t.length / 90000), m = {};
+    if (n <= 80) { for (let i = 0; i < n; i++) m[REFX_KEY_ + ':' + i] = t.slice(i * 90000, (i + 1) * 90000); m[REFX_KEY_] = JSON.stringify({ n, at: o.at }); C.putAll(m, 21600); } } catch (e) { }
+  return o;
+}
+function refXCached_() {
+  try { const C = CacheService.getScriptCache(), m = C.get(REFX_KEY_); if (!m) return null; const o = JSON.parse(m), ks = Array.from({ length: o.n }, (_, i) => REFX_KEY_ + ':' + i), parts = C.getAll(ks), txt = ks.map(k => parts[k]);
+    return txt.every(x => typeof x === 'string') ? JSON.parse(txt.join('')) : null; } catch (e) { return null; }
+}
+// opt.live: قراءة الآن (مثلًا قبل إضافة مورد جديد). النتيجة: { t, at, live, stale, err }
+function refX_(ss, opt) {
+  opt = opt || {};
+  if (REFX_M_ && (!opt.live || REFX_M_.live)) return REFX_M_;
+  const c = opt.live ? null : refXCached_();
+  if (c && Date.now() - c.at < REFX_FRESH_) return (REFX_M_ = Object.assign(c, { live: false, stale: false, err: '' }));
+  try { const o = refXLive_(ss); return (REFX_M_ = Object.assign(o, { live: true, stale: false, err: '' })); }
+  catch (e) { const er = String(e && e.message || e), old = c || refXCached_();
+    if (old) return (REFX_M_ = Object.assign(old, { live: false, stale: true, err: er }));
+    return (REFX_M_ = { t: null, at: 0, live: false, stale: true, err: er }); }
+}
+function refXUncache_() { REFX_M_ = null; try { CacheService.getScriptCache().remove(REFX_KEY_); } catch (e) { } }
+const refXInfo_ = R => ({ at: R.at ? new Date(R.at).toISOString() : '', stale: !!R.stale, err: R.err || '', none: !R.t });
+// مفتاح كل سجل: الرقم، ومفتاح الهوية (الرقم الضريبي القصير / الاسم الموحَّد / زوج المورد والمنتج)
+const REFX_ID_ = { SuppliersT: 'SupID', ProductsT: 'ProductID', ProjectsT: 'ProjectID' };
+function refXKey_(name, h, r) {
+  if (name === 'SuppliersT') { const i = hIdx_(h, 'VATID'); return i < 0 ? null : vatShort_(r[i]); }
+  if (name === 'ProductsT') { const i = hIdx_(h, 'ProductName'); return i < 0 ? null : prodKey_(r[i]) || null; }
+  if (name === 'SupplierProductT') { const a = refInt_(r[hIdx_(h, 'SupID')]), b = refInt_(r[hIdx_(h, 'ProductID')]); return a == null || b == null ? null : a + '|' + b; }
+  return null;
+}
+// الجدول المدمج (قراءة فقط): صفوف ExpensesT أولًا، ثم صفوف الإقرار التي ليست نسخة من سجل في ExpensesT.
+// عمود __src: x = من ExpensesT، new = جديد في الإقرار، dup = موجود في ExpensesT برقم آخر، clash = رقمه في ExpensesT لسجل آخر، loc = مشروع محلي. __row = رقم صفه في الإقرار
+function refVals_(ss, name, R) {
+  R = R || refX_(ss); const L = values_(sheet_(ss, name)), E = R.t && R.t[name] || [];
+  if (!E.length) return L; // لا يوجد ExpensesT ولا نسخة: أوراق الإقرار كما كانت
+  const lh = L.length ? L[0].map(str_) : [], eh = E[0].map(str_), H = lh.filter(Boolean).length ? lh.slice() : eh.slice();
+  eh.forEach(n => { if (n && hIdx_(H, n) < 0) H.push(n); }); const nS = H.length; H.push('__src', '__row');
+  const pick = h => { const ix = H.slice(0, nS).map(n => hIdx_(h, n)); return r => ix.map(j => j < 0 ? '' : r[j]); }, pe = pick(eh), pl = pick(lh);
+  const full = r => r.some(v => v !== '' && v != null), idc = REFX_ID_[name], ei = idc ? hIdx_(eh, idc) : -1, li = idc ? hIdx_(lh, idc) : -1;
+  const eById = {}, eKey = {}, out = [H];
+  E.slice(1).forEach(r => { if (!full(r)) return; const id = ei >= 0 ? refInt_(r[ei]) : null, k = refXKey_(name, eh, r); if (id != null && eById[id] === undefined) eById[id] = k; if (k != null && eKey[k] === undefined) eKey[k] = id; out.push(pe(r).concat(['x', ''])); });
+  L.slice(1).forEach((r, i) => { if (!full(r)) return; const id = li >= 0 ? refInt_(r[li]) : null, k = refXKey_(name, lh, r);
+    let src;
+    if (name === 'ProjectsT') src = id != null && eById[id] !== undefined ? '' : 'loc';
+    else if (name === 'SupplierProductT') src = k != null && eKey[k] !== undefined ? '' : 'new';
+    else if (id != null && eById[id] !== undefined) src = eById[id] === k || k == null ? '' : 'clash';
+    else src = k != null && eKey[k] !== undefined ? 'dup' : 'new';
+    if (src) out.push(pl(r).concat([src, i + 2])); });
+  return out;
+}
+// صف في القوائم (يظهر للاختيار): من ExpensesT أو جديد في الإقرار
+const refShow_ = (h, r) => { const i = hIdx_(h, '__src'); return i < 0 || r[i] === 'x' || r[i] === 'new'; };
 // SuppliersT يُقرأ مرة واحدة ويُحفظ (حتى 6 ساعات، الحد الأقصى في Google). يُعاد قراءته: عند تغيّر عدد الصفوف أو الأعمدة، أو عند فاتورة لمورد غير موجود في النسخة، أو من القائمة بعد تعديل يدوي
 function supCached_(book) {
   const sh = sheet_(book, 'SuppliersT'); if (!sh) return [];
@@ -566,6 +631,11 @@ function supCached_(book) {
 function supUncache_(book) { try { CacheService.getScriptCache().remove('supv:' + book.getId()); } catch (e) { } }
 // النسخة المحفوظة لا تعرف هذا الرقم الضريبي: نقرأ الجدول من جديد (ربما أُضيف المورد يدويًا) قبل إضافة مورد جديد
 function supFor_(book, vats) {
+  { const R = refX_(book); if (R.t && R.t.SuppliersT && R.t.SuppliersT.length) { // القائمة المدمجة؛ رقم ضريبي غير معروف: قراءة ExpensesT الآن
+      let v = refVals_(book, 'SuppliersT', R); const want = (vats || []).map(x => vatShort_(vatDigits_(x))).filter(x => x !== null), cv = hIdx_(v[0].map(str_), 'VATID'), have = {};
+      if (cv >= 0) v.slice(1).forEach(r => { const k = vatShort_(r[cv]); if (k !== null) have[k] = 1; });
+      if (want.some(k => !have[k]) && !R.live) { const R2 = refX_(book, { live: 1 }); if (R2.t) v = refVals_(book, 'SuppliersT', R2); }
+      return v; } }
   let v = supCached_(book); const want = (vats || []).map(x => vatShort_(vatDigits_(x))).filter(x => x !== null); if (!want.length || !v.length) return v;
   const h = v[0].map(str_), cv = hIdx_(h, 'VATID'); if (cv < 0) return v; const have = {}; v.slice(1).forEach(r => { const k = vatShort_(r[cv]); if (k !== null) have[k] = 1; });
   if (want.some(k => !have[k])) { supUncache_(book); v = supCached_(book); }
@@ -650,18 +720,21 @@ function doGet(e) {
 // تبويبات التطبيق (قراءة فقط): kind = 'decl' (InvoiceT، الأحدث أولًا، حتى 500 صف) أو 'sup' (SuppliersT)
 function tabData_(ss, kind, since, stamp) {
   // النسخة المحلية في التطبيق: إن لم يتغير الملف النهائي منذ آخر تحميل (وقت آخر تعديل في Drive، ويشمل تعديلات AppSheet) لا نُرسل شيئًا
-  let st = ''; try { st = DriveApp.getFileById(ss.getId()).getLastUpdated().getTime() + '|' + (kind || '') + '|' + (since || ''); } catch (e) { }
+  const R = refX_(ss); // القوائم من ExpensesT: وقت آخر قراءة جزء من بصمة النسخة المحلية
+  let st = ''; try { st = DriveApp.getFileById(ss.getId()).getLastUpdated().getTime() + '|' + (kind || '') + '|' + (since || '') + '|' + (R.at || 0) + (R.stale ? 's' : ''); } catch (e) { }
   if (stamp && st && stamp === st) return { ok: true, tab: 1, same: 1, stamp: st };
   const r = tabData0_(ss, kind, since); if (r && r.ok) r.stamp = st; return r;
 }
 function tabData0_(ss, kind, since) {
   const tz = Session.getScriptTimeZone(), fmt = v => v instanceof Date ? Utilities.formatDate(v, tz, Utilities.formatDate(v, tz, 'HH:mm') === '00:00' ? 'yyyy-MM-dd' : 'yyyy-MM-dd HH:mm') : v; // وقت الرفع يظهر بالساعة
   const nonEmpty = r => r.some(v => v !== '' && v != null);
-  const s = values_(sheet_(ss, 'SuppliersT'));
-  if (kind === 'sup') return { ok: true, tab: 1, title: ss.getName(), head: s.length ? s[0].map(str_) : [], rows: s.slice(1).filter(nonEmpty).map(r => r.map(fmt)), lists: declLists_(ss) };
+  const s = refVals_(ss, 'SuppliersT');
+  if (kind === 'sup') { const sh = s.length ? s[0].map(str_) : [], ci = hIdx_(sh, '__src'), keep = sh.map((n, i) => !/^__(src|row)$/.test(n) && !/^mergebatch$/i.test(n) ? i : -1).filter(i => i >= 0); // القائمة: ExpensesT + الجديد في الإقرار
+    const SRC = { x: 'سجلات المشاريع', new: '🆕 جديد في الإقرار — ينتظر الترحيل' };
+    return { ok: true, tab: 1, title: ss.getName(), head: keep.map(i => sh[i]).concat(ci >= 0 ? ['المصدر'] : []), rows: s.slice(1).filter(nonEmpty).filter(r => refShow_(sh, r)).map(r => keep.map(i => fmt(r[i])).concat(ci >= 0 ? [SRC[r[ci]] || ''] : [])), lists: declLists_(ss), refx: refXInfo_(refX_(ss)) }; }
   const t = values_(sheet_(ss, 'InvoiceT')); if (!t.length) return { ok: true, tab: 1, title: ss.getName(), head: [], rows: [], total: 0 };
   const h = t[0].map(str_), si = h.indexOf('SupID'), ii = h.indexOf('InvID'), names = {};
-  if (s.length) { const sh = s[0].map(str_), a = sh.indexOf('SupID'), n = sh.indexOf('SupfName'); if (a >= 0 && n >= 0) s.slice(1).forEach(r => { names[str_(r[a])] = r[n]; }); }
+  if (s.length) { const sh = s[0].map(str_), a = sh.indexOf('SupID'), n = sh.indexOf('SupfName'); if (a >= 0 && n >= 0) s.slice(1).forEach(r => { if (names[str_(r[a])] === undefined) names[str_(r[a])] = r[n]; }); }
   let rows = t.slice(1).filter(nonEmpty); const total = rows.length; let older = 0;
   // آخر 6 أشهر فقط عند الفتح (since = yyyy-MM-dd من التطبيق)، والأقدم عند الطلب. الفاتورة بلا تاريخ تُعرض دائمًا
   const di = h.indexOf('InvDate') >= 0 ? h.indexOf('InvDate') : h.indexOf('Date');
@@ -673,17 +746,17 @@ function tabData0_(ss, kind, since) {
 }
 // قوائم المشاريع والمنتجات ومنتجات كل مورد (لتعديل المشروع والمنتج من تبويب «الإقرار»)
 function declLists_(ss) {
-  const rd = n => { const t = values_(sheet_(ss, n)); if (!t.length) return []; const h = t[0].map(str_); return t.slice(1).map(r => { const o = {}; h.forEach((k, i) => { if (k) o[k.toLowerCase()] = r[i]; }); return o; }); };
+  const rd = n => { const t = refVals_(ss, n); if (!t.length) return []; const h = t[0].map(str_); return t.slice(1).filter(r => refShow_(h, r)).map(r => { const o = {}; h.forEach((k, i) => { if (k) o[k.toLowerCase()] = r[i]; }); return o; }); }; // من ExpensesT + الجديد في الإقرار
   const yes = v => v === true || /^(true|1|نعم)$/i.test(str_(v)), no = v => v === false || /^(false|0|لا)$/i.test(str_(v)), int = v => /^\d+$/.test(str_(v)) ? Number(str_(v)) : null;
   const projects = rd('ProjectsT').map(r => ({ id: int(r.projectid), name: str_(r.projectname), active: !('projectstatus' in r) || yes(r.projectstatus) })) // لا عمود ProjectStatus (ورقة «نموذج الفواتير»): كل المشاريع تظهر.filter(p => p.id != null);
-  const all = rd('ProductsT').map(r => ({ id: int(r.productid), name: str_(r.productname), merge: int(r.mergtargetproductid) })).filter(p => p.id != null);
+  const all = rd('ProductsT').map(r => ({ id: int(r.productid), name: str_(r.productname), merge: int(r.mergtargetproductid), nw: r.__src === 'new' })).filter(p => p.id != null);
   const byId = {}; all.forEach(p => { byId[p.id] = p; });
   const tgt = id => { const p = byId[id]; return p && p.merge && p.merge !== id ? p.merge : id; };
   const sup = {}; rd('SupplierProductT').forEach(r => { if (no(r.active)) return; const s = int(r.supid), p = int(r.productid); if (s == null || p == null) return; const t = tgt(p); (sup[s] = sup[s] || []); if (sup[s].indexOf(t) < 0) sup[s].push(t); });
   // طرق الدفع = القيم الموجودة في عمود Paymethod في الملف النهائي، الأكثر استخدامًا أولًا، ومعها «مدين» (قرار المستخدم 9 ديسمبر)
   const cnt = {}; { const t = values_(sheet_(ss, 'InvoiceT')); if (t.length) { const c = hIdx_(t[0].map(str_), 'Paymethod'); if (c >= 0) t.slice(1).forEach(r => { const v = str_(r[c]); if (v && !/^غير محدد$/.test(v)) cnt[v] = (cnt[v] || 0) + 1; }); } }
   const pays = PAYS_.slice(); // ثابتة (قاعدة المستخدم 10 ديسمبر)
-  return { projects, products: all.filter(p => !p.merge || p.merge === p.id).map(p => ({ id: p.id, name: p.name })), sup, pays };
+  return { projects, products: all.filter(p => !p.merge || p.merge === p.id).map(p => Object.assign({ id: p.id, name: p.name }, p.nw ? { nw: 1 } : {})), sup, pays, refx: refXInfo_(refX_(ss)) };
 }
 // ---------- المنتجات وربطها بالموردين (ProductsT و SupplierProductT) ----------
 // توحيد اسم المنتج للمقارنة: المسافات (وبعد «و»)، حالة الأحرف، الهمزات، التاء المربوطة، الألف المقصورة، التشكيل والتطويل
@@ -691,25 +764,30 @@ const prodKey_ = s => normD_(str_(s)).toLowerCase().replace(/[ً-ْـ]/g, '').re
 const tf_ = v => v === true || /^(true|1|نعم)$/i.test(str_(v));
 // قراءة الجداول الثلاثة: المنتجات (بلا المدمجة)، الموردون، والربط
 function prodData_(ss) {
-  const tab = n => { const sh = sheet_(ss, n), t = values_(sh); return { sh, t, h: t.length ? t[0].map(str_) : [] }; };
+  const tab = n => { const sh = sheet_(ss, n), t = values_(sh); return { sh, t, h: t.length ? t[0].map(str_) : [] }; }; // أوراق الإقرار (يُكتب فيها الجديد فقط)
   const int = v => /^\d+$/.test(str_(v)) ? Number(str_(v)) : null;
-  const P = tab('ProductsT'), S = tab('SuppliersT'), L = tab('SupplierProductT');
-  const pi = hIdx_(P.h, 'ProductID'), pn = hIdx_(P.h, 'ProductName'), pa = hIdx_(P.h, 'Active'), pm = hIdx_(P.h, 'MergTargetProductID');
-  const products = pi < 0 ? [] : P.t.slice(1).map((r, i) => ({ id: int(r[pi]), name: pn >= 0 ? str_(r[pn]) : '', active: pa >= 0 ? tf_(r[pa]) : null, merge: pm >= 0 ? int(r[pm]) : null, row: i + 2 })).filter(p => p.id != null);
-  const si = hIdx_(S.h, 'SupID'), sn = hIdx_(S.h, 'SupfName'), sv = hIdx_(S.h, 'VATID');
-  const sups = si < 0 ? [] : S.t.slice(1).map(r => ({ id: int(r[si]), name: sn >= 0 ? str_(r[sn]) : '', vat: sv >= 0 ? vatShort_(r[sv]) : null })).filter(x => x.id != null);
-  const ls = hIdx_(L.h, 'SupID'), lp = hIdx_(L.h, 'ProductID'), la = hIdx_(L.h, 'Active');
-  const links = ls < 0 || lp < 0 ? [] : L.t.slice(1).map((r, i) => ({ s: int(r[ls]), p: int(r[lp]), a: la >= 0 ? !(r[la] === false || /^(false|0|لا)$/i.test(str_(r[la]))) : true, row: i + 2 })).filter(x => x.s != null && x.p != null);
-  return { P, S, L, products, sups, links };
+  const P = tab('ProductsT'), S = tab('SuppliersT'), L = tab('SupplierProductT'), R = refX_(ss);
+  // القوائم: ExpensesT (x = لا يُعدَّل من التطبيق) + الجديد في الإقرار (row = صفه في ورقة الإقرار)
+  const M = n => { const v = refVals_(ss, n, R), h = v.length ? v[0].map(str_) : [], sc = hIdx_(h, '__src'), rc = hIdx_(h, '__row');
+    return { h, rows: v.slice(1).map((r, i) => ({ r, x: sc >= 0 && r[sc] === 'x', show: refShow_(h, r), row: sc < 0 ? i + 2 : Number(r[rc]) || 0 })) }; };
+  const PM = M('ProductsT'), SM = M('SuppliersT'), LM = M('SupplierProductT');
+  const pi = hIdx_(PM.h, 'ProductID'), pn = hIdx_(PM.h, 'ProductName'), pa = hIdx_(PM.h, 'Active'), pm = hIdx_(PM.h, 'MergTargetProductID');
+  const products = pi < 0 ? [] : PM.rows.filter(o => o.show).map(o => ({ id: int(o.r[pi]), name: pn >= 0 ? str_(o.r[pn]) : '', active: pa >= 0 ? tf_(o.r[pa]) : null, merge: pm >= 0 ? int(o.r[pm]) : null, row: o.row, x: o.x })).filter(p => p.id != null);
+  const si = hIdx_(SM.h, 'SupID'), sn = hIdx_(SM.h, 'SupfName'), sv = hIdx_(SM.h, 'VATID');
+  const sups = si < 0 ? [] : SM.rows.map(o => ({ id: int(o.r[si]), name: sn >= 0 ? str_(o.r[sn]) : '', vat: sv >= 0 ? vatShort_(o.r[sv]) : null, x: o.x })).filter(x => x.id != null);
+  const ls = hIdx_(LM.h, 'SupID'), lp = hIdx_(LM.h, 'ProductID'), la = hIdx_(LM.h, 'Active');
+  const links = ls < 0 || lp < 0 ? [] : LM.rows.filter(o => o.show).map(o => ({ s: int(o.r[ls]), p: int(o.r[lp]), a: la >= 0 ? !(o.r[la] === false || /^(false|0|لا)$/i.test(str_(o.r[la]))) : true, row: o.row, x: o.x })).filter(x => x.s != null && x.p != null);
+  return { P, S, L, products, sups, links, R };
 }
 function prodLists_(ss) {
   const d = prodData_(ss);
-  return { ok: true, prod: 1, products: d.products.filter(p => !p.merge || p.merge === p.id).map(p => ({ id: p.id, name: p.name, active: p.active })),
-    sups: d.sups.map(x => ({ id: x.id, name: x.name, vat: x.vat == null ? null : String(x.vat) })), links: d.links.map(x => ({ s: x.s, p: x.p, a: x.a })), lists: declLists_(ss) };
+  return { ok: true, prod: 1, products: d.products.filter(p => !p.merge || p.merge === p.id).map(p => ({ id: p.id, name: p.name, active: p.active, x: p.x ? 1 : 0 })),
+    sups: d.sups.map(x => ({ id: x.id, name: x.name, vat: x.vat == null ? null : String(x.vat) })), links: d.links.map(x => ({ s: x.s, p: x.p, a: x.a, x: x.x ? 1 : 0 })), lists: declLists_(ss) };
 }
 // op: add {name, linkSup?} | edit {id, name, active} | link {sup, pid, active}  — داخل القفل
 function prodOp_(ss, b, who) {
-  const d = prodData_(ss), by = who, msgs = [];
+  if (b && b.op === 'add') { const R = refX_(ss, { live: 1 }); if (!R.live && (cfgRead_(ss)[CFG_EXP] || {}).id) return { ok: false, error: 'تعذّر الوصول إلى سجلات المشاريع (ExpensesT) للتأكد أن المنتج غير موجود هناك. أعد المحاولة بعد عودة الاتصال' }; }
+  const d = prodData_(ss), by = who, msgs = [], XMSG = ' في سجلات المشاريع (ExpensesT): يُعدَّل من AppSheet لا من التطبيق';
   if (!d.P.sh) return { ok: false, error: 'لا توجد ورقة ProductsT في الإقرار' };
   const dup = (name, except) => d.products.find(p => p.id !== except && prodKey_(p.name) === prodKey_(name));
   const cleanName = v => String(v == null ? '' : v).trim().replace(/\s+/g, ' ');
@@ -719,6 +797,7 @@ function prodOp_(ss, b, who) {
     if (!d.L.sh) throw new Error('لا توجد ورقة SupplierProductT في الإقرار');
     const L = d.L, c = n => hIdx_(L.h, n) + 1, ex = d.links.find(x => x.s === s && x.p === p); // لا تُضاف أعمدة في الملف النهائي
     const setC = (r, n, v) => { if (c(n) > 0) L.sh.getRange(r, c(n)).setValue(v); };
+    if (ex && ex.x && ex.a !== a) throw new Error('هذا الربط' + XMSG);
     if (ex) { if (ex.a === a) throw Object.assign(new Error(a ? 'المنتج مربوط بهذا المورد مسبقًا' : 'لم يتغيّر شيء'), { dupLink: true });
       if (c('Active') < 1) throw new Error('لا يوجد عمود Active في SupplierProductT لإيقاف الربط');
       setC(ex.row, 'Active', a); setC(ex.row, 'EnteredBy', by); ex.a = a; return a ? 'أُعيد تفعيل الربط' : 'أُوقف الربط'; }
@@ -743,6 +822,7 @@ function prodOp_(ss, b, who) {
     }
     if (b.op === 'edit') {
       const id = Number(b.id), p = d.products.find(x => x.id === id); if (!p) return { ok: false, error: 'المنتج غير موجود في ProductsT' };
+      if (p.x) return { ok: false, error: 'هذا المنتج' + XMSG };
       const name = cleanName(b.name); if (!name || name.length > 120) return { ok: false, error: 'اكتب اسم المنتج' };
       const h = dup(name, id); if (h) return { ok: false, code: 'dup', dupId: h.id, error: 'الاسم مستخدم لمنتج آخر: «' + h.name + '» (رقم ' + h.id + ')' };
       P.sh.getRange(p.row, pc('ProductName')).setValue(name); if (pc('Active') > 0) P.sh.getRange(p.row, pc('Active')).setValue(!!b.active); if (pc('EnteredBy') > 0) P.sh.getRange(p.row, pc('EnteredBy')).setValue(by);
@@ -788,7 +868,7 @@ function invSet_(ss0, body, who) {
 
 // أرقام الموردين المختصرة في SuppliersT فقط (لتنبيه «مورد غير مسجل») بدل كل الجداول المرجعية
 function supVats_(ss) {
-  const t = values_(sheet_(ss, 'SuppliersT')); if (!t.length) return { ok: true, vats: [] };
+  const t = refVals_(ss, 'SuppliersT'); if (!t.length) return { ok: true, vats: [] };
   const h = t[0].map(str_), c = hIdx_(h, 'VATID'), cn = hIdx_(h, 'SupfName'), ci = hIdx_(h, 'SupID'); if (c < 0) return { ok: true, vats: [] };
   const out = {}, names = {}, ids = {}; t.slice(1).forEach(r => { const n = vatShort_(r[c]); if (n !== null) { out[n] = 1; if (cn >= 0 && names[n] === undefined) names[n] = str_(r[cn]); if (ci >= 0 && ids[n] === undefined) ids[n] = str_(r[ci]); } });
   return { ok: true, vats: Object.keys(out), names, ids };
@@ -829,6 +909,7 @@ function doPost(e) { FI_ST_MEMO_ = null;
   // القراءة من الملف النهائي (الرابط في الإعدادات). بلا رابط: رسالة واضحة code 'tgt'
   const tgtRd = f => { try { return json_(f(tgt_(SpreadsheetApp.getActiveSpreadsheet()))); } catch (er) { return json_({ ok: false, tab: 1, code: er && er.code || '', error: String(er && er.message || er) }); } };
   if (body.action === 'sup') return tgtRd(T => supVats_(T));
+  if (body.action === 'refxNow') return tgtRd(T => { refXUncache_(); const R = refX_(T, { live: 1 }); return { ok: !R.err, refx: refXInfo_(R), error: R.err || '' }; }); // «🔄 قراءة الآن» من سجلات المشاريع (قراءة فقط)
   if (body.action === 'projects') return tgtRd(T => { const L = declLists_(T); return { ok: true, projects: L.projects, pays: L.pays }; }); // قائمة المشاريع (ProjectsT) وطرق الدفع (PayType)
   if (body.action === 'tabData') return tgtRd(T => tabData_(T, body.kind, body.since, body.stamp));
   if (body.action === 'prodLists') return tgtRd(T => prodLists_(T)); // المنتجات والموردون والربط (قراءة فقط)
@@ -1168,7 +1249,7 @@ function expMax_(ss, fresh) {
 function fiDups_(book, vat, no, invV, skip, supV) {
   const out = [], k = invKey_(no), short = vatShort_(vat); if (!k || short === null) return out;
   const sup = supV ? true : sheet_(book, 'SuppliersT'), inv = invV ? true : sheet_(book, 'InvoiceT'); if (!sup || !inv) return out;
-  const sv = supV || values_(sup); if (!sv.length) return out; const sh = sv[0].map(str_), cs = hIdx_(sh, 'SupID'), cv = hIdx_(sh, 'VATID'), ids = {};
+  const sv = supV || refVals_(book, 'SuppliersT'); if (!sv.length) return out; const sh = sv[0].map(str_), cs = hIdx_(sh, 'SupID'), cv = hIdx_(sh, 'VATID'), ids = {};
   if (cs >= 0 && cv >= 0) sv.slice(1).forEach(r => { if (vatShort_(r[cv]) === short) ids[str_(r[cs])] = 1; });
   const iv = invV || values_(inv); if (!iv.length) return out; const ih = iv[0].map(str_), ci = hIdx_(ih, 'InvID'), cn = hIdx_(ih, 'InvoiceNo'), cp = hIdx_(ih, 'SupID');
   if (ci >= 0 && cn >= 0 && cp >= 0) iv.slice(1).forEach(r => { if (ids[str_(r[cp])] && invKey_(r[cn]) === k && !idEq_(r[ci], skip)) out.push(str_(r[ci])); });
@@ -1213,7 +1294,7 @@ function origInfo_(ss, book, invV, n, supV) {
   const h = invV[0].map(str_), c = k => hIdx_(h, k), r = invV.find((x, i) => i > 0 && idEq_(x[c('InvID')], n)) || [];
   const g = k => c(k) >= 0 ? r[c(k)] : '', day = v => v instanceof Date ? Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd') : str_(v);
   let vendor = ''; const sup = supV ? true : sheet_(book, 'SuppliersT');
-  if (sup) { const sv = supV || values_(sup); if (sv.length) { const sh = sv[0].map(str_), cs = hIdx_(sh, 'SupID'), cf = hIdx_(sh, 'SupfName'); if (cs >= 0 && cf >= 0) { const s = sv.find((x, i) => i > 0 && str_(x[cs]) === str_(g('SupID'))); if (s) vendor = str_(s[cf]); } } }
+  if (sup) { const sv = supV || refVals_(ss, 'SuppliersT'); if (sv.length) { const sh = sv[0].map(str_), cs = hIdx_(sh, 'SupID'), cf = hIdx_(sh, 'SupfName'); if (cs >= 0 && cf >= 0) { const s = sv.find((x, i) => i > 0 && str_(x[cs]) === str_(g('SupID'))); if (s) vendor = str_(s[cf]); } } }
   const dr = detByInv_(ss, n), url = dr ? str_(dr.r[DC.url]) : '';
   return { invId: n, no: str_(g('InvoiceNo')), date: day(g('InvDate')), total: g('Invamount'), vat: g('InvVat'), vendor, project: str_(g('ProjectID')), pay: str_(g('Paymethod')),
     note: str_(g('InvNote')), status: str_(g(INV_VER_COL)), by: /^application/i.test(str_(g('EnteredBy'))) ? 'التطبيق' : str_(g('EnteredBy')) ? 'يدويًا' : '', file: dr ? str_(dr.r[DC.file]) : '', url: /^https:\/\//.test(url) ? url : '' };
@@ -1629,10 +1710,11 @@ function supAdd_(ss, b, who) {
   const k = vatShort_(vat), nk = nameKey_(name);
   const d = v.slice(1).find(r => vatShort_(r[c('VATID')]) === k || (str_(r[c('SupfName')]) && nameKey_(r[c('SupfName')]) === nk));
   if (d) return { ok: false, code: 'dup', supId: str_(d[c('SupID')]), error: 'المورد موجود: «' + str_(d[c('SupfName')]) + '» برقم SupID ' + str_(d[c('SupID')]) + '. لا يُضاف مرة أخرى' };
-  const ex = expSupFind_(ss, k, {}), used = ex && v.slice(1).some(r => refInt_(r[c('SupID')]) === ex.id);
-  if (ex && !used) { const row = expSupRow_(ex, h, k, who), r0 = sh.getLastRow() + 1; sh.getRange(r0, c('VATID') + 1).setNumberFormat('0'); sh.getRange(r0, 1, 1, h.length).setValues([row]); supUncache_(T);
-    log_(ss, [['مورد مستورد من ExpensesT (يدوي)', 'SupID ' + ex.id + ': ' + str_(row[c('SupfName')]) + ' | ' + k]], 0, 1);
-    return { ok: true, supId: ex.id, name: str_(row[c('SupfName')]), vat: String(k), imported: 1, msg: 'المورد موجود في سجلات المشاريع (ExpensesT) باسم «' + str_(row[c('SupfName')]) + '» برقم SupID ' + ex.id + '، فاستُورد بنفس رقمه وبياناته بدل إضافته برقم جديد' }; }
+  const xm = {}, ex = expSupFind_(ss, k, xm), used = ex && v.slice(1).some(r => refInt_(r[c('SupID')]) === ex.id);
+  if (xm.err && (cfgRead_(ss)[CFG_EXP] || {}).id) return { ok: false, error: 'تعذّر الوصول إلى سجلات المشاريع (ExpensesT) للتأكد أن المورد غير موجود هناك. أعد المحاولة بعد عودة الاتصال' }; // قرار المستخدم 11 ديسمبر
+  if (ex && !used) return { ok: true, supId: ex.id, name: ex.name, vat: String(k), imported: 1, msg: 'المورد موجود في سجلات المشاريع (ExpensesT) باسم «' + ex.name + '» برقم SupID ' + ex.id + '، فلم يُضف مرة ثانية. اختره من القائمة' };
+  { const mx = refVals_(ss, 'SuppliersT'), mh = mx.length ? mx[0].map(str_) : [], mc = hIdx_(mh, 'SupID'), mv = hIdx_(mh, 'VATID'); if (mv >= 0) { const o = mx.find((r, i) => i > 0 && vatShort_(r[mv]) === k); if (o) return { ok: false, code: 'dup', supId: str_(o[mc]), error: 'المورد موجود في سجلات المشاريع برقم SupID ' + str_(o[mc]) + '. لا يُضاف مرة أخرى' }; }
+    if (mc >= 0) mx.slice(1).forEach(r => { const n = refInt_(r[mc]); if (n != null) v.push(Object.assign([], { [c('SupID')]: n })); }); } // الرقم الجديد بعد أكبر رقم في الملفين
   const id = v.slice(1).reduce((m, r) => Math.max(m, Number(str_(r[c('SupID')])) || 0), 0) + ID_JUMP_, row = h.map(() => ''), put = (n, x) => { if (c(n) >= 0) row[c(n)] = x; };
   put('SupID', id); put('SupfName', safe_(name)); put('VATID', k); put('Active', true); put('RegDate', new Date()); put('EnteredBy', who);
   const r0 = sh.getLastRow() + 1; sh.getRange(r0, c('VATID') + 1).setNumberFormat('0'); sh.getRange(r0, 1, 1, h.length).setValues([row]); supUncache_(T);
@@ -1642,7 +1724,7 @@ function supAdd_(ss, b, who) {
 // فاتورة يدوية: المورد يُختار من القائمة (SupID)، والملف اختياري. تمر بنفس قواعد الرفع: البيانات الأساسية، والتكرار، والرقم، ونسخ الملف
 function invAdd_(ss, b, who) {
   const T = tgt_(ss), inv = b.inv || {}, sid = str_(inv.SupID);
-  const sv = values_(sheet_(T, 'SuppliersT')); if (!sv.length) return { ok: false, error: 'لا توجد ورقة SuppliersT في الملف النهائي' };
+  const sv = refVals_(T, 'SuppliersT'); if (!sv.length) return { ok: false, error: 'لا توجد ورقة SuppliersT في الملف النهائي' };
   const h = sv[0].map(str_), cs = hIdx_(h, 'SupID'), cn = hIdx_(h, 'SupfName'), cv = hIdx_(h, 'VATID');
   const s = sv.find((r, i) => i > 0 && str_(r[cs]) === sid); if (!sid || !s) return { ok: false, field: 'sup', error: 'اختر المورد من القائمة' };
   const short = vatShort_(s[cv]); if (short === null) return { ok: false, field: 'sup', error: 'الرقم الضريبي لهذا المورد في SuppliersT غير صالح. صحّحه أولًا' };
@@ -1654,7 +1736,7 @@ function invAdd_(ss, b, who) {
   return Object.assign(r, { manual: 1 });
 }
 function manRefBad_(T, sid, pj, pd) {
-  if (pj) { const t = values_(sheet_(T, 'ProjectsT')), c = t.length ? hIdx_(t[0].map(str_), 'ProjectID') : -1;
+  if (pj) { const t = refVals_(T, 'ProjectsT'), c = t.length ? hIdx_(t[0].map(str_), 'ProjectID') : -1;
     if (c < 0 || !t.some((r, i) => i > 0 && str_(r[c]) === pj)) return { ok: false, field: 'proj', error: 'المشروع غير موجود في ProjectsT' }; }
   if (pd) { const d = prodData_(T), by = {}; d.products.forEach(p => { by[p.id] = p; });
     const tg = id => { const p = by[id]; return p && p.merge && p.merge !== id ? p.merge : id; };
@@ -1672,7 +1754,7 @@ function invEdit_(ss, b, who) {
   const miss = [!no && 'رقم الفاتورة', !/^\d{4}-\d{2}-\d{2}$/.test(d) && 'التاريخ', !(tot > 0) && 'مبلغ الفاتورة', !(vat > 0) && 'الضريبة', !sid && 'المورد'].filter(Boolean);
   if (miss.length) return { ok: false, error: 'ناقص أو غير صحيح: ' + miss.join('، ') };
   if (vat >= tot) return { ok: false, field: 'vat', error: 'الضريبة أكبر من مبلغ الفاتورة أو تساويه' };
-  const sv = values_(sheet_(T, 'SuppliersT')), sh0 = sv.length ? sv[0].map(str_) : [], cs = hIdx_(sh0, 'SupID'), cn = hIdx_(sh0, 'SupfName');
+  const sv = refVals_(T, 'SuppliersT'), sh0 = sv.length ? sv[0].map(str_) : [], cs = hIdx_(sh0, 'SupID'), cn = hIdx_(sh0, 'SupfName');
   const s = sv.find((r, i) => i > 0 && str_(r[cs]) === sid); if (!s) return { ok: false, field: 'sup', error: 'المورد غير موجود في SuppliersT' };
   const L = declLists_(T), pj = str_(inv.Project), pd = str_(inv.Product);
   if (pj && !L.projects.some(p => String(p.id) === pj)) return { ok: false, field: 'proj', error: 'المشروع غير موجود في ProjectsT' };
@@ -1868,8 +1950,8 @@ function refSync2Menu() {
 function declXls_(ss, headOnly) { // headOnly: أسماء الأعمدة فقط (لنافذة ترتيب أعمدة ملف Excel)
   const t = values_(sheet_(ss, 'InvoiceT')); if (!t.length) return { ok: true, xls: 1, head: [], rows: [] };
   const tz = Session.getScriptTimeZone(), h = t[0].map(str_);
-  const s = values_(sheet_(ss, 'SuppliersT')), sup = {}; if (s.length) { const sh = s[0].map(str_), a = hIdx_(sh, 'SupID'), n = hIdx_(sh, 'SupfName'), v = hIdx_(sh, 'VATID'); if (a >= 0) s.slice(1).forEach(r => { const k = refNorm_(r[a]); if (k) sup[k] = [n >= 0 ? str_(r[n]) : '', v >= 0 ? vatDigits_(r[v]) : '']; }); }
-  const p = values_(sheet_(ss, 'ProductsT')), prod = {}; if (p.length) { const ph = p[0].map(str_), a = hIdx_(ph, 'ProductID'), n = hIdx_(ph, 'ProductName'); if (a >= 0 && n >= 0) p.slice(1).forEach(r => { const k = refNorm_(r[a]); if (k) prod[k] = str_(r[n]); }); }
+  const s = refVals_(ss, 'SuppliersT'), sup = {}; if (s.length) { const sh = s[0].map(str_), a = hIdx_(sh, 'SupID'), n = hIdx_(sh, 'SupfName'), v = hIdx_(sh, 'VATID'); if (a >= 0) s.slice(1).forEach(r => { const k = refNorm_(r[a]); if (k) sup[k] = [n >= 0 ? str_(r[n]) : '', v >= 0 ? vatDigits_(r[v]) : '']; }); }
+  const p = refVals_(ss, 'ProductsT'), prod = {}; if (p.length) { const ph = p[0].map(str_), a = hIdx_(ph, 'ProductID'), n = hIdx_(ph, 'ProductName'); if (a >= 0 && n >= 0) p.slice(1).forEach(r => { const k = refNorm_(r[a]); if (k) prod[k] = str_(r[n]); }); }
   const iSup = hIdx_(h, 'SupID'), iPd = hIdx_(h, 'Product') >= 0 ? hIdx_(h, 'Product') : hIdx_(h, 'ProductID'), iPj = hIdx_(h, 'ProjectID'), iVat = hIdx_(h, 'VATID');
   const head = [], kinds = [];
   h.forEach((n, i) => { if (!n) return; if (i === iSup) { head.push('رقم المورد (SupID)', 'اسم المورد', 'الرقم الضريبي للمورد'); kinds.push('n', 's', 'vat'); }
@@ -2172,9 +2254,16 @@ function trClear_(ss, b, who) {
   if (!rows.length) return { ok: true, tr: 1, cleared: 0, kept };
   if (b.n != null && +b.n !== rows.length) return { ok: false, tr: 1, code: 'changed', error: 'تغيّر العدد منذ فتح النافذة (' + rows.length + ' الآن). أعد المحاولة', n: rows.length };
   const bk = trBackup_(ss, ss.getName() + ' - قبل مسح المنقولة ' + trStamp_(), trFolder_(ss, X, who)); // نسخة من الإقرار قبل المسح
-  for (let i = rows.length - 1; i >= 0;) { let j = i; while (j > 0 && rows[j - 1] === rows[j] - 1) j--; D.sh.deleteRows(rows[j], rows[i] - rows[j] + 1); i = j - 1; }
-  trLog_(ss, { q: '', by: who }, [['مسح المنقولة من الإقرار', rows.length, 'نسخة الإقرار قبل المسح: «' + bk.name + '» ' + bk.url + (kept.length ? ' | بقيت ' + kept.length + ' لم أجدها في ExpensesT: ' + kept.slice(0, 30).join('، ') : '')]]);
-  return { ok: true, tr: 1, cleared: rows.length, kept, bk: { name: bk.name, url: bk.url } };
+  const delRows = (sh, rs) => { rs.sort((a, b) => a - b); for (let i = rs.length - 1; i >= 0;) { let j = i; while (j > 0 && rs[j - 1] === rs[j] - 1) j--; sh.deleteRows(rs[j], rs[i] - rs[j] + 1); i = j - 1; } };
+  delRows(D.sh, rows);
+  // قرار المستخدم 11 ديسمبر: صفوف الموردين والمنتجات والربط في الإقرار التي صارت موجودة في سجلات المشاريع بنفس الرقم والرقم الضريبي/الاسم/الزوج تُحذف أيضًا (القوائم من ExpensesT)
+  const refDel = {}; try { const R = refX_(ss, { live: 1 }); if (R.live && R.t) ['SuppliersT', 'ProductsT', 'SupplierProductT'].forEach(n => { const sh = sheet_(ss, n); if (!sh) return;
+    const v = refVals_(ss, n, R), h = v.length ? v[0].map(str_) : [], rc = hIdx_(h, '__row'); if (rc < 0) return; const keep = {}; v.slice(1).forEach(r => { if (r[rc]) keep[r[rc]] = 1; });
+    const L = values_(sh), old = []; L.slice(1).forEach((r, i) => { if (r.some(x => x !== '' && x != null) && !keep[i + 2]) old.push(i + 2); });
+    if (old.length) { delRows(sh, old); refDel[n] = old.length; } }); refXUncache_(); supUncache_(ss); } catch (e) { refDel.err = String(e && e.message || e); }
+  const refTxt = Object.keys(refDel).filter(k => k !== 'err').map(k => k + ' ' + refDel[k]).join('، ');
+  trLog_(ss, { q: '', by: who }, [['مسح المنقولة من الإقرار', rows.length, (refTxt ? 'وحُذف من الأوراق المرجعية ما صار في سجلات المشاريع: ' + refTxt + ' | ' : '') + 'نسخة الإقرار قبل المسح: «' + bk.name + '» ' + bk.url + (kept.length ? ' | بقيت ' + kept.length + ' لم أجدها في ExpensesT: ' + kept.slice(0, 30).join('، ') : '')]]);
+  return { ok: true, tr: 1, cleared: rows.length, kept, refDel, bk: { name: bk.name, url: bk.url } };
 }
 const trLocked_ = (h, r) => { const c = hIdx_(h, TR_COL); return c >= 0 && !!str_(r[c]); };
 const TR_LOCK_MSG_ = 'هذه الفاتورة رُحِّلت إلى سجلات المشاريع (ExpensesT)، فلا تُعدَّل من التطبيق. عدّلها في سجلات المشاريع';
