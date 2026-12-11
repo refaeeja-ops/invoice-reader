@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261238;
+const CODE_VER = 20261239;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -731,7 +731,7 @@ function doGet(e) {
 function tabData_(ss, kind, since, stamp) {
   // النسخة المحلية في التطبيق: إن لم يتغير الملف النهائي منذ آخر تحميل (وقت آخر تعديل في Drive، ويشمل تعديلات AppSheet) لا نُرسل شيئًا
   const R = refX_(ss); // القوائم من ExpensesT: وقت آخر قراءة جزء من بصمة النسخة المحلية
-  let st = ''; try { st = DriveApp.getFileById(ss.getId()).getLastUpdated().getTime() + '|' + (kind || '') + '|' + (since || '') + '|' + (R.at || 0) + (R.stale ? 's' : ''); } catch (e) { }
+  let st = ''; try { st = CODE_VER + '|' + DriveApp.getFileById(ss.getId()).getLastUpdated().getTime() + '|' + (kind || '') + '|' + (since || '') + '|' + (R.at || 0) + (R.stale ? 's' : ''); } catch (e) { }
   if (stamp && st && stamp === st) return { ok: true, tab: 1, same: 1, stamp: st };
   const r = tabData0_(ss, kind, since); if (r && r.ok) r.stamp = st; return r;
 }
@@ -743,16 +743,16 @@ function tabData0_(ss, kind, since) {
     const SRC = { x: 'سجلات المشاريع', new: '🆕 جديد في الإقرار — ينتظر الترحيل' };
     return { ok: true, tab: 1, title: ss.getName(), head: keep.map(i => sh[i]).concat(ci >= 0 ? ['المصدر'] : []), rows: s.slice(1).filter(nonEmpty).filter(r => refShow_(sh, r)).map(r => keep.map(i => fmt(r[i])).concat(ci >= 0 ? [SRC[r[ci]] || ''] : [])), lists: declLists_(ss), refx: refXInfo_(refX_(ss)) }; }
   const t = values_(sheet_(ss, 'InvoiceT')); if (!t.length) return { ok: true, tab: 1, title: ss.getName(), head: [], rows: [], total: 0 };
-  const h = t[0].map(str_), si = h.indexOf('SupID'), ii = h.indexOf('InvID'), names = {};
-  if (s.length) { const sh = s[0].map(str_), a = sh.indexOf('SupID'), n = sh.indexOf('SupfName'); if (a >= 0 && n >= 0) s.slice(1).forEach(r => { if (names[str_(r[a])] === undefined) names[str_(r[a])] = r[n]; }); }
+  const h = t[0].map(str_), si = h.indexOf('SupID'), ii = h.indexOf('InvID'), names = {}, vats = {};
+  if (s.length) { const sh = s[0].map(str_), a = sh.indexOf('SupID'), n = sh.indexOf('SupfName'), v = hIdx_(sh, 'VATID'); if (a >= 0 && n >= 0) s.slice(1).forEach(r => { if (names[str_(r[a])] === undefined) { names[str_(r[a])] = r[n]; if (v >= 0) vats[str_(r[a])] = str_(r[v]); } }); } // الرقم الضريبي للمورد من SuppliersT (عرض فقط)
   let rows = t.slice(1).filter(nonEmpty); const total = rows.length; let older = 0;
   // آخر 6 أشهر فقط عند الفتح (since = yyyy-MM-dd من التطبيق)، والأقدم عند الطلب. الفاتورة بلا تاريخ تُعرض دائمًا
   const di = h.indexOf('InvDate') >= 0 ? h.indexOf('InvDate') : h.indexOf('Date');
   if (since && di >= 0 && /^\d{4}-\d{2}-\d{2}$/.test(since)) rows = rows.filter(r => { const v = r[di], d = v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : str_(v).slice(0, 10); if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d < since) { older++; return false; } return true; });
   if (ii >= 0) rows.sort((x, y) => idNum_(y[ii]) - idNum_(x[ii]) || (idS_(y[ii]) > idS_(x[ii]) ? 1 : idS_(y[ii]) < idS_(x[ii]) ? -1 : 0)); // الأحدث أولًا (الرقم في أول InvID)
   const invNm = {}; { const det = sheet_(ss, DET_SHEET), dv = det ? values_(det) : []; dv.slice(1).forEach(r => { const k = idS_(r[DC.inv]); if (k && r.length > DC.nm && !/^محذوفة/.test(str_(r[DC.st]))) invNm[k] = str_(r[DC.nm]); }); } // آخر صف لكل InvID
-  rows = rows.slice(0, 8000).map(r => { const o = r.map(fmt); if (si >= 0) { const nm = str_(names[str_(r[si])]), w = ii >= 0 ? invNm[idS_(r[ii])] || '' : ''; o.push(nm, w && nameKey_(w) !== nameKey_(nm) ? w : ''); } return o; });
-  return { ok: true, tab: 1, title: ss.getName(), head: si >= 0 ? h.concat(['اسم المورد', 'الاسم في الفاتورة']) : h, rows, total, older, since: older ? since : '', lists: declLists_(ss) };
+  rows = rows.slice(0, 8000).map(r => { const o = r.map(fmt); if (si >= 0) { const nm = str_(names[str_(r[si])]), w = ii >= 0 ? invNm[idS_(r[ii])] || '' : ''; o.push(nm, w && nameKey_(w) !== nameKey_(nm) ? w : '', vats[str_(r[si])] || ''); } return o; });
+  return { ok: true, tab: 1, title: ss.getName(), head: si >= 0 ? h.concat(['اسم المورد', 'الاسم في الفاتورة', 'الرقم الضريبي للمورد']) : h, rows, total, older, since: older ? since : '', lists: declLists_(ss) };
 }
 // قوائم المشاريع والمنتجات ومنتجات كل مورد (لتعديل المشروع والمنتج من تبويب «الإقرار»)
 function declLists_(ss) {
