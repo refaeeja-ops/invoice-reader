@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261246;
+const CODE_VER = 20261247;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -2370,13 +2370,15 @@ function trDelRows_(ss, X) {
     const o = { row: k + 2, id, sup: cs >= 0 ? (names[str_(r[cs])] || str_(r[cs])) : '', no: cn >= 0 ? str_(r[cn]) : '', date: dv instanceof Date ? Utilities.formatDate(dv, tz, 'yyyy-MM-dd') : str_(dv), amt: ca >= 0 ? str_(r[ca]) : '', st: moved && inX ? 'ok' : moved ? 'mid' : 'no', dupX: dupX.slice(0, 5), twin: [] };
     if (kk) { (dKey[kk] = dKey[kk] || []).push(o); } out.push(o); });
   Object.keys(dKey).forEach(k => { const g = dKey[k]; if (g.length > 1) g.forEach(o => { o.twin = g.filter(x => x !== o).map(x => x.id).slice(0, 5); }); });
-  return { D, rows: out };
+  return { D, rows: out, eN: ce >= 0 ? E.v.length - 1 : 0 };
 }
 // رمز الحالة عند InvID في تبويب الإقرار (قرار المستخدم 12 ديسمبر): up = مرفوعة مسبقًا، dx = مكررة في ExpensesT، no = لم تُرفع وغير مكررة. قراءة فقط
 const trK_ = o => o.st === 'ok' ? 'up' : o.dupX.length ? 'dx' : 'no';
 // وقت ترحيل قديم (TransferredAt) لفاتورة غير موجودة الآن في ExpensesT (حُذفت من هناك أو استُرجعت نسخة قديمة): يُلغى الوقت حتى تُعدَّل وتُرحَّل من جديد، مع ملاحظة في TransferNote وسطر في «سجل النقل»
 function trHeal_(ss, R) {
   const bad = R.rows.filter(o => o.st === 'mid' && idOk_(o.id)); if (!bad.length) return 0;
+  // حماية: لا يُلغى شيء إلا بعد قراءة كاملة لـ ExpensesT (ورقة InvoiceT فيها عمود InvID وصفوف)، وبعدد قليل فقط (حتى 5، أو 10% من المُرحَّلة)؛ غير ذلك يُترك كما هو
+  const moved = R.rows.filter(o => o.st !== 'no').length; if (!(R.eN > 0) || bad.length > Math.max(5, Math.floor(moved * 0.1))) return 0;
   const L = LockService.getScriptLock(); if (!L.tryLock(5000)) return 0;
   try { const J = trJob_(); if (J && J.st === 'run') return 0;
     const sh = R.D.sh, h = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(str_), ct = hIdx_(h, TR_COL), cn = hIdx_(h, TR_NOTE), ci = hIdx_(h, 'InvID'); if (ct < 0 || ci < 0) return 0;
