@@ -808,8 +808,8 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
   <button type="button" data-nv="dec">📊 الإقرار</button>
   <span class="nvmore"><button type="button" id="nvMoreB" aria-haspopup="true" aria-expanded="false" aria-controls="nvMoreM">⋯ المزيد</button>
     <span class="nvmm" id="nvMoreM" role="menu" hidden>
-      <button type="button" role="menuitem" data-mr="tr" class="mrx"><b>🚚 ترحيل الفواتير إلى سجلات المشاريع <i class="cnt"></i></b><small>تلقائي: فحص، نسخة احتياطية، ترحيل، ثم مسح المُرحَّلة</small></button>
-      <button type="button" role="menuitem" data-mr="wipe" class="mrx mrdel"><b>🧹 مسح سجلات من الإقرار <i class="cnt"></i></b><small>اختر الفواتير التي تُمسح من الإقرار، مع حالة ترحيل كل فاتورة</small></button>
+      <button type="button" role="menuitem" data-mr="tr" class="mrx"><b>🏁 إقفال الربع وترحيله إلى سجل المصاريف <i class="cnt"></i></b><small>تلقائي: فحص، نسخة احتياطية، ترحيل، نسخة Excel للإقرار، ثم تنظيف الإقرار</small></button>
+      <button type="button" role="menuitem" data-mr="wipe" class="mrx mrdel"><b>🧹 تنظيف وصيانة الإقرار <i class="cnt"></i></b><small>حذف سجلات مختارة يدويًا للتنظيف، مع حالة ترحيل كل فاتورة</small></button>
       <button type="button" role="menuitem" data-mr="xls"><b>⬇ تصدير الإقرار إلى Excel</b><small>كل الفواتير، مع اختيار الأعمدة وترتيبها (ورقة InvoiceT لا تتغير)</small></button>
       <button type="button" role="menuitem" data-mr="set"><b>⚙️ الإعدادات</b><small>المجلدات، الربط، القوالب، ذاكرة الجهاز</small></button>
     </span></span>
@@ -1009,8 +1009,8 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <dialog id="sdDlg" class="vdlg refdlg" aria-labelledby="sdT"><h2 id="sdT">⚠ اشتباه تكرار</h2><div id="sdB" aria-live="polite"></div></dialog>
 <dialog id="spdDlg" class="vdlg refdlg" aria-labelledby="spdT"><h2 id="spdT">⏱ سرعة الاتصال بالإقرار</h2><div id="spdB" aria-live="polite"></div></dialog>
 <dialog id="icDlg" class="vdlg refdlg" aria-labelledby="icT"><h2 id="icT">⬇ تصدير الإقرار إلى Excel</h2><div id="icB" aria-live="polite"></div></dialog>
-<dialog id="xpDlg" class="vdlg refdlg" aria-labelledby="xpT"><h2 id="xpT">🚚 ترحيل الفواتير إلى سجلات المشاريع</h2><button type="button" class="hlpd" data-hlp="" aria-label="مساعدة: دليل الاستخدام">❓ مساعدة</button><div id="xpB" aria-live="polite"></div></dialog>
-<dialog id="wpDlg" class="vdlg refdlg" aria-labelledby="wpT"><h2 id="wpT">🧹 مسح سجلات من الإقرار</h2><button type="button" class="hlpd" data-hlp="" aria-label="مساعدة: دليل الاستخدام">❓ مساعدة</button><div id="wpB" aria-live="polite"></div></dialog>
+<dialog id="xpDlg" class="vdlg refdlg" aria-labelledby="xpT"><h2 id="xpT">🏁 إقفال الربع وترحيله إلى سجل المصاريف</h2><button type="button" class="hlpd" data-hlp="" aria-label="مساعدة: دليل الاستخدام">❓ مساعدة</button><div id="xpB" aria-live="polite"></div></dialog>
+<dialog id="wpDlg" class="vdlg refdlg" aria-labelledby="wpT"><h2 id="wpT">🧹 تنظيف وصيانة الإقرار</h2><button type="button" class="hlpd" data-hlp="" aria-label="مساعدة: دليل الاستخدام">❓ مساعدة</button><div id="wpB" aria-live="polite"></div></dialog>
 <div class="xpfl" id="xpFl" role="status" aria-live="polite" hidden></div>
 <dialog id="refDlg" class="vdlg refdlg" aria-labelledby="refT"><h2 id="refT">🔄 تحديث بيانات المنتجات والموردين</h2><div id="refB" aria-live="polite"></div></dialog>
 <dialog id="hlpDlg" class="hlpdlg" aria-labelledby="hlpT"><div class="hlpbar"><h2 id="hlpT">❓ دليل الاستخدام</h2><button type="button" id="hlpX">✕ إغلاق</button></div><iframe id="hlpFr" title="دليل الاستخدام"></iframe></dialog>
@@ -1031,7 +1031,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612121526'; window.APP_VERSION = V;
+(function () { var V = '202612121603'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1044,16 +1044,16 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612121526"></script>
-<script src="parse.js?v=202612121526"></script>
-<script src="export.js?v=202612121526"></script>
-<script src="digits.js?v=202612121526"></script>
-<script src="split.js?v=202612121526"></script>
-<script src="scan.js?v=202612121526"></script>
-<script src="scan-ui.js?v=202612121526"></script>
-<script src="simple.js?v=202612121526"></script>
-<script src="help.js?v=202612121526"></script>
-<script src="search-select.js?v=202612121526"></script>
+<script src="config.js?v=202612121603"></script>
+<script src="parse.js?v=202612121603"></script>
+<script src="export.js?v=202612121603"></script>
+<script src="digits.js?v=202612121603"></script>
+<script src="split.js?v=202612121603"></script>
+<script src="scan.js?v=202612121603"></script>
+<script src="scan-ui.js?v=202612121603"></script>
+<script src="simple.js?v=202612121603"></script>
+<script src="help.js?v=202612121603"></script>
+<script src="search-select.js?v=202612121603"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
