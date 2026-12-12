@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261244;
+const CODE_VER = 20261245;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -952,7 +952,7 @@ function doPost(e) { T0_ = Date.now(); FI_ST_MEMO_ = null; RV_M_ = null;
   if (body.action === 'prodLists') return tgtRd(T => prodLists_(T)); // المنتجات والموردون والربط (قراءة فقط)
   if (body.action === 'refInfo') { try { return json_(refInfo_(SpreadsheetApp.getActiveSpreadsheet())); } catch (er) { return json_({ ok: false, ref: 1, error: String(er && er.message || er) }); } } // «⋯ المزيد»: ملف ExpensesT المحدد (قراءة فقط)
   if (body.action === 'refPlan') { try { return json_(refPlan_(SpreadsheetApp.getActiveSpreadsheet())); } catch (er) { return json_({ ok: false, ref: 1, code: er && er.code || '', error: String(er && er.message || er) }); } } // معاينة التحديث من ExpensesT (قراءة فقط من الملفين)
-  if (/^tr(Info|Check|Status|MapGet|List)$/.test(body.action || '')) { try { return json_(body.action === 'trList' ? trList_(SpreadsheetApp.getActiveSpreadsheet()) : body.action === 'trInfo' ? trInfo_(SpreadsheetApp.getActiveSpreadsheet()) : body.action === 'trMapGet' ? trMapGet_(SpreadsheetApp.getActiveSpreadsheet()) : body.action === 'trStatus' ? { ok: true, tr: 1, job: trJobOut_(trJob_()) } : trCheck_(SpreadsheetApp.getActiveSpreadsheet(), body)); } catch (er) { return json_({ ok: false, tr: 1, code: er && er.code || '', error: String(er && er.message || er) }); } } // «📤 نقل إلى سجلات المشاريع»: قراءة فقط
+  if (/^tr(Info|Check|Status|MapGet|List|St)$/.test(body.action || '')) { try { return json_(body.action === 'trSt' ? trSt_(SpreadsheetApp.getActiveSpreadsheet()) : body.action === 'trList' ? trList_(SpreadsheetApp.getActiveSpreadsheet()) : body.action === 'trInfo' ? trInfo_(SpreadsheetApp.getActiveSpreadsheet()) : body.action === 'trMapGet' ? trMapGet_(SpreadsheetApp.getActiveSpreadsheet()) : body.action === 'trStatus' ? { ok: true, tr: 1, job: trJobOut_(trJob_()) } : trCheck_(SpreadsheetApp.getActiveSpreadsheet(), body)); } catch (er) { return json_({ ok: false, tr: 1, code: er && er.code || '', error: String(er && er.message || er) }); } } // «📤 نقل إلى سجلات المشاريع»: قراءة فقط
   if (/^tr(Start|Stop|Clear|MapSet|Del|List)$/.test(body.action || '') && !setTokOk_(body)) return json_({ ok: false, tr: 1, code: 'pw', error: 'افتح ⚙️ الإعدادات بكلمة المرور أولًا، ثم أعد المحاولة' });
   if (body.action === 'declFile') return tgtRd(T => declFile_(T, body)); // معاينة ملف فاتورة في جدول الإقرار داخل التطبيق (قراءة فقط، الملف المرتبط بصف InvoiceT فقط)
   if (body.action === 'declXls') return tgtRd(T => declXls_(T, body.headOnly)); // تصدير الإقرار إلى Excel (قراءة فقط)
@@ -1293,6 +1293,19 @@ function expMax_(ss, fresh) {
   C.put(K, String(max), 120); return max;
 }
 // الفواتير المشابهة: نفس المورد (الرقم الضريبي المختصر) ونفس رقم الفاتورة في InvoiceT (skip: رقم الفاتورة نفسها)
+// قرار المستخدم 12 ديسمبر: لا تُرفع إلى الإقرار فاتورة موجودة في ExpensesT (نفس الرقم الضريبي القصير للمورد ونفس رقم الفاتورة). قراءة فقط، مرة لكل طلب/دفعة
+let EXK_M_ = null;
+function expInvKeys_(ss, pre) {
+  if (pre && pre.exk) return pre.exk; if (EXK_M_) return EXK_M_;
+  let R; if (!(cfgRead_(ss)[CFG_EXP] || {}).id) R = { off: 1, m: {} };
+  else try { const X = refExpBook_(ss), E = trTab_(X, 'InvoiceT'), S = trTab_(X, 'SuppliersT'), m = {}, sv = {}, sn = {};
+    const a = trC_(S, 'SupID'), vi = trC_(S, 'VATID'), ni = trC_(S, 'SupfName'); if (a >= 0) S.v.slice(1).forEach(r => { const k = str_(r[a]); if (k && sv[k] === undefined) { sv[k] = vi >= 0 ? vatShort_(r[vi]) : null; sn[k] = ni >= 0 ? str_(r[ni]) : ''; } });
+    const ci = trC_(E, 'InvID'), cn = trC_(E, 'InvoiceNo'), cs = trC_(E, 'SupID'), cv = trC_(E, 'VATID'), cd = trC_(E, 'InvDate'), ca = trC_(E, 'Invamount'), tz = Session.getScriptTimeZone();
+    if (ci >= 0 && cn >= 0) E.v.slice(1).forEach(r => { const no = invKey_(r[cn]); if (!no) return; const s = cs >= 0 ? str_(r[cs]) : ''; let v = cv >= 0 ? vatShort_(r[cv]) : null; if (v == null && s) v = sv[s] != null ? sv[s] : null; if (v == null) return;
+      const d = cd >= 0 ? r[cd] : ''; (m['v' + v + '|' + no] = m['v' + v + '|' + no] || []).push({ invId: idS_(r[ci]), no: str_(r[cn]), date: d instanceof Date ? Utilities.formatDate(d, tz, 'yyyy-MM-dd') : str_(d), total: ca >= 0 ? r[ca] : '', vendor: sn[s] || '', vatNo: String(v), src: 'x' }); });
+    R = { m }; } catch (e) { R = { err: String(e && e.message || e), m: {} }; }
+  EXK_M_ = R; if (pre) pre.exk = R; return R;
+}
 function fiDups_(book, vat, no, invV, skip, supV) {
   const out = [], k = invKey_(no), short = vatShort_(vat); if (!k || short === null) return out;
   const sup = supV ? true : sheet_(book, 'SuppliersT'), inv = invV ? true : sheet_(book, 'InvoiceT'); if (!sup || !inv) return out;
@@ -1412,6 +1425,10 @@ function fiApprove_(ss, b, who, pre) {
   let dups = edit && !edit.changed ? [] : fiDups_(S.bk, vat, inv.InvoiceNo, invV, own, supV); // التعديل يُفحص تكراره فقط إن تغيّر رقم الفاتورة أو الرقم الضريبي
   // مكررة (نفس المورد ونفس رقم الفاتورة): لا تُعتمد في كل الأحوال، ولا يُحجز لها رقم ولا يُنشأ لها ملف. نُرجع تفاصيل الأصلية وملفها
   if (dups.length) return { ok: false, fi: 1, code: 'dup', dupOf: dups, orig: dups.slice(0, 3).map(n => origInfo_(ss, S.bk, invV, n, supV)), error: 'مكررة: نفس المورد ونفس رقم الفاتورة موجودة في الملف النهائي برقم ' + dups.map(idTxt_).join('، ') };
+  if (!(edit && !edit.changed)) { const K = expInvKeys_(ss, pre), sk = vatShort_(vat), nk = invKey_(inv.InvoiceNo);
+    if (K.err) return { ok: false, fi: 1, code: 'expx', error: 'تعذّر الوصول إلى سجلات المشاريع (ExpensesT) للتحقق من التكرار، فلم تُرفع الفاتورة. أعد المحاولة لاحقًا. ' + K.err };
+    const hit = sk !== null && nk ? (K.m['v' + sk + '|' + nk] || []) : [];
+    if (hit.length) return { ok: false, fi: 1, code: 'dup', dupX: 1, dupOf: hit.map(o => o.invId), orig: hit.slice(0, 3), error: 'مكررة: نفس المورد ونفس رقم الفاتورة موجودة في سجلات المشاريع (ExpensesT) برقم ' + hit.map(o => idTxt_(o.invId)).join('، ') }; }
   const ext = (String(b.ext || '').match(/^\.[a-z0-9]{2,5}$/i) || ['.pdf'])[0].toLowerCase();
   const nameOf = n => (vatShort_(vat) !== null ? String(vatShort_(vat)) : 'بدون') + '-' + idLbl_(n) + ext; // الرقم الضريبي المختصر (10 أرقام) - InvID (أو مN للرقم المؤقت)
   let name = b.nofile ? '' : nameOf(serial);
@@ -2355,6 +2372,9 @@ function trDelRows_(ss, X) {
   Object.keys(dKey).forEach(k => { const g = dKey[k]; if (g.length > 1) g.forEach(o => { o.twin = g.filter(x => x !== o).map(x => x.id).slice(0, 5); }); });
   return { D, rows: out };
 }
+// رمز الحالة عند InvID في تبويب الإقرار (قرار المستخدم 12 ديسمبر): up = مرفوعة مسبقًا، dx = مكررة في ExpensesT، no = لم تُرفع وغير مكررة. قراءة فقط
+const trK_ = o => o.st === 'ok' ? 'up' : o.dupX.length ? 'dx' : 'no';
+function trSt_(ss) { const X = trExp_(ss), R = trDelRows_(ss, X), st = {}; R.rows.forEach(o => { if (o.id) st[o.id] = trK_(o); }); return { ok: true, tr: 1, st, at: new Date().toISOString() }; }
 function trList_(ss) {
   const X = trExp_(ss), R = trDelRows_(ss, X);
   return { ok: true, tr: 1, list: 1, exp: X.getName(), rows: R.rows.map(o => ({ id: o.id, sup: o.sup, no: o.no, date: o.date, amt: o.amt, st: o.st, dupX: o.dupX, twin: o.twin })) };

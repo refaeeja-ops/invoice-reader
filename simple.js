@@ -3158,7 +3158,7 @@
     if (j && j.state) fi.st = j.state.lite ? null : j.state;
     if (!j || !j.ok) { j = j || {};
       if (j.code === 'folders') fiOnce('⚠ ' + (j.error || 'حدّد مجلد الوجهة'));
-      if (j.code === 'dup') { x.dupOrig = { k: dupSig(x), orig: j.orig || [], ids: j.dupOf || [] }; save(); throw Object.assign(new Error(j.error || 'مكررة'), { dup: true }); }
+      if (j.code === 'dup') { x.dupOrig = { k: dupSig(x), orig: j.orig || [], ids: j.dupOf || [], xs: !!j.dupX }; save(); throw Object.assign(new Error(j.error || 'مكررة'), { dup: true }); }
       throw Object.assign(new Error(j.error || 'تعذّر الاعتماد في الإقرار'), { code: j.code || '' }); }
     delete x.dupOrig;
     return drvDone(x, j, had, j.url || '');
@@ -3356,7 +3356,7 @@
     const row = (k, v) => v === '' || v == null ? '' : `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`;
     $('dupDlgB').innerHTML = `<p class="vdv">الفاتورة الجديدة: <b>${esc(x.vendor_name || 'مورد غير معروف')}</b> · فاتورة ${esc(x.invoice_number || '')} · ${esc(money(x.total))}${x.invoice_date ? ' · ' + esc(x.invoice_date) : ''}</p>
       <p class="vdw">⛔ لا يمكن اعتمادها: نفس المورد ونفس رقم الفاتورة موجودة في الإقرار. عدّل بياناتها إن كانت قُرئت خطأً، أو احذفها إن كانت مكررة فعلًا.</p>
-      ${(o.orig.length ? o.orig : o.ids.map(n => ({ invId: n }))).map(r => `<div class="dupo"><h3>الفاتورة الأصلية · رقم ${esc(idT(r.invId))}</h3>
+      ${(o.orig.length ? o.orig : o.ids.map(n => ({ invId: n }))).map(r => `<div class="dupo"><h3>الفاتورة الأصلية${o.xs ? ' في سجلات المشاريع (ExpensesT)' : ''} · رقم ${esc(idT(r.invId))}</h3>
         <table>${row('رقم الفاتورة', r.no)}${row('المورد', r.vendor)}${row('التاريخ', r.date)}${row('المبلغ', r.total === '' || r.total == null ? '' : money(r.total))}${row('الضريبة', r.vat === '' || r.vat == null ? '' : money(r.vat))}${row('المشروع', r.project ? projLabel(r.project) : '')}${row('طريقة الدفع', r.pay)}${row('الحالة', r.status)}${row('أُدخلت', r.by)}${row('ملاحظات', r.note)}</table>
         ${r.url ? `<a class="dupf" href="${esc(r.url)}" target="_blank" rel="noopener">📄 عرض ملف الأصلية${r.file ? ' (<bdi dir="ltr">' + esc(r.file) + '</bdi>)' : ''}</a>` : '<p class="muted">لا يوجد ملف محفوظ لها في مجلد الوجهة.</p>'}</div>`).join('')}`;
     d.dataset.id = x.id; if (!d.open) d.showModal(); $('dupDlgEdit').focus();
@@ -3552,7 +3552,7 @@
         if (!q) { if (Date.now() - Date.parse(x.upQd.at) > 864e5) { delete x.upQd; x.upErr = 'لم أجدها في طابور الرفع على الخادم: ارفعها من جديد'; b++; } return; } // ضاعت من الطابور: تعود بانتظار الرفع
         if (q.st === 'بانتظار' || !q.res) return; delete x.upQd;
         try { drvFin(x, q.res, false); drvSent(x); delete x.upErr; delete x.upWarn; if (!x.deletedAt) delete x.vNote; n++; okX.push(x); if (x.drv && x.drv.src) srcs.add(x.drv.src); if (trash.includes(x)) ghost.push(x); }
-        catch (e) { if (e && e.dup) { const o = dupLive(Object.assign({}, x, { verified: false })); x.verified = false; delete x.upWarn; x.vNote = `⛔ لم تُرفع: مكررة للفاتورة رقم ${o ? o.ids.map(idT).join('، ') : ''} في الإقرار. عدّل رقمها أو احذفها`; d++; }
+        catch (e) { if (e && e.dup) { const o = dupLive(Object.assign({}, x, { verified: false })); x.verified = false; delete x.upWarn; x.vNote = `⛔ لم تُرفع: مكررة للفاتورة رقم ${o ? o.ids.map(idT).join('، ') : ''} ${o && o.xs ? 'في سجلات المشاريع (ExpensesT)' : 'في الإقرار'}. عدّل رقمها أو احذفها`; d++; }
           else { x.upErr = (e && e.message) || 'تعذّر الرفع على الخادم'; b++; } } });
       if (n || d || b) { save(); saveTrash(); draw(); if (ipd.open) ipdDraw();
         toast([n ? `☁ رُفعت ${n} فاتورة على الخادم` : '', d ? `⛔ ${d} مكررة عادت للمراجعة` : '', b ? `⚠ تعذّر رفع ${b}` : ''].filter(Boolean).join(' · '));
@@ -4130,6 +4130,7 @@
       if (f.dfPm && String(E.pm >= 0 ? r[E.pm] ?? '' : '').trim() !== f.dfPm) return false;
       if (f.dfSrc && ex >= 0 && (f.dfSrc === 'as') !== !blank(r[ex])) return false;
       if (f.dfMiss === 'pj' && !blank(r[E.pj])) return false; if (f.dfMiss === 'pr' && !blank(r[E.pd])) return false; if (f.dfMiss === 'tre' && !(E.tn >= 0 && /^⛔/.test(String(r[E.tn] || '')))) return false;
+      if (/^st-/.test(f.dfMiss || '') && !(dSt.st && dSt.st[String(r[E.id])] === f.dfMiss.slice(3))) return false;
       return true; });
   }
   function dfUi(j, E, rows) {
@@ -4137,7 +4138,7 @@
     if (dfMode === 'q') L('m', 'ربع السنة: ' + dfV('dfQ')); if (dfMode === 'r' && (dfV('dfD1') || dfV('dfD2'))) L('m', `من ${dfV('dfD1') || 'البداية'} إلى ${dfV('dfD2') || 'اليوم'}`);
     if (dfV('dfS')) L('dfS', 'المورد: ' + opt('dfS')); if (dfV('dfNo')) L('dfNo', 'رقم الفاتورة: ' + dfV('dfNo')); if (dfV('dfId')) L('dfId', 'InvID: ' + dfV('dfId'));
     if (dfV('dfA1') || dfV('dfA2')) L('amt', `المبلغ ${dfV('dfA1') || 0} – ${dfV('dfA2') || '∞'}`); if (dfV('dfP')) L('dfP', 'المشروع: ' + opt('dfP')); if (dfV('dfPr')) L('dfPr', 'المنتج: ' + opt('dfPr'));
-    if (dfV('dfPm')) L('dfPm', 'الدفع: ' + dfV('dfPm')); if (dfV('dfSrc')) L('dfSrc', dfV('dfSrc') === 'as' ? 'من AppSheet' : 'من التطبيق'); if (dfV('dfMiss')) L('dfMiss', dfV('dfMiss') === 'pj' ? 'بلا مشروع' : dfV('dfMiss') === 'tre' ? 'لم تُرحَّل بسبب خطأ' : 'بلا منتج');
+    if (dfV('dfPm')) L('dfPm', 'الدفع: ' + dfV('dfPm')); if (dfV('dfSrc')) L('dfSrc', dfV('dfSrc') === 'as' ? 'من AppSheet' : 'من التطبيق'); if (dfV('dfMiss')) L('dfMiss', dfV('dfMiss') === 'pj' ? 'بلا مشروع' : dfV('dfMiss') === 'tre' ? 'لم تُرحَّل بسبب خطأ' : /^st-/.test(dfV('dfMiss')) ? opt('dfMiss') : 'بلا منتج');
     if (tq($('dQ').value).trim()) L('dQ', 'بحث: ' + $('dQ').value.trim());
     $('dfCh').innerHTML = ch.map(([k, t]) => `<span class="dfch">${esc(t)}<button type="button" data-dfx="${k}" aria-label="إزالة الفلتر">✕</button></span>`).join('') + (ch.length > 1 ? '<button type="button" data-dfx="all">مسح كل الفلاتر</button>' : '');
     if (!ch.length) { $('dfSum').innerHTML = ''; return; }
@@ -4151,6 +4152,12 @@
     if (k === 'all') { DF_IDS.filter(id => id !== 'dfQ').forEach(clr); $('dQ').value = ''; dfMode = ''; } else if (k === 'm') dfMode = ''; else if (k === 'amt') { clr('dfA1'); clr('dfA2'); } else clr(k);
     dfSave(); drawTab('d'); });
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-supw]'); if (b) toast('الاسم في الفاتورة: «' + b.dataset.supw + '» ويختلف عن الاسم المسجل'); });
+  // حالة كل فاتورة في سجلات المشاريع (ExpensesT) لرمز InvID في تبويب الإقرار: تُقرأ في الخلفية (قراءة فقط) وتُحدَّث كل 10 دقائق أو بعد ترحيل/مسح
+  const dSt = { at: 0, st: null, busy: false };
+  const dStIc = v => dSt.st ? stIc(dSt.st[String(v)] || (dSt.st[String(v).toUpperCase()]) || '') : '';
+  async function dStLoad(force) { if (dSt.busy || !GURL || !gs) return; if (!force && dSt.st && Date.now() - dSt.at < 600000) return; dSt.busy = true;
+    try { const j = await gsPost({ action: 'trSt' }, { ms: 180000, noRetry: true }); if (j && j.tr && j.ok && j.st) { dSt.st = j.st; dSt.at = Date.now(); if (curTab === 'd' && tabD.data) drawTab('d'); } } catch { } finally { dSt.busy = false; } }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-dstf]'); if (!b) return; const m = $('dfMiss'); if (!m) return; m.value = m.value === 'st-' + b.dataset.dstf ? '' : 'st-' + b.dataset.dstf; m.dispatchEvent(new Event('change', { bubbles: true })); m.dispatchEvent(new Event('input', { bubbles: true })); });
   function drawTab(t) {
     const o = t === 'd' ? tabD : tabS, j = o.data; if (!j) return;
     const q = tq($(o.Q).value).trim(); let rows = q ? j.rows.filter(r => r.some(v => tq(v).includes(q))) : j.rows;
@@ -4167,6 +4174,9 @@
         if (sp.textContent) { n.appendChild(sp); const b = document.createElement('button'); b.type = 'button'; b.className = 'lnkb'; b.textContent = '🔄 قراءة الآن';
           b.onclick = async () => { b.disabled = true; b.textContent = '⏳ أقرأ سجلات المشاريع…'; try { const k = await gsPost({ action: 'refxNow' }, { ms: 120000 }); if (k && !k.ok) toast('⚠ ' + (k.error || 'تعذّر الوصول إلى سجلات المشاريع')); } catch (e) { toast('⚠ ' + e.message); } loadTab(t, true); };
           n.appendChild(b); } } }
+    if (t === 'd') { dStLoad(); if (dSt.st) { const c = { up: 0, dx: 0, no: 0 }, E1 = j.lists ? deCols(j) : null; if (E1) j.rows.forEach(r => { const k = dSt.st[String(r[E1.id])]; if (c[k] != null) c[k]++; });
+        const sp = document.createElement('span'); sp.className = 'dstc'; sp.innerHTML = ['up', 'dx', 'no'].map(k => `<button type="button" class="lnkb" data-dstf="${k}">${stIc(k)} ${ST_IC[k][1].split(':')[0].replace(/ \(.*/, '')}: <b>${c[k]}</b></button>`).join(' '); $(o.note).appendChild(sp); }
+      else if (dSt.busy) { const sp = document.createElement('span'); sp.className = 'dstc'; sp.textContent = '⏳ أقرأ حالة الفواتير في سجلات المشاريع…'; $(o.note).appendChild(sp); } }
     const E = t === 'd' && j.lists ? deCols(j) : null; // المشروع والمنتج قابلان للتعديل: يظهر الاسم ويُحفظ الرقم
     // ترتيب الأعمدة: الرقم، رقم الفاتورة، المورد (الاسم)، المشروع، المنتج، ثم الباقي — حتى تظهر على الجوال
     let cols = j.head.map((_, i) => i);
@@ -4176,7 +4186,7 @@
     const val = (r, i) => { const p = E && deP[r[E.id]]; return p && i === E.pj && 'pj' in p ? p.pj : p && i === E.pd && 'pd' in p ? p.pd : p && i === E.pm && 'pm' in p ? p.pm : r[i]; };
     const CK = E ? { [E.id]: 'c-id', [E.no]: 'c-no', [E.dt]: 'c-dt', [E.am]: 'c-am', [E.vt]: 'c-vt', [E.sup]: 'c-sup', [E.pd]: 'c-pd', [E.pj]: 'c-pj', [E.pm]: 'c-pm', [E.up]: 'c-up', [E.nt]: 'c-nt' } : {};
     const cell = (r, i) => { const v = val(r, i);
-      if (E && i === E.id && !blank(v)) { const on = String(tabD.fo) === String(v); return `<td class="c-id" data-l="رقم"><button type="button" class="idb" data-dfid="${esc(v)}" aria-expanded="${on}" title="عرض ملف الفاتورة">${esc(idT(v))} <span aria-hidden="true">${on ? '▴' : '📄'}</span></button><button type="button" class="ieb" data-iedit="${esc(v)}" title="تعديل بيانات الفاتورة" aria-label="تعديل بيانات الفاتورة ${esc(idT(v))}">✏️</button></td>`; }
+      if (E && i === E.id && !blank(v)) { const on = String(tabD.fo) === String(v); return `<td class="c-id" data-l="رقم">${dStIc(v)}<button type="button" class="idb" data-dfid="${esc(v)}" aria-expanded="${on}" title="عرض ملف الفاتورة">${esc(idT(v))} <span aria-hidden="true">${on ? '▴' : '📄'}</span></button><button type="button" class="ieb" data-iedit="${esc(v)}" title="تعديل بيانات الفاتورة" aria-label="تعديل بيانات الفاتورة ${esc(idT(v))}">✏️</button></td>`; }
       if (E && i === E.sup) { const n = E.nm >= 0 ? r[E.nm] || v : v, w = E.wn >= 0 && !blank(r[E.wn]) ? String(r[E.wn]) : ''; // الاسم في الفاتورة يختلف عن المسجل: أحمر، والاسم يظهر عند المرور أو اللمس
         const vt = E.vid >= 0 && !blank(r[E.vid]) ? `<small class="supvat" dir="ltr" title="الرقم الضريبي للمورد">${esc(String(r[E.vid]))}</small>` : '';
         if (w) return `<td class="sup c-sup" data-l="المورد"><button type="button" class="supw" data-supw="${esc(w)}" title="الاسم في الفاتورة: ${esc(w)}">${esc(n)} <span aria-hidden="true">⚠</span></button>${vt}</td>`;
@@ -5399,7 +5409,7 @@
     const A = xp.auto; if (!A.del) { A.st = 'end'; A.log.push('— مسح المُرحَّلة: لم يُطلب'); return; }
     A.st = 'clr'; if ($('xpDlg').open && $('xpB').dataset.live === J.id) xpDrawDone(J);
     const fin = c => { A.clr = c; A.st = 'end'; if (c.ok) A.log.push(`✓ مسح المُرحَّلة: حُذفت ${c.cleared} فاتورة من الإقرار${c.bk ? ' (نسخة الإقرار قبل المسح: «' + c.bk.name + '»)' : ''}`);
-      tabD.data = null; if (curTab === 'd') loadTab('d', true); xpMenuAt = 0; if ($('xpDlg').open && $('xpB').dataset.live === J.id) xpDrawDone(J); if (c.ok) toast('✅ حُذفت ' + c.cleared + ' فاتورة مُرحَّلة من الإقرار'); };
+      dSt.at = 0; tabD.data = null; if (curTab === 'd') loadTab('d', true); xpMenuAt = 0; if ($('xpDlg').open && $('xpB').dataset.live === J.id) xpDrawDone(J); if (c.ok) toast('✅ حُذفت ' + c.cleared + ' فاتورة مُرحَّلة من الإقرار'); };
     try { let d = null; for (let i = 0; i < 3; i++) { d = await gsPost({ action: 'trClear', dry: 1 }, { ms: 180000 }); if (!(d && d.error && /جارٍ/.test(d.error))) break; await xpWait(4000); }
       if (!d || !d.tr) throw new Error(refOld(d && d.error) || PR_OLD); if (!d.ok) throw new Error(d.error);
       if (!d.n) { fin({ ok: true, cleared: 0, kept: d.kept }); return; }
@@ -5493,7 +5503,7 @@
     const was = xp.job; xp.job = J || null; xpFl();
     if (J && J.st === 'run') { xpPump(); if (!xp.poll) xp.poll = setTimeout(xpPoll, 3000); }
     if (J && was && was.id === J.id && was.st === 'run' && J.st !== 'run' && xp.auto && xp.auto.job === J.id) { if (J.st === 'done') { xp.auto.log.push(`✓ الترحيل: ${J.done} فاتورة`); xpAutoClear(J); } else xp.auto.st = 'end'; }
-    if (J && was && was.id === J.id && was.st === 'run' && J.st !== 'run') { tabD.data = null; if (curTab === 'd') loadTab('d', true); if ($('xpDlg').open) xpDrawDone(J); toast(J.st === 'done' ? '✅ اكتمل الترحيل إلى سجلات المشاريع: ' + J.done + ' فاتورة' : '⚠ توقف الترحيل إلى سجلات المشاريع'); }
+    if (J && was && was.id === J.id && was.st === 'run' && J.st !== 'run') { dSt.at = 0; tabD.data = null; if (curTab === 'd') loadTab('d', true); if ($('xpDlg').open) xpDrawDone(J); toast(J.st === 'done' ? '✅ اكتمل الترحيل إلى سجلات المشاريع: ' + J.done + ' فاتورة' : '⚠ توقف الترحيل إلى سجلات المشاريع'); }
     else if (J && $('xpDlg').open && $('xpB').dataset.live === J.id) xpDrawDone(J);
   }
   // ما دام التطبيق مفتوحًا يدفع الترحيل خطوة بعد خطوة (المؤقت على الخادم يكمله إن أُغلق)، ويقرأ التقدم كل 3 ثوانٍ
@@ -5555,25 +5565,29 @@
   // 🧹 مسح سجلات من الإقرار (قرار المستخدم 12 ديسمبر): كل فواتير الإقرار مع حالة ترحيلها الآن في ExpensesT، يختار المستخدم ما يُمسح
   // الافتراضي: المُرحَّلة فقط مختارة. تحذير + تأكيد فقط إن كانت بين المختارة فاتورة لم تُرحَّل فعلًا. رمز المسح مطلوب، ونسخة من الإقرار قبل المسح (على الخادم)
   const wp = { rows: [], sel: new Set(), ack: false, code: '', exp: '' };
+  // رمز الحالة عند InvID (قرار المستخدم 12 ديسمبر): ✓ مرفوعة مسبقًا، ♻ مكررة في ExpensesT، ! لم تُرفع وغير مكررة (لا تحذفها)
+  const ST_IC = { up: ['✓', 'مرفوعة مسبقًا (موجودة في ExpensesT)'], dx: ['♻', 'مكررة: موجودة في ExpensesT برقم آخر'], no: ['!', 'لم تُرفع وغير مكررة: لا تحذفها'] };
+  const stIc = k => ST_IC[k] ? `<span class="sic ${k}" title="${ST_IC[k][1]}" role="img" aria-label="${ST_IC[k][1]}">${ST_IC[k][0]}</span>` : '';
+  const wpK = r => r.st === 'ok' ? 'up' : (r.dupX || []).length ? 'dx' : 'no';
   const wpBad = r => r.st !== 'ok' && !(r.dupX || []).length; // يحتاج تحذيرًا: لم يُرحَّل وليس له نسخة مكررة في ExpensesT
-  const wpDup = r => [(r.dupX || []).length ? `<span class="wpc mid">♻ مكررة في ExpensesT برقم ${r.dupX.map(xpId).join('، ')}</span>` : '', (r.twin || []).length ? `<span class="wpc tw">⧉ مكررة في الإقرار مع ${r.twin.map(xpId).join('، ')}</span>` : ''].filter(Boolean).join(' ') || '<span class="tnote">—</span>';
+  const wpSt = r => { const k = wpK(r); return k === 'up' ? '<span class="wpc ok">✓ مرفوعة مسبقًا</span>' : k === 'dx' ? `<span class="wpc mid">♻ مكررة في ExpensesT برقم ${r.dupX.map(xpId).join('، ')}</span>` : `<span class="wpc no">⛔ لم تُرفع وغير مكررة${r.st === 'mid' ? ' (عليها وقت ترحيل لكنها غير موجودة في ExpensesT)' : ''}</span>`; };
   const wpB = () => $('wpB'), WP_ST = { ok: '<span class="wpc ok">✓ مُرحَّلة · موجودة في ExpensesT</span>', mid: '<span class="wpc mid">⚠ عليها وقت ترحيل لكنها غير موجودة في ExpensesT</span>', no: '<span class="wpc no">✗ لم تُرحَّل</span>' };
   async function wpOpen(msg) { if (!GURL || !gs) { toast('اربط التطبيق بالإقرار أولًا'); return; } const d = $('wpDlg'); if (!d.open) d.showModal();
     wpB().innerHTML = '<p class="note">⏳ أقرأ فواتير الإقرار وأتحقق من حالة ترحيل كل فاتورة في ExpensesT… (قراءة فقط)</p>';
     try { const j = await gsPost({ action: 'trList' }, { ms: 180000 });
       if (j && j.code === 'pw') { d.close(); toast('🔒 ' + j.error); return; }
       if (!j || !j.list) throw new Error(refOld(j && j.error) || PR_OLD); if (!j.ok) throw new Error(j.error);
-      wp.rows = j.rows; wp.exp = j.exp; wp.sel = new Set(j.rows.filter(r => r.st === 'ok').map(r => r.id)); wp.ack = false; wpDraw(msg);
+      wp.rows = j.rows; wp.exp = j.exp; wp.f = ''; wp.sel = new Set(j.rows.filter(r => r.st === 'ok' || (r.dupX || []).length).map(r => r.id)); wp.ack = false; wpDraw(msg);
     } catch (e) { wpB().innerHTML = `<p class="refwarn">⚠ ${esc(e.message)}</p><div class="vdb"><button type="button" id="wpAgain">إعادة المحاولة</button><button type="button" id="wpX">إغلاق</button></div>`; } }
   function wpDraw(msg) {
-    const R = wp.rows, ok = R.filter(r => r.st === 'ok').length, bad = R.filter(r => wp.sel.has(r.id) && wpBad(r)), nDx = R.filter(r => (r.dupX || []).length).length, nTw = R.filter(r => (r.twin || []).length).length, dsel = R.filter(r => wp.sel.has(r.id) && r.st !== 'ok' && (r.dupX || []).length);
+    const R = wp.rows, cnt = k => R.filter(r => wpK(r) === k).length, ok = cnt('up'), nDx = cnt('dx'), nNo = cnt('no'), bad = R.filter(r => wp.sel.has(r.id) && wpBad(r)), RV = wp.f ? R.filter(r => wpK(r) === wp.f) : R, dsel = R.filter(r => wp.sel.has(r.id) && r.st !== 'ok' && (r.dupX || []).length);
     if (!R.length) { wpB().innerHTML = '<p>لا توجد فواتير في الإقرار.</p><div class="vdb"><button type="button" id="wpX">إغلاق</button></div>'; return; }
     wpB().innerHTML = `<p class="tnote">حالة الترحيل فُحصت الآن في <b>${esc(wp.exp)}</b> (قراءة فقط). يُمسح من ورقة InvoiceT في الإقرار فقط ما تختاره، مع صفوفه في «تفاصيل الفواتير». تُؤخذ نسخة كاملة من الإقرار قبل المسح. لا يتغير شيء في ExpensesT، ولا تُحذف ملفات الفواتير من Drive.</p>
       ${msg ? `<p class="refwarn">${esc(msg)}</p>` : ''}
-      <div class="xpk"><div><b>${R.length}</b><span>فاتورة في الإقرار</span></div><div class="ok"><b>${ok}</b><span>مُرحَّلة وموجودة في ExpensesT</span></div><div class="bad"><b>${R.length - ok}</b><span>لم تُرحَّل</span></div><div class="sk"><b>${nDx}</b><span>مكررة في ExpensesT</span></div><div class="sk"><b>${nTw}</b><span>مكررة داخل الإقرار</span></div></div>
+      <div class="xpk wpk" role="group" aria-label="تصفية حسب الحالة">${[['', '', R.length, 'فاتورة في الإقرار'], ['up', 'ok', ok, 'مرفوعة مسبقًا'], ['dx', 'sk', nDx, 'مكررة في ExpensesT'], ['no', 'bad', nNo, 'لم تُرفع وغير مكررة']].map(([k, c, n, t]) => `<button type="button" class="${c}" data-wpf="${k}" aria-pressed="${(wp.f || '') === k}"><b>${k ? stIc(k) : ''}${n}</b><span>${t}</span></button>`).join('')}</div>
       <div class="wpq"><button type="button" id="wpSelOk">✓ اختر المُرحَّلة فقط</button>${nDx ? '<button type="button" id="wpSelDx">♻ أضف المكررة في ExpensesT</button>' : ''}<button type="button" id="wpSelAll">اختر الكل</button><button type="button" id="wpSelNone">إلغاء الاختيار</button></div>
-      <div class="wpscroll"><table class="wpt"><thead><tr><th><input type="checkbox" id="wpAll" aria-label="اختيار الكل"${wp.sel.size === R.length ? ' checked' : ''}></th><th>InvID</th><th>المورد</th><th>رقم الفاتورة</th><th>التاريخ</th><th>المبلغ</th><th>حالة الترحيل</th><th>التكرار</th></tr></thead><tbody>
-      ${R.map(r => `<tr class="${wp.sel.has(r.id) ? 'sel' : ''}"><td><input type="checkbox" data-wp="${esc(r.id)}"${wp.sel.has(r.id) ? ' checked' : ''} aria-label="اختيار ${esc(r.id)}"></td><td>${xpId(r.id)}</td><td>${esc(r.sup)}</td><td>${xpId(r.no)}</td><td>${xpId(r.date)}</td><td>${esc(r.amt)}</td><td>${WP_ST[r.st] || ''}</td><td>${wpDup(r)}</td></tr>`).join('')}</tbody></table></div>
+      <div class="wpscroll"><table class="wpt"><thead><tr><th><input type="checkbox" id="wpAll" aria-label="اختيار الكل"${wp.sel.size === R.length ? ' checked' : ''}></th><th>InvID</th><th>المورد</th><th>رقم الفاتورة</th><th>التاريخ</th><th>المبلغ</th><th>الحالة</th></tr></thead><tbody>
+      ${RV.map(r => `<tr class="${wp.sel.has(r.id) ? 'sel' : wpK(r) === 'no' ? 'nodel' : ''}"><td><input type="checkbox" data-wp="${esc(r.id)}"${wp.sel.has(r.id) ? ' checked' : ''} aria-label="اختيار ${esc(r.id)}"></td><td class="idc">${stIc(wpK(r))}${xpId(r.id)}</td><td>${esc(r.sup)}</td><td>${xpId(r.no)}</td><td>${xpId(r.date)}</td><td>${esc(r.amt)}</td><td>${wpSt(r)}</td></tr>`).join('')}</tbody></table></div>
       ${bad.length ? `<div class="wpwarn" role="alert"><b>⚠️ تحذير: ${bad.length} من الفواتير المختارة لم تُرحَّل إلى سجلات المشاريع.</b><br>إن مسحتها فلن تبقى في الإقرار ولا في ExpensesT. تبقى فقط في نسخة الإقرار الاحتياطية، وتبقى ملفاتها في Drive.<div class="tnote">${bad.slice(0, 40).map(r => xpId(r.id) + ' ' + esc(r.sup)).join('، ')}</div><label><input type="checkbox" id="wpAck"${wp.ack ? ' checked' : ''}> أفهم ذلك وأريد مسحها رغم أنها لم تُرحَّل</label></div>`
         : wp.sel.size ? `<p class="refok">✓ كل الفواتير المختارة ${dsel.length ? 'إما مُرحَّلة وإما موجودة في ExpensesT كنسخة مكررة' : 'مُرحَّلة وموجودة في ExpensesT'}.</p>` : ''}
       ${dsel.length ? `<p class="tnote">♻ ${dsel.length} من المختارة لم تُرحَّل لكن لها نسخة مكررة في ExpensesT (نفس الرقم الضريبي للمورد ونفس رقم الفاتورة)، فلا تُفقد بمسحها.</p>` : ''}
@@ -5590,12 +5604,13 @@
       if (j && j.code === 'ack') { wpOpen('⚠ تغيّرت حالة بعض الفواتير منذ فتح النافذة: ' + j.error + '. راجع القائمة.'); return; }
       if (!j || !j.tr) throw new Error(refOld(j && j.error) || PR_OLD); if (!j.ok) throw new Error(j.error);
       wp.code = ''; wpB().innerHTML = `<p class="refok">✅ مُسحت ${j.cleared} فاتورة من الإقرار${j.notMoved ? ` (منها ${j.notMoved} لم تُرحَّل، بتأكيدك)` : ''}.</p>${j.bk ? `<p class="xpbks"><b>💾 النسخة الاحتياطية:</b>${xpBkA('نسخة الإقرار قبل المسح', j.bk)}</p><p class="tnote">في مجلد «نسخ ExpensesT الاحتياطية». التفاصيل في ورقة «سجل النقل».</p>` : ''}<div class="vdb"><button type="button" id="wpX">تم</button></div>`;
-      tabD.data = null; if (curTab === 'd') loadTab('d', true); xpMenuAt = 0; toast('✅ مُسحت ' + j.cleared + ' فاتورة من الإقرار');
+      dSt.at = 0; tabD.data = null; if (curTab === 'd') loadTab('d', true); xpMenuAt = 0; toast('✅ مُسحت ' + j.cleared + ' فاتورة من الإقرار');
     } catch (e) { wpB().innerHTML = `<p class="refwarn">⚠ ${esc(e.message)}</p><div class="vdb"><button type="button" id="wpAgain">رجوع إلى القائمة</button><button type="button" id="wpX">إغلاق</button></div>`; }
   }
   $('wpDlg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'wpX') { $('wpDlg').close(); return; } if (b.id === 'wpAgain') { wpOpen(); return; }
     if (b.id === 'wpSelOk') { wp.sel = new Set(wp.rows.filter(r => r.st === 'ok').map(r => r.id)); wpDraw(); return; }
+    if (b.dataset.wpf !== undefined) { wp.f = b.dataset.wpf; wpDraw(); return; }
     if (b.id === 'wpSelDx') { wp.rows.filter(r => (r.dupX || []).length).forEach(r => wp.sel.add(r.id)); wpDraw(); return; }
     if (b.id === 'wpSelAll') { wp.sel = new Set(wp.rows.map(r => r.id)); wpDraw(); return; }
     if (b.id === 'wpSelNone') { wp.sel = new Set(); wpDraw(); return; }
