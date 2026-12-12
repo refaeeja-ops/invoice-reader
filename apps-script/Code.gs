@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261245;
+const CODE_VER = 20261246;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -2190,7 +2190,7 @@ function trPlan_(ss, X, q) {
   const eKey = {}, eIds = {}; EI.v.slice(1).forEach(r => { const id = idS_(r[ce('InvID')]); if (!idOk_(id)) return; const U = id.toUpperCase(); if (!eIds[U]) eIds[U] = r; const k = key(EI, r, eV); if (k && !eKey[k]) eKey[k] = id; });
   const seenK = {}, ct = c(TR_COL), pc = c(trProdCol_(DI));
   DI.v.slice(1).forEach((r, k) => { const id = idS_(r[c('InvID')]); if (!idOk_(id)) return; if (qName_(dKey_(r[c('InvDate')])) !== q) return;
-    if (ct >= 0 && str_(r[ct])) { P.nDone++; return; }
+    if (ct >= 0 && str_(r[ct]) && eIds[id.toUpperCase()]) { P.nDone++; return; } // عليها وقت ترحيل لكنها غير موجودة الآن في ExpensesT (حُذفت من هناك): تُعامل كغير مُرحَّلة
     const s = refInt_(r[c('SupID')]), kk = key(DI, r, dV), info = { id, row: k + 2, sup: s != null && dV[s] ? dV[s].n : '', vat: s != null && dV[s] && dV[s].v != null ? String(dV[s].v) : '', no: str_(r[c('InvoiceNo')]), date: dKey_(r[c('InvDate')]) };
     if (!info.sup && s != null && eV[s]) info.sup = eV[s].n;
     const ex = eIds[id.toUpperCase()];
@@ -2374,9 +2374,21 @@ function trDelRows_(ss, X) {
 }
 // رمز الحالة عند InvID في تبويب الإقرار (قرار المستخدم 12 ديسمبر): up = مرفوعة مسبقًا، dx = مكررة في ExpensesT، no = لم تُرفع وغير مكررة. قراءة فقط
 const trK_ = o => o.st === 'ok' ? 'up' : o.dupX.length ? 'dx' : 'no';
-function trSt_(ss) { const X = trExp_(ss), R = trDelRows_(ss, X), st = {}; R.rows.forEach(o => { if (o.id) st[o.id] = trK_(o); }); return { ok: true, tr: 1, st, at: new Date().toISOString() }; }
+// وقت ترحيل قديم (TransferredAt) لفاتورة غير موجودة الآن في ExpensesT (حُذفت من هناك أو استُرجعت نسخة قديمة): يُلغى الوقت حتى تُعدَّل وتُرحَّل من جديد، مع ملاحظة في TransferNote وسطر في «سجل النقل»
+function trHeal_(ss, R) {
+  const bad = R.rows.filter(o => o.st === 'mid' && idOk_(o.id)); if (!bad.length) return 0;
+  const L = LockService.getScriptLock(); if (!L.tryLock(5000)) return 0;
+  try { const J = trJob_(); if (J && J.st === 'run') return 0;
+    const sh = R.D.sh, h = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(str_), ct = hIdx_(h, TR_COL), cn = hIdx_(h, TR_NOTE), ci = hIdx_(h, 'InvID'); if (ct < 0 || ci < 0) return 0;
+    const now = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm'); let n = 0;
+    bad.forEach(o => { if (!idEq_(sh.getRange(o.row, ci + 1).getValue(), o.id)) return; const old = str_(sh.getRange(o.row, ct + 1).getValue()); if (!old) return;
+      sh.getRange(o.row, ct + 1).setValue(''); if (cn >= 0) sh.getRange(o.row, cn + 1).setValue('ℹ أُلغي وقت الترحيل (' + old + ') في ' + now + ': الفاتورة غير موجودة في سجلات المشاريع (ExpensesT). يمكن تعديلها وترحيلها من جديد'); n++; });
+    if (n) try { trLog_(ss, { q: '', by: 'التطبيق' }, [['إلغاء وقت ترحيل قديم', n, bad.map(o => o.id).slice(0, 60).join('، ') + ' — غير موجودة في ExpensesT']]); } catch (e) { }
+    return n; } finally { L.releaseLock(); }
+}
+function trSt_(ss) { const X = trExp_(ss); let R = trDelRows_(ss, X); if (trHeal_(ss, R)) R = trDelRows_(ss, X); const st = {}; R.rows.forEach(o => { if (o.id) st[o.id] = trK_(o); }); return { ok: true, tr: 1, st, at: new Date().toISOString() }; }
 function trList_(ss) {
-  const X = trExp_(ss), R = trDelRows_(ss, X);
+  const X = trExp_(ss); let R = trDelRows_(ss, X); if (trHeal_(ss, R)) R = trDelRows_(ss, X);
   return { ok: true, tr: 1, list: 1, exp: X.getName(), rows: R.rows.map(o => ({ id: o.id, sup: o.sup, no: o.no, date: o.date, amt: o.amt, st: o.st, dupX: o.dupX, twin: o.twin })) };
 }
 function trDel_(ss, b, who) {
