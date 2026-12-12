@@ -4139,7 +4139,7 @@
       if (f.dfPm && String(E.pm >= 0 ? r[E.pm] ?? '' : '').trim() !== f.dfPm) return false;
       if (f.dfSrc && ex >= 0 && (f.dfSrc === 'as') !== !blank(r[ex])) return false;
       if (f.dfMiss === 'pj' && !blank(r[E.pj])) return false; if (f.dfMiss === 'pr' && !blank(r[E.pd])) return false; if (f.dfMiss === 'tre' && !(E.tn >= 0 && /^⛔/.test(String(r[E.tn] || '')))) return false;
-      if (/^st-/.test(f.dfMiss || '') && !(dSt.st && dSt.st[String(r[E.id])] === f.dfMiss.slice(3))) return false;
+      if (/^st-/.test(f.dfMiss || '') && dSt.st && dSt.st[String(r[E.id])] !== f.dfMiss.slice(3)) return false; // الحالة لم تُقرأ بعد (أو تعذّرت): لا نخفي الفواتير
       return true; });
   }
   function dfUi(j, E, rows) {
@@ -4162,11 +4162,11 @@
     dfSave(); drawTab('d'); });
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-supw]'); if (b) toast('الاسم في الفاتورة: «' + b.dataset.supw + '» ويختلف عن الاسم المسجل'); });
   // حالة كل فاتورة في سجلات المشاريع (ExpensesT) لرمز InvID في تبويب الإقرار: تُقرأ في الخلفية (قراءة فقط) وتُحدَّث كل 10 دقائق أو بعد ترحيل/مسح
-  const dSt = { at: 0, st: null, busy: false };
+  const dSt = { at: 0, st: null, busy: false, err: '' };
   const dStIc = v => dSt.st ? stIc(dSt.st[String(v)] || (dSt.st[String(v).toUpperCase()]) || '') : '';
-  async function dStLoad(force) { if (dSt.busy || !GURL || !gs) return; if (!force && dSt.st && Date.now() - dSt.at < 600000) return; dSt.busy = true;
-    try { const j = await gsPost({ action: 'trSt' }, { ms: 180000, noRetry: true }); if (j && j.tr && j.ok && j.st) { dSt.st = j.st; dSt.at = Date.now(); if (curTab === 'd' && tabD.data) drawTab('d'); } } catch { } finally { dSt.busy = false; } }
-  document.addEventListener('click', e => { const b = e.target.closest('[data-dstf]'); if (!b) return; const m = $('dfMiss'); if (!m) return; m.value = m.value === 'st-' + b.dataset.dstf ? '' : 'st-' + b.dataset.dstf; m.dispatchEvent(new Event('change', { bubbles: true })); m.dispatchEvent(new Event('input', { bubbles: true })); });
+  async function dStLoad(force) { if (dSt.busy || !GURL || !gs) return; if (!force && dSt.st && Date.now() - dSt.at < 600000) return; dSt.busy = true; dSt.err = '';
+    try { const j = await gsPost({ action: 'trSt' }, { ms: 180000, noRetry: true }); if (j && j.tr && j.ok && j.st) { dSt.st = j.st; dSt.at = Date.now(); } else dSt.err = (j && j.error) || 'رد غير متوقع'; } catch (e) { dSt.err = e.message || String(e); } finally { dSt.busy = false; if (curTab === 'd' && tabD.data) drawTab('d'); } }
+  document.addEventListener('click', e => { if (e.target.closest('[data-dstre]')) { dStLoad(true); if (curTab === 'd' && tabD.data) setTimeout(() => drawTab('d'), 50); return; } const b = e.target.closest('[data-dstf]'); if (!b) return; const m = $('dfMiss'); if (!m) return; m.value = m.value === 'st-' + b.dataset.dstf ? '' : 'st-' + b.dataset.dstf; m.dispatchEvent(new Event('change', { bubbles: true })); m.dispatchEvent(new Event('input', { bubbles: true })); });
   function drawTab(t) {
     const o = t === 'd' ? tabD : tabS, j = o.data; if (!j) return;
     const q = tq($(o.Q).value).trim(); let rows = q ? j.rows.filter(r => r.some(v => tq(v).includes(q))) : j.rows;
@@ -4185,7 +4185,8 @@
           n.appendChild(b); } } }
     if (t === 'd') { dStLoad(); if (dSt.st) { const c = { up: 0, dx: 0, no: 0 }, E1 = j.lists ? deCols(j) : null; if (E1) j.rows.forEach(r => { const k = dSt.st[String(r[E1.id])]; if (c[k] != null) c[k]++; });
         const sp = document.createElement('span'); sp.className = 'dstc'; sp.innerHTML = ['up', 'dx', 'no'].map(k => `<button type="button" class="lnkb" data-dstf="${k}">${stIc(k)} ${ST_IC[k][1].split(':')[0].replace(/ \(.*/, '')}: <b>${c[k]}</b></button>`).join(' '); $(o.note).appendChild(sp); }
-      else if (dSt.busy) { const sp = document.createElement('span'); sp.className = 'dstc'; sp.textContent = '⏳ أقرأ حالة الفواتير في سجلات المشاريع…'; $(o.note).appendChild(sp); } }
+      else if (dSt.busy) { const sp = document.createElement('span'); sp.className = 'dstc'; sp.textContent = '⏳ أقرأ حالة الفواتير في سجلات المشاريع…'; $(o.note).appendChild(sp); }
+      else if (dSt.err) { const sp = document.createElement('span'); sp.className = 'dstc'; sp.innerHTML = `⚠ تعذّرت قراءة حالة الفواتير (مرفوعة / مكررة) من سجلات المشاريع، فالعدّادات وفلتر الحالة لا يعملان الآن: ${esc(dSt.err)} <button type="button" class="lnkb" data-dstre="1">↻ أعد المحاولة</button>`; $(o.note).appendChild(sp); } }
     const E = t === 'd' && j.lists ? deCols(j) : null; // المشروع والمنتج قابلان للتعديل: يظهر الاسم ويُحفظ الرقم
     // ترتيب الأعمدة: الرقم، رقم الفاتورة، المورد (الاسم)، المشروع، المنتج، ثم الباقي — حتى تظهر على الجوال
     let cols = j.head.map((_, i) => i);
