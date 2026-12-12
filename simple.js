@@ -5233,8 +5233,8 @@
       const off = opt.raw ? new Set() : xlOff(); let ord = opt.raw ? j.head.map((_, i) => i) : xlApply(j.head).filter(n => !off.has(n)).map(n => j.head.indexOf(n)); if (!ord.length) ord = j.head.map((_, i) => i); // الأعمدة المختارة فقط // ترتيب الأعمدة المحفوظ («⇅ إعادة ترتيب أعمدة الإقرار»)
       const body = j.rows.map(r => ord.map(i => cell(r[i], j.kinds[i]))); j.head = ord.map(i => j.head[i]); j.kinds = ord.map(i => j.kinds[i]);
       const widths = j.head.map((h, i) => j.kinds[i] === 'vat' ? 18 : /اسم|note|ملاحظ|file|url|doc/i.test(h) ? 30 : Math.min(28, Math.max(10, String(h).length + 2)));
-      const blob = X.xlsx([{ name: opt.sheet || 'الإقرار', rows: [j.head, ...body], widths }]), name = opt.name || `الإقرار-كامل-${new Date().toISOString().slice(0, 10)}.xlsx`; download(blob, name);
-      toast(`✓ تم تنزيل ملف Excel: ${body.length} فاتورة و${j.head.length} عمودًا`); return { ok: true, blob, name, rows: body.length, cols: j.head.length };
+      const blob = X.xlsx([{ name: opt.sheet || 'الإقرار', rows: [j.head, ...body], widths }]), name = opt.name || `الإقرار-كامل-${new Date().toISOString().slice(0, 10)}.xlsx`; if (!opt.noDl) download(blob, name);
+      if (!opt.noDl) toast(`✓ تم تنزيل ملف Excel: ${body.length} فاتورة و${j.head.length} عمودًا`); return { ok: true, blob, name, rows: body.length, cols: j.head.length };
     } catch (e) { toast('⚠ تعذّر التصدير: ' + e.message); return { ok: false, error: 'تعذّر التصدير: ' + e.message }; } finally { xlBusy = false; }
   }
   // تحديث SuppliersT و ProductsT و SupplierProductT من ExpensesT: معاينة أولًا (قراءة فقط) ثم التطبيق بعد الموافقة
@@ -5417,21 +5417,27 @@
   async function xpAutoClear(J) {
     const A = xp.auto, redraw = () => { if ($('xpDlg').open && $('xpB').dataset.live === J.id) xpDrawDone(J); };
     if (A.xls) { A.st = 'clr'; A.xlsBusy = 1; redraw(); // طلب المستخدم 12 ديسمبر: نسخة Excel من المُرحَّلة قبل المسح (افتراضيًا مع المسح)
-      const r = await declXls({ q: J.q, sheet: 'InvoiceT', name: `الإقرار-InvoiceT-${J.q}-${new Date().toISOString().slice(0, 10)}.xlsx` }); A.xlsBusy = 0;
-      if (r && r.ok) { A.xlsR = r; A.log.push(`✓ نسخة Excel من InvoiceT للربع: ${r.rows} فاتورة في الملف «${r.name}» (نُزِّل إلى الجهاز)`); }
+      const r = await declXls({ q: J.q, sheet: 'InvoiceT', noDl: 1, name: `الإقرار-InvoiceT-${J.q}-${new Date().toISOString().slice(0, 10)}.xlsx` }); A.xlsBusy = 0;
+      if (r && r.ok) { A.xlsR = r; A.log.push(`✓ نسخة Excel من InvoiceT للربع: ${r.rows} فاتورة في الملف «${r.name}»`); }
       else if (r && r.none) A.log.push('— نسخة Excel: لا توجد فواتير لهذا الربع في الإقرار');
       else { A.st = 'end'; A.clr = { err: 'لم تُعمل نسخة Excel (' + (r && r.error || 'خطأ') + ')، فلم يُمسح شيء من الإقرار. أعد المحاولة من «🧹 مسح سجلات من الإقرار»' }; redraw(); return; } }
     if (!A.del) { A.st = 'end'; A.log.push('— مسح المُرحَّلة: لم يُطلب'); redraw(); return; }
     A.st = 'clr'; redraw();
-    const fin = c => { A.clr = c; A.st = 'end'; if (c.ok) A.log.push(`✓ مسح المُرحَّلة: حُذفت ${c.cleared} فاتورة من الإقرار${c.bk ? ' (نسخة الإقرار قبل المسح: «' + c.bk.name + '»)' : ''}`);
+    // التنزيل بعد المسح: على الآيفون قد يقطع حفظُ الملف طلبَ المسح الجاري
+    const fin = c => { A.clr = c; A.st = 'end'; if (A.xlsR && !A.xlsDl) { A.xlsDl = 1; try { download(A.xlsR.blob, A.xlsR.name); } catch { } } if (c.ok) A.log.push(`✓ مسح المُرحَّلة: حُذفت ${c.cleared} فاتورة من الإقرار${c.bk ? ' (نسخة الإقرار قبل المسح: «' + c.bk.name + '»)' : ''}`);
       dSt.at = 0; tabD.data = null; if (curTab === 'd') loadTab('d', true); xpMenuAt = 0; if ($('xpDlg').open && $('xpB').dataset.live === J.id) xpDrawDone(J); if (c.ok) toast('✅ حُذفت ' + c.cleared + ' فاتورة مُرحَّلة من الإقرار'); };
-    try { let d = null; for (let i = 0; i < 3; i++) { d = await gsPost({ action: 'trClear', dry: 1 }, { ms: 180000 }); if (!(d && d.error && /جارٍ/.test(d.error))) break; await xpWait(4000); }
-      if (!d || !d.tr) throw new Error(refOld(d && d.error) || PR_OLD); if (!d.ok) throw new Error(d.error);
-      if (!d.n) { fin({ ok: true, cleared: 0, kept: d.kept }); return; }
-      const j = await gsPost({ action: 'trClear', code: A.code, n: d.n }, { ms: 300000, noRetry: true });
-      if (!j || !j.tr) throw new Error(refOld(j && j.error) || PR_OLD); if (!j.ok) throw new Error(j.error);
-      fin(j);
-    } catch (e) { fin({ err: e.message }); }
+    // انقطاع الاتصال: تُعاد المحاولة حتى 3 مرات، وفي كل مرة يُعاد العدّ أولًا (إن كان المسح تم فعلًا لا يُمسح شيء مرتين)
+    let last = null;
+    for (let t = 0; t < 3; t++) { if (t) await xpWait(5000 * t);
+      try { let d = null; for (let i = 0; i < 3; i++) { d = await gsPost({ action: 'trClear', dry: 1 }, { ms: 180000 }); if (!(d && (d.busy || d.error && /جارٍ/.test(d.error)))) break; await xpWait(4000); }
+        if (!d || !d.tr) throw new Error(refOld(d && d.error) || PR_OLD); if (!d.ok) throw new Error(d.error);
+        if (!d.n) { fin({ ok: true, cleared: last ? A.cleared0 || 0 : 0, kept: d.kept }); return; }
+        const j = await gsPost({ action: 'trClear', code: A.code, n: d.n }, { ms: 300000, noRetry: true });
+        if (j && j.code === 'changed') { last = j; continue; }
+        if (!j || !j.tr) throw new Error(refOld(j && j.error) || PR_OLD); if (!j.ok) throw new Error(j.error);
+        fin(j); return;
+      } catch (e) { last = e; if (!/تعذّر الوصول|انتهت مهلة|رد غير متوقع|مشغول/.test(e.message || '')) break; } }
+    fin({ err: 'انقطع الاتصال بالإقرار أثناء المسح (' + ((last && last.message) || 'خطأ') + '). الترحيل تم بنجاح ولم يتأثر؛ امسح الفواتير المُرحَّلة من «⋯ المزيد ← 🧹 مسح سجلات من الإقرار»' });
   }
   // 🔗 ربط الأعمدة (قرار المستخدم 11 ديسمبر): لكل عمود في ExpensesT يُختار عمود الإقرار الذي يُكتب فيه. لا تتغير عناوين الأعمدة ولا ترتيبها في أي من الملفين
   // الفواتير والموردون فقط (المنتجات وروابطها تُرحَّل كما هي: قرار المستخدم)
