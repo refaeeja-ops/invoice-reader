@@ -5136,9 +5136,9 @@
     if (k === 'set') { setGate(setHub); return; }
     if (k === 'ref') { setGate(refOpen); return; }
     if (k === 'tr') { setGate(xpOpen); return; }
-    if (k === 'trdel') { setGate(xpClrOpen); return; }
+    if (k === 'wipe') { setGate(wpOpen); return; }
     if (k === 'cols' || k === 'xls') { icOpen(); return; }
-    if (k === 'spd') { spdOpen(); return; } });
+  });
   const SPD_N = { boot: 'فتح التطبيق', tabData: 'تحميل تبويب الإقرار', invSet: 'حفظ تعديل (فاتورة واحدة)', invSetMany: 'حفظ تعديلات الإقرار (دفعة)', fiApprove: 'رفع فاتورة', fiApproveMany: 'رفع دفعة فواتير', declFile: 'معاينة ملف', invCheck: 'التحقق في الإقرار', invAddMany: 'إدخال يدوي', sup: 'قائمة الموردين', projects: 'قائمة المشاريع', zonesGet: 'القوالب', prodLists: 'المنتجات' };
   function spdOpen() {
     let L = []; try { L = JSON.parse(localStorage.getItem(SPDK) || '[]'); } catch { }
@@ -5456,7 +5456,7 @@
       + xpList('مكررة لم تُرحَّل (بقيت في الإقرار)', J.dup, J.nDup, xpDupL)
       + xpList('InvID مستخدم في ExpensesT لفاتورة أخرى: لم تُرحَّل', J.idClash, J.nIdClash, xpIdL)
       + (C && C.kept && C.kept.length ? `<p class="tnote">بقيت ${C.kept.length} فاتورة عليها وقت ترحيل لكنها غير موجودة في ExpensesT، فلم تُحذف: ${C.kept.slice(0, 30).map(xpId).join('، ')}</p>` : '')
-      + `<div class="vdb">${J.st !== 'run' && !(A && A.st === 'clr') ? `<button type="button" id="xpBack">📅 ترحيل ربع آخر</button>${C && C.ok ? '' : '<button type="button" class="danger" id="xpClr">🗑️ حذف الفواتير المُرحَّلة من الإقرار…</button>'}` : ''}<button type="button" id="xpX">${J.st === 'run' || (A && A.st === 'clr') ? 'إغلاق النافذة (يكمل في الخلفية)' : 'إغلاق'}</button></div>`;
+      + `<div class="vdb">${J.st !== 'run' && !(A && A.st === 'clr') ? `<button type="button" id="xpBack">📅 ترحيل ربع آخر</button>${C && C.ok ? '' : '<button type="button" class="danger" id="xpClr">🧹 مسح سجلات من الإقرار…</button>'}` : ''}<button type="button" id="xpX">${J.st === 'run' || (A && A.st === 'clr') ? 'إغلاق النافذة (يكمل في الخلفية)' : 'إغلاق'}</button></div>`;
   }
   // المربع العائم: المطلوب، المنقول، InvID الجاري. يبقى حتى يُغلق بعد انتهاء الترحيل
   function xpFl() {
@@ -5523,7 +5523,7 @@
     if (b.dataset.xpt) { xp.mapTab = b.dataset.xpt; xpMapDraw(); return; }
     if (b.id === 'xpGo') { b.disabled = true; xpGo(); return; }
     if (b.id === 'xpLast') { xpB().dataset.live = xp.job ? xp.job.id : ''; xpDrawDone(xp.job); return; }
-    if (b.id === 'xpClr') { setGate(xpClrOpen); return; }
+    if (b.id === 'xpClr') { $('xpDlg').close(); setGate(wpOpen); return; }
     if (b.id === 'xpClrGo') { b.disabled = true; xpClrGo(); return; } });
   $('xpDlg').addEventListener('change', e => { if (e.target.id === 'xpDelOn') { xp.delOff = !e.target.checked; const w = $('xpCodeW'); if (w) w.hidden = xp.delOff; return; } const sl = e.target.closest('[data-xpm]'); if (!sl || !xp.map) return; const T = xp.map.tabs.find(t => t.name === xp.mapTab), c = T.cols.find(x => x.t === sl.dataset.xpm);
     const ed = xp.mapEd[T.name] = xp.mapEd[T.name] || {}; if (sl.value === c.src) delete ed[c.t]; else ed[c.t] = sl.value; xpMapDraw(); const n = document.querySelector(`[data-xpm="${CSS.escape(c.t)}"]`); if (n) n.focus(); });
@@ -5533,16 +5533,66 @@
     if (b.id === 'xpFlX') { xp.hide = xp.job ? xp.job.id + xp.job.st : ''; xpFl(); return; }
     if (b.id === 'xpFlD') { const d = $('xpDlg'); if (!d.open) d.showModal(); xpB().dataset.live = xp.job ? xp.job.id : ''; xpDrawDone(xp.job); return; }
     if (b.id === 'xpFlStop') { setGate(async () => { try { const j = await gsPost({ action: 'trStop' }, { ms: 60000 }); if (j && j.code === 'pw') { toast('🔒 ' + j.error); return; } if (j && j.tr && j.ok) xpSet(j.job); else toast('⚠ ' + (j && j.error || 'تعذّر الإيقاف')); } catch (er) { toast('⚠ ' + er.message); } }); } });
+  // 🧹 مسح سجلات من الإقرار (قرار المستخدم 12 ديسمبر): كل فواتير الإقرار مع حالة ترحيلها الآن في ExpensesT، يختار المستخدم ما يُمسح
+  // الافتراضي: المُرحَّلة فقط مختارة. تحذير + تأكيد فقط إن كانت بين المختارة فاتورة لم تُرحَّل فعلًا. رمز المسح مطلوب، ونسخة من الإقرار قبل المسح (على الخادم)
+  const wp = { rows: [], sel: new Set(), ack: false, code: '', exp: '' };
+  const wpB = () => $('wpB'), WP_ST = { ok: '<span class="wpc ok">✓ مُرحَّلة · موجودة في ExpensesT</span>', mid: '<span class="wpc mid">⚠ عليها وقت ترحيل لكنها غير موجودة في ExpensesT</span>', no: '<span class="wpc no">✗ لم تُرحَّل</span>' };
+  async function wpOpen(msg) { if (!GURL || !gs) { toast('اربط التطبيق بالإقرار أولًا'); return; } const d = $('wpDlg'); if (!d.open) d.showModal();
+    wpB().innerHTML = '<p class="note">⏳ أقرأ فواتير الإقرار وأتحقق من حالة ترحيل كل فاتورة في ExpensesT… (قراءة فقط)</p>';
+    try { const j = await gsPost({ action: 'trList' }, { ms: 180000 });
+      if (j && j.code === 'pw') { d.close(); toast('🔒 ' + j.error); return; }
+      if (!j || !j.list) throw new Error(refOld(j && j.error) || PR_OLD); if (!j.ok) throw new Error(j.error);
+      wp.rows = j.rows; wp.exp = j.exp; wp.sel = new Set(j.rows.filter(r => r.st === 'ok').map(r => r.id)); wp.ack = false; wpDraw(msg);
+    } catch (e) { wpB().innerHTML = `<p class="refwarn">⚠ ${esc(e.message)}</p><div class="vdb"><button type="button" id="wpAgain">إعادة المحاولة</button><button type="button" id="wpX">إغلاق</button></div>`; } }
+  function wpDraw(msg) {
+    const R = wp.rows, ok = R.filter(r => r.st === 'ok').length, bad = R.filter(r => wp.sel.has(r.id) && r.st !== 'ok');
+    if (!R.length) { wpB().innerHTML = '<p>لا توجد فواتير في الإقرار.</p><div class="vdb"><button type="button" id="wpX">إغلاق</button></div>'; return; }
+    wpB().innerHTML = `<p class="tnote">حالة الترحيل فُحصت الآن في <b>${esc(wp.exp)}</b> (قراءة فقط). يُمسح من ورقة InvoiceT في الإقرار فقط ما تختاره، مع صفوفه في «تفاصيل الفواتير». تُؤخذ نسخة كاملة من الإقرار قبل المسح. لا يتغير شيء في ExpensesT، ولا تُحذف ملفات الفواتير من Drive.</p>
+      ${msg ? `<p class="refwarn">${esc(msg)}</p>` : ''}
+      <div class="xpk"><div><b>${R.length}</b><span>فاتورة في الإقرار</span></div><div class="ok"><b>${ok}</b><span>مُرحَّلة وموجودة في ExpensesT</span></div><div class="bad"><b>${R.length - ok}</b><span>لم تُرحَّل</span></div></div>
+      <div class="wpq"><button type="button" id="wpSelOk">✓ اختر المُرحَّلة فقط</button><button type="button" id="wpSelAll">اختر الكل</button><button type="button" id="wpSelNone">إلغاء الاختيار</button></div>
+      <div class="wpscroll"><table class="wpt"><thead><tr><th><input type="checkbox" id="wpAll" aria-label="اختيار الكل"${wp.sel.size === R.length ? ' checked' : ''}></th><th>InvID</th><th>المورد</th><th>رقم الفاتورة</th><th>التاريخ</th><th>المبلغ</th><th>حالة الترحيل</th></tr></thead><tbody>
+      ${R.map(r => `<tr class="${wp.sel.has(r.id) ? 'sel' : ''}"><td><input type="checkbox" data-wp="${esc(r.id)}"${wp.sel.has(r.id) ? ' checked' : ''} aria-label="اختيار ${esc(r.id)}"></td><td>${xpId(r.id)}</td><td>${esc(r.sup)}</td><td>${xpId(r.no)}</td><td>${xpId(r.date)}</td><td>${esc(r.amt)}</td><td>${WP_ST[r.st] || ''}</td></tr>`).join('')}</tbody></table></div>
+      ${bad.length ? `<div class="wpwarn" role="alert"><b>⚠️ تحذير: ${bad.length} من الفواتير المختارة لم تُرحَّل إلى سجلات المشاريع.</b><br>إن مسحتها فلن تبقى في الإقرار ولا في ExpensesT. تبقى فقط في نسخة الإقرار الاحتياطية، وتبقى ملفاتها في Drive.<div class="tnote">${bad.slice(0, 40).map(r => xpId(r.id) + ' ' + esc(r.sup)).join('، ')}</div><label><input type="checkbox" id="wpAck"${wp.ack ? ' checked' : ''}> أفهم ذلك وأريد مسحها رغم أنها لم تُرحَّل</label></div>`
+        : wp.sel.size ? '<p class="refok">✓ كل الفواتير المختارة مُرحَّلة وموجودة في ExpensesT.</p>' : ''}
+      <label class="f"><span>رمز المسح</span><input id="wpCode" inputmode="numeric" autocomplete="off" placeholder="الرمز" value="${esc(wp.code)}"></label>
+      <div class="vdb"><button type="button" class="danger" id="wpGo" disabled>🧹 مسح ${wp.sel.size} فاتورة من الإقرار</button><button type="button" id="wpX">إلغاء</button></div>`;
+    wpUpd();
+  }
+  async function wpUpd() { const g = $('wpGo'); if (!g) return; const bad = wp.rows.some(r => wp.sel.has(r.id) && r.st !== 'ok'); const okc = await bdCodeOk(wp.code); if ($('wpGo') === g) g.disabled = !wp.sel.size || !okc || (bad && !wp.ack); }
+  async function wpGo() {
+    const ids = [...wp.sel], n = ids.length, bad = wp.rows.some(r => wp.sel.has(r.id) && r.st !== 'ok');
+    wpB().innerHTML = `<ul class="xpchk"><li>⏳ نسخة كاملة من الإقرار، ثم إعادة فحص الحالة في ExpensesT، ثم مسح ${n} فاتورة… قد يستغرق دقيقة</li></ul>`;
+    try { const j = await gsPost({ action: 'trDel', ids, code: wp.code, ack: bad && wp.ack ? 1 : 0 }, { ms: 300000, noRetry: true });
+      if (j && j.code === 'pw') { $('wpDlg').close(); toast('🔒 ' + j.error); return; }
+      if (j && j.code === 'ack') { wpOpen('⚠ تغيّرت حالة بعض الفواتير منذ فتح النافذة: ' + j.error + '. راجع القائمة.'); return; }
+      if (!j || !j.tr) throw new Error(refOld(j && j.error) || PR_OLD); if (!j.ok) throw new Error(j.error);
+      wp.code = ''; wpB().innerHTML = `<p class="refok">✅ مُسحت ${j.cleared} فاتورة من الإقرار${j.notMoved ? ` (منها ${j.notMoved} لم تُرحَّل، بتأكيدك)` : ''}.</p>${j.bk ? `<p class="tnote">نسخة الإقرار قبل المسح: «${esc(j.bk.name)}» في مجلد «نسخ ExpensesT الاحتياطية». التفاصيل في ورقة «سجل النقل».</p>` : ''}<div class="vdb"><button type="button" id="wpX">تم</button></div>`;
+      tabD.data = null; if (curTab === 'd') loadTab('d', true); xpMenuAt = 0; toast('✅ مُسحت ' + j.cleared + ' فاتورة من الإقرار');
+    } catch (e) { wpB().innerHTML = `<p class="refwarn">⚠ ${esc(e.message)}</p><div class="vdb"><button type="button" id="wpAgain">رجوع إلى القائمة</button><button type="button" id="wpX">إغلاق</button></div>`; }
+  }
+  $('wpDlg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'wpX') { $('wpDlg').close(); return; } if (b.id === 'wpAgain') { wpOpen(); return; }
+    if (b.id === 'wpSelOk') { wp.sel = new Set(wp.rows.filter(r => r.st === 'ok').map(r => r.id)); wpDraw(); return; }
+    if (b.id === 'wpSelAll') { wp.sel = new Set(wp.rows.map(r => r.id)); wpDraw(); return; }
+    if (b.id === 'wpSelNone') { wp.sel = new Set(); wpDraw(); return; }
+    if (b.id === 'wpGo') { b.disabled = true; wpGo(); } });
+  $('wpDlg').addEventListener('change', e => { const t = e.target;
+    if (t.dataset.wp) { t.checked ? wp.sel.add(t.dataset.wp) : wp.sel.delete(t.dataset.wp); if (!wp.rows.some(r => wp.sel.has(r.id) && r.st !== 'ok')) wp.ack = false; const y = $('wpB').querySelector('.wpscroll').scrollTop; wpDraw(); $('wpB').querySelector('.wpscroll').scrollTop = y; const n = $('wpB').querySelector(`[data-wp="${CSS.escape(t.dataset.wp)}"]`); if (n) n.focus(); return; }
+    if (t.id === 'wpAll') { wp.sel = t.checked ? new Set(wp.rows.map(r => r.id)) : new Set(); wpDraw(); return; }
+    if (t.id === 'wpAck') { wp.ack = t.checked; wpUpd(); } });
+  $('wpDlg').addEventListener('input', e => { if (e.target.id === 'wpCode') { wp.code = e.target.value; wpUpd(); } });
   // حالة زري الترحيل والحذف في «⋯ المزيد»: معطّل إن لم يوجد ما يُرحَّل أو يُحذف (طلب المستخدم 11 ديسمبر)
   let xpMenuAt = 0;
   async function xpMenuSync(force) {
-    const a = document.querySelector('[data-mr="tr"]'), d = document.querySelector('[data-mr="trdel"]'); if (!a || !d || !GURL || !gs) return;
+    const a = document.querySelector('[data-mr="tr"]'), d = document.querySelector('[data-mr="wipe"]'); if (!a || !d || !GURL || !gs) return;
     if (!force && Date.now() - xpMenuAt < 20000) return; xpMenuAt = Date.now();
     try { const j = await gsPost({ action: 'trInfo' }, { ms: 60000, noRetry: true }); if (!j || !j.tr || !j.ok) return;
       const run = j.job && j.job.st === 'run';
       if (j.left == null && Array.isArray(j.quarters)) { j.left = j.quarters.reduce((s, o) => s + (o.n || 0) - (o.t || 0), 0); j.moved = j.quarters.reduce((s, o) => s + (o.t || 0), 0); } // كود إقرار أقدم لا يرسل العددين
-      a.disabled = !j.left && !run; a.querySelector('.cnt').textContent = j.left ? j.left + ' جاهزة' : ''; a.querySelector('small').textContent = run ? '⏳ ترحيل جارٍ الآن' : j.left ? 'اختر ربعًا، ثم فحص وربط الأعمدة ونسخة احتياطية، ثم ترحيل في الخلفية' : j.noDate ? `${j.noDate} فاتورة بلا تاريخ صحيح لا تُرحَّل: صحّح التاريخ في تبويب الإقرار` : 'لا توجد فواتير لم تُرحَّل';
-      d.disabled = !j.moved || run; d.querySelector('.cnt').textContent = j.moved ? j.moved + ' مُرحَّلة' : ''; d.querySelector('small').textContent = run ? 'انتظر حتى ينتهي الترحيل' : j.moved ? 'يحذف من الإقرار فقط ما تأكدنا من وجوده في ExpensesT، برمز التأكيد' : 'لا توجد فواتير مُرحَّلة';
+      a.disabled = !j.left && !run; a.querySelector('.cnt').textContent = j.left ? j.left + ' جاهزة' : ''; a.querySelector('small').textContent = run ? '⏳ ترحيل جارٍ الآن' : j.left ? 'تلقائي: فحص، نسخة احتياطية، ترحيل، ثم مسح المُرحَّلة' : j.noDate ? `${j.noDate} فاتورة بلا تاريخ صحيح لا تُرحَّل: صحّح التاريخ في تبويب الإقرار` : 'لا توجد فواتير لم تُرحَّل';
+      const all = (j.quarters || []).reduce((s, o) => s + (o.n || 0), 0) + (j.noDate || 0);
+      d.disabled = !all || run; d.querySelector('.cnt').textContent = all ? all + ' فاتورة' : ''; d.querySelector('small').textContent = run ? 'انتظر حتى ينتهي الترحيل' : all ? 'اختر الفواتير التي تُمسح من الإقرار، مع حالة ترحيل كل فاتورة' : 'لا توجد فواتير في الإقرار';
     } catch { } }
   $('nvMoreB').addEventListener('click', () => { if (!$('nvMoreM').hidden) xpMenuSync(); });
   // عند فتح التطبيق: إن كان ترحيل جارٍ (أو انتهى قريبًا) يظهر المربع الصغير

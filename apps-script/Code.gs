@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261242;
+const CODE_VER = 20261243;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -952,8 +952,8 @@ function doPost(e) { T0_ = Date.now(); FI_ST_MEMO_ = null; RV_M_ = null;
   if (body.action === 'prodLists') return tgtRd(T => prodLists_(T)); // المنتجات والموردون والربط (قراءة فقط)
   if (body.action === 'refInfo') { try { return json_(refInfo_(SpreadsheetApp.getActiveSpreadsheet())); } catch (er) { return json_({ ok: false, ref: 1, error: String(er && er.message || er) }); } } // «⋯ المزيد»: ملف ExpensesT المحدد (قراءة فقط)
   if (body.action === 'refPlan') { try { return json_(refPlan_(SpreadsheetApp.getActiveSpreadsheet())); } catch (er) { return json_({ ok: false, ref: 1, code: er && er.code || '', error: String(er && er.message || er) }); } } // معاينة التحديث من ExpensesT (قراءة فقط من الملفين)
-  if (/^tr(Info|Check|Status|MapGet)$/.test(body.action || '')) { try { return json_(body.action === 'trInfo' ? trInfo_(SpreadsheetApp.getActiveSpreadsheet()) : body.action === 'trMapGet' ? trMapGet_(SpreadsheetApp.getActiveSpreadsheet()) : body.action === 'trStatus' ? { ok: true, tr: 1, job: trJobOut_(trJob_()) } : trCheck_(SpreadsheetApp.getActiveSpreadsheet(), body)); } catch (er) { return json_({ ok: false, tr: 1, code: er && er.code || '', error: String(er && er.message || er) }); } } // «📤 نقل إلى سجلات المشاريع»: قراءة فقط
-  if (/^tr(Start|Stop|Clear|MapSet)$/.test(body.action || '') && !setTokOk_(body)) return json_({ ok: false, tr: 1, code: 'pw', error: 'افتح ⚙️ الإعدادات بكلمة المرور أولًا، ثم أعد المحاولة' });
+  if (/^tr(Info|Check|Status|MapGet|List)$/.test(body.action || '')) { try { return json_(body.action === 'trList' ? trList_(SpreadsheetApp.getActiveSpreadsheet()) : body.action === 'trInfo' ? trInfo_(SpreadsheetApp.getActiveSpreadsheet()) : body.action === 'trMapGet' ? trMapGet_(SpreadsheetApp.getActiveSpreadsheet()) : body.action === 'trStatus' ? { ok: true, tr: 1, job: trJobOut_(trJob_()) } : trCheck_(SpreadsheetApp.getActiveSpreadsheet(), body)); } catch (er) { return json_({ ok: false, tr: 1, code: er && er.code || '', error: String(er && er.message || er) }); } } // «📤 نقل إلى سجلات المشاريع»: قراءة فقط
+  if (/^tr(Start|Stop|Clear|MapSet|Del|List)$/.test(body.action || '') && !setTokOk_(body)) return json_({ ok: false, tr: 1, code: 'pw', error: 'افتح ⚙️ الإعدادات بكلمة المرور أولًا، ثم أعد المحاولة' });
   if (body.action === 'declFile') return tgtRd(T => declFile_(T, body)); // معاينة ملف فاتورة في جدول الإقرار داخل التطبيق (قراءة فقط، الملف المرتبط بصف InvoiceT فقط)
   if (body.action === 'declXls') return tgtRd(T => declXls_(T, body.headOnly)); // تصدير الإقرار إلى Excel (قراءة فقط)
   if (body.action === 'setupCheck') { try { return json_(setupCheck_(SpreadsheetApp.getActiveSpreadsheet())); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // فحص الإعداد (قراءة فقط)
@@ -986,7 +986,7 @@ function doPost(e) { T0_ = Date.now(); FI_ST_MEMO_ = null; RV_M_ = null;
       return json_({ ok: true, fi: 1, many: 1, results });
     }
     if (body.action === 'fiQueueCancel') { try { return json_(fiQueueCancel_(ss, body)); } catch (er) { return json_({ ok: false, fi: 1, error: String(er && er.message || er) }); } } // سحب فاتورة من طابور الرفع قبل أن يبدأ رفعها
-    if (/^tr(Start|Step|Stop|Clear|MapSet)$/.test(body.action || '')) { try { return json_(body.action === 'trMapSet' ? trMapSet_(ss, body, who) : body.action === 'trStart' ? trStart_(ss, body, who) : body.action === 'trStop' ? trStop_(ss, who) : body.action === 'trClear' ? trClear_(ss, body, who) : { ok: true, tr: 1, job: trJobOut_(trStep_(ss, TR_STEP_MS)) }); } catch (er) { return json_({ ok: false, tr: 1, code: er && er.code || '', error: String(er && er.message || er) }); } } // النقل إلى سجلات المشاريع (ExpensesT)
+    if (/^tr(Start|Step|Stop|Clear|MapSet|Del)$/.test(body.action || '')) { try { return json_(body.action === 'trDel' ? trDel_(ss, body, who) : body.action === 'trMapSet' ? trMapSet_(ss, body, who) : body.action === 'trStart' ? trStart_(ss, body, who) : body.action === 'trStop' ? trStop_(ss, who) : body.action === 'trClear' ? trClear_(ss, body, who) : { ok: true, tr: 1, job: trJobOut_(trStep_(ss, TR_STEP_MS)) }); } catch (er) { return json_({ ok: false, tr: 1, code: er && er.code || '', error: String(er && er.message || er) }); } } // النقل إلى سجلات المشاريع (ExpensesT)
     if (body.action === 'invSet') return json_(invSet_(ss, body, who));
     if (body.action === 'invSetMany') { // حفظ تعديلات الإقرار كلها في طلب واحد: القوائم وInvoiceT تُقرأ مرة واحدة (داخل القفل)
       const items = Array.isArray(body.items) ? body.items.slice(0, 300) : [], t0 = Date.now(), results = [];
@@ -2333,6 +2333,43 @@ function trClear_(ss, b, who) {
   const refTxt = Object.keys(refDel).filter(k => k !== 'err').map(k => k + ' ' + refDel[k]).join('، ');
   trLog_(ss, { q: '', by: who }, [['مسح المنقولة من الإقرار', rows.length, (refTxt ? 'وحُذف من الأوراق المرجعية ما صار في سجلات المشاريع: ' + refTxt + ' | ' : '') + 'نسخة الإقرار قبل المسح: «' + bk.name + '» ' + bk.url + (kept.length ? ' | بقيت ' + kept.length + ' لم أجدها في ExpensesT: ' + kept.slice(0, 30).join('، ') : '')]]);
   return { ok: true, tr: 1, cleared: rows.length, kept, refDel, bk: { name: bk.name, url: bk.url } };
+}
+// ---------- 🧹 مسح سجلات من الإقرار (قرار المستخدم 12 ديسمبر): قائمة كل الفواتير مع حالة ترحيلها الآن في ExpensesT، والمستخدم يختار ما يُمسح ----------
+// st: ok = عليها وقت ترحيل وموجودة الآن في ExpensesT؛ mid = عليها وقت ترحيل لكنها غير موجودة في ExpensesT (تُعامل كغير مُرحَّلة)؛ no = لم تُرحَّل
+function trDelRows_(ss, X) {
+  const D = trTab_(ss, 'InvoiceT'), E = trTab_(X, 'InvoiceT'), ct = trC_(D, TR_COL), ci = trC_(D, 'InvID'), ce = trC_(E, 'InvID');
+  if (ci < 0) throw new Error('لا يوجد عمود InvID في InvoiceT بالإقرار');
+  const have = {}; if (ce >= 0) E.v.slice(1).forEach(r => { const id = idS_(r[ce]); if (idOk_(id)) have[id.toUpperCase()] = 1; });
+  const cs = trC_(D, 'SupID'), cn = trC_(D, 'InvoiceNo'), cd = trC_(D, 'InvDate'), ca = trC_(D, 'Invamount'), tz = Session.getScriptTimeZone();
+  const names = {}; try { const v = refVals_(ss, 'SuppliersT'), h = v.length ? v[0].map(str_) : [], a = h.indexOf('SupID'), n = h.indexOf('SupfName'); if (a >= 0 && n >= 0) v.slice(1).forEach(r => { const k = str_(r[a]); if (names[k] === undefined) names[k] = str_(r[n]); }); } catch (e) { }
+  const out = []; D.v.slice(1).forEach((r, k) => { const id = idS_(r[ci]); if (!id && !r.some(x => x !== '' && x != null)) return;
+    const moved = ct >= 0 && !!str_(r[ct]), inX = idOk_(id) && !!have[id.toUpperCase()], dv = cd >= 0 ? r[cd] : '';
+    out.push({ row: k + 2, id, sup: cs >= 0 ? (names[str_(r[cs])] || str_(r[cs])) : '', no: cn >= 0 ? str_(r[cn]) : '', date: dv instanceof Date ? Utilities.formatDate(dv, tz, 'yyyy-MM-dd') : str_(dv), amt: ca >= 0 ? str_(r[ca]) : '', st: moved && inX ? 'ok' : moved ? 'mid' : 'no' }); });
+  return { D, rows: out };
+}
+function trList_(ss) {
+  const X = trExp_(ss), R = trDelRows_(ss, X);
+  return { ok: true, tr: 1, list: 1, exp: X.getName(), rows: R.rows.map(o => ({ id: o.id, sup: o.sup, no: o.no, date: o.date, amt: o.amt, st: o.st })) };
+}
+function trDel_(ss, b, who) {
+  if (!bdOk_(b.code)) return { ok: false, tr: 1, code: 'code', error: 'رمز المسح غير صحيح' };
+  const J = trJob_(); if (J && J.st === 'run') return { ok: false, tr: 1, error: 'يوجد ترحيل جارٍ الآن. انتظر حتى ينتهي' };
+  const want = {}; (b.ids || []).forEach(x => { const k = idS_(x).toUpperCase(); if (k) want[k] = 1; }); if (!Object.keys(want).length) return { ok: false, tr: 1, error: 'لم تُختر أي فاتورة' };
+  const X = trExp_(ss), R = trDelRows_(ss, X), pick = R.rows.filter(o => o.id && want[o.id.toUpperCase()]);
+  const bad = pick.filter(o => o.st !== 'ok'); // تُفحص الحالة من جديد لحظة المسح
+  if (bad.length && !b.ack) return { ok: false, tr: 1, code: 'ack', error: bad.length + ' من المختارة لم تُرحَّل إلى ExpensesT. أكّد أنك تريد مسحها', bad: bad.map(o => o.id) };
+  if (!pick.length) return { ok: true, tr: 1, cleared: 0 };
+  const bk = trBackup_(ss, ss.getName() + ' - قبل مسح سجلات ' + trStamp_(), trFolder_(ss, X, who)); // نسخة كاملة من الإقرار قبل المسح
+  const delRows = (sh, rs) => { rs.sort((a, b) => a - b); for (let i = rs.length - 1; i >= 0;) { let j = i; while (j > 0 && rs[j - 1] === rs[j] - 1) j--; sh.deleteRows(rs[j], rs[i] - rs[j] + 1); i = j - 1; } };
+  delRows(R.D.sh, pick.map(o => o.row));
+  let det = 0; try { const sh = sheet_(ss, DET_SHEET); if (sh) { const ids = {}; pick.forEach(o => ids[o.id.toUpperCase()] = 1); const v = values_(sh), rs = []; v.slice(1).forEach((r, i) => { const k = idS_(r[DC.inv]).toUpperCase(); if (k && ids[k]) rs.push(i + 2); }); if (rs.length) { delRows(sh, rs); det = rs.length; } } } catch (e) { }
+  // كما في مسح المُرحَّلة: صفوف الموردين والمنتجات والربط في الإقرار التي صارت موجودة في ExpensesT تُحذف؛ الجديد 🆕 الذي لم يُرحَّل يبقى
+  const refDel = {}; try { const RX = refX_(ss, { live: 1 }); if (RX.live && RX.t) ['SuppliersT', 'ProductsT', 'SupplierProductT'].forEach(n => { const sh = sheet_(ss, n); if (!sh) return;
+    const v = refVals_(ss, n, RX), h = v.length ? v[0].map(str_) : [], rc = hIdx_(h, '__row'); if (rc < 0) return; const keep = {}; v.slice(1).forEach(r => { if (r[rc]) keep[r[rc]] = 1; });
+    const L = values_(sh), old = []; L.slice(1).forEach((r, i) => { if (r.some(x => x !== '' && x != null) && !keep[i + 2]) old.push(i + 2); });
+    if (old.length) { delRows(sh, old); refDel[n] = old.length; } }); refXUncache_(); supUncache_(ss); } catch (e) { refDel.err = String(e && e.message || e); }
+  try { trLog_(ss, { q: '', by: who }, [['مسح سجلات من الإقرار', pick.length, (bad.length ? 'منها ' + bad.length + ' لم تُرحَّل (بتأكيد المستخدم): ' + bad.map(o => o.id).slice(0, 60).join('، ') + ' | ' : '') + 'تفاصيل الفواتير ' + det + ' | نسخة الإقرار قبل المسح: «' + bk.name + '» ' + bk.url]]); } catch (e) { }
+  return { ok: true, tr: 1, cleared: pick.length, notMoved: bad.length, det, refDel, bk: { name: bk.name, url: bk.url } };
 }
 const trLocked_ = (h, r) => { const c = hIdx_(h, TR_COL); return c >= 0 && !!str_(r[c]); };
 const TR_LOCK_MSG_ = 'هذه الفاتورة رُحِّلت إلى سجلات المشاريع (ExpensesT)، فلا تُعدَّل من التطبيق. عدّلها في سجلات المشاريع';
