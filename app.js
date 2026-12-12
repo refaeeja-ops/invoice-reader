@@ -892,7 +892,9 @@
       };
     } catch { done(false); }
   });
-  // (العمل دون اتصال تديره الصفحة الرئيسية عبر sw.js؛ لا نلغيه من هنا)
+  // الإصدار الملغى ثبّت Service Worker يحفظ نسخة من التطبيق: نلغيه ونمسح ذاكرته حتى تظهر هذه النسخة دائمًا
+  if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => { });
+  if (window.caches) caches.keys().then(ks => ks.filter(k => /^ir-/.test(k)).forEach(k => caches.delete(k))).catch(() => { });
   recover().then(ch => {
     if (ch) { refInfo(); drawList(); }
     // حذف الصور المحفوظة لفواتير لم تعد موجودة (بعد الاسترجاع حتى لا تُحذف صور فواتير مسترجعة)
