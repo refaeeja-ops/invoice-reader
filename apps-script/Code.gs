@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261243;
+const CODE_VER = 20261244;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -2341,22 +2341,30 @@ function trDelRows_(ss, X) {
   if (ci < 0) throw new Error('لا يوجد عمود InvID في InvoiceT بالإقرار');
   const have = {}; if (ce >= 0) E.v.slice(1).forEach(r => { const id = idS_(r[ce]); if (idOk_(id)) have[id.toUpperCase()] = 1; });
   const cs = trC_(D, 'SupID'), cn = trC_(D, 'InvoiceNo'), cd = trC_(D, 'InvDate'), ca = trC_(D, 'Invamount'), tz = Session.getScriptTimeZone();
-  const names = {}; try { const v = refVals_(ss, 'SuppliersT'), h = v.length ? v[0].map(str_) : [], a = h.indexOf('SupID'), n = h.indexOf('SupfName'); if (a >= 0 && n >= 0) v.slice(1).forEach(r => { const k = str_(r[a]); if (names[k] === undefined) names[k] = str_(r[n]); }); } catch (e) { }
-  const out = []; D.v.slice(1).forEach((r, k) => { const id = idS_(r[ci]); if (!id && !r.some(x => x !== '' && x != null)) return;
-    const moved = ct >= 0 && !!str_(r[ct]), inX = idOk_(id) && !!have[id.toUpperCase()], dv = cd >= 0 ? r[cd] : '';
-    out.push({ row: k + 2, id, sup: cs >= 0 ? (names[str_(r[cs])] || str_(r[cs])) : '', no: cn >= 0 ? str_(r[cn]) : '', date: dv instanceof Date ? Utilities.formatDate(dv, tz, 'yyyy-MM-dd') : str_(dv), amt: ca >= 0 ? str_(r[ca]) : '', st: moved && inX ? 'ok' : moved ? 'mid' : 'no' }); });
+  const names = {}, vats = {}; try { const v = refVals_(ss, 'SuppliersT'), h = v.length ? v[0].map(str_) : [], a = h.indexOf('SupID'), n = h.indexOf('SupfName'), vi = hIdx_(h, 'VATID'); if (a >= 0 && n >= 0) v.slice(1).forEach(r => { const k = str_(r[a]); if (names[k] === undefined) { names[k] = str_(r[n]); vats[k] = vi >= 0 ? vatShort_(r[vi]) : null; } }); } catch (e) { }
+  // التكرار (طلب المستخدم 12 ديسمبر): نفس الرقم الضريبي القصير للمورد + نفس رقم الفاتورة، في ExpensesT برقم InvID آخر، أو مكررة داخل الإقرار
+  const eSup = {}; try { const t = trTab_(X, 'SuppliersT'), a = trC_(t, 'SupID'), vi = trC_(t, 'VATID'); if (a >= 0 && vi >= 0) t.v.slice(1).forEach(r => { const k = str_(r[a]); if (k && eSup[k] === undefined) eSup[k] = vatShort_(r[vi]); }); } catch (e) { }
+  const key = (T, r, vm) => { const vc = trC_(T, 'VATID'), sc = trC_(T, 'SupID'), nc = trC_(T, 'InvoiceNo'); if (nc < 0) return ''; const no = invKey_(r[nc]); if (!no) return '';
+    let v = vc >= 0 ? vatShort_(r[vc]) : null; const s = sc >= 0 ? str_(r[sc]) : ''; if (v == null && s) v = vm[s] != null ? vm[s] : null; return v != null ? 'v' + v + '|' + no : s ? 's' + s + '|' + no : ''; };
+  const eKey = {}; if (ce >= 0) E.v.slice(1).forEach(r => { const id = idS_(r[ce]), k = key(E, r, eSup); if (k && idOk_(id)) (eKey[k] = eKey[k] || []).push(id); });
+  const out = [], dKey = {}; D.v.slice(1).forEach((r, k) => { const id = idS_(r[ci]); if (!id && !r.some(x => x !== '' && x != null)) return;
+    const moved = ct >= 0 && !!str_(r[ct]), inX = idOk_(id) && !!have[id.toUpperCase()], dv = cd >= 0 ? r[cd] : '', kk = key(D, r, Object.assign({}, eSup, vats));
+    const dupX = kk && eKey[kk] ? eKey[kk].filter(x => x.toUpperCase() !== id.toUpperCase()) : [];
+    const o = { row: k + 2, id, sup: cs >= 0 ? (names[str_(r[cs])] || str_(r[cs])) : '', no: cn >= 0 ? str_(r[cn]) : '', date: dv instanceof Date ? Utilities.formatDate(dv, tz, 'yyyy-MM-dd') : str_(dv), amt: ca >= 0 ? str_(r[ca]) : '', st: moved && inX ? 'ok' : moved ? 'mid' : 'no', dupX: dupX.slice(0, 5), twin: [] };
+    if (kk) { (dKey[kk] = dKey[kk] || []).push(o); } out.push(o); });
+  Object.keys(dKey).forEach(k => { const g = dKey[k]; if (g.length > 1) g.forEach(o => { o.twin = g.filter(x => x !== o).map(x => x.id).slice(0, 5); }); });
   return { D, rows: out };
 }
 function trList_(ss) {
   const X = trExp_(ss), R = trDelRows_(ss, X);
-  return { ok: true, tr: 1, list: 1, exp: X.getName(), rows: R.rows.map(o => ({ id: o.id, sup: o.sup, no: o.no, date: o.date, amt: o.amt, st: o.st })) };
+  return { ok: true, tr: 1, list: 1, exp: X.getName(), rows: R.rows.map(o => ({ id: o.id, sup: o.sup, no: o.no, date: o.date, amt: o.amt, st: o.st, dupX: o.dupX, twin: o.twin })) };
 }
 function trDel_(ss, b, who) {
   if (!bdOk_(b.code)) return { ok: false, tr: 1, code: 'code', error: 'رمز المسح غير صحيح' };
   const J = trJob_(); if (J && J.st === 'run') return { ok: false, tr: 1, error: 'يوجد ترحيل جارٍ الآن. انتظر حتى ينتهي' };
   const want = {}; (b.ids || []).forEach(x => { const k = idS_(x).toUpperCase(); if (k) want[k] = 1; }); if (!Object.keys(want).length) return { ok: false, tr: 1, error: 'لم تُختر أي فاتورة' };
   const X = trExp_(ss), R = trDelRows_(ss, X), pick = R.rows.filter(o => o.id && want[o.id.toUpperCase()]);
-  const bad = pick.filter(o => o.st !== 'ok'); // تُفحص الحالة من جديد لحظة المسح
+  const bad = pick.filter(o => o.st !== 'ok' && !o.dupX.length); // تُفحص الحالة من جديد لحظة المسح؛ المكررة الموجودة في ExpensesT برقم آخر لا تحتاج تأكيدًا
   if (bad.length && !b.ack) return { ok: false, tr: 1, code: 'ack', error: bad.length + ' من المختارة لم تُرحَّل إلى ExpensesT. أكّد أنك تريد مسحها', bad: bad.map(o => o.id) };
   if (!pick.length) return { ok: true, tr: 1, cleared: 0 };
   const bk = trBackup_(ss, ss.getName() + ' - قبل مسح سجلات ' + trStamp_(), trFolder_(ss, X, who)); // نسخة كاملة من الإقرار قبل المسح

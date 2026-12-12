@@ -5555,6 +5555,8 @@
   // 🧹 مسح سجلات من الإقرار (قرار المستخدم 12 ديسمبر): كل فواتير الإقرار مع حالة ترحيلها الآن في ExpensesT، يختار المستخدم ما يُمسح
   // الافتراضي: المُرحَّلة فقط مختارة. تحذير + تأكيد فقط إن كانت بين المختارة فاتورة لم تُرحَّل فعلًا. رمز المسح مطلوب، ونسخة من الإقرار قبل المسح (على الخادم)
   const wp = { rows: [], sel: new Set(), ack: false, code: '', exp: '' };
+  const wpBad = r => r.st !== 'ok' && !(r.dupX || []).length; // يحتاج تحذيرًا: لم يُرحَّل وليس له نسخة مكررة في ExpensesT
+  const wpDup = r => [(r.dupX || []).length ? `<span class="wpc mid">♻ مكررة في ExpensesT برقم ${r.dupX.map(xpId).join('، ')}</span>` : '', (r.twin || []).length ? `<span class="wpc tw">⧉ مكررة في الإقرار مع ${r.twin.map(xpId).join('، ')}</span>` : ''].filter(Boolean).join(' ') || '<span class="tnote">—</span>';
   const wpB = () => $('wpB'), WP_ST = { ok: '<span class="wpc ok">✓ مُرحَّلة · موجودة في ExpensesT</span>', mid: '<span class="wpc mid">⚠ عليها وقت ترحيل لكنها غير موجودة في ExpensesT</span>', no: '<span class="wpc no">✗ لم تُرحَّل</span>' };
   async function wpOpen(msg) { if (!GURL || !gs) { toast('اربط التطبيق بالإقرار أولًا'); return; } const d = $('wpDlg'); if (!d.open) d.showModal();
     wpB().innerHTML = '<p class="note">⏳ أقرأ فواتير الإقرار وأتحقق من حالة ترحيل كل فاتورة في ExpensesT… (قراءة فقط)</p>';
@@ -5564,23 +5566,24 @@
       wp.rows = j.rows; wp.exp = j.exp; wp.sel = new Set(j.rows.filter(r => r.st === 'ok').map(r => r.id)); wp.ack = false; wpDraw(msg);
     } catch (e) { wpB().innerHTML = `<p class="refwarn">⚠ ${esc(e.message)}</p><div class="vdb"><button type="button" id="wpAgain">إعادة المحاولة</button><button type="button" id="wpX">إغلاق</button></div>`; } }
   function wpDraw(msg) {
-    const R = wp.rows, ok = R.filter(r => r.st === 'ok').length, bad = R.filter(r => wp.sel.has(r.id) && r.st !== 'ok');
+    const R = wp.rows, ok = R.filter(r => r.st === 'ok').length, bad = R.filter(r => wp.sel.has(r.id) && wpBad(r)), nDx = R.filter(r => (r.dupX || []).length).length, nTw = R.filter(r => (r.twin || []).length).length, dsel = R.filter(r => wp.sel.has(r.id) && r.st !== 'ok' && (r.dupX || []).length);
     if (!R.length) { wpB().innerHTML = '<p>لا توجد فواتير في الإقرار.</p><div class="vdb"><button type="button" id="wpX">إغلاق</button></div>'; return; }
     wpB().innerHTML = `<p class="tnote">حالة الترحيل فُحصت الآن في <b>${esc(wp.exp)}</b> (قراءة فقط). يُمسح من ورقة InvoiceT في الإقرار فقط ما تختاره، مع صفوفه في «تفاصيل الفواتير». تُؤخذ نسخة كاملة من الإقرار قبل المسح. لا يتغير شيء في ExpensesT، ولا تُحذف ملفات الفواتير من Drive.</p>
       ${msg ? `<p class="refwarn">${esc(msg)}</p>` : ''}
-      <div class="xpk"><div><b>${R.length}</b><span>فاتورة في الإقرار</span></div><div class="ok"><b>${ok}</b><span>مُرحَّلة وموجودة في ExpensesT</span></div><div class="bad"><b>${R.length - ok}</b><span>لم تُرحَّل</span></div></div>
-      <div class="wpq"><button type="button" id="wpSelOk">✓ اختر المُرحَّلة فقط</button><button type="button" id="wpSelAll">اختر الكل</button><button type="button" id="wpSelNone">إلغاء الاختيار</button></div>
-      <div class="wpscroll"><table class="wpt"><thead><tr><th><input type="checkbox" id="wpAll" aria-label="اختيار الكل"${wp.sel.size === R.length ? ' checked' : ''}></th><th>InvID</th><th>المورد</th><th>رقم الفاتورة</th><th>التاريخ</th><th>المبلغ</th><th>حالة الترحيل</th></tr></thead><tbody>
-      ${R.map(r => `<tr class="${wp.sel.has(r.id) ? 'sel' : ''}"><td><input type="checkbox" data-wp="${esc(r.id)}"${wp.sel.has(r.id) ? ' checked' : ''} aria-label="اختيار ${esc(r.id)}"></td><td>${xpId(r.id)}</td><td>${esc(r.sup)}</td><td>${xpId(r.no)}</td><td>${xpId(r.date)}</td><td>${esc(r.amt)}</td><td>${WP_ST[r.st] || ''}</td></tr>`).join('')}</tbody></table></div>
+      <div class="xpk"><div><b>${R.length}</b><span>فاتورة في الإقرار</span></div><div class="ok"><b>${ok}</b><span>مُرحَّلة وموجودة في ExpensesT</span></div><div class="bad"><b>${R.length - ok}</b><span>لم تُرحَّل</span></div><div class="sk"><b>${nDx}</b><span>مكررة في ExpensesT</span></div><div class="sk"><b>${nTw}</b><span>مكررة داخل الإقرار</span></div></div>
+      <div class="wpq"><button type="button" id="wpSelOk">✓ اختر المُرحَّلة فقط</button>${nDx ? '<button type="button" id="wpSelDx">♻ أضف المكررة في ExpensesT</button>' : ''}<button type="button" id="wpSelAll">اختر الكل</button><button type="button" id="wpSelNone">إلغاء الاختيار</button></div>
+      <div class="wpscroll"><table class="wpt"><thead><tr><th><input type="checkbox" id="wpAll" aria-label="اختيار الكل"${wp.sel.size === R.length ? ' checked' : ''}></th><th>InvID</th><th>المورد</th><th>رقم الفاتورة</th><th>التاريخ</th><th>المبلغ</th><th>حالة الترحيل</th><th>التكرار</th></tr></thead><tbody>
+      ${R.map(r => `<tr class="${wp.sel.has(r.id) ? 'sel' : ''}"><td><input type="checkbox" data-wp="${esc(r.id)}"${wp.sel.has(r.id) ? ' checked' : ''} aria-label="اختيار ${esc(r.id)}"></td><td>${xpId(r.id)}</td><td>${esc(r.sup)}</td><td>${xpId(r.no)}</td><td>${xpId(r.date)}</td><td>${esc(r.amt)}</td><td>${WP_ST[r.st] || ''}</td><td>${wpDup(r)}</td></tr>`).join('')}</tbody></table></div>
       ${bad.length ? `<div class="wpwarn" role="alert"><b>⚠️ تحذير: ${bad.length} من الفواتير المختارة لم تُرحَّل إلى سجلات المشاريع.</b><br>إن مسحتها فلن تبقى في الإقرار ولا في ExpensesT. تبقى فقط في نسخة الإقرار الاحتياطية، وتبقى ملفاتها في Drive.<div class="tnote">${bad.slice(0, 40).map(r => xpId(r.id) + ' ' + esc(r.sup)).join('، ')}</div><label><input type="checkbox" id="wpAck"${wp.ack ? ' checked' : ''}> أفهم ذلك وأريد مسحها رغم أنها لم تُرحَّل</label></div>`
-        : wp.sel.size ? '<p class="refok">✓ كل الفواتير المختارة مُرحَّلة وموجودة في ExpensesT.</p>' : ''}
+        : wp.sel.size ? `<p class="refok">✓ كل الفواتير المختارة ${dsel.length ? 'إما مُرحَّلة وإما موجودة في ExpensesT كنسخة مكررة' : 'مُرحَّلة وموجودة في ExpensesT'}.</p>` : ''}
+      ${dsel.length ? `<p class="tnote">♻ ${dsel.length} من المختارة لم تُرحَّل لكن لها نسخة مكررة في ExpensesT (نفس الرقم الضريبي للمورد ونفس رقم الفاتورة)، فلا تُفقد بمسحها.</p>` : ''}
       <label class="f"><span>رمز المسح</span><input id="wpCode" inputmode="numeric" autocomplete="off" placeholder="الرمز" value="${esc(wp.code)}"></label>
       <div class="vdb"><button type="button" class="danger" id="wpGo" disabled>🧹 مسح ${wp.sel.size} فاتورة من الإقرار</button><button type="button" id="wpX">إلغاء</button></div>`;
     wpUpd();
   }
-  async function wpUpd() { const g = $('wpGo'); if (!g) return; const bad = wp.rows.some(r => wp.sel.has(r.id) && r.st !== 'ok'); const okc = await bdCodeOk(wp.code); if ($('wpGo') === g) g.disabled = !wp.sel.size || !okc || (bad && !wp.ack); }
+  async function wpUpd() { const g = $('wpGo'); if (!g) return; const bad = wp.rows.some(r => wp.sel.has(r.id) && wpBad(r)); const okc = await bdCodeOk(wp.code); if ($('wpGo') === g) g.disabled = !wp.sel.size || !okc || (bad && !wp.ack); }
   async function wpGo() {
-    const ids = [...wp.sel], n = ids.length, bad = wp.rows.some(r => wp.sel.has(r.id) && r.st !== 'ok');
+    const ids = [...wp.sel], n = ids.length, bad = wp.rows.some(r => wp.sel.has(r.id) && wpBad(r));
     wpB().innerHTML = `<ul class="xpchk"><li>⏳ نسخة كاملة من الإقرار، ثم إعادة فحص الحالة في ExpensesT، ثم مسح ${n} فاتورة… قد يستغرق دقيقة</li></ul>`;
     try { const j = await gsPost({ action: 'trDel', ids, code: wp.code, ack: bad && wp.ack ? 1 : 0 }, { ms: 300000, noRetry: true });
       if (j && j.code === 'pw') { $('wpDlg').close(); toast('🔒 ' + j.error); return; }
@@ -5593,11 +5596,12 @@
   $('wpDlg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'wpX') { $('wpDlg').close(); return; } if (b.id === 'wpAgain') { wpOpen(); return; }
     if (b.id === 'wpSelOk') { wp.sel = new Set(wp.rows.filter(r => r.st === 'ok').map(r => r.id)); wpDraw(); return; }
+    if (b.id === 'wpSelDx') { wp.rows.filter(r => (r.dupX || []).length).forEach(r => wp.sel.add(r.id)); wpDraw(); return; }
     if (b.id === 'wpSelAll') { wp.sel = new Set(wp.rows.map(r => r.id)); wpDraw(); return; }
     if (b.id === 'wpSelNone') { wp.sel = new Set(); wpDraw(); return; }
     if (b.id === 'wpGo') { b.disabled = true; wpGo(); } });
   $('wpDlg').addEventListener('change', e => { const t = e.target;
-    if (t.dataset.wp) { t.checked ? wp.sel.add(t.dataset.wp) : wp.sel.delete(t.dataset.wp); if (!wp.rows.some(r => wp.sel.has(r.id) && r.st !== 'ok')) wp.ack = false; const y = $('wpB').querySelector('.wpscroll').scrollTop; wpDraw(); $('wpB').querySelector('.wpscroll').scrollTop = y; const n = $('wpB').querySelector(`[data-wp="${CSS.escape(t.dataset.wp)}"]`); if (n) n.focus(); return; }
+    if (t.dataset.wp) { t.checked ? wp.sel.add(t.dataset.wp) : wp.sel.delete(t.dataset.wp); if (!wp.rows.some(r => wp.sel.has(r.id) && wpBad(r))) wp.ack = false; const y = $('wpB').querySelector('.wpscroll').scrollTop; wpDraw(); $('wpB').querySelector('.wpscroll').scrollTop = y; const n = $('wpB').querySelector(`[data-wp="${CSS.escape(t.dataset.wp)}"]`); if (n) n.focus(); return; }
     if (t.id === 'wpAll') { wp.sel = t.checked ? new Set(wp.rows.map(r => r.id)) : new Set(); wpDraw(); return; }
     if (t.id === 'wpAck') { wp.ack = t.checked; wpUpd(); } });
   $('wpDlg').addEventListener('input', e => { if (e.target.id === 'wpCode') { wp.code = e.target.value; wpUpd(); } });
