@@ -97,7 +97,7 @@
     if (workers[lang]) return workers[lang];
     status(lang === 'ara+eng' ? 'جارٍ تجهيز قارئ النص العربي والإنجليزي…' : 'جارٍ تجهيز قارئ الأرقام الهندية… (مرة واحدة فقط)');
     workers[lang] = Tesseract.createWorker(lang, 1, {
-      workerPath: abs('vendor/worker.min.js'), corePath: abs('vendor/core'), langPath: abs('vendor/lang'), gzip: true,
+      workerPath: abs('vendor/worker.min.js'), corePath: abs('vendor/core'), langPath: abs('vendor/lang'), gzip: true, workerBlobURL: false,
       logger: m => { if (m.status === 'recognizing text') setProg(ocrBase + m.progress * ocrSpan); }
     }).then(async w => { await w.setParameters({ preserve_interword_spaces: '1' }); return w; });
     try { return await workers[lang]; } catch (e) { delete workers[lang]; throw e; }
@@ -236,19 +236,25 @@
   // طلب واحد عند فتح التطبيق (القوالب + المشاريع + الموردون) بدل ثلاثة، متى كان كود الإقرار يدعمه
   const BOOT_VER = 20261209, BOOT_ACTS = { zonesGet: 1, projects: 1, sup: 1 }, bootUsed = {}; let bootP = null, tgtInfo = null; // tgtInfo: الإقرار {ok,name,url,error}
   const setTok = () => { try { const t = JSON.parse(sessionStorage.getItem('invoice-simple-set-tok') || 'null'); return t && t.until > Date.now() ? t.tok : ''; } catch { return ''; } };
+  // ⏱ قياس سرعة الاتصال بالإقرار (على هذا الجهاز فقط): آخر 300 طلب. «⋯ المزيد» ← «⏱ سرعة الاتصال»
+  const SPDK = 'invoice-speed-log-v1';
+  function spdLog(a, ms, j, body) { try { const L = JSON.parse(localStorage.getItem(SPDK) || '[]'), n = Array.isArray(body && body.items) ? body.items.length : 1;
+    L.push([Date.now(), String(a || ''), Math.round(ms), j && typeof j.srvMs === 'number' ? j.srvMs : null, n]); localStorage.setItem(SPDK, JSON.stringify(L.slice(-300))); } catch { } }
   async function gsPost(body, opt) {
     opt = opt || {}; const cfg = opt.cfg || gs || {};
     if ((!opt.cfg || (gs && opt.cfg.email === gs.email && opt.cfg.token === gs.token)) && body && BOOT_ACTS[body.action] && !bootUsed[body.action] && performance.now() < 30000 && +(localStorage.getItem('invoice-simple-srvver') || 0) >= BOOT_VER) {
       bootUsed[body.action] = 1; if (!bootP) bootP = gsPost({ action: 'boot' }, { ms: 60000, noRetry: true }).catch(() => null);
       const j = await bootP; if (j && j.tgt) { tgtInfo = Object.assign({}, j.tgt, { url: '' }); try { nvSync(); } catch { } } if (j && j.boot && j.parts && j.parts[body.action]) return j.parts[body.action];
     }
+    if (!navigator.onLine) throw new Error('لا يوجد اتصال بالإنترنت: سيتم ذلك عند عودة الاتصال'); // دون اتصال: نفشل فورًا بدل الانتظار
     const stok = setTok(); if (stok) body = Object.assign({ stok }, body);
     for (let i = 0; ; i++) {
       const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), opt.ms || 90000);
-      let j;
+      let j; const t0 = performance.now();
       try {
         const r = await fetch(GURL, { method: 'POST', body: JSON.stringify({ email: cfg.email, token: cfg.token, ...body }), redirect: 'follow', signal: ctl.signal });
         try { j = await r.json(); } catch { throw new Error(opt.bad || 'رد غير متوقع من الإقرار. تحقق من الاتصال'); }
+        spdLog(body.action, performance.now() - t0, j, body);
       } catch (e) {
         if (e && e.name === 'AbortError') throw new Error('انتهت مهلة الاتصال بالإقرار. تحقق من الإنترنت ثم أعد المحاولة');
         if (e instanceof TypeError) throw new Error(navigator.onLine ? 'تعذّر الوصول إلى الإقرار مع أن الإنترنت يعمل: غالبًا كود الإقرار المنشور قديم أو فيه خطأ (الصق Code.gs الجديد وانشر New version)، أو بريدك غير مسموح له. أعد المحاولة بعد قليل' : 'لا يوجد اتصال بالإنترنت');
@@ -264,7 +270,7 @@
   const AIK = 'invoice-simple-ai-v2'; // القراءة السحابية (Gemini) متوقفة افتراضيًا بطلب المستخدم 9 ديسمبر، وتعمل فقط إذا شغّلها من «الإعداد»
   const ai = { off: false, state: '', model: '', pauseUntil: 0, n: 0 };
   ai.off = true; try { ai.off = localStorage.getItem(AIK) !== 'on'; localStorage.removeItem('invoice-simple-ai-v1'); } catch { }
-  const aiReady = () => !ai.off && gs && GURL && ai.state !== 'nokey' && ai.state !== 'old' && ai.state !== 'badkey' && Date.now() >= ai.pauseUntil;
+  const aiReady = () => navigator.onLine && !ai.off && gs && GURL && ai.state !== 'nokey' && ai.state !== 'old' && ai.state !== 'badkey' && Date.now() >= ai.pauseUntil;
   function jpeg64(c, max) {
     const r = Math.min(1, max / Math.max(c.width, c.height));
     let t = c; if (r < 1) { t = document.createElement('canvas'); t.width = Math.round(c.width * r); t.height = Math.round(c.height * r); const g = t.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, t.width, t.height); }
@@ -452,7 +458,7 @@
   // ---------- الحفظ: البيانات في localStorage، والصور والملف الأصلي في IndexedDB ----------
   const KEY = 'invoice-simple-v1';
   // حالة لوحة المراجعة (الجدول)
-  const ipd = { pend: new Set(), chain: Promise.resolve(), open: false, cur: null, tab: 'rev', filt: '', q: '', v: null, vid: null, k: '', armed: false, busy: false, rej: null };
+  const ipd = { pend: new Set(), chain: Promise.resolve(), open: false, cur: null, tab: 'rev', filt: '', q: '', v: null, vid: null, k: '', armed: false, busy: false, rej: null, mode: 'brw' };
   let list = [];
   try { list = JSON.parse(localStorage.getItem(KEY)) || []; } catch { list = []; }
   const TK = 'invoice-simple-trash-v1';
@@ -1543,7 +1549,7 @@
   let zw = null, zq = Promise.resolve();
   async function zoneWorker() {
     await libs();
-    if (!zw) zw = Tesseract.createWorker('ara+eng', 1, { workerPath: abs('vendor/worker.min.js'), corePath: abs('vendor/core'), langPath: abs('vendor/lang'), gzip: true })
+    if (!zw) zw = Tesseract.createWorker('ara+eng', 1, { workerPath: abs('vendor/worker.min.js'), corePath: abs('vendor/core'), langPath: abs('vendor/lang'), gzip: true, workerBlobURL: false })
       .then(async w => { await w.setParameters({ preserve_interword_spaces: '1' }); return w; });
     try { return await zw; } catch (e) { zw = null; throw e; }
   }
@@ -2272,7 +2278,7 @@
     let pages = [], box = null;
     const prefLbl = () => { bFit.textContent = vpref.fit === 'w' ? '⬚ كاملة' : '↔ العرض'; bAuto.setAttribute('aria-pressed', !!vpref.auto); };
     prefLbl();
-    const fitW = () => { const a = (img.naturalWidth || 1) / (img.naturalHeight || 1.3), w = vp.clientWidth - 24; return Math.max(160, vpref.fit === 'w' ? w : Math.min(w, (vp.clientHeight - 24) * a)); };
+    const fitW = () => { const a = (img.naturalWidth || 1) / (img.naturalHeight || 1.3), w = vp.clientWidth - 24; return Math.max(160, (me.fitOv || vpref.fit) === 'w' ? w : Math.min(w, (vp.clientHeight - 24) * a)); };
     const zBtns = z => { zl.textContent = Math.round(z * 100) + '%'; host.querySelector('[data-z="-"]').disabled = z <= 1; host.querySelector('[data-z="+"]').disabled = z >= 8; };
     function setZoom(z, cx, cy) {
       z = Math.max(1, Math.min(8, z)); const a = paper.getBoundingClientRect();
@@ -2289,11 +2295,11 @@
     let mks = null; // [k...]: إطارات منقطة لأماكن الخانات (وضع تصحيح المكان)
     function drawBox() {
       paper.querySelectorAll('.rvbox,.rvmb').forEach(e => e.remove());
-      if (mks) mks.forEach(k => { const b0 = boxFor(x, k, pages.length); if (!b0 || b0.pg !== st.pg || (box && box.tag === b0.tag)) return; /* الخانة المظللة لا تتكرر */ const b = rotBox(b0, st.rot), d = document.createElement('div'); d.className = 'rvmb';
+      if (mks) mks.forEach(k => { const b0 = boxFor(x, k, pages.length); if (!b0 || b0.pg !== st.pg || (box && box.tag === b0.tag)) return; /* الخانة المظللة لا تتكرر */ const b = rotBox(b0, st.rot), d = document.createElement('div'); d.className = 'rvmb'; d.dataset.k = k;
         Object.assign(d.style, { left: b.x * 100 + '%', top: b.y * 100 + '%', width: b.w * 100 + '%', height: b.h * 100 + '%' }); d.innerHTML = `<span>${esc(label(k))}</span>`; paper.insertBefore(d, pad); });
       const b = vbox(); if (b) { const d = document.createElement('div'); d.className = 'rvbox';
         Object.assign(d.style, { left: (b.x - .006) * 100 + '%', top: (b.y - .004) * 100 + '%', width: (b.w + .012) * 100 + '%', height: (b.h + .008) * 100 + '%' });
-        d.innerHTML = `<span>${esc(box.tag)}</span>`; paper.insertBefore(d, pad); }
+        if (box.k) d.dataset.k = box.k; d.innerHTML = `<span>${esc(box.tag)}</span>`; paper.insertBefore(d, pad); }
     }
     function scrollToBox(center) {
       const bx = vbox(); if (!bx) return;
@@ -2306,7 +2312,7 @@
     function zoomToBox() {
       const bx = vbox(); if (!bx || !img.naturalWidth) return scrollToBox();
       const W = fitW(), H = W * img.naturalHeight / img.naturalWidth;
-      const z = Math.max(1, Math.min(4, (vp.clientWidth * .7) / (W * Math.max(bx.w, .05)), (vp.clientHeight * .33) / (H * Math.max(bx.h, .01))));
+      const ip = host.id === 'ipdV', z = Math.max(1, Math.min(ip ? 2.6 : 4, (vp.clientWidth * (ip ? .5 : .7)) / (W * Math.max(bx.w, .05)), (vp.clientHeight * (ip ? .28 : .33)) / (H * Math.max(bx.h, .01)))); // في صفحة المراجعة تكبير أخف يُبقي ما حول الخانة ظاهرًا
       cancelAnimationFrame(za); setZoom(z); zBtns(z); scrollToBox(true);
     }
     function drawThumbs() {
@@ -2326,20 +2332,25 @@
     }
     const me = {
       marks(ks) { mks = ks; drawBox(); },
-      focus(k) {
-        box = boxFor(x, k, pages.length);
-        cap.textContent = !k ? '' : box ? `المكان المظلل: ${label(k)}` : `مكان «${label(k)}» غير معروف بعد. استخدم زر التحديد ⌖ بجانب الخانة.`;
+      focus(k, force) {
+        box = boxFor(x, k, pages.length); if (box) box.k = k;
+        cap.textContent = !k ? '' : box ? `المكان المظلل: ${label(k)}` : host.id === 'ipdV' ? `مكان «${label(k)}» غير معروف في هذا الملف. اكتبها، أو حدد مكانها من «تحديث القراءة يدوي».` : `مكان «${label(k)}» غير معروف بعد. استخدم زر التحديد ⌖ بجانب الخانة.`;
         if (!pages.length) return;
-        const go = () => { drawBox(); if (vpref.auto) zoomToBox(); else scrollToBox(); };
+        const go = () => { drawBox(); if (force || vpref.auto) zoomToBox(); else scrollToBox(); };
         if (box && box.pg !== st.pg) showPg(box.pg, false, go); else go();
       }
     };
+    // الصفحة الأولى (أو الحالية) كاملة أو بعرضها، بلا تكبير، مع إطارات الخانات ks إن وُجدت
+    me.reset = (ks, first, fit) => { me.fitOv = fit || null; box = null; mks = ks || null; cap.textContent = '';
+      if (!pages.length) { if (first) st.pg = 0; st.zoom = 1; st.l = st.t = 0; return; }
+      const go = () => { cancelAnimationFrame(za); st.zoom = 1; paper.style.width = fitW() + 'px'; zBtns(1); vp.scrollTop = 0; vp.scrollLeft = 0; drawBox(); };
+      if (first && st.pg !== 0) showPg(0, false, go); else go(); };
     rvLoadPages(x).then(p => {
       if (rvLive[id] !== me && ipd.v !== me) return; pages = p;
       if (!pages.length) { host.querySelector('.rvtb').hidden = true;
         vp.innerHTML = `<div class="rvnone"><p>لا توجد صورة محفوظة لهذه الفاتورة على هذا الجهاز.</p><p>اختر ملفها (${esc(x.file_name || x.file || 'ملف الفاتورة')}) لإرفاقه، دون تغيير البيانات المقروءة:</p>
           <label class="btn primary">📎 إرفاق ملف الفاتورة<input type="file" accept="image/*,application/pdf" data-attach="${esc(id)}"></label></div>`; return; }
-      const k = rv.cur[id]; box = boxFor(x, k, pages.length);
+      const k = rv.cur[id]; box = boxFor(x, k, pages.length); if (box) box.k = k;
       if (k) cap.textContent = box ? `المكان المظلل: ${label(k)}` : '';
       drawThumbs(); showPg(st.pg, true);
     });
@@ -2347,8 +2358,8 @@
     const setFull = on => { host.classList.toggle('rvfull', on); bFull.setAttribute('aria-pressed', on); bFull.textContent = on ? '✕ خروج' : '⛶'; requestAnimationFrame(() => { paper.style.width = fitW() * st.zoom + 'px'; drawBox(); }); };
     host.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !host.contains(b)) return;
       if (b.dataset.z) anim(b.dataset.z === '+' ? st.zoom * 1.4 : b.dataset.z === '-' ? st.zoom / 1.4 : 1);
-      if (b.dataset.p) showPg(st.pg + +b.dataset.p);
-      if (b.dataset.tp) showPg(+b.dataset.tp);
+      if (b.dataset.p) { showPg(st.pg + +b.dataset.p); if (me.onPage) me.onPage(); }
+      if (b.dataset.tp) { showPg(+b.dataset.tp); if (me.onPage) me.onPage(); }
       if (b.dataset.fit !== undefined) { vpref.fit = vpref.fit === 'w' ? 'p' : 'w'; saveVpref(); prefLbl(); st.zoom = 1; paper.style.width = fitW() + 'px'; zBtns(1); vp.scrollTop = 0; drawBox(); }
       if (b.dataset.rot) { st.rot = (st.rot + 90) % 360; st.zoom = 1; drawThumbs(); showPg(st.pg, false); }
       if (b.dataset.auto !== undefined) { vpref.auto = !vpref.auto; saveVpref(); prefLbl(); if (vpref.auto && vbox()) zoomToBox(); }
@@ -2360,7 +2371,7 @@
       if (m) { e.preventDefault(); e.stopPropagation(); vp.scrollBy(m[0], m[1]); } else if (e.key === '+' || e.key === '=') { e.preventDefault(); anim(st.zoom * 1.25); }
       else if (e.key === '-') { e.preventDefault(); anim(st.zoom / 1.25); } else if (e.key === '0') anim(1);
       else if (e.key === 'r' || e.key === 'R') host.querySelector('[data-rot]').click(); else if (e.key === 'f' || e.key === 'F') bFull.click();
-      else if (e.key === 'PageDown') { e.preventDefault(); showPg(st.pg + 1); } else if (e.key === 'PageUp') { e.preventDefault(); showPg(st.pg - 1); } });
+      else if (e.key === 'PageDown') { e.preventDefault(); showPg(st.pg + 1); if (me.onPage) me.onPage(); } else if (e.key === 'PageUp') { e.preventDefault(); showPg(st.pg - 1); if (me.onPage) me.onPage(); } });
     me.ro = new ResizeObserver(() => { if (img.naturalWidth) paper.style.width = fitW() * st.zoom + 'px'; }); me.ro.observe(vp);
     // سحب للتحريك، وإصبعان للتكبير، ونقرتان للتكبير السريع، مع انزلاق خفيف بعد الإفلات
     const pts = new Map(); let pan = null, pinch = null, hold = false, lastTap = null;
@@ -2385,6 +2396,8 @@
       if (!pan) return; const h = pan.h, a = h[0], b = h[h.length - 1], dt = b.t - a.t, p0 = pan; pan = null;
       // نقرة سريعة: نقرتان متتاليتان تكبّران عند الموضع أو ترجعان للملاءمة
       if (e.type === 'pointerup' && Math.hypot(e.clientX - p0.x, e.clientY - p0.y) < 10 && e.timeStamp - p0.t0 < 300) {
+        if (me.onTap && !lastTap) { const hit = [...paper.querySelectorAll('.rvbox,.rvmb')].find(d => { const r = d.getBoundingClientRect(); return d.dataset.k && e.clientX >= r.left - 6 && e.clientX <= r.right + 6 && e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6; });
+          if (hit) { me.onTap(hit.dataset.k); return; } }
         if (lastTap && e.timeStamp - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) { lastTap = null; anim(st.zoom > 1.3 ? 1 : 2.5, e.clientX, e.clientY); }
         else lastTap = { t: e.timeStamp, x: e.clientX, y: e.clientY };
         return;
@@ -2790,10 +2803,11 @@
   function ipdField(x, [k, lb, type], bad, many) {
     const v = x[k] ?? '', a = `data-iid="${esc(x.id)}" data-ik="${k}" id="ipf-${k}" class="${bad.has(k) ? 'bad' : ''}"${locked(x, k) ? ' readonly aria-readonly="true" title="🔒 لا يتغير بعد الرفع إلى الإقرار"' : ''}`;
     let inp;
-    if (type === 'date') inp = `<input type="date" ${a} value="${esc(/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '')}">`;
+    if (type === 'date') { const iso = /^\d{4}-\d{2}-\d{2}$/.test(v), lk = locked(x, k); // نص يُكتب بلوحة الأرقام، ومختار التاريخ يفتح فقط من زر التقويم
+      inp = `<span class="dtw"><input ${a} value="${esc(iso ? v.split('-').reverse().join('/') : v)}" inputmode="numeric" dir="ltr" enterkeyhint="next" autocomplete="off" placeholder="يوم/شهر/سنة">${lk ? '' : `<span class="cal" title="اختر من التقويم"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2"/><rect x="7" y="13" width="4" height="4" fill="currentColor"/></svg><input type="date" data-dp="${esc(x.id)}" tabindex="-1" aria-label="اختر التاريخ من التقويم" value="${esc(iso ? v : '')}"></span>`}</span>`; }
     else if (type === 'pay') inp = `<select ${a}><option value="">${blank(v) ? 'اختر طريقة الدفع' : '✕ إلغاء الاختيار'}</option>${(blank(v) || PAYS.includes(v) ? PAYS : [v, ...PAYS]).map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
     else if (type === 'proj') inp = ipdProj(x);
-    else inp = `<input ${a} value="${esc(type === 'num' && !blank(v) && isFinite(+v) ? money(v) : v)}"${type !== 'text' ? ' inputmode="decimal" dir="ltr"' : ''} autocomplete="off" placeholder="${blank(v) && k !== 'payment_method' ? 'لم يُقرأ — أدخله' : ''}">`;
+    else inp = `<input ${a} value="${esc(type === 'num' && !blank(v) && isFinite(+v) ? money(v) : v)}"${type !== 'text' ? ' inputmode="decimal" dir="ltr"' : ''} autocomplete="off" enterkeyhint="next" placeholder="${blank(v) && k !== 'payment_method' ? 'لم يُقرأ — أدخله' : ''}">`;
     const cp = '';
     const sc = ipdSrc(x, k), zb = sc ? `<em class="sic" title="${{ 's-doc': 'من الفاتورة', 's-tpl': 'من قالب المورد', 's-man': 'عدّلتها أنت' }[sc]}">${{ 's-doc': '📄', 's-tpl': '📐', 's-man': '✍️' }[sc]}</em>` : '';
     const has = tplHas(x, k), pk = k === 'project' ? '' : locked(x, k) ? '<span class="pkw lk">🔒 مرفوعة في الإقرار: لا تُصحَّح</span>' : `<button type="button" class="pkw" data-pick="${esc(x.id)}" data-pk="${k}" aria-label="حدّد مكان ${esc(lb)} على صورة الفاتورة وحدّث قالب المورد">⌖ حدّد على الصورة <small title="${has ? 'مكانها محفوظ في قالب المورد' : 'مكانها غير محفوظ في القالب'}">${has ? '✓' : '○'}</small></button>`;
@@ -2839,7 +2853,7 @@
     const bad = ipdBad(x); F.forEach(([k]) => { const el = $('ipf-' + k); if (el) el.classList.toggle('bad', bad.has(k)); });
     { const el = $('ipf-vendor_tax_number'); if (el) { let n = el.parentNode.querySelector('.ipfnote'); const on = noSup(x) && !P.blockedVat(x.vendor_tax_number); // ملاحظة قصيرة تحت خانة الرقم الضريبي
       if (on && !n) { n = document.createElement('small'); n.className = 'ipfnote'; n.textContent = '⚠ غير موجود في جدول الموردين'; el.insertAdjacentElement('afterend', n); } else if (!on && n) n.remove(); } }
-    { const el = $('ipf-vendor_name'); if (el) { let n = el.parentNode.querySelector('.ipfnm'); const h = noSup(x) ? '' : nameDiffHtml(x);
+    { const el = $('ipf-vendor_name'); if (el) { let n = el.parentNode.querySelector('.ipfnm'); const h = (noSup(x) ? '' : nameDiffHtml(x)) + softHtml(x);
       if (h && !n) { n = document.createElement('div'); n.className = 'ipfnm'; el.insertAdjacentElement('afterend', n); } if (n) { if (h) n.innerHTML = h; else n.remove(); } } }
   }
   function ipdSetTab(t) { ipd.tab = t; ipd.filt = ''; const x = list.find(y => y.id === ipd.cur); if (x && !ipdShown(x)) ipd.cur = null; ipdDraw(); }
@@ -2868,23 +2882,42 @@
       s.textContent = n ? `✓ يعرف التطبيق مكان ${n} من ${F.length} خانات لهذا المورد، وتُقرأ بها فواتيره القادمة.` : 'لا يعرف التطبيق بعد أماكن الخانات لهذا المورد. استخدم «تصحيح» أو «اقتراح ذكي».'; s.className = 'iptst' + (n ? '' : ' no');
       $('ipdTcC').innerHTML = F.map(([k, lb]) => `<span class="${tplHas(x, k) ? 'y' : ''}">${tplHas(x, k) ? '✓' : '○'} ${esc(lb)}</span>`).join(''); }
     ipdPane();
-    if (ipd.vid !== x.id) { if (ipd.v) ipd.v.ro.disconnect(); ipd.vid = x.id; if (ipd.k) rv.cur[x.id] = ipd.k; ipd.v = makeViewer($('ipdV'), x); }
+    if (ipd.vid !== x.id) { if (ipd.v) ipd.v.ro.disconnect(); ipd.vid = x.id; if (ipd.k) rv.cur[x.id] = ipd.k; else delete rv.cur[x.id]; ipd.v = makeViewer($('ipdV'), x);
+      ipd.v.onTap = ipdTapK; ipd.v.onPage = () => { if (ipd.mode !== 'brw') ipdMode('brw'); else ipd.v.reset(null, false, 'p'); }; // التنقل بين الصفحات يعيد «تصفح» والصفحة كاملة
+      if (ipd.mode === 'brw') ipd.v.reset(null, true, 'p'); else if (!ipd.k) ipd.v.reset(ipd.mode === 'chk' || ipd.mode === 'fix' ? F.map(([k]) => k) : null, true); }
+    $('ipdAll').hidden = ipd.mode !== 'chk' || !ipd.k;
+    { const Pv = (k, v) => `<div><span>${esc(label(k) || k)}</span><b dir="auto">${esc(blank(v) ? '—' : v)}</b></div>`; // ملخص للقراءة فقط في وضع «تصفح»
+      $('ipdBrw').innerHTML = Pv('vendor_name', x.vendor_name) + Pv('invoice_number', x.invoice_number) + Pv('invoice_date', x.invoice_date) + Pv('total', blank(x.total) ? '' : money(x.total)) + Pv('tax_amount', blank(x.tax_amount) ? '' : money(x.tax_amount)) + Pv('payment_method', x.payment_method) + `<div><span>المشروع</span><b dir="auto">${esc(x.project ? projLabel(x.project) : '—')}</b></div>`; }
     ipdMarks();
     if (act && $(act)) { ipd.refocus = true; $(act).focus({ preventScroll: true }); ipd.refocus = false; } // إعادة التركيز بعد إعادة الرسم لا تحرّك الصورة ولا تغيّر تكبيرها
     const cur = $('ipdVl').querySelector('[aria-current]'); if (cur) cur.scrollIntoView({ block: 'nearest' });
   }
   window.addEventListener('beforeunload', e => { if (ipd.pend.size || up.busy) { e.preventDefault(); e.returnValue = ''; } }); // فواتير قيد الحفظ في الإقرار
   // وضع تصحيح المكان: الأماكن المعروفة لكل الخانات تظهر على الصورة بإطارات منقطة عليها اسم الخانة
+  // إطارات أماكن الخانات: كلها في «تحديث القراءة»، وكلها في «التدقيق» حين لا تُختار خانة، ولا شيء في «تصفح»
   function ipdMarks() { if (!ipd.v || !ipd.v.marks) return; const x = ipd.cur && list.find(y => y.id === ipd.cur);
-    ipd.v.marks(ipd.pick && x ? F.map(([k]) => k) : null); }
-  function ipdPane(p) { if (p) ipd.pane = p; const c = ipd.pane || 'd';
-    $('ipd').querySelectorAll('[data-ipp]').forEach(b => b.setAttribute('aria-selected', b.dataset.ipp === c)); $('ipd').querySelectorAll('[data-ippane]').forEach(d => { d.hidden = d.dataset.ippane !== c; }); }
+    ipd.v.marks(x && (ipd.mode === 'fix' || (ipd.mode === 'chk' && !ipd.k)) ? F.map(([k]) => k) : null); }
+  function ipdPane(p) { if (p) ipd.pane = p; $('ipd').querySelectorAll('[data-ippane]').forEach(d => { d.hidden = d.dataset.ippane === 't' && ipd.mode !== 'fix'; }); }
+  // الأوضاع الثلاثة أعلى الصفحة: brw تصفح (الصفحة كاملة بلا تظليل) / chk تدقيق وإدخال يدوي / fix تحديث القراءة يدوي (تحديد مكان الخانة)
+  function ipdMode(m, first) {
+    ipd.mode = m; const r = $('ipm-' + m); if (r) r.checked = true; const el = $('ipd');
+    ['brw', 'chk', 'fix'].forEach(z => el.classList.toggle('m-' + z, z === m)); el.classList.remove('typing');
+    if (m !== 'chk' || first) { ipd.k = ''; if (ipd.cur) delete rv.cur[ipd.cur]; }
+    $('ipdAll').hidden = m !== 'chk' || !ipd.k; ipd.pick = m === 'fix'; $('ipd').classList.toggle('pick', ipd.pick); ipdPane();
+    if (!ipd.v) return;
+    if (m === 'brw') ipd.v.reset(null, first, 'p');
+    else if (m === 'chk' && ipd.k) { ipd.v.fitOv = null; ipd.v.marks(null); ipd.v.focus(ipd.k, true); }
+    else ipd.v.reset(F.map(([k]) => k), m === 'chk' || first);
+  }
+  function ipdShowAll() { ipd.k = ''; if (ipd.cur) delete rv.cur[ipd.cur]; $('ipd').classList.remove('typing'); $('ipdAll').hidden = true; if (ipd.mode === 'chk' && ipd.v) ipd.v.reset(F.map(([k]) => k), true); }
+  // الضغط على مكان خانة في الصورة: في التدقيق ينتقل التركيز إلى خانتها، وفي تحديث القراءة يفتح تحديد مكانها
+  function ipdTapK(k) { if (ipd.mode === 'chk') { const el = $('ipf-' + k); if (el) el.focus(); } else if (ipd.mode === 'fix') { const b = $('ipdF').querySelector(`[data-pick][data-pk="${k}"]`); if (b) b.click(); } }
   function ipdPickUi() { $('ipd').classList.toggle('pick', !!ipd.pick); const b = $('ipdTpl'); if (b) b.setAttribute('aria-pressed', !!ipd.pick); ipdMarks(); }
-  function ipdOpen() { if (!ipd.open) { ipd.tab = isVerTab() ? 'ver' : 'rev'; ipd.filt = ''; ipd.pane = 'd'; } ipd.open = true; ipd.pick = false; ipdPickUi(); $('ipd').hidden = false; document.body.style.overflow = 'hidden'; if (location.hash !== '#review') history.replaceState(null, '', '#review'); ipdDraw(); }
+  function ipdOpen() { if (!ipd.open) { ipd.tab = isVerTab() ? 'ver' : 'rev'; ipd.filt = ''; ipd.pane = 'd'; } ipd.open = true; ipdMode('brw', true); $('ipd').hidden = false; document.body.style.overflow = 'hidden'; if (location.hash !== '#review') history.replaceState(null, '', '#review'); ipdDraw(); }
   function ipdClose() { ipd.open = false; $('ipd').hidden = true; if (undoBar.s) { undoBar.s = false; undoBar.t = setTimeout(() => { $('undo').hidden = true; if (undoBar.c) { undoBar.c(); undoBar.c = null; } }, 10000); } /* إشعار الاعتماد الثابت: بعد إغلاق صفحة المراجعة يختفي بعد 7 ثوانٍ */ document.body.style.overflow = ''; if (ipd.v) { ipd.v.ro.disconnect(); ipd.v = null; } ipd.vid = null;
     if (location.hash === '#review') history.replaceState(null, '', location.pathname + location.search); const id = ipd.cur; draw();
     return id; }
-  function ipdSel(id) { const x = list.find(y => y.id === id); if (x && !ipdShown(x)) { if (!ipdTab(x)) ipd.tab = x.verified ? 'ver' : 'rev'; ipd.filt = ''; } ipd.cur = id; ipd.k = ''; ipdDraw(); $('ipdBody').scrollTop = 0; }
+  function ipdSel(id) { const x = list.find(y => y.id === id); if (x && !ipdShown(x)) { if (!ipdTab(x)) ipd.tab = x.verified ? 'ver' : 'rev'; ipd.filt = ''; } ipd.cur = id; ipd.k = ''; ipdDraw(); ipdMode('brw', true); $('ipdBody').scrollTop = 0; } // الانتقال إلى فاتورة أخرى يعيد وضع «تصفح» والصفحة كاملة
   function ipdGo(d) { const o = ipdOrder(), i = o.findIndex(x => x.id === ipd.cur); const n = o[i + d]; if (n) ipdSel(n.id); }
   function ipdNext(x) { const o = ipdOrder(), i = o.indexOf(x); const todo = y => !y.verified && !ipd.pend.has(y.id); const n = o.slice(i + 1).find(todo) || o.find(y => todo(y) && y !== x); if (n) ipdSel(n.id); else if (ipd.pend.size) ipdDraw(); else if (!ipdMaybeDone()) { ipdDraw(); toast(ipdReading() ? 'بقية الملفات قيد القراءة، ستظهر هنا عند جاهزيتها' : 'تم اعتماد كل الفواتير المعروضة ✓'); } }
   // هل بقي شيء للمراجعة؟ (فاتورة غير مدققة، أو ملفات قيد القراءة)
@@ -2940,8 +2973,8 @@
       return;
     }
     if (b.dataset.ipp) { ipdPane(b.dataset.ipp); $('ipdBody').scrollTop = 0; return; }
-    if (b.id === 'ipdTpl') { ipd.pick = true; ipdPane('d'); ipdPickUi(); const f = $('ipdF').querySelector('.pkw'); if (f) f.focus({ preventScroll: true }); return; }
-    if (b.id === 'ipdPickEnd' || b.id === 'ipdPickDone') { ipd.pick = false; ipdPickUi(); return; }
+    if (b.id === 'ipdTpl') { ipdMode('fix'); const f = $('ipdF').querySelector('.pkw'); if (f) f.focus({ preventScroll: true }); return; }
+    if (b.id === 'ipdPickEnd' || b.id === 'ipdPickDone') { ipdMode('chk'); return; }
     if (b.id === 'ipdTplFull') { if (ipd.cur) openReview(ipd.cur, 'inv'); return; }
     if (b.id === 'ipdAiTpl') { if (ipd.cur && !b.dataset.busy) { b.dataset.busy = 1; Promise.resolve(aiTplUpdate(ipd.cur, b.querySelector('b'))).finally(() => { delete b.dataset.busy; }); } return; }
     if (b.id === 'ipdOk') {
@@ -2981,6 +3014,8 @@
   });
   $('ipd').addEventListener('change', e => {
     const el = e.target;
+    if (el.name === 'ipm') { ipdMode(el.value); return; }
+    if (el.dataset.dp) { const m = el.value.match(/^(\d{4})-(\d{2})-(\d{2})$/), t = $('ipf-invoice_date'); if (m && t) { t.value = `${m[3]}/${m[2]}/${m[1]}`; t.dispatchEvent(new Event('change', { bubbles: true })); } return; }
     if (el.dataset.proj) { setTimeout(ipdDraw, 0); return; } // يحفظه معالج المشروع العام
     const id = el.dataset.iid, k = el.dataset.ik; if (!id || !k) return;
     const x = list.find(y => y.id === id); if (!x) return;
@@ -2989,6 +3024,9 @@
     let v = el.value.trim();
     if (k === 'total' || k === 'tax_amount') v = n2(v);
     if (k === 'vendor_tax_number') v = P.normDigits(v).replace(/\s/g, '');
+    if (k === 'invoice_date') { const d = P.normDigits(v).replace(/\s/g, ''); let m;
+      if ((m = d.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/))) v = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+      else if ((m = d.match(/^(\d{4})[\/.\-](\d{1,2})[\/.\-](\d{1,2})$/))) v = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`; }
     if (String(x[k] ?? '') === String(v ?? '')) return;
     const old = x[k], oe = !!(x.edited && x.edited[k]), ov = !!x.verified, on = x.vNote || '', oz = x.zsrc && x.zsrc[k];
     x[k] = v; (x.edited = x.edited || {})[k] = 1; if (x.zsrc) delete x.zsrc[k]; if (x.mis && x.mis[k]) { delete x.mis[k]; if (!Object.keys(x.mis).length) delete x.mis; }
@@ -2999,7 +3037,22 @@
   });
   $('ipd').addEventListener('input', e => { if (e.target.id === 'ipdRejW') { const k = $('ipdRejOk'); if (k) k.disabled = !e.target.value.trim(); } });
   $('ipd').addEventListener('change', e => { if (e.target.id === 'ipdIs') { ipdSel(e.target.value); return; } if (e.target.id !== 'ipdVs') return; const g = ipdGroups().find(z => z.k === e.target.value); if (!g) return; const a = g.shown.length ? g.shown : g.xs; ipdSel((a.find(y => !y.verified) || a[0]).id); });
-  $('ipd').addEventListener('focusin', e => { const el = e.target; if (!el.closest('#ipdF') || ipd.refocus) return; const k = el.dataset.ik; if (!k || !ipd.v) return; ipd.k = k; rv.cur[ipd.cur] = k; ipd.v.focus(k); });
+  $('ipd').addEventListener('focusin', e => { const el = e.target; if (!el.closest('#ipdF')) return; if (ipd.mode === 'chk' && el.matches('input[data-ik]')) $('ipd').classList.add('typing'); if (ipd.refocus) return; const k = el.dataset.ik || (el.dataset.proj ? 'project' : ''); if (!k || !ipd.v || ipd.mode === 'brw') return;
+    ipd.k = k; rv.cur[ipd.cur] = k; $('ipdAll').hidden = ipd.mode !== 'chk'; ipd.v.marks(null); ipd.v.focus(k, ipd.mode === 'chk'); if (ipd.mode === 'fix') ipdMarks(); });
+  $('ipd').addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement; if (!a || !a.closest || !a.closest('#ipdF')) $('ipd').classList.remove('typing'); }, 150));
+  // Enter ينقل إلى الخانة التالية (ومعها تظليل مكانها)، و Esc يعرض كل الخانات
+  $('ipdF').addEventListener('keydown', e => { const el = e.target; if (!el.matches('input[data-ik],select[data-ik],select[data-proj]')) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); el.blur(); ipdShowAll(); return; }
+    if (e.key !== 'Enter' || el.tagName !== 'INPUT') return; e.preventDefault();
+    const a = [...$('ipdF').querySelectorAll('input[data-ik]:not([readonly]),select[data-ik],select[data-proj]')].filter(z => z.offsetParent && !z.disabled), n = a[a.indexOf(el) + 1];
+    if (n) { n.focus(); if (n.select) n.select(); } else { el.blur(); ipdShowAll(); } });
+  $('ipdAll').onclick = () => { if (document.activeElement) document.activeElement.blur(); ipdShowAll(); };
+  // شريط فوق لوحة المفاتيح في الجوال: السابقة / التالية / تم (لا يأخذ التركيز من الخانة)
+  $('ipdKb').addEventListener('pointerdown', e => { if (e.target.closest('[data-kb]') && e.target.closest('[data-kb]').dataset.kb !== '0') e.preventDefault(); });
+  $('ipdKb').addEventListener('click', e => { const b = e.target.closest('[data-kb]'); if (!b) return; const d = +b.dataset.kb, el = document.activeElement;
+    if (!d) { if (el) el.blur(); ipdShowAll(); return; }
+    const a = [...$('ipdF').querySelectorAll('input[data-ik]:not([readonly]),select[data-ik],select[data-proj]')].filter(z => z.offsetParent && !z.disabled), i = a.indexOf(el), n = a[i < 0 ? 0 : i + d];
+    if (n) { n.focus(); if (n.select) n.select(); } });
   $('ipdSub').addEventListener('change', e => { ipd.filt = e.target.value; const x = list.find(y => y.id === ipd.cur); if (x && !ipdShown(x)) ipd.cur = null; ipdDraw(); });
   $('ipdQ').addEventListener('input', e => { ipd.q = e.target.value.trim(); const x = list.find(y => y.id === ipd.cur); if (x && !ipdShown(x)) ipd.cur = null; ipdDraw(); });
   document.addEventListener('keydown', e => { if (ipd.open && ipd.rej) { if (e.key === 'Escape') { e.preventDefault(); ipd.rej = null; ipdDraw(); } return; } if (ipd.open && e.key === 'Escape' && $('ipdMore').open) { $('ipdMore').open = false; return; } if (!ipd.open || e.target.closest('input,select,textarea') || !$('pj').hidden) return; if (e.key === 'Escape') ipdClose(); else if (e.key === 'ArrowDown') { e.preventDefault(); ipdGo(1); } else if (e.key === 'ArrowUp') { e.preventDefault(); ipdGo(-1); } });
@@ -3235,6 +3288,7 @@
     x.drvCopy = { serial: j.serial, name: j.name || '', url, dupOf: j.dupOf || [], fresh: true }; if (!j.name) x.drvCopy.nofile = true;
     if (j.name) x.file = x.file_name = j.name; x.serial = j.serial; x._drvSent = j.row || 1; if (j.invId) x._drvInv = j.invId;
     if (j.note && !String(x.note || '').includes(j.note)) x.note = [x.note, j.note].filter(Boolean).join(' | ');
+    if (j.supImp) toast(`ℹ المورد «${j.supImp.name}» موجود في سجلات المشاريع (ExpensesT)، فاستُورد إلى الإقرار بنفس رقمه SupID ${j.supImp.id} بدل رقم جديد`); // قرار المستخدم 11 ديسمبر
     save(); return !had;
   }
   // يعتمد الفواتير واحدة واحدة عبر الإقرار (بدون ربط بالإقرار: تُعتمد في التطبيق فقط)
@@ -3256,6 +3310,46 @@
   }
   // ---------- الفاتورة المكررة: لا تُعتمد في كل الأحوال. نعرض الأصلية وملفها، ونتيح تعديل الجديدة أو حذفها ----------
   const dupSig = x => vatShort(x.vendor_tax_number) + '|' + String(x.invoice_number || '').trim().toLowerCase();
+  // ---------- اشتباه تكرار (تنبيه فقط، لا يمنع الاعتماد ولا الرفع): نفس المورد ونفس التاريخ ونفس الإجمالي، ورقم الفاتورة مختلف ----------
+  const sdCents = v => { const t = n2(v); return typeof t === 'number' && isFinite(t) ? Math.round(t * 100) : null; };
+  const softSig = x => vatShort(x.vendor_tax_number) + '|' + dOf(x) + '|' + sdCents(x.total) + '|' + invKey(x.invoice_number);
+  function softLocal(x) { const v = vatShort(x.vendor_tax_number), d = dOf(x), c = sdCents(x.total), k = invKey(x.invoice_number); if (!v || !d || c == null) return [];
+    return list.filter(y => y !== x && vatShort(y.vendor_tax_number) === v && dOf(y) === d && sdCents(y.total) === c && invKey(y.invoice_number) !== k); }
+  function softOf(x) { if (x.softOk && x.softOk === softSig(x)) return null; // المستخدم أكّد أنها ليست مكررة
+    const loc = softLocal(x), w = x.softW && x.softW.k === softSig(x) ? x.softW : null; return loc.length || (w && w.ids.length) ? { loc, srv: w ? w.ids : [], orig: w ? w.orig || [] : [] } : null; }
+  const softHtml = x => { const o = softOf(x); if (!o) return '';
+    const a = o.srv.map(n => `في الإقرار ${idT(n)}`).concat(o.loc.map(y => `في التطبيق رقم ${y.invoice_number || '—'}`));
+    return `<p class="nmdiff sdline" role="note">⚠ اشتباه تكرار: نفس المورد والتاريخ والمبلغ برقم فاتورة مختلف (${esc(a.join('، '))}). <button type="button" class="lnkb" data-softcmp="${esc(x.id)}">👁 قارن</button></p>`; };
+  async function sdFile(box, get) { // يعرض ملف الفاتورة (PDF أو صورة) داخل صندوق المقارنة
+    box.innerHTML = '<p class="dfmsg">⏳ جارٍ جلب الملف…</p>';
+    try { const f = await get(); if (!f || !f.bytes) throw new Error(f && f.err || 'الملف غير متوفر');
+      const wrap = document.createElement('div'); wrap.className = 'dfpages';
+      if (/pdf/i.test(f.mime || '') || /\.pdf$/i.test(f.name || '')) { if (!window.pdfjsLib) throw new Error('قارئ PDF غير محمّل');
+        const doc = await pdfjsLib.getDocument({ data: f.bytes.slice() }).promise, n = Math.min(doc.numPages, 3), W = Math.max(box.clientWidth - 10, 260), dpr = Math.min(window.devicePixelRatio || 1, 2);
+        for (let i = 1; i <= n; i++) { const pg = await doc.getPage(i), v0 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: W / v0.width * dpr }), cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height; cv.style.width = '100%'; await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise; wrap.appendChild(cv); }
+        doc.destroy(); }
+      else { const im = document.createElement('img'); im.alt = 'ملف الفاتورة'; im.style.maxWidth = '100%'; im.src = URL.createObjectURL(new Blob([f.bytes], { type: f.mime || 'image/jpeg' })); wrap.appendChild(im); }
+      box.replaceChildren(wrap); }
+    catch (e) { box.innerHTML = `<p class="dfmsg">⚠ ${esc(e && e.message || e)}</p>`; } }
+  const sdLocalFile = async id => { const r = await IMG.get(id), b = r && r.blob; if (!b) return { err: 'ملفها غير محفوظ في هذا المتصفح' }; return { name: b.name || '', mime: b.type || '', bytes: new Uint8Array(await b.arrayBuffer()) }; };
+  const sdSrvFile = async n => { const j = await gsPost({ action: 'declFile', id: n }, { ms: 120000, noRetry: true }); if (!j || !j.ok || !j.b64) return { err: j && j.error || 'تعذّر جلب الملف' }; const bin = atob(j.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return { name: j.name, mime: j.mime || '', bytes: u }; };
+  function sdOpen(id) {
+    const x = list.find(y => y.id === id), o = x && softOf(x); if (!o) { toast('لا يوجد اشتباه تكرار لهذه الفاتورة الآن'); return; }
+    const cols = [{ t: 'هذه الفاتورة', v: vLabel(x), vat: vatShort(x.vendor_tax_number), no: x.invoice_number, d: dOf(x), tot: x.total, tax: x.tax_amount, file: () => sdLocalFile(x.id) }]
+      .concat(o.srv.map(n => { const g = (o.orig || []).find(z => String(z.invId) === String(n)) || {}; return { t: 'في الإقرار ' + idT(n), v: g.vendor || '', vat: g.vatNo || '', no: g.no || '', d: g.date || '', tot: g.total, tax: g.vat, file: () => sdSrvFile(n) }; }))
+      .concat(o.loc.map(y => ({ t: 'في التطبيق' + (y.verified ? ' (معتمدة)' : ''), v: vLabel(y), vat: vatShort(y.vendor_tax_number), no: y.invoice_number, d: dOf(y), tot: y.total, tax: y.tax_amount, file: () => sdLocalFile(y.id) })));
+    const R = [['المورد', 'v'], ['الرقم الضريبي', 'vat'], ['رقم الفاتورة', 'no'], ['التاريخ', 'd'], ['الإجمالي', 'tot'], ['الضريبة', 'tax']];
+    const cell = (c, k) => (k === 'tot' || k === 'tax') ? (blank(c[k]) ? '—' : money(c[k])) : esc(c[k] || '—');
+    $('sdB').innerHTML = `<p class="note">نفس المورد ونفس التاريخ ونفس الإجمالي، لكن رقم الفاتورة مختلف. قد تكون نفس الفاتورة قُرئ رقمها خطأ، أو فاتورتين حقيقيتين. هذا تنبيه فقط ولا يمنع الرفع.</p>
+      <div style="overflow-x:auto"><table class="spdt"><thead><tr><th></th>${cols.map(c => `<th>${esc(c.t)}</th>`).join('')}</tr></thead><tbody>${R.map(([l, k]) => `<tr><th>${l}</th>${cols.map(c => `<td${k === 'no' ? ' style="background:#fff3c4"' : ''}><bdi>${cell(c, k)}</bdi></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <div class="sdfiles" style="display:grid;grid-template-columns:repeat(${Math.min(cols.length, 3)},minmax(0,1fr));gap:8px;margin-top:10px">${cols.map((c, i) => `<div><b>${esc(c.t)}</b><div class="sdf" data-sdf="${i}" style="border:1px solid #c9cdd6;border-radius:8px;min-height:120px;overflow:auto;max-height:60vh"></div></div>`).join('')}</div>
+      <div class="vdb"><button type="button" id="sdOk">✓ ليست مكررة (إخفاء التنبيه)</button><button type="button" id="sdDel">🗑 حذف هذه الفاتورة</button><form method="dialog"><button>إغلاق</button></form></div>`;
+    const d = $('sdDlg'); if (!d.open) d.showModal();
+    cols.forEach((c, i) => { const b = $('sdB').querySelector(`[data-sdf="${i}"]`); if (b) sdFile(b, c.file); });
+    $('sdOk').onclick = () => { x.softOk = softSig(x); save(); d.close(); draw(); toast('أُخفي تنبيه اشتباه التكرار لهذه الفاتورة'); };
+    $('sdDel').onclick = () => { if (x.verified && upl(x)) { toast('الفاتورة مرفوعة في الإقرار: احذفها من تبويب الإقرار'); return; } d.close(); trashInv(x, 'مكررة (اشتباه: نفس المورد والتاريخ والمبلغ)'); };
+  }
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-softcmp]'); if (!b) return; e.preventDefault(); sdOpen(b.dataset.softcmp); });
   const dupLive = x => !x.verified && x.dupOrig && x.dupOrig.k === dupSig(x) ? x.dupOrig : null; // تُنسى بعد تعديل المورد أو رقم الفاتورة
   function dupShow(x) {
     const o = dupLive(x); if (!o) return; const d = $('dupDlg'); if (!d) return;
@@ -3294,8 +3388,9 @@
   // تحذير مبكر (لا يمنع الاعتماد): هل في الإقرار فاتورة بنفس المورد ونفس الرقم؟ الرفض الفعلي يكون عند الرفع
   async function upWarnCheck(xs, quiet) {
     xs = xs.filter(x => pendUp(x) && x.vendor_tax_number && x.invoice_number); if (!xs.length || !srvOn()) return;
-    let j; try { j = await gsPost({ action: 'invCheck', orig: 1, items: xs.map(x => ({ id: x.id, no: String(x.invoice_number || ''), vat: String(x.vendor_tax_number || '') })) }, { ms: 60000, noRetry: true }); } catch (e) { console.warn(e); return; }
+    let j; try { j = await gsPost({ action: 'invCheck', orig: 1, items: xs.map(x => ({ id: x.id, no: String(x.invoice_number || ''), vat: String(x.vendor_tax_number || ''), d: dOf(x), t: n2(x.total) })) }, { ms: 60000, noRetry: true }); } catch (e) { console.warn(e); return; }
     if (!j || !j.ok || !j.found) return; let hit = 0;
+    if (j.soft) xs.forEach(x => { const f = j.soft[x.id]; if (f && f.length) x.softW = { k: softSig(x), ids: f.map(String), orig: j.origs ? f.map(n => j.origs[n]).filter(Boolean) : [] }; else delete x.softW; });
     const mk = {}; // قرار المستخدم 10 ديسمبر: لا مقارنة مع ExpensesT ولا مع سجل الدمج القديم؛ التكرار من InvoiceT في «نموذج الفواتير» فقط
     xs.forEach(x => { const f = j.found[x.id]; if (f && f.length) { x.upWarn = { k: dupSig(x), ids: f.map(String), file: (j.files && j.files[x.id]) || '', orig: j.origs ? f.map(n => j.origs[n]).filter(Boolean) : null, at: Date.now() }; hit++; if (!quiet) toast(`⚠ الفاتورة ${x.invoice_number} تبدو مكررة لفاتورة في الإقرار (رقم ${f.map(idT).join('، ')}): ستُرفض عند الرفع. راجعها`); }
       else if (mk[x.id]) { x.upWarn = { k: dupSig(x), ids: [String(mk[x.id])], merged: true }; hit++; toast(`⚠ الفاتورة ${x.invoice_number}: نفس المورد ونفس الرقم دُمجت سابقًا في ExpensesT (InvID ${mk[x.id]}). تأكد أنها ليست مكررة قبل رفعها`); }
@@ -3315,7 +3410,7 @@
     up.sel.forEach(id => { if (!P0.some(x => x.id === id)) up.sel.delete(id); });
     const old = P0.filter(x => upDays(x) > 2).length, n = up.sel.size;
     const item = x => { const w = upWarnLive(x), m = must(x);
-      return `<label class="upi"><input type="checkbox" data-upsel="${esc(x.id)}"${up.sel.has(x.id) ? ' checked' : ''}${up.busy ? ' disabled' : ''}><span><b>${esc(vLabel(x))}</b> · رقم <bdi>${esc(x.invoice_number || '—')}</bdi> · ${esc(dOf(x) || 'بلا تاريخ')} · ${esc(money(x.total))}${w ? ` <em class="bad">⚠ ${w.merged ? 'دُمجت فاتورة بنفس المورد والرقم في ExpensesT' : 'تبدو مكررة لـ'} InvID ${esc(w.ids.join('، '))}</em>` : ''}${x.upErr ? ` <em class="bad">⚠ ${esc(x.upErr)}</em>` : ''}${m.length ? ` <em class="bad">${esc(mustMsg(m))}</em>` : ''}</span></label>`; };
+      return `<label class="upi"><input type="checkbox" data-upsel="${esc(x.id)}"${up.sel.has(x.id) ? ' checked' : ''}${up.busy ? ' disabled' : ''}><span><b>${esc(vLabel(x))}</b> · رقم <bdi>${esc(x.invoice_number || '—')}</bdi> · ${esc(dOf(x) || 'بلا تاريخ')} · ${esc(money(x.total))}${w ? ` <em class="bad">⚠ ${w.merged ? 'دُمجت فاتورة بنفس المورد والرقم في ExpensesT' : 'تبدو مكررة لـ'} InvID ${esc(w.ids.join('، '))}</em>` : ''}${softOf(x) ? ` <button type="button" class="lnkb" data-softcmp="${esc(x.id)}">⚠ اشتباه تكرار: قارن</button>` : ''}${x.upErr ? ` <em class="bad">⚠ ${esc(x.upErr)}</em>` : ''}${m.length ? ` <em class="bad">${esc(mustMsg(m))}</em>` : ''}</span></label>`; };
     const DN = list.filter(x => pendUp(x) && !x.upQd && upWarnLive(x)).length;
     el.innerHTML = `<div class="uph"><b>${P0.length ? `⬆ بانتظار الرفع إلى الإقرار: ${P0.length} فاتورة` : DN ? '✓ لا توجد فواتير جاهزة للرفع' : '✓ لا توجد فواتير معتمدة بانتظار الرفع'}${DN ? ` <span class="bad">(و${DN} مكررة: في قسم «🔁 الفواتير المكررة» أعلاه)</span>` : ''}</b>${P0.length && !up.busy ? `<button type="button" id="upTog">${up.open ? '▴ إخفاء القائمة' : '☑ اختيار ورفع…'}</button>` : ''}</div>
       ${QD ? `<p class="upprog">⏱ ${QD} فاتورة من مجلد Drive في طابور الرفع على الخادم: تُرفع حتى لو أغلقت الآيباد، وتظهر نتيجتها هنا عند الرجوع. <button type="button" class="lnkb" id="upQChk">تحديث الآن</button></p>` : ''}
@@ -3490,6 +3585,9 @@
       else { x.upErr = (e && e.message) || 'تعذّر الاتصال بالإقرار'; x.upTry = Date.now(); bad.push(x); if (e && (e.code === 'folders' || e.code === 'exp' || e.code === 'tgt' || e.code === 'pw') || !navigator.onLine) stop = x.upErr; if (e && e.code === 'tgt') stopTgt = true; } upDraw(); };
     const win = x => { upQDone(x); drvSent(x); delete x.upErr; delete x.upWarn; delete x.vNote; ok.push(x); up.sel.delete(x.id); upDraw(); };
     const todo = xs.slice(); let bgN = 0, bgErr = '';
+    // تجهيز ملفات الفواتير التالية (تصغير الصورة وتحويلها) أثناء رفع الدفعة الحالية، بدل انتظار الرفع ثم التجهيز
+    const preP = new Map(), prep = x => { if (!preP.has(x)) { const p = drvPrep(x); p.catch(() => { }); preP.set(x, p); } return preP.get(x); };
+    const sig0 = new Map(xs.map(x => [x, JSON.stringify(invOf(x))])); // تغيّرت الفاتورة بعد تجهيزها (نادر): تُجهَّز من جديد
     // فواتير مجلد Drive الجديدة: تُوضع في طابور الرفع على الخادم (يرفعها المؤقت حتى لو أُغلق الآيباد)
     const bg = srv.ver >= SRV_BG ? todo.filter(x => x.drv && !x.drv.local && x.drv.src && (x.drv.parts || 1) <= 1 && !x.drvCopy && !x.srvKey && !x.sentInvId && !must(x).length) : [];
     if (bg.length) { up.prog = `⏳ جارٍ وضع ${bg.length} فاتورة من مجلد Drive في طابور الرفع على الخادم…`; upDraw();
@@ -3501,15 +3599,17 @@
     while (todo.length) {
       // حتى 3 فواتير في طلب واحد (أسرع: اتصال وقفل واحد بدل ثلاثة). الإقرار يطبّق القواعد نفسها على كل فاتورة وبالترتيب نفسه
       const grp = []; let size = 0;
-      while (todo.length && grp.length < (many ? 3 : 1)) { const x = todo[0];
+      while (todo.length && grp.length < (many ? (srv.ver >= 20261237 ? 5 : 3) : 1)) { const x = todo[0];
         if (!list.includes(x) || !pendUp(x)) { todo.shift(); done++; continue; }
         if (stop) { skip.push(x); todo.shift(); done++; continue; }
         const mm = must(x); if (mm.length) { x.upErr = mustMsg(mm).replace(/^⛔\s*/, ''); bad.push(x); todo.shift(); done++; continue; }
-        let P0; try { P0 = await drvPrep(x); } catch (e) { fail(x, e); todo.shift(); done++; continue; }
+        if (preP.has(x) && sig0.get(x) !== JSON.stringify(invOf(x))) preP.delete(x);
+        let P0; try { P0 = await prep(x); } catch (e) { preP.delete(x); fail(x, e); todo.shift(); done++; continue; }
         const sz = (P0.body.b64 || '').length; if (grp.length && size + sz > 6e6) break;
         grp.push({ x, P0 }); size += sz; todo.shift(); }
       if (!grp.length) continue;
       up.prog = `⏳ جارٍ رفع ${done + 1}${grp.length > 1 ? '–' + (done + grp.length) : ''} من ${N}: ${grp.map(g => vLabel(g.x)).join('، ')}`; upDraw();
+      grp.forEach(g => preP.delete(g.x)); if (!stop) todo.slice(0, 5).forEach(y => { if (list.includes(y) && pendUp(y)) prep(y); }); // الدفعة التالية تُجهَّز الآن
       if (grp.length === 1) { const { x, P0 } = grp[0]; try { await drvFin(x, await fiCall(P0.body), P0.had); win(x); } catch (e) { fail(x, e); } save(); done++; continue; }
       let J = null, err = null; try { J = await fiCall({ action: 'fiApproveMany', items: grp.map(g => g.P0.body) }, 330000); if (!J.many || !Array.isArray(J.results)) throw new Error(J.error || 'تعذّر الرفع'); } catch (e) { err = e; }
       grp.forEach((g, i) => { const r = J && J.results[i];
@@ -4029,7 +4129,7 @@
       if (f.dfP && String(r[E.pj] ?? '') !== f.dfP) return false; if (f.dfPr && String(r[E.pd] ?? '') !== f.dfPr) return false;
       if (f.dfPm && String(E.pm >= 0 ? r[E.pm] ?? '' : '').trim() !== f.dfPm) return false;
       if (f.dfSrc && ex >= 0 && (f.dfSrc === 'as') !== !blank(r[ex])) return false;
-      if (f.dfMiss === 'pj' && !blank(r[E.pj])) return false; if (f.dfMiss === 'pr' && !blank(r[E.pd])) return false;
+      if (f.dfMiss === 'pj' && !blank(r[E.pj])) return false; if (f.dfMiss === 'pr' && !blank(r[E.pd])) return false; if (f.dfMiss === 'tre' && !(E.tn >= 0 && /^⛔/.test(String(r[E.tn] || '')))) return false;
       return true; });
   }
   function dfUi(j, E, rows) {
@@ -4037,7 +4137,7 @@
     if (dfMode === 'q') L('m', 'ربع السنة: ' + dfV('dfQ')); if (dfMode === 'r' && (dfV('dfD1') || dfV('dfD2'))) L('m', `من ${dfV('dfD1') || 'البداية'} إلى ${dfV('dfD2') || 'اليوم'}`);
     if (dfV('dfS')) L('dfS', 'المورد: ' + opt('dfS')); if (dfV('dfNo')) L('dfNo', 'رقم الفاتورة: ' + dfV('dfNo')); if (dfV('dfId')) L('dfId', 'InvID: ' + dfV('dfId'));
     if (dfV('dfA1') || dfV('dfA2')) L('amt', `المبلغ ${dfV('dfA1') || 0} – ${dfV('dfA2') || '∞'}`); if (dfV('dfP')) L('dfP', 'المشروع: ' + opt('dfP')); if (dfV('dfPr')) L('dfPr', 'المنتج: ' + opt('dfPr'));
-    if (dfV('dfPm')) L('dfPm', 'الدفع: ' + dfV('dfPm')); if (dfV('dfSrc')) L('dfSrc', dfV('dfSrc') === 'as' ? 'من AppSheet' : 'من التطبيق'); if (dfV('dfMiss')) L('dfMiss', dfV('dfMiss') === 'pj' ? 'بلا مشروع' : 'بلا منتج');
+    if (dfV('dfPm')) L('dfPm', 'الدفع: ' + dfV('dfPm')); if (dfV('dfSrc')) L('dfSrc', dfV('dfSrc') === 'as' ? 'من AppSheet' : 'من التطبيق'); if (dfV('dfMiss')) L('dfMiss', dfV('dfMiss') === 'pj' ? 'بلا مشروع' : dfV('dfMiss') === 'tre' ? 'لم تُرحَّل بسبب خطأ' : 'بلا منتج');
     if (tq($('dQ').value).trim()) L('dQ', 'بحث: ' + $('dQ').value.trim());
     $('dfCh').innerHTML = ch.map(([k, t]) => `<span class="dfch">${esc(t)}<button type="button" data-dfx="${k}" aria-label="إزالة الفلتر">✕</button></span>`).join('') + (ch.length > 1 ? '<button type="button" data-dfx="all">مسح كل الفلاتر</button>' : '');
     if (!ch.length) { $('dfSum').innerHTML = ''; return; }
@@ -4060,6 +4160,13 @@
     const oldB = t === 'd' && j.older && !tabD.all; $(o.note).textContent = (oldB ? `تُعرض فواتير آخر 6 أشهر (منذ ${j.since})، و${j.older} فاتورة أقدم لم تُحمَّل. ` : '') + (j.old ? 'تعرض أعمدة مختصرة: لعرض كل الأعمدة الصق Code.gs الجديد في الإقرار وانشر نسخة جديدة (New version). ' : '') + (t === 'd' && j.total > j.rows.length + (j.older || 0) ? `يُعرض أحدث ${j.rows.length} من ${j.total} صف، والبحث فيها فقط. ` : '') + (q ? `نتائج البحث: ${rows.length}` : '');
     if (oldB && dfMode === 'r' && (dfV('dfD1') ? dfV('dfD1') < j.since : dfV('dfD2'))) setTimeout(dLoadAll, 0); // فترة تبدأ قبل آخر 6 أشهر: تُحمَّل الأقدم تلقائيًا
     if (oldB) { const b = document.createElement('button'); b.type = 'button'; b.className = 'lnkb'; b.textContent = `⬇ تحميل الفواتير الأقدم (${j.older})`; b.onclick = dLoadAll; $(o.note).appendChild(b); }
+    { const rx = j.refx || (j.lists && j.lists.refx); if (rx) { // القوائم من سجلات المشاريع (قرار المستخدم 11 ديسمبر)
+        const n = $(o.note), sp = document.createElement('span'), ago = rx.at ? Math.max(0, Math.round((Date.now() - new Date(rx.at).getTime()) / 60000)) : null;
+        sp.className = 'rxn' + (rx.stale || rx.none ? ' w' : '');
+        sp.textContent = rx.none ? `⚠ تعذّر الوصول إلى سجلات المشاريع، والقوائم من أوراق الإقرار. ${rx.err || ''}` : rx.stale ? `⚠ تعذّر الوصول إلى سجلات المشاريع الآن: القوائم من نسخة محفوظة قبل ${ago} دقيقة. رفع فواتير الموردين المعروفين يعمل، وإضافة مورد أو منتج جديد متوقفة حتى يعود الاتصال.` : t === 's' ? `✅ القوائم من سجلات المشاريع — آخر قراءة قبل ${ago} دقيقة.` : '';
+        if (sp.textContent) { n.appendChild(sp); const b = document.createElement('button'); b.type = 'button'; b.className = 'lnkb'; b.textContent = '🔄 قراءة الآن';
+          b.onclick = async () => { b.disabled = true; b.textContent = '⏳ أقرأ سجلات المشاريع…'; try { const k = await gsPost({ action: 'refxNow' }, { ms: 120000 }); if (k && !k.ok) toast('⚠ ' + (k.error || 'تعذّر الوصول إلى سجلات المشاريع')); } catch (e) { toast('⚠ ' + e.message); } loadTab(t, true); };
+          n.appendChild(b); } } }
     const E = t === 'd' && j.lists ? deCols(j) : null; // المشروع والمنتج قابلان للتعديل: يظهر الاسم ويُحفظ الرقم
     // ترتيب الأعمدة: الرقم، رقم الفاتورة، المورد (الاسم)، المشروع، المنتج، ثم الباقي — حتى تظهر على الجوال
     let cols = j.head.map((_, i) => i);
@@ -4071,8 +4178,9 @@
     const cell = (r, i) => { const v = val(r, i);
       if (E && i === E.id && !blank(v)) { const on = String(tabD.fo) === String(v); return `<td class="c-id" data-l="رقم"><button type="button" class="idb" data-dfid="${esc(v)}" aria-expanded="${on}" title="عرض ملف الفاتورة">${esc(idT(v))} <span aria-hidden="true">${on ? '▴' : '📄'}</span></button><button type="button" class="ieb" data-iedit="${esc(v)}" title="تعديل بيانات الفاتورة" aria-label="تعديل بيانات الفاتورة ${esc(idT(v))}">✏️</button></td>`; }
       if (E && i === E.sup) { const n = E.nm >= 0 ? r[E.nm] || v : v, w = E.wn >= 0 && !blank(r[E.wn]) ? String(r[E.wn]) : ''; // الاسم في الفاتورة يختلف عن المسجل: أحمر، والاسم يظهر عند المرور أو اللمس
-        if (w) return `<td class="sup c-sup" data-l="المورد"><button type="button" class="supw" data-supw="${esc(w)}" title="الاسم في الفاتورة: ${esc(w)}">${esc(n)} <span aria-hidden="true">⚠</span></button></td>`;
-        return `<td class="sup c-sup" data-l="المورد" title="${esc(n)} · SupID ${esc(v)}"><span>${esc(n)}</span></td>`; }
+        const vt = E.vid >= 0 && !blank(r[E.vid]) ? `<small class="supvat" dir="ltr" title="الرقم الضريبي للمورد">${esc(String(r[E.vid]))}</small>` : '';
+        if (w) return `<td class="sup c-sup" data-l="المورد"><button type="button" class="supw" data-supw="${esc(w)}" title="الاسم في الفاتورة: ${esc(w)}">${esc(n)} <span aria-hidden="true">⚠</span></button>${vt}</td>`;
+        return `<td class="sup c-sup" data-l="المورد" title="${esc(n)} · SupID ${esc(v)}"><span>${esc(n)}</span>${vt}</td>`; }
       if (E && i === E.up) return `<td class="c-up" data-l="وقت الرفع"><small dir="ltr">${esc(blank(v) ? '' : String(v))}</small></td>`;
       if (E && (i === E.am || i === E.vt)) { const bad = i === E.vt && vatOff(r[E.am], v); return `<td class="n ${CK[i]}${bad ? ' vbad' : ''}" data-l="${DL[i]}"${bad ? ` title="نسبة الضريبة ${vatPct(r[E.am], v)} وليست 15%"` : ''}>${esc(blank(v) ? '' : money(v))}</td>`; }
       if (E && i === E.nt) return `<td class="nt c-nt" data-l="ملاحظات">${blank(v) ? '' : `<button type="button" class="ntb" data-nt title="${esc(v)}">${esc(v)}</button>`}</td>`;
@@ -4081,6 +4189,9 @@
         return `<td class="de ${CK[i]}" data-l="${L[0]}"><button type="button" class="deb${blank(v) ? ' empty' : ''}${ch ? ' chg' : ''}" data-de="${esc(r[E.id])}" data-dk="${k}" title="تعديل ${L[0]}">${blank(v) ? L[1] : esc(nm)} <span aria-hidden="true">✎</span></button></td>`; }
       const cl = E ? CK[i] || '' : numCell(v) ? 'n' : '';
       return `<td${cl ? ` class="${cl}"` : ''}${E ? ` data-l="${esc(DL[i] || j.head[i])}"` : ''}>${esc(v == null ? '' : v)}</td>`; };
+    // رسالة الترحيل (TransferNote): «⛔» لم تُرحَّل بسبب خطأ والفاتورة غير معتمدة، «ℹ» تغيّر رقم المورد أو المنتج
+    const trnRow = (r, n) => { const v = E.tn >= 0 ? String(r[E.tn] || '') : ''; if (!/^[⛔ℹ]/.test(v)) return ''; const er = /^⛔/.test(v);
+      return `<tr class="trnr${er ? ' err' : ''}"><td colspan="${n}">${er ? '⛔ <b>غير معتمدة</b> — ' + esc(v.replace(/^⛔\s*/, '')) : esc(v)}</td></tr>`; };
     const hd = i => E && DL[i] ? DL[i] : j.head[i];
     const R = E ? dSortRows(j, E, rows) : rows; // الترتيب بالضغط على العنوان (لا يُغيّر شيئًا في الإقرار)
     if (E) dSelPrune(j, E);
@@ -4091,12 +4202,12 @@
       return `<th class="srt${on ? ' sorted' : ''}" aria-sort="${on ? (tabD.sort.dir === 1 ? 'ascending' : 'descending') : 'none'}"><button type="button" class="hb" data-sk="${k}" title="ترتيب حسب ${esc(hd(i))}">${esc(hd(i))} <span class="ar" aria-hidden="true">${on ? (tabD.sort.dir === 1 ? '▲' : '▼') : '⇅'}</span></button></th>`; };
     const ckTd = r => { const id = String(r[E.id]), on = tabD.sel.has(id), ok = canSel(r);
       return `<td class="ck"><input type="checkbox" class="dck" data-dsel="${esc(id)}" aria-label="تحديد الفاتورة ${esc(idT(r[E.id]))}"${on ? ' checked' : ''}${!ok && !on ? ` disabled title="${deIn.has(id) ? 'قيد الحفظ' : 'مورد مختلف: التعديل الجماعي لفواتير مورد واحد فقط'}"` : ''}></td>`; };
-    const trC = r => { const id = String(r[E.id]), c = []; if (deP[r[E.id]]) c.push('chg'); else if (String(tabD.fo) === id) c.push('dfon'); if (tabD.sel.has(id)) c.push('dsel'); else if (ss != null && String(r[E.sup]) !== ss) c.push('doff'); return c.length ? ` class="${c.join(' ')}"` : ''; };
+    const trC = r => { const id = String(r[E.id]), c = []; if (deP[r[E.id]]) c.push('chg'); else if (String(tabD.fo) === id) c.push('dfon'); if (tabD.sel.has(id)) c.push('dsel'); else if (ss != null && String(r[E.sup]) !== ss) c.push('doff'); if (E.tn >= 0 && /^⛔/.test(String(r[E.tn] || ''))) c.push('trerr'); return c.length ? ` class="${c.join(' ')}"` : ''; };
     // تبويب الموردين: عمود «المنتجات» (المربوطة في SupplierProductT) وزر «ربط بمنتج» لكل مورد
     const si = t === 's' && j.lists ? hI(j, 'SupID') : -1;
     const spCell = r => { const sid = String(r[si] ?? ''), ps = (j.lists.sup[sid] || []).map(id => (j.lists.products.find(p => String(p.id) === String(id)) || {}).name || id);
       return `<td class="c-sp" data-l="المنتجات">${ps.map(n => `<span class="prchip">${esc(n)}</span>`).join('')}${sid ? `<button type="button" class="slk" data-sl="${esc(sid)}">🔗 ربط بمنتج</button>` : ''}</td>`; };
-    $(o.T).innerHTML = `<table class="tt${E ? ' dt' + (cols[0] === E.id ? ' idf' : '') : ''}"><thead><tr>${ckTh}${cols.map(i => E ? thH(i) : `<th>${esc(hd(i))}</th>`).join('')}${si >= 0 ? '<th>المنتجات</th>' : ''}</tr></thead><tbody>${R.slice(0, 500).map(r => `<tr${E ? trC(r) : ''}>${E ? ckTd(r) : ''}${cols.map(i => cell(r, i)).join('')}${si >= 0 ? spCell(r) : ''}</tr>` + (E && String(tabD.fo) === String(r[E.id]) ? dfPanel(j, E, r, cols.length + 1) : '')).join('') || `<tr><td class="tempty" colspan="${cols.length + (si >= 0 ? 1 : 0) + (E ? 1 : 0) || 1}">${q ? 'لا نتائج لهذا البحث' : 'لا توجد بيانات'}</td></tr>`}</tbody></table>`;
+    $(o.T).innerHTML = `<table class="tt${E ? ' dt' + (cols[0] === E.id ? ' idf' : '') : ''}"><thead><tr>${ckTh}${cols.map(i => E ? thH(i) : `<th>${esc(hd(i))}</th>`).join('')}${si >= 0 ? '<th>المنتجات</th>' : ''}</tr></thead><tbody>${R.slice(0, 500).map(r => `<tr${E ? trC(r) : ''}>${E ? ckTd(r) : ''}${cols.map(i => cell(r, i)).join('')}${si >= 0 ? spCell(r) : ''}</tr>` + (E ? trnRow(r, cols.length + 1) : '') + (E && String(tabD.fo) === String(r[E.id]) ? dfPanel(j, E, r, cols.length + 1) : '')).join('') || `<tr><td class="tempty" colspan="${cols.length + (si >= 0 ? 1 : 0) + (E ? 1 : 0) || 1}">${q ? 'لا نتائج لهذا البحث' : 'لا توجد بيانات'}</td></tr>`}</tbody></table>`;
     if (t === 'd') { deBar(); dSortUi(E); dBulkBar(j, E, RS); tabD.rowsShown = E ? RS.map(r => String(r[E.id])) : [];  if (E && tabD.fo != null) dfLoad(String(tabD.fo)); }
     if (t === 'd' && E && (nvCur === 'fin' || nvCur === 'dec') && dRep !== 't') dRepDraw(j, E, rows);
   }
@@ -4116,19 +4227,40 @@
   const driveIdOf = u => { const m = String(u || '').match(/\/d\/([\w-]{20,})/) || String(u || '').match(/[?&]id=([\w-]{20,})/); return m ? m[1] : ''; };
   // ملف الفاتورة يُجلب عبر كود الإقرار (declFile) ويُعرض محليًا: معاينة Drive داخل الصفحة تحتاج كوكيز Google التي يمنعها الآيباد
   const dfCache = new Map();
+  // نسخة الملف على هذا الجهاز (IndexedDB) حسب رقم ملف Drive ووقت تعديله: تظهر فورًا، ثم يُتحقق في الخلفية أن الملف لم يُستبدل (وإلا تُحدَّث)
+  const dfFid = id => { const j = tabD.data, E = j && deCols(j); if (!E || E.fu < 0) return ''; const r = j.rows.find(x => String(x[E.id]) === String(id)); return r ? driveIdOf(r[E.fu]) : ''; };
+  const dfBytes = b64 => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
   async function dfGet(id) {
     let c = dfCache.get(id); if (c) return c.p ? c.p : c;
-    const p = (async () => { let o;
-      try { const j = await gsPost({ action: 'declFile', id }, { ms: 120000, noRetry: true });
-        if (j && j.ok && j.b64) { const bin = atob(j.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); o = { name: j.name, mime: j.mime || '', bytes: u }; }
-        else o = { err: j && j.error ? j.error : 'كود الإقرار لا يدعم عرض الملفات بعد: الصق Code.gs الجديد وانشر New version' }; }
-      catch (e) { o = { err: 'تعذّر جلب الملف: ' + (e && e.message || e), retry: 1 }; }
+    const p = (async () => { let o; const fid = dfFid(id);
+      const hit = fid ? await TC.get('df|' + fid) : null;
+      if (hit && hit.bytes) { o = { name: hit.name, mime: hit.mime, bytes: hit.bytes, mt: hit.mt };
+        setTimeout(() => dfCheck(id, fid, hit.mt), 300); }
+      else {
+        try { const j = await gsPost({ action: 'declFile', id }, { ms: 120000, noRetry: true });
+          if (j && j.ok && j.b64) { o = { name: j.name, mime: j.mime || '', bytes: dfBytes(j.b64), mt: j.mt || '' }; if (fid && j.mt && (!j.fid || j.fid === fid)) dfPut(fid, o); }
+          else o = { err: j && j.error ? j.error : 'كود الإقرار لا يدعم عرض الملفات بعد: الصق Code.gs الجديد وانشر New version' }; }
+        catch (e) { o = { err: 'تعذّر جلب الملف: ' + (e && e.message || e), retry: 1 }; } }
       if (o.err && o.retry) dfCache.delete(id); else { dfCache.set(id, o); if (dfCache.size > 12) dfCache.delete(dfCache.keys().next().value); } return o; })();
     dfCache.set(id, { p }); return p;
   }
+  const DFI = 'invoice-df-cache-v1'; // آخر 80 ملفًا فقط تُحفظ على الجهاز (الأقدم يُحذف)
+  function dfPut(fid, o) { if (!fid || !o.mt) return; TC.put('df|' + fid, { name: o.name, mime: o.mime, bytes: o.bytes, mt: o.mt, at: Date.now() });
+    try { let a = JSON.parse(localStorage.getItem(DFI) || '[]').filter(k => k !== fid); a.push(fid); while (a.length > 80) TC.put('df|' + a.shift(), null); localStorage.setItem(DFI, JSON.stringify(a)); } catch { } }
+  async function dfCheck(id, fid, mt) { // هل تغيّر الملف في Drive منذ حُفظت نسخته هنا؟
+    if (srv.ver != null && srv.ver < 20261237) return;
+    let j; try { j = await gsPost({ action: 'declFile', id, have: mt }, { ms: 120000, noRetry: true }); } catch { return; }
+    if (!j || !j.ok) { if (j && j.error) { TC.put('df|' + fid, null); } return; }
+    if (j.same) return;
+    if (!j.b64) return;
+    const o = { name: j.name, mime: j.mime || '', bytes: dfBytes(j.b64), mt: j.mt || '' };
+    if (j.mt) dfPut(j.fid || fid, o);
+    dfCache.set(id, o); const box = document.querySelector(`#dT [data-dfload="${CSS.escape(id)}"]`); if (box) { delete box.dataset.done; dfLoad(id); }
+  }
+  function dfNext(id) { const a = tabD.rowsShown || [], i = a.indexOf(String(id)); if (i >= 0 && a[i + 1] && !dfCache.has(a[i + 1])) setTimeout(() => dfGet(a[i + 1]).catch(() => { }), 1500); } // ملف الفاتورة التالية يُجهَّز مسبقًا
   async function dfLoad(id) {
     const box0 = document.querySelector(`#dT [data-dfload="${CSS.escape(id)}"]`); if (!box0) return;
-    const c = await dfGet(id), box = document.querySelector(`#dT [data-dfload="${CSS.escape(id)}"]`); if (!box || box.dataset.done) return; box.dataset.done = 1;
+    const c = await dfGet(id), box = document.querySelector(`#dT [data-dfload="${CSS.escape(id)}"]`); if (!box || box.dataset.done) return; box.dataset.done = 1; dfNext(id);
     if (c.node) { box.replaceChildren(c.node); return; }
     if (c.busy) return; // العرض جارٍ: سيوضع في الصندوق الحالي عند انتهائه
     const msg = t => { box.innerHTML = `<p class="dfmsg">${t}</p>`; };
@@ -4150,7 +4282,7 @@
   }
   function dfPanel(j, E, r, n) {
     const g = i => i >= 0 && !blank(r[i]) ? r[i] : '', url = g(E.fu), fid = driveIdOf(url), nm = E.nm >= 0 ? r[E.nm] || g(E.sup) : g(E.sup);
-    const kv = [['رقم الإقرار', idT(g(E.id))], ['رقم الفاتورة', g(E.no)], ['المورد', nm], ['التاريخ', g(E.dt)], ['الإجمالي', blank(g(E.am)) ? '' : money(g(E.am))], ['الضريبة', blank(g(E.vt)) ? '' : money(g(E.vt))], ['وقت الرفع', g(E.up)]].filter(([, v]) => v !== '');
+    const kv = [['رقم الإقرار', idT(g(E.id))], ['رقم الفاتورة', g(E.no)], ['المورد', nm], ['الرقم الضريبي', E.vid >= 0 ? g(E.vid) : ''], ['التاريخ', g(E.dt)], ['الإجمالي', blank(g(E.am)) ? '' : money(g(E.am))], ['الضريبة', blank(g(E.vt)) ? '' : money(g(E.vt))], ['وقت الرفع', g(E.up)]].filter(([, v]) => v !== '');
     const nav = `<div class="dfnav"><button type="button" data-dfnav="-1">→ الأحدث</button><button type="button" data-dfnav="1">الأقدم ←</button></div>`;
     const side = `<div class="dfside"><dl class="dfkv">${kv.map(([k, v]) => `<dt>${k}</dt><dd><bdi>${esc(v)}</bdi></dd>`).join('')}</dl>${nav}<p class="note">قارن هذه القيم بما في صورة الفاتورة. الملف يُجلب من الإقرار ويُعرض هنا، ولا يحتاج تسجيل الدخول في Google.</p></div>`;
     const body = fid ? `<div><div class="dfbar"><b>📄 ملف الفاتورة</b>${g(E.ff) ? `<code dir="ltr">${esc(g(E.ff))}</code>` : ''}<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">↗ فتح في Drive</a><button type="button" data-dfx>✕ إغلاق</button></div>
@@ -4269,7 +4401,7 @@
     $('dbDlg').close(); drawTab('d'); toast(`طُبّق على ${n} ${n === 1 ? 'فاتورة' : 'فواتير'}. اضغط «💾 حفظ التعديلات» للحفظ في الإقرار`);
   };
   const hI = (j, n) => j.head.findIndex(h => String(h).toLowerCase() === n.toLowerCase());
-  function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); const dt = hI(j, 'InvDate') >= 0 ? hI(j, 'InvDate') : hI(j, 'Date'); return id < 0 ? null : { id, pj, pd, dt, am: hI(j, 'Invamount'), vt: hI(j, 'invVat'), nt: hI(j, 'InvNote'), sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد'), wn: hI(j, 'الاسم في الفاتورة'), pm: hI(j, 'Paymethod'), up: hI(j, 'InvEnteryDate') >= 0 ? hI(j, 'InvEnteryDate') : hI(j, 'UploadedAt') >= 0 ? hI(j, 'UploadedAt') : hI(j, 'RevDate'), fu: hI(j, 'InvFileDoc') >= 0 ? hI(j, 'InvFileDoc') : hI(j, 'InvFileUrl'), ff: hI(j, 'InvFile') }; }
+  function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); const dt = hI(j, 'InvDate') >= 0 ? hI(j, 'InvDate') : hI(j, 'Date'); return id < 0 ? null : { id, pj, pd, dt, am: hI(j, 'Invamount'), vt: hI(j, 'invVat'), nt: hI(j, 'InvNote'), sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد'), wn: hI(j, 'الاسم في الفاتورة'), vid: hI(j, 'الرقم الضريبي للمورد') >= 0 ? hI(j, 'الرقم الضريبي للمورد') : hI(j, 'VATID'), pm: hI(j, 'Paymethod'), up: hI(j, 'InvEnteryDate') >= 0 ? hI(j, 'InvEnteryDate') : hI(j, 'UploadedAt') >= 0 ? hI(j, 'UploadedAt') : hI(j, 'RevDate'), fu: hI(j, 'InvFileDoc') >= 0 ? hI(j, 'InvFileDoc') : hI(j, 'InvFileUrl'), ff: hI(j, 'InvFile'), tn: hI(j, 'TransferNote') }; }
   function deName(j, isPj, v) { if (blank(v)) return ''; const a = isPj ? j.lists.projects : j.lists.products, x = a.find(p => String(p.id) === String(v)); return x ? x.name : String(v); }
   function deOpen(invId, k) {
     if (deIn.has(String(invId))) { toast('⏳ هذه الفاتورة قيد الحفظ في الإقرار، انتظر حتى ينتهي'); return; }
@@ -4627,7 +4759,28 @@
     deChain = deChain.then(() => deRun(ids)).catch(e => { console.error(e); ids.forEach(k => deIn.delete(k)); deBg(''); deBar(); });
   }
   async function deRun(ids) {
-    const j = tabD.data, E = deCols(j), b = $('deSaveAll'); let done = 0, err = '', appSync = 0;
+    const j = tabD.data, E = deCols(j), b = $('deSaveAll'); let done = 0, err = '', appSync = 0; const clash = [];
+    // كود الإقرار الجديد: كل التعديلات في طلب واحد (أسرع بكثير). prev = القيم التي حمّلها هذا الجهاز: إن غيّرها جهاز آخر بعدها لا يُكتب فوقها
+    if (srv.ver >= 20261237) {
+      const rowOf = id => j.rows.find(x => String(x[E.id]) === String(id));
+      for (let i = 0; i < ids.length && !err; i += 100) { const part = ids.slice(i, i + 100);
+        b.dataset.prog = `⏳ جارٍ حفظ ${part.length} ${part.length === 1 ? 'فاتورة' : 'فواتير'}${ids.length > 100 ? ` (${i + 1}–${i + part.length} من ${ids.length})` : ''}…`; deBg(b.dataset.prog); deBar();
+        const items = part.map(id => { const p = deP[id], r = rowOf(id) || [], it = { invId: id, prev: {} };
+          if ('pj' in p) { it.projectId = p.pj; if (E.pj >= 0) it.prev.pj = r[E.pj] ?? ''; } if ('pd' in p) { it.productId = p.pd; if (E.pd >= 0) it.prev.pd = r[E.pd] ?? ''; } if ('pm' in p) { it.paymethod = p.pm; if (E.pm >= 0) it.prev.pm = r[E.pm] ?? ''; } return it; });
+        let J; try { J = await gsPost({ action: 'invSetMany', items }, { ms: 300000 }); } catch (e) { err = (e && e.message) || 'تعذّر الاتصال بالإقرار'; break; }
+        if (!J || !J.many || !Array.isArray(J.results)) { err = (J && J.error) || 'تعذّر الحفظ'; break; }
+        part.forEach((id, k) => { const k2 = J.results[k], p = deP[id], r = rowOf(id); if (!k2) return; // لم يصلها الدور: تبقى معلّقة
+          if (k2.code === 'conflict') { clash.push(id); if (r && k2.cur) { if ('pj' in k2.cur) r[E.pj] = k2.cur.pj; if ('pd' in k2.cur) r[E.pd] = k2.cur.pd; if ('pm' in k2.cur) r[E.pm] = k2.cur.pm; } return; }
+          if (!k2.ok || !k2.invId) { if (!err) err = k2.error || 'تعذّر الحفظ'; return; }
+          if (r) { if ('pj' in p) r[E.pj] = p.pj; if ('pd' in p) r[E.pd] = p.pd; if ('pm' in p && k2.pay) r[E.pm] = p.pm; }
+          delete deP[id]; deIn.delete(id); done++; });
+        if (J.results.length < part.length && !err) err = 'انتهى وقت الطلب قبل حفظ الكل';
+      }
+      ids.forEach(k => deIn.delete(k)); delete b.dataset.prog; deBg(''); drawTab('d'); deBar();
+      if (clash.length) toast(`⚠ ${clash.length} ${clash.length === 1 ? 'فاتورة عدّلها' : 'فواتير عدّلها'} جهاز آخر بعد تحميل الجدول، فلم يُكتب فوق تعديله: ${clash.map(idT).join('، ')}. يظهر الآن ما في الإقرار، وتعديلك باقٍ بالأصفر: راجعه واحفظ مرة أخرى إن أردته`);
+      if (err) { toast(`⚠ حُفظت ${done} من ${ids.length} في الإقرار. ${err}. الباقي ما زال معلّقًا في تبويب «الإقرار»`); return false; }
+      if (!clash.length) toast(`✓ حُفظت ${done} ${done === 1 ? 'فاتورة' : 'فواتير'} في الإقرار`); return !clash.length;
+    }
     for (const id of ids) {
       b.dataset.prog = `⏳ جارٍ الحفظ ${done + 1} من ${ids.length}…`; deBg(`⏳ حفظ تعديلات الإقرار ${done + 1} من ${ids.length}…`); deBar();
       const p = deP[id], body = { action: 'invSet', invId: id }; if ('pj' in p) body.projectId = p.pj; if ('pd' in p) body.productId = p.pd; if ('pm' in p) body.paymethod = p.pm;
@@ -4984,8 +5137,21 @@
     if (k === 'ref') { setGate(refOpen); return; }
     if (k === 'tr') { setGate(xpOpen); return; }
     if (k === 'trdel') { setGate(xpClrOpen); return; }
-    if (k === 'cols') { icOpen(); return; }
-    if (k === 'xls') { declXls(); return; } });
+    if (k === 'cols' || k === 'xls') { icOpen(); return; }
+    if (k === 'spd') { spdOpen(); return; } });
+  const SPD_N = { boot: 'فتح التطبيق', tabData: 'تحميل تبويب الإقرار', invSet: 'حفظ تعديل (فاتورة واحدة)', invSetMany: 'حفظ تعديلات الإقرار (دفعة)', fiApprove: 'رفع فاتورة', fiApproveMany: 'رفع دفعة فواتير', declFile: 'معاينة ملف', invCheck: 'التحقق في الإقرار', invAddMany: 'إدخال يدوي', sup: 'قائمة الموردين', projects: 'قائمة المشاريع', zonesGet: 'القوالب', prodLists: 'المنتجات' };
+  function spdOpen() {
+    let L = []; try { L = JSON.parse(localStorage.getItem(SPDK) || '[]'); } catch { }
+    const g = {}; L.forEach(([at, a, ms, sm, n]) => { const o = g[a] = g[a] || { c: 0, ms: 0, sm: 0, smc: 0, n: 0, max: 0, last: 0 }; o.c++; o.ms += ms; o.n += n || 1; o.max = Math.max(o.max, ms); o.last = Math.max(o.last, at); if (sm != null) { o.sm += sm; o.smc++; } });
+    const s = v => (v / 1000).toFixed(1) + ' ث', rows = Object.keys(g).sort((a, b) => g[b].ms / g[b].c - g[a].ms / g[a].c).map(a => { const o = g[a];
+      return `<tr><td>${esc(SPD_N[a] || a)}</td><td>${o.c}</td><td><b>${s(o.ms / o.c)}</b></td><td>${o.smc ? s(o.sm / o.smc) : '—'}</td><td>${o.n > o.c ? s(o.ms / o.n) : '—'}</td><td>${s(o.max)}</td></tr>`; }).join('');
+    const d = $('spdDlg'); $('spdB').innerHTML = L.length ? `<p class="note">آخر ${L.length} طلب من هذا الجهاز إلى الإقرار. «على الخادم» = وقت عمل كود الإقرار نفسه، والباقي إنترنت وتشغيل Google.</p>
+      <div style="overflow-x:auto"><table class="spdt"><thead><tr><th>العملية</th><th>عدد المرات</th><th>متوسط الوقت</th><th>على الخادم</th><th>لكل فاتورة</th><th>الأبطأ</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="vdb"><button type="button" id="spdClr">مسح القياسات</button><form method="dialog"><button>إغلاق</button></form></div>`
+      : '<p class="note">لا توجد قياسات بعد. استعمل التطبيق قليلًا ثم ارجع هنا.</p><div class="vdb"><form method="dialog"><button>إغلاق</button></form></div>';
+    const c = $('spdClr'); if (c) c.onclick = () => { try { localStorage.removeItem(SPDK); } catch { } spdOpen(); };
+    if (!d.open) d.showModal();
+  } // بند واحد للتصدير: الأعمدة وترتيبها ثم التصدير (قرار المستخدم 11 ديسمبر)
   const refOld = e => /غير معروف/.test(e || '') ? PR_OLD : e;
   // ترتيب أعمدة ملف Excel المُصدَّر فقط (قرار المستخدم 10 ديسمبر: ورقة InvoiceT لا تتغير). يُحفظ على هذا الجهاز بأسماء الأعمدة
   const XLK = 'invoice-xls-cols-v1', XLH = 'invoice-xls-hide-v1', ic = { h0: [], a: [], off: new Set(), off0: new Set() }; // XLH: أعمدة لا تُصدَّر (يختارها المستخدم، على هذا الجهاز)
@@ -5002,10 +5168,10 @@
   function icDraw(fk, dir) {
     const sc = ($('icL') || {}).scrollTop || 0; setTimeout(() => { const l = $('icL'); if (l && fk == null) l.scrollTop = sc; }, 0);
     const a = ic.a, n = a.length, on = a.filter(k => !ic.off.has(k)).length, ch = (a.some((k, i) => k !== ic.h0[i]) || ic.off.size !== ic.off0.size || [...ic.off].some(k => !ic.off0.has(k))) && on > 0, nat = a.some((k, i) => k !== ic.nat[i]);
-    $('icB').innerHTML = `<p>هذا ترتيب الأعمدة في ملف Excel الذي يُصدَّر من «⬇ تصدير الإقرار إلى Excel». اختر الأعمدة التي تُصدَّر بالمربع ☑، وحرّك العمود بالأسهم، ثم «حفظ». يُحفظ الاختيار والترتيب على هذا الجهاز، وورقة InvoiceT في الإقرار لا تتغير.</p>
+    $('icB').innerHTML = `<p>اختر الأعمدة التي تُصدَّر بالمربع ☑، وحرّك العمود بالأسهم، ثم «⬇ تصدير». يُحفظ الاختيار والترتيب على هذا الجهاز للمرة القادمة، وورقة InvoiceT في الإقرار لا تتغير.</p>
       <div class="icsel"><b>${on} من ${n} عمودًا ستُصدَّر</b><button type="button" id="icAll"${ic.off.size ? '' : ' disabled'}>☑ تحديد الكل</button><button type="button" id="icNone"${on ? '' : ' disabled'}>☐ إلغاء الكل</button></div>${on ? '' : '<p class="refwarn">اختر عمودًا واحدًا على الأقل.</p>'}
       <ol class="icl" id="icL">${a.map((k, i) => `<li class="${k !== ic.h0[i] ? 'mv' : ''}${ic.off.has(k) ? ' icoff' : ''}"><span class="z">${i + 1}</span><label class="icck"><input type="checkbox" data-ick="${i}"${ic.off.has(k) ? '' : ' checked'}><b>${esc(k)}</b></label><button type="button" data-icf="${i}"${i ? '' : ' disabled'} aria-label="${esc(k)} أولًا" title="أولًا">⤒</button><button type="button" data-icu="${i}"${i ? '' : ' disabled'} aria-label="تقديم ${esc(k)}">▲</button><button type="button" data-icd="${i}"${i < n - 1 ? '' : ' disabled'} aria-label="تأخير ${esc(k)}">▼</button><button type="button" data-icl="${i}"${i < n - 1 ? '' : ' disabled'} aria-label="${esc(k)} أخيرًا" title="أخيرًا">⤓</button></li>`).join('')}</ol>
-      <p id="icSt" class="icst" role="status" aria-live="polite" hidden></p><div class="vdb icvdb"><button type="button" class="primary" id="icOk"${ch ? '' : ' disabled'}>💾 حفظ</button><button type="button" id="icXl"${on ? '' : ' disabled'}>⬇ حفظ وتصدير الآن</button><button type="button" id="icNat"${nat ? '' : ' disabled'}>ترتيب الإقرار الأصلي</button><button type="button" id="icX">إغلاق</button></div>`;
+      <p id="icSt" class="icst" role="status" aria-live="polite" hidden></p><div class="vdb icvdb"><button type="button" class="primary" id="icXl"${on ? '' : ' disabled'}>⬇ تصدير إلى Excel</button><button type="button" id="icOk"${ch ? '' : ' disabled'}>💾 حفظ الاختيار فقط</button><button type="button" id="icNat"${nat ? '' : ' disabled'}>ترتيب الإقرار الأصلي</button><button type="button" id="icX">إغلاق</button></div>`;
     if (fk != null) { const i = a.indexOf(fk), li = document.querySelectorAll('#icL li')[i], b = li && (li.querySelector(`[data-ic${dir}]:not([disabled])`) || li.querySelector('button:not([disabled])')); if (b) b.focus(); }
   }
   const icSave = () => { try { localStorage.setItem(XLK, JSON.stringify(ic.a)); localStorage.setItem(XLH, JSON.stringify([...ic.off])); } catch { } ic.h0 = ic.a.slice(); ic.off0 = new Set(ic.off); };
@@ -5134,6 +5300,12 @@
   const xpClashL = c => `<li><b>${esc(c.k || '')} ${xpId(c.id)}</b>: في الإقرار «${esc(c.here)}»، وفي ExpensesT «${esc(c.there)}»</li>`;
   const xpDupL = d => `<li>${xpId(d.id)} ${esc(d.sup)} ${xpId(d.vat)} رقم الفاتورة ${xpId(d.no)} — ${d.twin ? 'مكررة داخل الإقرار مع ' : 'في ExpensesT برقم '}${xpId(d.orig)}</li>`;
   const xpIdL = d => `<li>${xpId(d.id)} ${esc(d.sup)} رقم الفاتورة ${xpId(d.no)} — هذا الرقم في ExpensesT لفاتورة أخرى${d.orig ? ' (' + esc(d.orig) + ')' : ''}</li>`;
+  const xpBlkL = b => `<li>${xpId(b.id)} ${esc(b.sup)} رقم الفاتورة ${xpId(b.no)}: ${esc(b.why)}</li>`;
+  const xpRmL = a => `<li>${esc(a.k || '')} «${esc(a.label)}»: ${xpId(a.id)} في الإقرار ← ${xpId(a.to)} في ExpensesT</li>`;
+  // جدول الفروق بين الملفين لكل سجل متعارض (قرار المستخدم 11 ديسمبر)
+  const xpDiffT = (t, arr) => { if (!arr.length) return ''; const rows = arr.map(c => { const f = c.f && c.f.length ? c.f : [['', c.here, c.there]];
+      return f.map((x, i) => `<tr>${i ? '' : `<td rowspan="${f.length}"><b>${esc(c.k || '')} ${xpId(c.id)}</b></td>`}<td><bdi dir="ltr">${esc(x[0])}</bdi></td><td${x[1] !== x[2] ? ' class="xpd"' : ''}>${esc(x[1])}</td><td${x[1] !== x[2] ? ' class="xpd"' : ''}>${esc(x[2])}</td></tr>`).join(''); }).join('');
+    return `<details class="refd bad" open><summary>${esc(t)} (${arr.length})</summary><div class="xpscroll"><table class="xpmap xpdiff"><thead><tr><th>السجل</th><th>الحقل</th><th>في الإقرار</th><th>في ExpensesT</th></tr></thead><tbody>${rows}</tbody></table></div></details>`; };
   const xpWarnL = w => `<li>${xpId(w.id)} ${esc(w.sup)} رقم الفاتورة ${xpId(w.no)}: ${esc(w.why)}</li>`;
   const XP_STEPS = [['📅', 'الربع'], ['🔍', 'الفحص'], ['🔗', 'ربط الأعمدة'], ['💾', 'النسخة الاحتياطية'], ['🚚', 'الترحيل'], ['✅', 'النتيجة']];
   const xpPath = n => `<ol class="xppath" aria-label="خطوات الترحيل">${XP_STEPS.map((x, i) => `<li class="${i < n ? 'done' : i === n ? 'on' : ''}"${i === n ? ' aria-current="step"' : ''}><span class="c" aria-hidden="true">${i < n ? '✓' : x[0]}</span><span class="t">${x[1]}</span></li>`).join('')}</ol>`;
@@ -5167,16 +5339,18 @@
     const clash = [].concat(j.sup.clash.map(c => Object.assign({ k: 'مورد' }, c)), j.prod.clash.map(c => Object.assign({ k: 'منتج' }, c)), j.link.clash.map(c => Object.assign({ k: 'ربط' }, c)));
     const adds = [].concat(j.sup.addL.map(a => 'مورد ' + a.id + ': ' + a.label), j.prod.addL.map(a => 'منتج ' + a.id + ': ' + a.label), j.link.addL.map(a => 'ربط ' + a.id + ': ' + a.label));
     xpB().innerHTML = xpPath(1) + xpHero('🔍', 'فحص ' + qLbl(j.q), `إلى <b>${esc(j.exp)}</b>. قراءة فقط من الملفين: لم يتغير شيء بعد.`) + `
-      <div class="xpk"><div class="ok"><b>${n}</b><span>فاتورة ستُرحَّل</span></div><div class="sk"><b>${j.nDup + j.nIdClash}</b><span>لن تُرحَّل (مكررة أو رقمها مستخدم)</span></div><div><b>${j.sup.add}</b><span>مورد جديد</span></div><div><b>${j.prod.add}</b><span>منتج جديد</span></div><div><b>${j.link.add}</b><span>ربط جديد</span></div>${clash.length ? `<div class="bad"><b>${clash.length}</b><span>سجل متعارض: لن يُنقل</span></div>` : ''}</div>
+      <div class="xpk"><div class="ok"><b>${n}</b><span>فاتورة ستُرحَّل</span></div>${j.nBlk ? `<div class="bad"><b>${j.nBlk}</b><span>لن تُرحَّل بسبب خطأ</span></div>` : ''}<div class="sk"><b>${j.nDup + j.nIdClash}</b><span>لن تُرحَّل (مكررة أو رقمها مستخدم)</span></div><div><b>${j.sup.add}</b><span>مورد جديد</span></div><div><b>${j.prod.add}</b><span>منتج جديد</span></div><div><b>${j.link.add}</b><span>ربط جديد</span></div>${clash.length ? `<div class="bad"><b>${clash.length}</b><span>سجل متعارض: لن يُنقل</span></div>` : ''}</div>
       ${err.length ? `<p class="refwarn">${esc(err.join('، '))}</p>` : ''}
       ${j.done ? `<p class="tnote">${j.done} فاتورة من هذا الربع رُحِّلت سابقًا.</p>` : ''}${j.already ? `<p class="tnote">${j.already} فاتورة موجودة في ExpensesT بنفس InvID ونفس المورد ورقم الفاتورة: تُعلَّم مُرحَّلة دون إضافتها مرة ثانية.</p>` : ''}
-      ${xpList('⚠️ سجلات لن تُرحَّل: أرقامها مستخدمة في ExpensesT لسجلات أخرى', clash, clash.length, xpClashL, 'bad')}
-      ${j.nWarn ? `<p class="refwarn">${j.nWarn} فاتورة تُرحَّل وفيها رقم مورد أو منتج متعارض، فستشير في ExpensesT إلى سجل آخر. قائمتها أدناه وفي ورقة «سجل النقل» لتصحيحها يدويًا.</p>` : ''}
-      ${xpList('فواتير تُرحَّل برقم مورد أو منتج متعارض', j.warn, j.nWarn, xpWarnL)}
+      ${xpDiffT('⚠️ تعارض بين الإقرار و ExpensesT: لا يُضاف، ولا تُرحَّل فواتيره', clash.filter(c => c.k !== 'ربط'))}
+      ${xpList('⛔ موردون بلا رقم ضريبي صحيح: لا تُرحَّل فواتيرهم', (j.sup.badVat || []).map(b => ({ k: 'مورد', id: b.id, label: b.label })), (j.sup.badVat || []).length, b => `<li>${xpId(b.id)} ${esc(b.label)}</li>`, 'bad')}
+      ${xpList('⛔ فواتير لن تُرحَّل بسبب خطأ: تصبح «غير معتمدة» وعليها رسالة السبب في تبويب الإقرار', j.blk || [], j.nBlk || 0, xpBlkL, 'bad')}
+      ${xpList('♻️ موجودة في ExpensesT برقم آخر: لا تُضاف، وتُرحَّل فواتيرها برقم ExpensesT، ويتغير رقمها في الإقرار', [].concat((j.sup.rm || []).map(a => Object.assign({ k: 'مورد' }, a)), (j.prod.rm || []).map(a => Object.assign({ k: 'منتج' }, a))), (j.sup.rm || []).length + (j.prod.rm || []).length, xpRmL, 'sk')}
+      ${xpList('روابط لن تُرحَّل', clash.filter(c => c.k === 'ربط'), clash.filter(c => c.k === 'ربط').length, xpClashL)}
       ${xpList('مكررة (نفس الرقم الضريبي للمورد ونفس رقم الفاتورة): تبقى في الإقرار ولا تُرحَّل', j.dup, j.nDup, xpDupL, 'sk')}
       ${xpList('InvID مستخدم في ExpensesT لفاتورة أخرى: لا تُرحَّل', j.idClash, j.nIdClash, xpIdL, 'bad')}
       ${xpList('ما سيُضاف غير الفواتير', adds, nRef, t => `<li>${esc(t)}</li>`)}
-      <div class="vdb">${n || nRef ? `<button type="button" class="primary" id="xpMap">التالي: 🔗 ربط الأعمدة</button>` : '<p class="refok">لا يوجد ما يُرحَّل في هذا الربع.</p>'}<button type="button" id="xpBack">رجوع</button><button type="button" id="xpX">إغلاق</button></div>`;
+      <div class="vdb">${n || nRef || j.nBlk || (j.sup.rm || []).length || (j.prod.rm || []).length ? `<button type="button" class="primary" id="xpMap">التالي: 🔗 ربط الأعمدة</button>` : '<p class="refok">لا يوجد ما يُرحَّل في هذا الربع.</p>'}<button type="button" id="xpBack">رجوع</button><button type="button" id="xpX">إغلاق</button></div>`;
     $('xpDlg').scrollTop = 0;
   }
   // 🔗 ربط الأعمدة (قرار المستخدم 11 ديسمبر): لكل عمود في ExpensesT يُختار عمود الإقرار الذي يُكتب فيه. لا تتغير عناوين الأعمدة ولا ترتيبها في أي من الملفين
@@ -5229,7 +5403,10 @@
       : J.st === 'run' ? `<p>⏳ الترحيل جارٍ (${qLbl(J.q)}): ${J.done} من ${J.total}.</p>`
       : `<p class="refwarn">${J.st === 'stopped' ? '⏹ أُوقف' : '⚠ توقف'} ترحيل ${qLbl(J.q)} بعد ${J.done} من ${J.total}${J.err ? ': ' + esc(J.err) : ''}. ما رُحِّل محفوظ ومُعلَّم، وإعادة ترحيل نفس الربع تكمل الباقي.</p>`)
       + `<p class="tnote">بعد كل دفعة تحقّق التطبيق أن كل InvID موجود في ExpensesT قبل كتابة وقت الترحيل في عمود TransferredAt. النسخة الاحتياطية: «${esc(J.bk && J.bk.name || '')}» في مجلد «نسخ ExpensesT الاحتياطية». التفاصيل كاملة في ورقة «سجل النقل» بالإقرار.</p>`
-      + xpList('⚠️ سجلات لم تُرحَّل: أرقامها مستخدمة في ExpensesT لسجلات أخرى', J.clash, J.clash.length, xpClashL, 'bad')
+      + xpDiffT('⚠️ تعارض بين الإقرار و ExpensesT: لم يُضف', J.clash.filter(c => c.k !== 'ربط'))
+      + xpList('⛔ لم تُرحَّل بسبب خطأ: صارت «غير معتمدة» وعليها رسالة السبب في تبويب الإقرار. صحّح الخطأ ثم رحّل الربع مرة أخرى', J.blk || [], J.nBlk || 0, xpBlkL, 'bad')
+      + xpList('♻️ تغيّر رقمها في الإقرار إلى رقمها في ExpensesT', J.rm || [], (J.rm || []).length, xpRmL, 'sk')
+      + xpList('روابط لم تُرحَّل', J.clash.filter(c => c.k === 'ربط'), J.clash.filter(c => c.k === 'ربط').length, xpClashL)
       + xpList('فواتير رُحِّلت برقم مورد أو منتج متعارض (صحّحها في ExpensesT)', J.warn, J.warn.length, xpWarnL, J.warn.length ? 'bad' : '')
       + xpList('مكررة لم تُرحَّل (بقيت في الإقرار)', J.dup, J.nDup, xpDupL)
       + xpList('InvID مستخدم في ExpensesT لفاتورة أخرى: لم تُرحَّل', J.idClash, J.nIdClash, xpIdL)
@@ -5315,7 +5492,8 @@
     if (!force && Date.now() - xpMenuAt < 20000) return; xpMenuAt = Date.now();
     try { const j = await gsPost({ action: 'trInfo' }, { ms: 60000, noRetry: true }); if (!j || !j.tr || !j.ok) return;
       const run = j.job && j.job.st === 'run';
-      a.disabled = !j.left && !run; a.querySelector('.cnt').textContent = j.left ? j.left + ' جاهزة' : ''; a.querySelector('small').textContent = run ? '⏳ ترحيل جارٍ الآن' : j.left ? 'اختر ربعًا، ثم فحص وربط الأعمدة ونسخة احتياطية، ثم ترحيل في الخلفية' : 'لا توجد فواتير لم تُرحَّل';
+      if (j.left == null && Array.isArray(j.quarters)) { j.left = j.quarters.reduce((s, o) => s + (o.n || 0) - (o.t || 0), 0); j.moved = j.quarters.reduce((s, o) => s + (o.t || 0), 0); } // كود إقرار أقدم لا يرسل العددين
+      a.disabled = !j.left && !run; a.querySelector('.cnt').textContent = j.left ? j.left + ' جاهزة' : ''; a.querySelector('small').textContent = run ? '⏳ ترحيل جارٍ الآن' : j.left ? 'اختر ربعًا، ثم فحص وربط الأعمدة ونسخة احتياطية، ثم ترحيل في الخلفية' : j.noDate ? `${j.noDate} فاتورة بلا تاريخ صحيح لا تُرحَّل: صحّح التاريخ في تبويب الإقرار` : 'لا توجد فواتير لم تُرحَّل';
       d.disabled = !j.moved || run; d.querySelector('.cnt').textContent = j.moved ? j.moved + ' مُرحَّلة' : ''; d.querySelector('small').textContent = run ? 'انتظر حتى ينتهي الترحيل' : j.moved ? 'يحذف من الإقرار فقط ما تأكدنا من وجوده في ExpensesT، برمز التأكيد' : 'لا توجد فواتير مُرحَّلة';
     } catch { } }
   $('nvMoreB').addEventListener('click', () => { if (!$('nvMoreM').hidden) xpMenuSync(); });
@@ -5334,8 +5512,13 @@
   // قوائم «⋯» (details.more): تُغلق عند الضغط خارجها أو بعد اختيار بند منها
   document.addEventListener('click', e => { document.querySelectorAll('details.more[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.pop button, .pop label')) setTimeout(() => { d.open = false; }, 250); }); });
 
-  // إزالة أي Service Worker قديم حتى تظهر آخر نسخة دائمًا
-  if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => { });
+  // العمل دون اتصال: sw.js يحفظ نسخة من التطبيق ومكتباته. الصفحة تُجلب من الشبكة أولًا، فالتحديثات تصل كالمعتاد.
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) try {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { const warm = () => { const w = r.active || navigator.serviceWorker.controller; if (w && navigator.onLine) w.postMessage('warm'); }; navigator.serviceWorker.ready.then(() => setTimeout(warm, 15000)); }).catch(e => console.warn('sw', e));
+  } catch (e) { }
+  // شريط «دون اتصال»: ما يعمل وما ينتظر عودة الإنترنت
+  const offBar = () => { const b = $('offBar'); if (b) b.hidden = navigator.onLine; };
+  addEventListener('online', () => { offBar(); toast('عاد الاتصال بالإنترنت: يُستأنف الرفع والتحديث تلقائيًا'); }); addEventListener('offline', offBar); offBar();
   draw();
   window.__invoiceApp = { addFiles, zones: () => zones, rr: rrS, tpl: { pickAnchor, readZone, regionWords, anchorRect, loadSrc, getRec }, redraw: () => draw(), extract, get busy() { return busy || queue.length > 0; }, get list() { return list; } };
 })();

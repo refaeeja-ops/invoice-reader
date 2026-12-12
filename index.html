@@ -70,6 +70,7 @@ button:disabled{opacity:.5;cursor:default}
 .lbstage{flex:1;overflow:auto;direction:ltr;text-align:center;background:#222}
 .lbstage img{display:block;margin:0 auto;max-width:none;background:#fff}
 #lbNone{color:#fff;padding:30px;text-align:center}
+.offbar{margin:0;padding:10px 14px;background:#fff3d6;color:#5a3a00;border-bottom:3px solid #b37400;font-size:14px;line-height:1.6}.offbar[hidden]{display:none}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%) translateY(120px);opacity:0;visibility:hidden;background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:6px;transition:transform .25s;z-index:60;max-width:92vw}
 .toast.on{transform:translateX(-50%);opacity:1;visibility:visible}
 .undo{position:fixed;bottom:18px;inset-inline:0;margin:auto;width:max-content;max-width:92vw;background:var(--ink);color:var(--paper);padding:6px 6px 6px 14px;border-radius:6px;display:flex;gap:12px;align-items:center;z-index:61}
@@ -103,8 +104,8 @@ button,.btn{touch-action:manipulation}
 .pkpaper img{display:block;width:100%;height:auto;pointer-events:none}
 .pkpad{position:absolute;inset:0;touch-action:none;cursor:crosshair}
 .pkpad.move{cursor:grab}.pkpad.move:active{cursor:grabbing}
-.pksel{position:absolute;outline:2.5px solid #111;background:#ffe600a0;mix-blend-mode:multiply;pointer-events:none}
-.pkold{position:absolute;outline:2px dashed #c81d33;background:#c81d3315;pointer-events:none}
+.pksel{position:absolute;outline:2px solid rgba(24,56,184,.6);background:transparent;pointer-events:none}
+.pkold{position:absolute;outline:2px dashed rgba(200,29,51,.6);background:transparent;pointer-events:none}
 .pkold span{position:absolute;top:-1.7em;inset-inline-start:-2px;font-size:11px;background:#c81d33;color:#fff;padding:0 6px;border-radius:2px;white-space:nowrap}
 .pkside{overflow:auto;display:flex;flex-direction:column;gap:10px}
 .pkside h2{font-size:20px}.pkside p{margin:0;color:var(--mute);font-size:14px}
@@ -496,7 +497,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 .dfp{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:14px;padding:12px;text-align:right}
 .dfbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.dfbar code{background:#fff;border:1px solid var(--line);border-radius:4px;padding:2px 6px;font-size:13px}.dfbar a.btn{text-decoration:none}
 .dfv{width:100%;height:70vh;max-height:820px;min-height:360px;overflow:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:8px;background:#5d6170}.dfpages{display:grid;gap:10px;padding:10px;justify-items:center}.dfpages canvas,.dfpages img{width:100%;height:auto;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.35)}.dfmsg{color:#fff;text-align:center;padding:40px 16px;margin:0;line-height:1.8}.dfmsg small{color:#dde}
-.dfside{display:grid;gap:8px;align-content:start}.dfkv{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:0;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:14px}.dfkv dt{color:var(--mute)}.dfkv dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+.dfside{display:grid;gap:8px;align-content:start}.dfkv{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:0;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:14px}.dfkv dt{color:var(--mute)}.dfkv dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;min-width:0}
 .dfnav{display:flex;gap:8px}.dfside .note{white-space:normal;font-size:13px;margin:0}.dfnf{display:grid;gap:8px;justify-items:start;padding:12px}.dfnf b{color:var(--stamp)}
 @media (max-width:700px){.dfp{grid-template-columns:1fr}.dfv{height:440px}}
 .tt.dt .c-nt{max-width:240px}.ntb{all:unset;cursor:pointer;display:block;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#444;font-size:13px}
@@ -550,6 +551,7 @@ body.dbon{padding-bottom:140px}}
 .icst{margin:8px 0;padding:10px 12px;border-radius:8px;font-weight:700;line-height:1.7}.icst.ok{background:#e6f6ea;color:#0b5a26;border:2px solid #1a7a3a}.icst.bad{background:#fdecec;color:#8a0000;border:2px solid #c00000}.icst.busy{background:#fff4c2;color:#5a4500;border:2px solid #e0b000}.icst button{margin-top:8px;width:100%;min-height:46px}
 @media (max-width:600px){#icDlg{padding:12px}.icvdb{display:grid;grid-template-columns:1fr 1fr;gap:6px}.icvdb button{min-height:44px;padding:6px 8px;font-size:15px}.icl li{gap:3px;padding:3px 4px}.icl button{min-width:34px;min-height:38px;padding:0}.icl li .z{min-width:1.6em;font-size:13px}.icsel button{flex:1;min-height:40px;padding:4px 8px;white-space:nowrap;font-size:14px}.icsel b{flex-basis:100%}.icl [data-icf],.icl [data-icl]{display:none}}
 .icsel{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}.icsel button{min-height:40px}.icck{display:flex;align-items:center;gap:8px;flex:1;cursor:pointer;min-height:44px}.icck input{width:22px;height:22px;accent-color:#1b2a6b;flex:none}.icck b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}#icL li.icoff b{color:var(--mute);text-decoration:line-through}
+.supvat{display:block;color:var(--mute);font-size:11.5px;font-weight:500;font-variant-numeric:tabular-nums;text-align:right;unicode-bidi:isolate;line-height:1.3}
 .tt .tempty{text-align:center;color:var(--mute);padding:24px;white-space:normal}
 /* بطاقة الفاتورة: رقم الفاتورة أعرض، التاريخ والمبالغ أصغر، اسم المورد أعرض */
 @media (min-width:700px){.inv .grid{grid-template-columns:repeat(60,minmax(0,1fr))}
@@ -571,8 +573,8 @@ body.dbon{padding-bottom:140px}}
 .pk.multi .pkin{grid-template-columns:minmax(0,1fr)}.pk.multi .pkside{display:none}
 .pkv{position:relative}
 .pkmk{position:absolute;inset:0;pointer-events:none}
-.pkmk .mk{position:absolute;border:3px solid var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border-radius:3px}
-.pkmk .mk{opacity:.55}.pkmk .mk.cur{opacity:1;border-width:4px;background:color-mix(in srgb,#ffe600 28%,transparent);box-shadow:0 0 0 2px #fff,0 0 0 5px var(--c);animation:mkp 1.2s ease-out 2}@keyframes mkp{0%{box-shadow:0 0 0 3px #fff,0 0 0 14px color-mix(in srgb,var(--c) 40%,transparent)}100%{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--c)}}@media (prefers-reduced-motion:reduce){.pkmk .mk.cur{animation:none}}
+.pkmk .mk{position:absolute;border:2px solid var(--c);background:transparent;border-radius:3px}
+.pkmk .mk{opacity:.55}.pkmk .mk.cur{opacity:1;border-width:2px;background:transparent;box-shadow:0 0 0 2px #fff,0 0 0 5px var(--c);animation:mkp 1.2s ease-out 2}@keyframes mkp{0%{box-shadow:0 0 0 3px #fff,0 0 0 14px color-mix(in srgb,var(--c) 40%,transparent)}100%{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--c)}}@media (prefers-reduced-motion:reduce){.pkmk .mk.cur{animation:none}}
 .pkmk .mk i{position:absolute;bottom:100%;inset-inline-start:-3px;background:var(--c);color:#fff;font:700 12px/1 "IBM Plex Sans Arabic",system-ui,sans-serif;padding:4px 6px;border-radius:4px 4px 0 0;font-style:normal;white-space:nowrap}
 .pkmk .mka{position:absolute;border:2px dashed var(--c);border-radius:3px;background:color-mix(in srgb,var(--c) 8%,transparent)}
 .pkmk .mka i{position:absolute;top:50%;inset-inline-start:-22px;transform:translateY(-50%);font:14px/1 sans-serif;font-style:normal}
@@ -677,9 +679,50 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 .ipact .okb{min-height:56px;font-size:18px}
 .ipact .okb,.ipact .okb:hover{background:#111;border-color:#111;color:#fff}.ipact .okb.arm,.ipact .okb.warn{font-size:14px;box-shadow:inset 0 -5px 0 #ffd23f}.ipact .okb.arm{outline:3px solid #ffd23f;outline-offset:1px}
 @media (max-width:1100px){.ipapp{grid-template-columns:minmax(0,1fr) 350px}}
-@media (max-width:900px){.ipapp{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,50%) minmax(0,50%)}.ipmid,.ipform{grid-column:1}.ipmid{border-inline-end:0;border-bottom:1px solid var(--cardline)}}
+@media (max-width:900px){.ipapp{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,50%) minmax(0,50%)}.ipmid,.ipform{grid-column:1}.ipmid{border-inline-end:0;border-bottom:1px solid var(--cardline)}}
 @media (max-width:640px){.ipact{grid-template-columns:1fr 1fr;position:fixed;inset-inline:0;bottom:0;z-index:50;box-shadow:0 -4px 14px rgba(0,0,0,.12)}.ipapp{padding-bottom:150px}.ipact .okb,.ipact .pkdone{grid-column:1/-1;order:-1}.ipdlg{position:fixed;align-items:flex-end;padding:0}.ipdbox{width:100%;border-radius:20px 20px 0 0;max-height:88dvh;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}.ipd{overflow:auto}.ipapp{display:flex;flex-direction:column;flex:none}.ipven{flex:none}.ipmid{height:52vh;flex:none}.ipform{min-height:0}.ipbody{overflow:visible}#ipdQ{width:100%}.ipbar .cnt{flex:none}}
 #ipd:not(.pick) .pkb{display:none}
+/* أوضاع المراجعة: تصفح / تدقيق وإدخال يدوي / تحديث القراءة يدوي */
+.ipapp{grid-template-rows:auto auto minmax(0,1fr)}
+.ipmode{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:6px 12px;background:var(--paper);border-bottom:1px solid var(--cardline)}
+.ipmode input{position:absolute;opacity:0;pointer-events:none}
+.ipmode label{flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:4px 8px;border-radius:10px;background:#eef0f6;border:1.5px solid #d3d8e6;font-weight:700;font-size:15px;color:var(--mute);text-align:center;line-height:1.2;cursor:pointer}
+.ipmode label i{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;flex:none;display:grid;place-items:center}
+.ipmode input:checked+label{background:#fff;color:var(--blue);border-color:var(--blue)}
+.ipmode input:checked+label i::after{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.ipmode input:focus-visible+label{outline:3px solid var(--blue);outline-offset:1px}
+.ipmode label span{font-weight:500;font-size:12px}
+#ipdAll{min-height:40px;font-size:14px;padding:0 10px}
+.ipbrw{display:none;padding:8px 14px;gap:2px 14px;grid-template-columns:repeat(2,minmax(0,1fr));font-size:14px}
+.ipbrw div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dotted var(--cardline);padding:3px 0}.ipbrw span{color:var(--mute)}.ipbrw b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ipd.m-brw .ipbody{display:none}#ipd.m-brw .ipbrw{display:grid}#ipd.m-brw .iphd span:last-child{display:none}
+#ipd.m-brw .ipapp{grid-template-columns:minmax(0,1fr) 320px}
+#ipd.m-fix [data-ippane=t]{display:grid;gap:8px}
+.ipfixh{margin:0;font-size:14px;color:var(--lbl)}
+/* التدقيق: مستطيل أحمر خفيف بلا حدود حول الخانة المختارة، وحول كل الخانات حين لا تُختار خانة */
+#ipd.m-chk #ipdV .rvbox{display:block;outline:0;border-radius:6px;background:rgba(232,20,30,.16)}
+#ipd.m-chk #ipdV .rvbox span{display:none}
+#ipd.m-chk #ipdV .rvmb{border:0;border-radius:6px;background:rgba(232,20,30,.12)}
+#ipd.m-chk #ipdV .rvmb span{background:#b3121f;top:50%;inset-inline-start:auto;inset-inline-end:calc(100% + 4px);transform:translateY(-50%);top:50%}
+#ipd.m-chk .iphd span:last-child::after{content:" · Enter للخانة التالية"}
+.ipf .dtw{position:relative}.ipf .dtw input[data-ik]{padding-left:56px}
+.ipf .cal{position:absolute;left:4px;top:50%;transform:translateY(-50%);width:46px;height:38px;display:grid;place-items:center;border-radius:8px;background:#eef0f6;color:var(--blue);overflow:hidden}
+.ipf .cal input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;border:0;padding:0;cursor:pointer}
+@media (max-width:900px){#ipd.m-brw .ipapp{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){
+  .ipmode label{font-size:13.5px;min-height:42px;gap:4px;padding:4px}
+  #ipd.m-brw .ipmid{height:calc(100dvh - 330px);min-height:300px}
+  #ipd.m-chk .ipmid{position:sticky;top:0;z-index:30;background:var(--bg)}
+  #ipd.m-chk.typing .ipbar,#ipd.m-chk.typing .ipven,#ipd.m-chk.typing .ipmode{display:none}
+  #ipd.m-chk.typing .ipmid{height:44dvh;background:var(--bg);box-shadow:0 4px 12px rgba(0,0,0,.18)}
+  #ipd.m-chk.typing .iphd,#ipd.m-chk.typing #ipdV .rvtb,#ipd.m-chk.typing #ipdV .rvthumbs,#ipd.m-chk.typing .ipsib{display:none}
+  #ipd.m-chk.typing{scroll-padding-top:46dvh}#ipd.m-chk.typing .ipf input,#ipd.m-chk.typing .ipf select{scroll-margin-top:46dvh}
+  #ipd.m-chk.typing .ipact{display:none}
+  #ipd.m-chk #ipdV .rvmb span{display:none}
+}
+@media (max-width:380px){.ipmode label i{display:none}}
+.ipkb{display:none;gap:6px;padding:6px 8px;background:var(--soft);border-top:1px solid var(--cardline)}.ipkb button{flex:1;min-height:44px;font-weight:700}.ipkb .pri{background:var(--blue);border-color:var(--blue);color:#fff}
+@media (max-width:640px){#ipd.m-chk.typing .ipkb{display:flex}.ipmode label span{display:none}}
 
 .cpline{grid-column:1/-1;margin:2px 0 0}.cpline button{width:100%}
 .rows{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;margin:8px 0}
@@ -733,12 +776,15 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 .xptabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}.xptabs button[aria-selected=true]{background:#111;color:#fff;border-color:#111}
 .xpscroll{overflow-x:auto}.xpmap{border-collapse:collapse;width:100%;font-size:14px}.xpmap th,.xpmap td{border-bottom:1px solid #dde1ec;padding:5px 8px;text-align:start;vertical-align:middle}.xpmap th{background:#eef1f5;white-space:nowrap}
 .xpmap select{min-height:38px;padding:4px 8px;font-size:15px;width:100%;max-width:230px}.xpsv{color:#4a5068;font-size:13px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rxn{display:block;margin-top:4px}.rxn.w{color:#7a5a00;background:#fff7d6;border:1px solid #7a5a00;border-radius:6px;padding:6px 10px}
+.xpdiff td.xpd{background:#fff1c2;font-weight:700}tr.trnr td{font-size:13px;padding:2px 10px 6px;color:#1838b8;border-top:0}tr.trnr.err td{color:#b3121f;background:#ffe9eb}tr.trerr>td{background:#fff5f6}@media (max-width:600px){.tt.dt tr.trnr{display:block;padding:0 10px 8px;margin-top:-6px;border-top:0}.tt.dt tr.trnr td{display:block;width:auto;padding:6px 8px;border-radius:6px;grid-column:1/-1}}.xpk .bad{border-color:#b3121f;background:#ffe9eb}
 .xpchip{display:inline-block;font-size:12px;border-radius:99px;padding:1px 8px;border:1px solid;white-space:nowrap}.xpchip.same{color:#0b6a35;border-color:#0b6a35;background:#e5f5ea}.xpchip.man{color:var(--blue);border-color:var(--blue);background:#eef2ff}.xpchip.none{color:#555;border-color:#bbb;background:#f3f3f3}.xpchip.lock{color:#111;border-color:#111;background:#fff}
 .xpun{display:inline-block;font-size:13px;border:1px dashed #a9b1c8;border-radius:6px;padding:0 6px;margin:2px}
 .refdlg{max-width:760px}.refs{width:100%;border-collapse:collapse;margin:8px 0 12px;font-size:15px}.refs th,.refs td{border:1px solid #bbb;padding:6px 8px;text-align:start;vertical-align:top}.refs th{background:#eef1f5}.refs td.n{text-align:center;font-weight:700}.refs .z{color:#666;font-weight:400}
 .refd{margin:6px 0;border:1px solid #ccc;border-radius:8px;padding:4px 10px}.refd summary{cursor:pointer;font-weight:700;padding:4px 0}.refd ul{margin:4px 0 8px;padding-inline-start:20px;max-height:260px;overflow:auto}.refd li{margin:3px 0;font-size:14px}.refd .ch{display:block;color:#333}.refd .ch del{color:#a10f0f}.refd .ch ins{color:#0a6532;text-decoration:none;font-weight:700}
 .icl{list-style:none;margin:8px 0;padding:0;max-height:55vh;overflow:auto;border:1px solid #ccc;border-radius:8px}.icl li{display:flex;align-items:center;gap:6px;padding:4px 8px;border-bottom:1px solid #e3e3e3}.icl li.mv{background:#fff4e0}.icl li b{flex:1;font-weight:700;direction:ltr;text-align:start}.icl li .z{color:#666;min-width:2.2em}.icl button{min-width:40px;min-height:38px;padding:2px 6px}
 .refok{background:#dcf3e4;border:1.5px solid #5fb383;border-radius:8px;padding:8px 12px}.refwarn{background:#fff4e0;border:1.5px solid #e3b25a;border-radius:8px;padding:8px 12px}
+.spdt{border-collapse:collapse;width:100%;font-size:14px}.spdt th,.spdt td{border:1px solid #c9cdd6;padding:5px 8px;text-align:start}.spdt th{background:#eef1f6}
 </style>
 </head>
 <body>
@@ -746,16 +792,16 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
   <h1>قراءة الفواتير</h1>
   <p>صوّر أو أضف الفاتورة، راجعها، ثم «✓ اعتمد»: تُحفظ في الإقرار وتُحذف من الجهاز.</p>
 </header>
+<div class="offbar" id="offBar" role="status" hidden><b>📴 أنت دون اتصال بالإنترنت.</b> يمكنك فتح التطبيق ومسح الفواتير وإضافتها ومراجعتها، وتُحفظ على هذا الجهاز. أما القراءة السحابية والرفع إلى الإقرار وتحديث قوائم الموردين فتنتظر عودة الاتصال، وتُستأنف تلقائيًا.</div>
 <nav class="topnav" id="topNav" aria-label="أقسام التطبيق">
   <button type="button" data-nv="rev">🧾 الفواتير <i class="nvb" id="nvRev"></i></button>
   <button type="button" data-nv="dec">📊 الإقرار</button>
   <span class="nvmore"><button type="button" id="nvMoreB" aria-haspopup="true" aria-expanded="false" aria-controls="nvMoreM">⋯ المزيد</button>
     <span class="nvmm" id="nvMoreM" role="menu" hidden>
-      <button type="button" role="menuitem" data-mr="ref"><b>🔄 تحديث بيانات المنتجات والموردين</b><small>يقارن الموردين والمنتجات وربطها من ExpensesT (قراءة فقط) ويحدّث أوراقها في «نموذج الفواتير»</small></button>
       <button type="button" role="menuitem" data-mr="tr" class="mrx"><b>🚚 ترحيل الفواتير إلى سجلات المشاريع <i class="cnt"></i></b><small>اختر ربعًا، ثم فحص وربط الأعمدة ونسخة احتياطية، ثم ترحيل في الخلفية</small></button>
       <button type="button" role="menuitem" data-mr="trdel" class="mrx mrdel"><b>🗑️ حذف الفواتير المُرحَّلة من الإقرار <i class="cnt"></i></b><small>يحذف من الإقرار فقط ما تأكدنا من وجوده في ExpensesT، برمز التأكيد</small></button>
-      <button type="button" role="menuitem" data-mr="cols"><b>⇅ أعمدة ملف Excel للإقرار</b><small>اختيار وترتيب أعمدة ملف Excel المُصدَّر فقط (ورقة InvoiceT لا تتغير)</small></button>
-      <button type="button" role="menuitem" data-mr="xls"><b>⬇ تصدير الإقرار إلى Excel</b><small>كل الفواتير وكل الأعمدة: اسم المنتج، رقم المورد ورقمه الضريبي، رقم المشروع</small></button>
+      <button type="button" role="menuitem" data-mr="xls"><b>⬇ تصدير الإقرار إلى Excel</b><small>كل الفواتير، مع اختيار الأعمدة وترتيبها (ورقة InvoiceT لا تتغير)</small></button>
+      <button type="button" role="menuitem" data-mr="spd"><b>⏱ سرعة الاتصال بالإقرار</b><small>متوسط وقت كل عملية على هذا الجهاز</small></button>
       <button type="button" role="menuitem" data-mr="set"><b>⚙️ الإعدادات</b><small>المجلدات، الربط، القوالب، ذاكرة الجهاز</small></button>
     </span></span>
   <span class="nvmem" id="nvMem" role="button" tabindex="0" title="ما يحفظه التطبيق على هذا الجهاز: اضغط لعرض هذه الفواتير"></span>
@@ -842,7 +888,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
         <label class="f"><span>المشروع</span><select id="dfP"><option value="">كل المشاريع</option></select></label>
         <label class="f"><span>طريقة الدفع</span><select id="dfPm"><option value="">الكل</option></select></label>
         <label class="f"><span>مصدر الصف</span><select id="dfSrc"><option value="">الكل</option><option value="app">التطبيق</option><option value="as">AppSheet</option></select></label>
-        <label class="f"><span>الناقص</span><select id="dfMiss"><option value="">لا يهم</option><option value="pj">بلا مشروع</option><option value="pr">بلا منتج</option></select></label>
+        <label class="f"><span>الناقص</span><select id="dfMiss"><option value="">لا يهم</option><option value="pj">بلا مشروع</option><option value="pr">بلا منتج</option><option value="tre">⛔ لم تُرحَّل بسبب خطأ</option></select></label>
       </div>
       <div class="dfchips" id="dfCh"></div><div class="dfsum" id="dfSum"></div></div>
     <p class="tnote" id="dNote"></p><div class="dsortw" id="dSortW"></div><div class="dbulk" id="dBulk" hidden><b id="dBulkN"></b><span class="dbwho" id="dBulkW"></span><button type="button" class="lnkb" id="dBulkAll"></button><span class="dbsp"></span><button type="button" data-bk="pd">📦 المنتج</button><button type="button" data-bk="pj">🏗 المشروع</button><button type="button" data-bk="pm">💳 طريقة الدفع</button><button type="button" class="dbx" id="dBulkClr">✕ إلغاء التحديد</button></div><div class="debar" id="deBar" hidden><b id="deBarT"></b><span><button type="button" id="deSaveAll" class="vgo">💾 حفظ التعديلات</button><button type="button" id="deUndoAll">تراجع عن التعديلات</button></span></div><div class="twrap" id="dT"></div>
@@ -933,23 +979,26 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     <input type="search" id="ipdQ" placeholder="بحث: رقم، مبلغ، مورد" aria-label="بحث في الفواتير"><button type="button" class="ipx" id="ipdX">✕ إغلاق</button></header>
   <div class="ipapp">
     <nav class="ipven" aria-label="اختيار المورد والفاتورة" id="ipdVl"></nav>
+    <div class="ipmode" role="radiogroup" aria-label="وضع المراجعة"><input type="radio" name="ipm" id="ipm-brw" value="brw"><label for="ipm-brw"><i></i>تصفح</label><input type="radio" name="ipm" id="ipm-chk" value="chk" checked><label for="ipm-chk"><i></i>تدقيق وإدخال يدوي</label><input type="radio" name="ipm" id="ipm-fix" value="fix"><label for="ipm-fix"><i></i>تحديث القراءة يدوي <span id="ipdTcN"></span></label><button type="button" id="ipdAll" hidden>▦ كل الخانات</button></div>
     <p class="iempty" id="ipdNone" hidden></p>
-    <section class="ipmid" aria-label="صورة الفاتورة" id="ipdMain"><div class="ipsteps" role="status"><b>📐 وضع التصحيح</b><span>اضغط «⌖ حدّد على الصورة» تحت الخانة الخطأ، ثم ارسم حول قيمتها الصحيحة واضغط «حفظ التعديلات».</span></div><div class="iphd"><span id="ipdFn"></span><span>اضغط أي خانة لتظليل مكانها في الفاتورة</span></div><div class="ipsib" id="ipdSib" hidden></div><div class="rvh ipv" id="ipdV"></div></section>
+    <section class="ipmid" aria-label="صورة الفاتورة" id="ipdMain"><div class="ipsteps" role="status"><b>📐 وضع التصحيح</b><span>اضغط «⌖ حدّد على الصورة» تحت الخانة الخطأ، ثم ارسم حول قيمتها الصحيحة واضغط «حفظ التعديلات».</span></div><div class="iphd"><span id="ipdFn"></span><span>اضغط أي خانة لتظليل مكانها في الفاتورة</span></div><div class="ipsib" id="ipdSib" hidden></div><div class="rvh ipv" id="ipdV"></div><div class="ipkb" id="ipdKb"><button type="button" data-kb="-1">↑ السابقة</button><button type="button" data-kb="1" class="pri">التالية ↓</button><button type="button" data-kb="0">✓ تم</button></div></section>
     <section class="ipform" aria-label="بيانات الفاتورة">
       <div class="iph"><h3 id="ipdT"></h3><span id="ipdSt"></span><details class="more ipmore" id="ipdMore"><summary class="btn" aria-label="خيارات أخرى للفاتورة">⋯ المزيد</summary><div class="pop" id="ipdMoreP"></div></details></div>
       <div class="ipsum" id="ipdSum"></div>
-      <div class="iptabs" role="tablist" aria-label="أقسام اللوحة"><button type="button" role="tab" data-ipp="d" aria-selected="true">🧾 البيانات</button><button type="button" role="tab" data-ipp="t" aria-selected="false">📐 تصحيح القراءة <span id="ipdTcN"></span></button></div>
-      <div class="ipbody" id="ipdBody"><div data-ippane="d">
+      <div class="ipbrw" id="ipdBrw"></div>
+      <div class="ipbody" id="ipdBody"><div data-ippane="t" hidden><p class="iptst" id="ipdTcS"></p>
+        <div class="iptb"><button type="button" id="ipdAiTpl"><b>✨ اقتراح ذكي</b><small>الذكاء يحدد كل الخانات</small></button><button type="button" id="ipdTplFull"><b>🔍 فتح الصورة</b><small>شاشة كاملة</small></button></div>
+        <div class="iptchips" id="ipdTcC"></div><p class="ipfixh">اضغط «⌖ حدّد على الصورة» تحت الخانة التي قُرئت خطأ، ثم ارسم مربعًا حول قيمتها الصحيحة.</p></div><div data-ippane="d">
       <div class="ipf" id="ipdF"></div><div class="iplg" aria-label="مصدر القيمة"><span><i class="sw s-doc"></i>من الفاتورة</span><span><i class="sw s-tpl"></i>من القالب</span><span><i class="sw s-man"></i>عدّلتها أنت</span></div><div id="ipdW"></div><div id="ipdD"></div></div>
-      <div data-ippane="t" hidden><p class="iptst" id="ipdTcS"></p>
-        <div class="iptb"><button type="button" id="ipdTpl" class="pri" aria-pressed="false"><b>📐 تصحيح</b><small>ارسم حول القيمة الخطأ</small></button><button type="button" id="ipdAiTpl"><b>✨ اقتراح ذكي</b><small>الذكاء يحدد كل الخانات</small></button><button type="button" id="ipdTplFull"><b>🔍 فتح الصورة</b><small>شاشة كاملة</small></button></div>
-        <div class="iptchips" id="ipdTcC"></div></div></div>
+</div>
       <div class="ipact"><button type="button" id="ipdPrev" class="ipnav" aria-label="الفاتورة السابقة">→ السابقة</button><button type="button" id="ipdNx" class="ipnav" aria-label="الفاتورة التالية دون اعتماد">التالية ←</button><button type="button" id="ipdUnv" hidden>↩ إلغاء الاعتماد</button><button type="button" class="okb" id="ipdOk">✓ اعتمد البيانات؟</button><button type="button" class="pkdone" id="ipdPickDone">✓ انتهيت من التصحيح</button></div>
       <div class="ipdlg" id="ipdDel" hidden><div class="ipdbox" role="dialog" aria-modal="true" aria-labelledby="ipdDelH" id="ipdDelB"></div></div>
     </section>
   </div>
 </section>
-<dialog id="icDlg" class="vdlg refdlg" aria-labelledby="icT"><h2 id="icT">⇅ اختيار وترتيب أعمدة ملف Excel للإقرار</h2><div id="icB" aria-live="polite"></div></dialog>
+<dialog id="sdDlg" class="vdlg refdlg" aria-labelledby="sdT"><h2 id="sdT">⚠ اشتباه تكرار</h2><div id="sdB" aria-live="polite"></div></dialog>
+<dialog id="spdDlg" class="vdlg refdlg" aria-labelledby="spdT"><h2 id="spdT">⏱ سرعة الاتصال بالإقرار</h2><div id="spdB" aria-live="polite"></div></dialog>
+<dialog id="icDlg" class="vdlg refdlg" aria-labelledby="icT"><h2 id="icT">⬇ تصدير الإقرار إلى Excel</h2><div id="icB" aria-live="polite"></div></dialog>
 <dialog id="xpDlg" class="vdlg refdlg" aria-labelledby="xpT"><h2 id="xpT">🚚 ترحيل الفواتير إلى سجلات المشاريع</h2><div id="xpB" aria-live="polite"></div></dialog>
 <div class="xpfl" id="xpFl" role="status" aria-live="polite" hidden></div>
 <dialog id="refDlg" class="vdlg refdlg" aria-labelledby="refT"><h2 id="refT">🔄 تحديث بيانات المنتجات والموردين</h2><div id="refB" aria-live="polite"></div></dialog>
@@ -969,7 +1018,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612120606'; window.APP_VERSION = V;
+(function () { var V = '202612120632'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -982,15 +1031,15 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612120606"></script>
-<script src="parse.js?v=202612120606"></script>
-<script src="export.js?v=202612120606"></script>
-<script src="digits.js?v=202612120606"></script>
-<script src="split.js?v=202612120606"></script>
-<script src="scan.js?v=202612120606"></script>
-<script src="scan-ui.js?v=202612120606"></script>
-<script src="simple.js?v=202612120606"></script>
-<script src="search-select.js?v=202612120606"></script>
+<script src="config.js?v=202612120632"></script>
+<script src="parse.js?v=202612120632"></script>
+<script src="export.js?v=202612120632"></script>
+<script src="digits.js?v=202612120632"></script>
+<script src="split.js?v=202612120632"></script>
+<script src="scan.js?v=202612120632"></script>
+<script src="scan-ui.js?v=202612120632"></script>
+<script src="simple.js?v=202612120632"></script>
+<script src="search-select.js?v=202612120632"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
