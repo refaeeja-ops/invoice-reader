@@ -4,7 +4,7 @@
   const vis = el => !!(el && !el.hidden && el.getClientRects().length);
   function stage() {
     const d = [...document.querySelectorAll('dialog[open]')].filter(x => x.id !== 'hlpDlg').pop();
-    if (d) { if (d.id === 'xpDlg' || d.id === 'wpDlg') return 'tr'; if (d.id === 'prDlg') return 'ref'; if (d.id === 'sdDlg' || d.id === 'dupDlg') return 'dup'; }
+    if (d) { if (d.id === 'xpDlg' || d.id === 'wpDlg') return 'tr'; if (d.id === 'prDlg') return 'ref'; if (d.id === 'flDlg') return 'flog'; if (d.id === 'sdDlg' || d.id === 'dupDlg') return 'dup'; }
     if (vis($('ipd'))) return $('ipm-fix') && $('ipm-fix').checked ? 'fix' : 'rev';
     const nv = document.querySelector('#topNav [data-nv][aria-current=page]');
     if (nv && nv.dataset.nv === 'dec') return 'decl';

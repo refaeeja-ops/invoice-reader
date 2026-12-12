@@ -793,6 +793,20 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 .ipx.hlpi{background:#fff7d1;color:#5a4500;border-color:#b08800;min-width:44px;padding-inline:10px}
 .hlpd{position:absolute;top:14px;inset-inline-end:14px;min-height:36px;padding:2px 12px;font-size:14px;border-radius:18px;border:2px solid #b08800;background:#fff7d1;color:#5a4500;font-weight:700}
 #xpDlg>h2,#wpDlg>h2,#prDlg>h2{padding-inline-end:120px}
+#flDlg>h2{padding-inline-end:120px}.fldlg{max-width:1100px}
+.fldlg .linkb{min-height:32px;padding:2px 10px;font-size:14px}
+.flal{background:var(--warnbg);border:2px solid var(--stamp);border-radius:8px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:8px 0}.flal b{color:var(--stamp)}.flal button{min-height:38px;border-color:var(--stamp);color:var(--stamp);font-weight:700}
+.flkp{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px;margin:8px 0}.flkp button{flex-direction:column;align-items:flex-start;gap:0;padding:6px 10px;min-height:58px;text-align:start}.flkp b{font-size:22px;line-height:1.1}.flkp span{font-size:13px;color:var(--mute)}.flkp button[aria-pressed=true]{border:2px solid #111;background:var(--soft);box-shadow:inset 0 -4px 0 var(--blue)}.flkp .bad b{color:var(--stamp)}
+.fldv{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px}.fldv button{flex:none;flex-direction:column;align-items:flex-start;gap:0;text-align:start;min-width:170px;font-size:14px;background:var(--soft)}.fldv small{color:var(--mute)}.fldv .bad{border:2px solid var(--stamp);background:var(--warnbg)}.fldv .bad span b{color:var(--stamp)}.fldv button[aria-pressed=true]{outline:3px solid var(--blue)}
+.flf{display:grid;grid-template-columns:2fr repeat(4,minmax(0,1fr));gap:6px;margin:8px 0}.flf input,.flf select{min-height:44px;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;font-size:16px;background:#fff;width:100%}
+.flcn{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-size:14px;color:var(--mute);margin:4px 0}.flcn button{min-height:34px;padding:2px 10px;font-size:14px}
+.flw{overflow-x:auto;border:1px solid var(--cardline);border-radius:8px;max-height:60vh}.flt{border-collapse:collapse;width:100%;font-size:14px}.flt th{background:var(--soft);text-align:start;padding:6px 8px;white-space:nowrap;position:sticky;top:0;border-bottom:2px solid var(--line)}.flt td{padding:6px 8px;border-bottom:1px solid var(--cardline);vertical-align:top}.flt small{display:block;color:var(--mute);font-size:13px}.flt tbody tr{cursor:pointer}.flt tbody tr:hover{background:#f7f8fc}.flt tr.stk{background:#fff4f5}.fln{word-break:break-all}.flt a{font-weight:700;white-space:nowrap}
+.flt .num,.flcd .num,.flkv .num{direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+.flc{display:inline-block;border-radius:999px;padding:0 9px;font-weight:700;font-size:13px;white-space:nowrap;border:1.5px solid;margin:1px 0}.flc-rev{border-color:#8a6d00;color:#5c4900;background:#fff7cc}.flc-ok{border-color:var(--blue);color:var(--blue);background:#eef1ff}.flc-up{border-color:var(--ok);color:var(--ok);background:#e7f6ec}.flc-tr{border-color:#333;color:#111;background:#ececec}.flc-dup{border-color:#7a2fa8;color:#5a1d80;background:#f5ecfb}.flc-del{border-color:var(--stamp);color:var(--stamp);background:var(--warnbg)}.flc-st{border-color:var(--stamp);color:#fff;background:var(--stamp);margin-inline-start:4px}
+.flcards{display:grid;gap:6px}.flcd{display:block;width:100%;text-align:start;padding:8px 10px;min-height:0}.flcd.stk{border:2px solid var(--stamp);background:#fff4f5}.flcd .r1{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.flcd .r2{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:14px;margin-top:2px}.flcd small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.flh{font-size:20px;margin:4px 0}.flkv{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:4px 10px;margin:10px 0}.flkv dt{color:var(--mute)}.flkv dd{margin:0;font-weight:500;word-break:break-word}
+.fltl{list-style:none;margin:6px 0;padding:0;border-inline-start:3px solid var(--cardline)}.fltl li{position:relative;padding:0 14px 10px;font-size:14px}.fltl li::before{content:"";position:absolute;inset-inline-start:-8px;top:6px;width:13px;height:13px;border-radius:50%;background:#fff;border:3px solid var(--blue)}.fltl li.x::before{border-color:var(--stamp)}.fltl time{display:block;color:var(--mute);font-size:13px}
+@media(max-width:700px){.flf{grid-template-columns:repeat(2,minmax(0,1fr))}.flf input{grid-column:1/-1}.flkp{grid-template-columns:repeat(2,minmax(0,1fr))}.flkv{grid-template-columns:7em minmax(0,1fr)}}
 .hlpdlg{width:min(1200px,100vw);max-width:100vw;height:min(100dvh,100vh);max-height:100dvh;margin:auto;padding:0;border:0;border-radius:12px;overflow:hidden;display:none;flex-direction:column;background:#dfe3ee}
 .hlpdlg[open]{display:flex}.hlpdlg::backdrop{background:rgba(15,18,34,.6)}
 .hlpbar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#fff;border-bottom:1px solid #c3c9da}.hlpbar h2{flex:1;font-size:18px}
@@ -812,6 +826,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
   <span class="nvmore"><button type="button" id="nvMoreB" aria-haspopup="true" aria-expanded="false" aria-controls="nvMoreM">⋯ المزيد</button>
     <span class="nvmm" id="nvMoreM" role="menu" hidden>
       <button type="button" role="menuitem" data-mr="xls"><b>⬇ تصدير الإقرار إلى Excel</b><small>كل الفواتير، مع اختيار الأعمدة وترتيبها (ورقة InvoiceT لا تتغير)</small></button>
+      <button type="button" role="menuitem" data-mr="flog"><b>🗂 سجل الملفات</b><small>كل ملف أُضيف من أي جهاز وأين وصل في الإقرار، مع المورد وInvID والمبلغ</small></button>
       <button type="button" role="menuitem" data-mr="tr" class="mrx"><b>🏁 إقفال الربع وترحيله إلى سجل المصاريف <i class="cnt"></i></b><small>تلقائي: فحص، نسخة احتياطية، ترحيل، نسخة Excel للإقرار، ثم تنظيف الإقرار</small></button>
       <button type="button" role="menuitem" data-mr="wipe" class="mrx mrdel"><b>🧹 مسح سجلات من الإقرار <i class="cnt"></i></b><small>اختر الفواتير التي تُمسح من الإقرار، مع حالة ترحيل كل فاتورة</small></button>
       <button type="button" role="menuitem" data-mr="set"><b>⚙️ الإعدادات</b><small>المجلدات، الربط، القوالب، ذاكرة الجهاز</small></button>
@@ -1013,6 +1028,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <dialog id="spdDlg" class="vdlg refdlg" aria-labelledby="spdT"><h2 id="spdT">⏱ سرعة الاتصال بالإقرار</h2><div id="spdB" aria-live="polite"></div></dialog>
 <dialog id="icDlg" class="vdlg refdlg" aria-labelledby="icT"><h2 id="icT">⬇ تصدير الإقرار إلى Excel</h2><div id="icB" aria-live="polite"></div></dialog>
 <dialog id="xpDlg" class="vdlg refdlg" aria-labelledby="xpT"><h2 id="xpT">🏁 إقفال الربع وترحيله إلى سجل المصاريف</h2><button type="button" class="hlpd" data-hlp="" aria-label="مساعدة: دليل الاستخدام">❓ مساعدة</button><div id="xpB" aria-live="polite"></div></dialog>
+<dialog id="flDlg" class="vdlg refdlg fldlg" aria-labelledby="flT"><h2 id="flT">🗂 سجل الملفات</h2><button type="button" class="hlpd" data-hlp="" aria-label="مساعدة: دليل الاستخدام">❓ مساعدة</button><div id="flB" aria-live="polite"></div></dialog>
 <dialog id="wpDlg" class="vdlg refdlg" aria-labelledby="wpT"><h2 id="wpT">🧹 مسح سجلات من الإقرار</h2><button type="button" class="hlpd" data-hlp="" aria-label="مساعدة: دليل الاستخدام">❓ مساعدة</button><div id="wpB" aria-live="polite"></div></dialog>
 <div class="xpfl" id="xpFl" role="status" aria-live="polite" hidden></div>
 <dialog id="refDlg" class="vdlg refdlg" aria-labelledby="refT"><h2 id="refT">🔄 تحديث بيانات المنتجات والموردين</h2><div id="refB" aria-live="polite"></div></dialog>
@@ -1034,7 +1050,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612121619'; window.APP_VERSION = V;
+(function () { var V = '202612121908'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1047,16 +1063,16 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612121619"></script>
-<script src="parse.js?v=202612121619"></script>
-<script src="export.js?v=202612121619"></script>
-<script src="digits.js?v=202612121619"></script>
-<script src="split.js?v=202612121619"></script>
-<script src="scan.js?v=202612121619"></script>
-<script src="scan-ui.js?v=202612121619"></script>
-<script src="simple.js?v=202612121619"></script>
-<script src="help.js?v=202612121619"></script>
-<script src="search-select.js?v=202612121619"></script>
+<script src="config.js?v=202612121908"></script>
+<script src="parse.js?v=202612121908"></script>
+<script src="export.js?v=202612121908"></script>
+<script src="digits.js?v=202612121908"></script>
+<script src="split.js?v=202612121908"></script>
+<script src="scan.js?v=202612121908"></script>
+<script src="scan-ui.js?v=202612121908"></script>
+<script src="simple.js?v=202612121908"></script>
+<script src="help.js?v=202612121908"></script>
+<script src="search-select.js?v=202612121908"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

@@ -248,6 +248,7 @@
     }
     if (!navigator.onLine) throw new Error('لا يوجد اتصال بالإنترنت: سيتم ذلك عند عودة الاتصال'); // دون اتصال: نفشل فورًا بدل الانتظار
     const stok = setTok(); if (stok) body = Object.assign({ stok }, body);
+    if (body && /^(invAdd|invAddMany|fiApproveMany)$/.test(body.action || '') && !body.fdev) { const fd = (() => { try { return flDev(); } catch { return null; } })(); if (fd) body = Object.assign({ fdev: fd }, body); } // 🗂 سجل الملفات: الجهاز
     for (let i = 0; ; i++) {
       const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), opt.ms || 90000);
       let j; const t0 = performance.now();
@@ -463,7 +464,7 @@
   try { list = JSON.parse(localStorage.getItem(KEY)) || []; } catch { list = []; }
   const TK = 'invoice-simple-trash-v1';
   let trash; try { trash = JSON.parse(localStorage.getItem(TK)) || []; } catch { trash = []; }
-  const saveTrash = () => { try { localStorage.setItem(TK, ser(trash)); } catch { saveFail(); } };
+  const saveTrash = () => { try { localStorage.setItem(TK, ser(trash)); } catch { saveFail(); } try { flSoon(); } catch { } };
   // النص الخام للقراءة (_raw، حتى 20 ألف حرف لكل فاتورة) لا يُحتاج بعد القراءة: لا يُحفظ في ذاكرة المتصفح (كان يملؤها)
   function ser(a) { return JSON.stringify(a, (k, v) => k === '_raw' ? undefined : v); }
   // فشل الحفظ (ذاكرة المتصفح ممتلئة): تنبيه واضح مرة في كل فتح، ولا يُحذف أي ملف فاتورة من الجهاز في التنظيف حتى ينجح الحفظ
@@ -472,7 +473,7 @@
     setTimeout(() => { try { alertBox('⚠ ذاكرة المتصفح ممتلئة، فلم يُحفظ آخر تغيير على هذا الجهاز. لا تُغلق الصفحة قبل أن ترفع الفواتير المعتمدة إلى الإقرار، واحذف نهائيًا ما لا تحتاجه من «🗑 الفواتير المحذوفة». لا تُضف فواتير جديدة الآن.'); } catch (e) { toast('⚠ ذاكرة المتصفح ممتلئة: لم يُحفظ آخر تغيير'); } }, 0); }
   const trOpen = {}; let trAsk = null, delAsk = null;
   let saveT = 0, dupIdx = null;
-  const save = () => { clearTimeout(saveT); saveT = 0; dupIdx = null; memoReset(); try { localStorage.setItem(KEY, ser(list)); saveBad = 0; } catch { saveFail(); } devSoon(); try { upSoon(); } catch { } try { memDraw(); } catch { } };
+  const save = () => { clearTimeout(saveT); saveT = 0; dupIdx = null; memoReset(); try { localStorage.setItem(KEY, ser(list)); saveBad = 0; } catch { saveFail(); } devSoon(); try { upSoon(); } catch { } try { memDraw(); } catch { } try { flSoon(); } catch { } };
   // بعد كل تغيير يخبر الجهاز الإقرار بعدد فواتيره غير المرفوعة (بعد 5 ثوانٍ، ولا يُرسل إن لم يتغير شيء)، أيًّا كان التبويب المفتوح
   function devSoon() { clearTimeout(devSoon.t); devSoon.t = setTimeout(() => { try { hmDevSync(false); } catch { } }, 5000); }
   // أثناء الكتابة في الخانات: الحفظ بعد توقف الكتابة بثلث ثانية (وفورًا عند إغلاق الصفحة أو الانتقال لتطبيق آخر)
@@ -3161,7 +3162,7 @@
     if (!edit && !x.srvGone && !x.drvCopyDel) { const k = x.srvKey, id0 = (k && k.inv) || x._drvInv || prev;
       if (id0) { const o = k || lastSent(x); edit = { invId: id0, no: o ? o.no : String(x.invoice_number || ''), vat: o ? o.vat : String(x.vendor_tax_number || '') }; } }
     if (nofile && !edit) throw new Error('لا يوجد ملف لهذه الفاتورة، والفاتورة لا تُعتمد بلا ملف. أعد رفع ملفها ثم اعتمدها'); // لا اعتماد بلا ملف
-    return { had, body: { action: 'fiApprove', id: x.id, srcId: d && !d.local ? d.src : '', part: d ? d.part : 1, parts: d ? d.parts : 1, ext, b64, mime, nofile, inv: invOf(x), sent: x.sentVals || null, serial: prev, url: had ? x.drvCopy.url || '' : '', edit: edit || null, approved: !!(press || x.verified) } };
+    return { had, body: { action: 'fiApprove', id: x.id, fname: String(x.file_name || x.file || '').split('/').pop(), fsrc: flSrc(x), fdev: flDev(), srcId: d && !d.local ? d.src : '', part: d ? d.part : 1, parts: d ? d.parts : 1, ext, b64, mime, nofile, inv: invOf(x), sent: x.sentVals || null, serial: prev, url: had ? x.drvCopy.url || '' : '', edit: edit || null, approved: !!(press || x.verified) } };
   }
   function drvFin(x, j, had) {
     if (j && j.state) fi.st = j.state.lite ? null : j.state;
@@ -5202,6 +5203,139 @@
     e.preventDefault(); e.stopImmediatePropagation(); setGate(() => b.click());
   }, true);
   { const f0 = fiOpen; fiOpen = (...a) => setGate(() => f0(...a)); }
+  // ---------- 🗂 سجل الملفات (قرار المستخدم 12 ديسمبر): كل ملف أُضيف من أي جهاز وحالته بالنسبة للإقرار ----------
+  // الجهاز يرسل أسطر ملفاته (تحت المراجعة، معتمدة، مكررة، محذوفة) إلى ورقة «سجل الملفات»، والخادم يكتب InvID والرفع والحذف والترحيل
+  // دون اتصال: يبقى ما لم يُرسل في الجهاز ويُرسل عند عودة الاتصال (بوقت الإضافة الحقيقي). الملفات الجديدة فقط من يوم التفعيل
+  const FLK = 'invoice-flog-sent-v1', FLS = 'invoice-flog-start-v1';
+  const fl = { busy: false, old: false, rows: null, devs: [], at: 0, f: { q: '', dev: '', st: '', ven: '', qt: '' }, cur: null, err: '' };
+  const flStart = (() => { let s = ''; try { s = localStorage.getItem(FLS) || ''; if (!s) { s = new Date().toISOString(); localStorage.setItem(FLS, s); } } catch { s = new Date().toISOString(); } return s; })();
+  const flDev = () => { try { return { id: hmDev.id, name: hmDev.name + hmWhere() }; } catch { return null; } };
+  const flSrc = x => x.drv ? (x.drv.local ? 'مجلد الكمبيوتر' : 'مجلد Drive') : /الكاميرا|^scan/i.test(String(x.file_name || x.file || '')) ? 'مسح' : 'ملف';
+  const flAt = x => x.at || (() => { const t = parseInt(String(x.id || '').split('-')[0], 36); return t > 1.6e12 && t < 4e12 ? new Date(t).toISOString() : new Date().toISOString(); })();
+  function flLocal() { // أسطر هذا الجهاز الآن
+    const out = [], row = (x, st, note) => ({ id: x.id, f: String(x.file_name || x.file || 'ملف').split('/').pop(), src: flSrc(x), at: flAt(x), vn: x.vendor_name || '', vat: x.vendor_tax_number || '', no: x.invoice_number || '', d: x.invoice_date || '', amt: x.total ?? '', st, note: note || '' });
+    list.forEach(x => { if (!x || !x.id || upl(x)) return; const dp = dupLive(x);
+      out.push(row(x, dp ? 'dup' : x.verified ? 'approved' : 'review', dp ? 'مكررة مع ' + ((dp.ids || []).join('، ') || 'فاتورة في الإقرار') : x.upErr || x.vNote || '')); });
+    trash.forEach(x => { if (!x || !x.id || !x.deletedAt || x.deletedAt < flStart) return; out.push(row(x, 'deleted', x.delReason || '')); });
+    return out;
+  }
+  function flSoon() { clearTimeout(flSoon.t); flSoon.t = setTimeout(() => { flSync().catch(() => { }); }, 8000); }
+  async function flSync() {
+    if (!srvOn() || fl.busy || fl.old || !navigator.onLine) return; const dev = flDev(); if (!dev) return;
+    let sent = {}; try { sent = JSON.parse(localStorage.getItem(FLK) || '{}') || {}; } catch { }
+    const L = flLocal(), keep = {}, todo = []; L.forEach(r => { const s = JSON.stringify(r); keep[r.id] = s; if (sent[r.id] !== s) todo.push(r); });
+    Object.keys(sent).forEach(k => { if (!keep[k]) delete sent[k]; });
+    if (!todo.length) { try { localStorage.setItem(FLK, JSON.stringify(sent)); } catch { } return; }
+    fl.busy = true;
+    try { for (let i = 0; i < todo.length; i += 100) { const part = todo.slice(i, i + 100), j = await gsPost({ action: 'flog', dev, rows: part }, { ms: 60000, noRetry: true });
+        if (!j || !j.flog) { fl.old = true; break; } if (!j.ok) break; part.forEach(r => { sent[r.id] = keep[r.id]; }); try { localStorage.setItem(FLK, JSON.stringify(sent)); } catch { } } }
+    catch (e) { console.warn('flog', e); } finally { fl.busy = false; }
+  }
+  window.addEventListener('online', flSoon); document.addEventListener('visibilitychange', () => { if (!document.hidden) flSoon(); }); setTimeout(flSoon, 4000);
+  // الشاشة
+  const FLST = { review: ['⏳ تحت المراجعة', 'flc-rev'], approved: ['✓ معتمدة', 'flc-ok'], saved: ['☁ في الإقرار', 'flc-up'], moved: ['🚚 مُرحَّلة', 'flc-tr'], dup: ['♻ مكررة', 'flc-dup'], deleted: ['🗑 محذوفة', 'flc-del'] };
+  const flB = () => $('flB'), flPad = n => String(n).padStart(2, '0');
+  const flT = s => { const t = new Date(s); return isNaN(t) ? '' : t.getFullYear() + '/' + flPad(t.getMonth() + 1) + '/' + flPad(t.getDate()) + ' ' + flPad(t.getHours()) + ':' + flPad(t.getMinutes()); };
+  const flAgo = s => { const h = Math.round((Date.now() - Date.parse(s)) / 36e5); return !(h >= 0) ? '' : h < 1 ? 'الآن' : h < 24 ? 'منذ ' + h + ' ساعة' : 'منذ ' + Math.floor(h / 24) + ' يوم'; };
+  const flMoney = v => v === '' || v == null || isNaN(+v) ? '' : (+v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const flStuck = r => (r.Status === 'review' || r.Status === 'approved') && Date.now() - Date.parse(r.AddedAt) > 2 * 864e5;
+  const flChip = r => { const s = FLST[r.Status] || [r.Status, '']; return `<span class="flc ${s[1]}">${esc(s[0])}</span>${r.stuck ? `<span class="flc flc-st">⚠ عالقة ${esc(flAgo(r.AddedAt).replace('منذ ', ''))}</span>` : ''}`; };
+  const flDevName = r => { const d = fl.devs.find(z => z.id === r.DeviceID); return (d && d.name) || r.DeviceName || 'جهاز'; };
+  async function flOpen() {
+    if (!GURL || !gs) { toast('اربط التطبيق بالإقرار أولًا'); return; }
+    const d = $('flDlg'); if (!d.open) d.showModal(); fl.cur = null;
+    if (!fl.rows) flB().innerHTML = '<p class="note">⏳ أقرأ سجل الملفات من الإقرار… (قراءة فقط)</p>';
+    await flLoad();
+  }
+  async function flLoad() {
+    fl.err = ''; try { await flSync(); } catch { }
+    try { const j = await gsPost({ action: 'flogList' }, { ms: 90000 });
+      if (!j || !j.flog) throw new Error('كود الإقرار المنشور قديم: الصق Code.gs الجديد ثم Deploy → Manage deployments → New version');
+      if (!j.ok) throw new Error(j.error || 'تعذّرت قراءة السجل');
+      fl.rows = j.rows.map(r => Object.assign(r, { stuck: flStuck(r) })); fl.devs = j.devs || []; fl.at = Date.now(); fl.old = false; }
+    catch (e) { fl.err = e.message; }
+    if ($('flDlg').open) flDraw();
+  }
+  function flDraw() {
+    if (fl.cur) { flDetail(fl.cur); return; }
+    const R = fl.rows || [], F = fl.f;
+    if (!fl.rows) { flB().innerHTML = `<p class="refwarn">⚠ ${esc(fl.err)}</p><div class="vdb"><button type="button" data-fl="re">إعادة المحاولة</button><button type="button" data-fl="x">إغلاق</button></div>`; return; }
+    const stuck = R.filter(r => r.stuck), byDev = {}; stuck.forEach(r => { const n = flDevName(r); byDev[n] = (byDev[n] || 0) + 1; });
+    const devIds = [...new Set(R.map(r => r.DeviceID).filter(Boolean))], vens = [...new Map(R.filter(r => r.VendorName).map(r => [r.VendorName, 1])).keys()].sort((a, b) => a.localeCompare(b, 'ar')), qs = [...new Set(R.map(r => r.Quarter).filter(Boolean))].sort().reverse();
+    const ok = r => (!F.dev || r.DeviceID === F.dev) && (F.st === 'stuck' ? r.stuck : !F.st || r.Status === F.st) && (!F.ven || r.VendorName === F.ven) && (!F.qt || r.Quarter === F.qt) &&
+      (!F.q || [r.InvID, r.InvoiceNo, r.VendorName, r.VendorVAT, r.FileName].join(' ').toLowerCase().includes(F.q.toLowerCase()));
+    const L = R.filter(ok).sort((a, b) => (b.stuck - a.stuck) || (Date.parse(b.AddedAt) - Date.parse(a.AddedAt)));
+    const sum = L.filter(r => r.Status !== 'deleted' && r.Status !== 'dup').reduce((s, r) => s + (+r.Amount || 0), 0);
+    const opt = (v, t, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`;
+    const kp = [['', 'الكل', R.length]].concat(Object.keys(FLST).map(k => [k, FLST[k][0], R.filter(r => r.Status === k).length]), [['stuck', '⚠ عالقة', stuck.length]]);
+    const wide = window.innerWidth > 700;
+    const body = !L.length ? `<p class="note">${R.length ? 'لا ملفات بهذه الفلاتر.' : 'السجل فارغ: تظهر هنا الملفات التي تُضاف من الآن.'}</p>` : wide
+      ? `<div class="flw"><table class="flt"><thead><tr><th>الملف</th><th>الجهاز والمستخدم</th><th>وقت الإضافة</th><th>المورد</th><th>رقم الفاتورة</th><th>المبلغ</th><th>InvID</th><th>الحالة</th><th>Drive</th></tr></thead><tbody>${L.map(r => `<tr data-flr="${esc(r.FileLogID)}"${r.stuck ? ' class="stk"' : ''}>
+          <td><b class="fln">${esc(r.FileName)}</b><small>${esc(r.Source)}</small></td><td>${esc(flDevName(r))}<small>${esc(r.AddedBy)}</small></td>
+          <td><span class="num">${esc(flT(r.AddedAt))}</span><small>${esc(flAgo(r.AddedAt))}</small></td><td>${esc(r.VendorName) || '—'}<small class="num">${esc(r.VendorVAT)}</small></td>
+          <td class="num">${esc(r.InvoiceNo) || '—'}</td><td class="num"><b>${flMoney(r.Amount) || '—'}</b></td><td>${r.InvID ? `<b class="num">${esc(idT(r.InvID))}</b>` : '<small>يظهر بعد الحفظ</small>'}</td>
+          <td>${flChip(r)}${r.StatusNote && (r.Status === 'deleted' || r.Status === 'dup') ? `<small>${esc(r.StatusNote)}</small>` : ''}</td>
+          <td>${r.FileUrl ? `<a href="${esc(r.FileUrl)}" target="_blank" rel="noopener">📄 فتح</a>` : '—'}</td></tr>`).join('')}</tbody></table></div>`
+      : `<div class="flcards">${L.map(r => `<button type="button" class="flcd${r.stuck ? ' stk' : ''}" data-flr="${esc(r.FileLogID)}"><span class="r1"><b>${esc(r.VendorName) || 'مورد غير معروف'}</b><span>${flChip(r)}</span></span>
+          <span class="r2"><span>InvID: ${r.InvID ? `<b class="num">${esc(idT(r.InvID))}</b>` : '—'}</span><span>رقم: <span class="num">${esc(r.InvoiceNo) || '—'}</span></span><b class="num">${flMoney(r.Amount) || '—'}</b></span>
+          <small>${esc(flDevName(r))} · ${esc(flT(r.AddedAt))} · ${esc(r.FileName)}</small></button>`).join('')}</div>`;
+    flB().innerHTML = `<p class="tnote">كل ملف أُضيف من أي جهاز منذ تفعيل السجل، وحالته الآن بالنسبة للإقرار. قراءة فقط، والسطر يبقى بعد مسح الفاتورة من الجهاز. <button type="button" class="linkb" data-fl="re">↻ تحديث</button></p>
+      ${fl.err ? `<p class="refwarn">⚠ ${esc(fl.err)}</p>` : ''}
+      ${stuck.length ? `<div class="flal" role="status"><span><b>⚠ ${stuck.length} ${stuck.length === 1 ? 'ملف عالق' : 'ملفات عالقة'} أكثر من يومين:</b> ${Object.keys(byDev).map(k => esc(k) + ' (' + byDev[k] + ')').join('، ')}. افتح التطبيق على ذلك الجهاز لإكمالها.</span><button type="button" data-flk="stuck">اعرضها</button></div>` : ''}
+      <div class="flkp" role="group" aria-label="تصفية حسب الحالة">${kp.map(([k, t, n]) => `<button type="button" data-flk="${k}" aria-pressed="${F.st === k}"${k === 'stuck' && n ? ' class="bad"' : ''}><b>${n}</b><span>${esc(t)}</span></button>`).join('')}</div>
+      ${devIds.length ? `<div class="fldv" role="group" aria-label="الأجهزة">${devIds.map(id => { const mine = R.filter(r => r.DeviceID === id), st = mine.filter(r => r.stuck).length, on = mine.filter(r => r.Status === 'review' || r.Status === 'approved').length, d = fl.devs.find(z => z.id === id), me = (flDev() || {}).id === id;
+        return `<button type="button" data-fld="${esc(id)}" aria-pressed="${F.dev === id}"${st ? ' class="bad"' : ''}><b>${esc(flDevName(mine[0]))}${me ? ' (هذا الجهاز)' : ''}</b><small>${d && d.at ? 'آخر اتصال ' + esc(flAgo(d.at)) : esc(mine[0].AddedBy || '')}</small><span>${mine.length} ملف · على الجهاز ${on}${st ? ` · <b>⚠ ${st} عالقة</b>` : ''}</span></button>`; }).join('')}</div>` : ''}
+      <div class="flf"><input type="search" id="flQ" value="${esc(F.q)}" placeholder="🔎 بحث: InvID، رقم الفاتورة، المورد، الرقم الضريبي، اسم الملف" aria-label="بحث">
+        <select id="flDev" aria-label="الجهاز">${opt('', 'كل الأجهزة', F.dev)}${devIds.map(id => opt(id, flDevName(R.find(r => r.DeviceID === id)), F.dev)).join('')}</select>
+        <select id="flSt" aria-label="الحالة">${opt('', 'كل الحالات', F.st)}${opt('stuck', '⚠ عالقة أكثر من يومين', F.st)}${Object.keys(FLST).map(k => opt(k, FLST[k][0], F.st)).join('')}</select>
+        <select id="flVen" aria-label="المورد">${opt('', 'كل الموردين', F.ven)}${vens.map(v => opt(v, v, F.ven)).join('')}</select>
+        <select id="flQt" aria-label="الربع">${opt('', 'كل الأرباع', F.qt)}${qs.map(q => opt(q, q, F.qt)).join('')}</select></div>
+      <p class="flcn"><span>${L.length} من ${R.length} ملف · مجموع المبالغ (دون المحذوفة والمكررة): <b class="num">${flMoney(sum) || '0.00'}</b></span>${Object.values(F).some(Boolean) ? '<button type="button" data-fl="clr">✕ مسح الفلاتر</button>' : ''}</p>
+      ${body}<div class="vdb"><button type="button" data-fl="x">إغلاق</button></div>`;
+  }
+  function flHist(r) {
+    const h = [[r.AddedAt, `أُضيف من ${flDevName(r)} (${r.Source || 'ملف'}) بواسطة ${r.AddedBy || ''}`]];
+    if (r.InvID) h.push([r.Status === 'saved' ? r.UpdatedAt : '', `☁ حُفظت في الإقرار برقم InvID ${idT(r.InvID)}${r.FileUrl ? ' ونُقل الملف إلى Drive' : ''}`]);
+    if (r.Status === 'dup') h.push([r.UpdatedAt, '♻ لم تُرفع: ' + (r.StatusNote || 'مكررة'), 1]);
+    if (r.Status === 'moved') h.push([r.UpdatedAt, '🚚 ' + (r.StatusNote || 'رُحِّلت مع إقفال الربع')]);
+    if (r.Status === 'deleted') h.push([r.gone ? '' : r.UpdatedAt, '🗑 ' + (r.StatusNote || 'حُذفت'), 1]);
+    if (r.Status === 'approved') h.push([r.UpdatedAt, '✓ اعتُمدت وتنتظر الرفع' + (r.StatusNote ? ': ' + r.StatusNote : '')]);
+    if (r.stuck) h.push([new Date().toISOString(), `⚠ ما زالت على ${flDevName(r)} ${flAgo(r.AddedAt)}`, 1]);
+    return h;
+  }
+  function flDetail(id) {
+    const r = (fl.rows || []).find(z => z.FileLogID === id); if (!r) { fl.cur = null; flDraw(); return; }
+    const here = list.some(x => x.id === r.FileLogID), d = fl.devs.find(z => z.id === r.DeviceID);
+    const box = r.stuck && !here ? `<p class="refwarn"><b>هذا الملف موجود على «${esc(flDevName(r))}» فقط.</b>${d && d.at ? ' آخر اتصال للجهاز ' + esc(flAgo(d.at)) + '.' : ''} افتح التطبيق عليه ليكمل ${r.Status === 'approved' ? 'الرفع.' : 'المراجعة والاعتماد.'}</p>`
+      : r.StatusNote && r.Status !== 'deleted' ? `<p class="tnote">${esc(r.StatusNote)}</p>` : '';
+    const kv = [['InvID', r.InvID ? idT(r.InvID) : '—'], ['الملف', r.FileName], ['الجهاز', flDevName(r) + (r.AddedBy ? ' · ' + r.AddedBy : '')], ['وقت الإضافة', flT(r.AddedAt)], ['المورد', r.VendorName || '—'], ['الرقم الضريبي', r.VendorVAT || '—'], ['رقم الفاتورة', r.InvoiceNo || '—'], ['تاريخ الفاتورة', r.InvDate || '—'], ['المبلغ', flMoney(r.Amount) || '—'], ['الربع', r.Quarter || '—']];
+    flB().innerHTML = `<p><button type="button" data-fl="back">→ رجوع إلى السجل</button></p><h3 class="flh">${esc(r.VendorName || 'مورد غير معروف')}</h3><p>${flChip(r)}</p>${box}
+      <dl class="flkv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+      <h4>تاريخ الملف</h4><ol class="fltl">${flHist(r).map(([t, s, x]) => `<li${x ? ' class="x"' : ''}>${t ? `<time>${esc(flT(t))}</time>` : ''}${esc(s)}</li>`).join('')}</ol>
+      <div class="vdb">${here ? `<button type="button" class="primary" data-flo="${esc(r.FileLogID)}">🧾 افتحها للمراجعة</button>` : ''}${r.FileUrl ? `<a class="btn" href="${esc(r.FileUrl)}" target="_blank" rel="noopener">📄 فتح الملف في Drive</a>` : ''}<button type="button" data-fl="back">رجوع</button></div>`;
+    flB().scrollTop = 0; $('flDlg').scrollTop = 0;
+  }
+  $('flDlg').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; const F = fl.f;
+    if (b.dataset.fl === 'x') { $('flDlg').close(); return; }
+    if (b.dataset.fl === 're') { b.disabled = true; flLoad(); return; }
+    if (b.dataset.fl === 'clr') { fl.f = { q: '', dev: '', st: '', ven: '', qt: '' }; flDraw(); return; }
+    if (b.dataset.fl === 'back') { fl.cur = null; flDraw(); return; }
+    if (b.dataset.flk != null) { F.st = F.st === b.dataset.flk ? '' : b.dataset.flk; flDraw(); return; }
+    if (b.dataset.fld) { F.dev = F.dev === b.dataset.fld ? '' : b.dataset.fld; flDraw(); return; }
+    if (b.dataset.flo) { $('flDlg').close(); ipdOpen(); ipdSel(b.dataset.flo); return; }
+    if (b.dataset.flr) { fl.cur = b.dataset.flr; flDraw(); }
+  });
+  $('flDlg').addEventListener('click', e => { if (e.target.closest('a')) return; const t = e.target.closest('tr[data-flr]'); if (t) { fl.cur = t.dataset.flr; flDraw(); } });
+  $('flDlg').addEventListener('input', e => { if (e.target.id === 'flQ') { fl.f.q = e.target.value.trim(); clearTimeout(flDraw.t); flDraw.t = setTimeout(() => { const p = e.target.selectionStart; flDraw(); const q = $('flQ'); if (q) { q.focus(); try { q.setSelectionRange(p, p); } catch { } } }, 250); } });
+  $('flDlg').addEventListener('change', e => { const k = { flDev: 'dev', flSt: 'st', flVen: 'ven', flQt: 'qt' }[e.target.id]; if (k) { fl.f[k] = e.target.value; flDraw(); } });
+  // نسخة السجل لربع الإقفال (ورقة ثانية في ملف Excel للربع)
+  async function flXlsRows(q) {
+    try { const j = await gsPost({ action: 'flogList' }, { ms: 90000 }); if (!j || !j.ok || !j.rows) return null;
+      const H = ['FileName', 'Source', 'DeviceName', 'AddedBy', 'AddedAt', 'VendorName', 'VendorVAT', 'InvoiceNo', 'InvDate', 'Amount', 'InvID', 'Status', 'StatusNote', 'FileUrl', 'Quarter'];
+      const rows = j.rows.filter(r => r.Quarter === q).map(r => H.map(h => h === 'AddedAt' ? flT(r[h]) : h === 'Status' ? ((FLST[r[h]] || [r[h]])[0]) : h === 'Amount' && r[h] !== '' && !isNaN(+r[h]) ? { n: +r[h], s: 0 } : String(r[h] ?? '')));
+      return rows.length ? { name: 'سجل الملفات', rows: [H, ...rows], widths: H.map(h => /Name|Note|Url|Vendor/.test(h) ? 28 : 14) } : null; } catch { return null; }
+  }
   // ---------- «⋯ المزيد» في الأعلى: تحديث المنتجات والموردين، ترتيب أعمدة الإقرار، تصدير الإقرار إلى Excel، الإعدادات ----------
   function mrShow(on) { const m = $('nvMoreM'), b = $('nvMoreB'); m.hidden = !on; b.setAttribute('aria-expanded', String(on)); if (on) { const f = m.querySelector('button'); if (f) f.focus(); } }
   $('nvMoreB').onclick = e => { e.stopPropagation(); mrShow($('nvMoreM').hidden); };
@@ -5213,6 +5347,7 @@
     if (k === 'ref') { setGate(refOpen); return; }
     if (k === 'tr') { setGate(xpOpen); return; }
     if (k === 'wipe') { setGate(wpOpen); return; }
+    if (k === 'flog') { flOpen(); return; }
     if (k === 'cols' || k === 'xls') { icOpen(); return; }
   });
   const SPD_N = { boot: 'فتح التطبيق', tabData: 'تحميل تبويب الإقرار', invSet: 'حفظ تعديل (فاتورة واحدة)', invSetMany: 'حفظ تعديلات الإقرار (دفعة)', fiApprove: 'رفع فاتورة', fiApproveMany: 'رفع دفعة فواتير', declFile: 'معاينة ملف', invCheck: 'التحقق في الإقرار', invAddMany: 'إدخال يدوي', sup: 'قائمة الموردين', projects: 'قائمة المشاريع', zonesGet: 'القوالب', prodLists: 'المنتجات' };
@@ -5293,7 +5428,8 @@
       const off = opt.raw ? new Set() : xlOff(); let ord = opt.raw ? j.head.map((_, i) => i) : xlApply(j.head).filter(n => !off.has(n)).map(n => j.head.indexOf(n)); if (!ord.length) ord = j.head.map((_, i) => i); // الأعمدة المختارة فقط // ترتيب الأعمدة المحفوظ («⇅ إعادة ترتيب أعمدة الإقرار»)
       const body = j.rows.map(r => ord.map(i => cell(r[i], j.kinds[i]))); j.head = ord.map(i => j.head[i]); j.kinds = ord.map(i => j.kinds[i]);
       const widths = j.head.map((h, i) => j.kinds[i] === 'vat' ? 18 : /اسم|note|ملاحظ|file|url|doc/i.test(h) ? 30 : Math.min(28, Math.max(10, String(h).length + 2)));
-      const blob = X.xlsx([{ name: opt.sheet || 'الإقرار', rows: [j.head, ...body], widths }]), name = opt.name || `الإقرار-كامل-${new Date().toISOString().slice(0, 10)}.xlsx`; if (!opt.noDl) download(blob, name);
+      const shs = [{ name: opt.sheet || 'الإقرار', rows: [j.head, ...body], widths }]; if (opt.q && opt.flog) { const lg = await flXlsRows(opt.q); if (lg) shs.push(lg); } // 🗂 نسخة سجل الملفات للربع
+      const blob = X.xlsx(shs), name = opt.name || `الإقرار-كامل-${new Date().toISOString().slice(0, 10)}.xlsx`; if (!opt.noDl) download(blob, name);
       if (!opt.noDl) toast(`✓ تم تنزيل ملف Excel: ${body.length} فاتورة و${j.head.length} عمودًا`); return { ok: true, blob, name, rows: body.length, cols: j.head.length };
     } catch (e) { toast('⚠ تعذّر التصدير: ' + e.message); return { ok: false, error: 'تعذّر التصدير: ' + e.message }; } finally { xlBusy = false; }
   }
@@ -5483,7 +5619,7 @@
   async function xpAutoClear(J) {
     const A = xp.auto, redraw = () => { if ($('xpDlg').open && $('xpB').dataset.live === J.id) xpDrawDone(J); };
     if (A.xls) { A.st = 'clr'; A.xlsBusy = 1; redraw(); // طلب المستخدم 12 ديسمبر: نسخة Excel من المُرحَّلة قبل المسح (افتراضيًا مع المسح)
-      const r = await declXls({ q: J.q, sheet: 'InvoiceT', noDl: 1, name: `الإقرار-InvoiceT-${J.q}-${new Date().toISOString().slice(0, 10)}.xlsx` }); A.xlsBusy = 0;
+      const r = await declXls({ q: J.q, sheet: 'InvoiceT', flog: 1, noDl: 1, name: `الإقرار-InvoiceT-${J.q}-${new Date().toISOString().slice(0, 10)}.xlsx` }); A.xlsBusy = 0;
       if (r && r.ok) { A.xlsR = r; A.log.push(`✓ نسخة Excel من InvoiceT للربع: ${r.rows} فاتورة في الملف «${r.name}»`); }
       else if (r && r.none) A.log.push('— نسخة Excel: لا توجد فواتير لهذا الربع في الإقرار');
       else { A.st = 'end'; A.clr = { err: 'لم تُعمل نسخة Excel (' + (r && r.error || 'خطأ') + ')، فلم يُمسح شيء من الإقرار. أعد المحاولة من «🧹 مسح سجلات من الإقرار»' }; redraw(); return; } }
