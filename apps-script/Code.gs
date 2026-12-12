@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261241;
+const CODE_VER = 20261242;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -2365,7 +2365,7 @@ function trMapGet_(ss) {
     const own = M[n] || {}, cols = E.h.map((h, i) => { if (!h) return { t: '', i, blank: 1 }; const k = h.toLowerCase(), o = Object.keys(own).find(x => x.toLowerCase() === k), locked = lk.some(l => l.toLowerCase() === k);
       const di = trC_(D, h); return { t: h, i, locked, src: locked || o == null ? (di >= 0 ? D.h[di] : '') : own[o] || '', set: !locked && o != null }; });
     return { name: n, exp: E.h, decl: D.h.filter(h => h && h !== TR_COL), cols, sample, noSheet: !E.sh || !D.sh }; });
-  return { ok: true, tr: 1, map: 1, exp: X.getName(), tabs };
+  return { ok: true, tr: 1, map: 1, exp: X.getName(), tabs, saved: !!PropertiesService.getScriptProperties().getProperty(TR_MAP) }; // saved: الربط حُفظ مرة على الأقل (الترحيل التلقائي يتخطى الخطوة)
 }
 function trMapSet_(ss, b, who) {
   const X = trExp_(ss), all = trMap_(), put = b.map || {}, bad = [];
