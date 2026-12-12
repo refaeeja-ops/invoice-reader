@@ -1423,8 +1423,17 @@
     const u = $('undo'); clearTimeout(undoBar.t); if (undoBar.c) undoBar.c();
     u.querySelector('span').textContent = msg; u.hidden = false; undoBar.c = commit;
     u.querySelector('button').onclick = () => { clearTimeout(undoBar.t); undoBar.c = null; u.hidden = true; undo(); };
-    undoBar.s = !!sticky; if (!sticky) undoBar.t = setTimeout(() => { u.hidden = true; if (undoBar.c) { undoBar.c(); undoBar.c = null; } }, 10000);
+    // إشعار صغير في وسط الشاشة يختفي بعد 10 ثوانٍ دائمًا (طلب المستخدم 12 ديسمبر)، ويمكن سحبه أو إخفاؤه بـ ✕
+    u.style.setProperty('--dx', '0px'); u.style.setProperty('--dy', '0px'); undoBar.s = false; undoBar.arm();
   }
+  undoBar.hide = () => { const u = $('undo'); clearTimeout(undoBar.t); u.hidden = true; if (undoBar.c) { undoBar.c(); undoBar.c = null; } };
+  undoBar.arm = () => { clearTimeout(undoBar.t); undoBar.t = setTimeout(undoBar.hide, 10000); };
+  { const u = $('undo'); let d = null;
+    u.querySelector('.ux').onclick = () => undoBar.hide();
+    u.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; d = { x: e.clientX, y: e.clientY, dx: parseFloat(u.style.getPropertyValue('--dx')) || 0, dy: parseFloat(u.style.getPropertyValue('--dy')) || 0 }; u.setPointerCapture(e.pointerId); u.classList.add('drag'); clearTimeout(undoBar.t); });
+    u.addEventListener('pointermove', e => { if (!d) return; u.style.setProperty('--dx', d.dx + e.clientX - d.x + 'px'); u.style.setProperty('--dy', d.dy + e.clientY - d.y + 'px'); });
+    const up = () => { if (!d) return; d = null; u.classList.remove('drag'); undoBar.arm(); };
+    u.addEventListener('pointerup', up); u.addEventListener('pointercancel', up); }
 
 
   // ---------- المشروع المرتبط بالفاتورة ----------
