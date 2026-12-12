@@ -5211,21 +5211,23 @@
   async function icShare() { const r = icLast; if (!r) return; try { await navigator.share({ files: [new File([r.blob], r.name, { type: r.blob.type })], title: r.name }); } catch (e) { if (e && e.name !== 'AbortError') icSt('⚠ تعذّرت المشاركة: ' + esc(e.message || e), 'bad'); } }
   // تصدير الإقرار كاملًا (كل الصفوف وكل الأعمدة) إلى Excel، من الخادم مباشرة
   let xlBusy = false;
-  async function declXls() {
+  async function declXls(opt) { opt = opt || {};
     if (xlBusy) { toast('⏳ التصدير جارٍ…'); return { ok: false, error: 'التصدير جارٍ' }; } if (!GURL || !gs) { toast('اربط التطبيق بالإقرار أولًا'); return { ok: false, error: 'اربط التطبيق بالإقرار أولًا' }; }
     xlBusy = true; toast('⏳ جارٍ تجهيز ملف Excel من الإقرار…');
-    try { const j = await gsPost({ action: 'declXls' }, { ms: 180000 });
-      if (!j || !j.xls) throw new Error(refOld(j && j.error) || PR_OLD); if (!j.rows.length) { toast('لا توجد فواتير في الإقرار'); return { ok: false, error: 'لا توجد فواتير في الإقرار' }; }
+    try { const j = await gsPost({ action: 'declXls', raw: opt.raw ? 1 : 0 }, { ms: 180000 });
+      if (!j || !j.xls) throw new Error(refOld(j && j.error) || PR_OLD);
+      if (opt.q) { const di = j.head.indexOf('InvDate'), qOf = v => { const t = String(v && typeof v === 'object' && 'd' in v ? v.d : v == null ? '' : v), m = /^(\d{4})[-/](\d{1,2})/.exec(t); return m ? 'Q' + Math.ceil(+m[2] / 3) + '-' + m[1] : ''; }; j.rows = di < 0 ? [] : j.rows.filter(r => qOf(r[di]) === opt.q); } // نسخة Excel من InvoiceT لربع الترحيل فقط (قبل المسح)
+      if (!j.rows.length) { if (!opt.q) toast('لا توجد فواتير في الإقرار'); return { ok: false, none: 1, error: opt.q ? 'لا توجد فواتير لهذا الربع في الإقرار' : 'لا توجد فواتير في الإقرار' }; }
       const ser = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s); return m ? (Date.UTC(+m[1], m[2] - 1, +m[3]) - Date.UTC(1899, 11, 30)) / 864e5 : null; };
       const cell = (v, k) => { if (v == null || v === '') return '';
         if (typeof v === 'object' && 'd' in v) { const n = ser(v.d); return n != null ? { n, s: 3 } : v.d; }
         if (k === 'vat' || k === 's') return String(v);
         if (k === 'n') return typeof v === 'number' ? { n: v, s: 0 } : String(v);
         return v; };
-      const off = xlOff(); let ord = xlApply(j.head).filter(n => !off.has(n)).map(n => j.head.indexOf(n)); if (!ord.length) ord = j.head.map((_, i) => i); // الأعمدة المختارة فقط // ترتيب الأعمدة المحفوظ («⇅ إعادة ترتيب أعمدة الإقرار»)
+      const off = opt.raw ? new Set() : xlOff(); let ord = opt.raw ? j.head.map((_, i) => i) : xlApply(j.head).filter(n => !off.has(n)).map(n => j.head.indexOf(n)); if (!ord.length) ord = j.head.map((_, i) => i); // الأعمدة المختارة فقط // ترتيب الأعمدة المحفوظ («⇅ إعادة ترتيب أعمدة الإقرار»)
       const body = j.rows.map(r => ord.map(i => cell(r[i], j.kinds[i]))); j.head = ord.map(i => j.head[i]); j.kinds = ord.map(i => j.kinds[i]);
       const widths = j.head.map((h, i) => j.kinds[i] === 'vat' ? 18 : /اسم|note|ملاحظ|file|url|doc/i.test(h) ? 30 : Math.min(28, Math.max(10, String(h).length + 2)));
-      const blob = X.xlsx([{ name: 'الإقرار', rows: [j.head, ...body], widths }]), name = `الإقرار-كامل-${new Date().toISOString().slice(0, 10)}.xlsx`; download(blob, name);
+      const blob = X.xlsx([{ name: opt.sheet || 'الإقرار', rows: [j.head, ...body], widths }]), name = opt.name || `الإقرار-كامل-${new Date().toISOString().slice(0, 10)}.xlsx`; download(blob, name);
       toast(`✓ تم تنزيل ملف Excel: ${body.length} فاتورة و${j.head.length} عمودًا`); return { ok: true, blob, name, rows: body.length, cols: j.head.length };
     } catch (e) { toast('⚠ تعذّر التصدير: ' + e.message); return { ok: false, error: 'تعذّر التصدير: ' + e.message }; } finally { xlBusy = false; }
   }
@@ -5339,6 +5341,7 @@
       <div class="xpqs" role="group" aria-label="ربع السنة">${j.quarters.length ? j.quarters.map(q => { const left = q.n - q.t; return `<button type="button" class="xpq" data-xpq="${esc(q.q)}" aria-pressed="${xp.q === q.q}"${left ? '' : ' disabled'}><b>${qLbl(q.q)}</b><span>${left ? left + ' فاتورة لم تُرحَّل' : '✓ رُحِّل كاملًا'}</span><small>${q.n} فاتورة${q.t ? ' · رُحِّل ' + q.t + (q.last ? ' (آخر ترحيل ' + esc(q.last) + ')' : '') : ''}</small></button>`; }).join('') : '<p class="note">لا توجد فواتير في الإقرار.</p>'}</div>
       ${j.noDate ? `<p class="tnote">${j.noDate} فاتورة بلا تاريخ لا تظهر في أي ربع، فلا تُرحَّل.</p>` : ''}
       ${xp.q && !run ? `<div class="xpauto"><p class="tnote">▶ عند الضغط تعمل كل الخطوات تلقائيًا وترى التقدم هنا: الفحص (يُكتب كل عمود من العمود الذي له نفس الاسم)، نسخة احتياطية من ExpensesT والتحقق منها، الترحيل، ثم مسح ما تأكدنا من وجوده في ExpensesT من الإقرار (بعد نسخة احتياطية من الإقرار). يتوقف عند أي مشكلة ويعرضها.</p>
+        <label class="xpdel"><input type="checkbox" id="xpXlsOn"${xp.xlsOff ? '' : ' checked'}> عمل نسخة Excel من ورقة InvoiceT لهذا الربع، بترتيب الأعمدة الذي حددته (قبل المسح)</label>
         <label class="xpdel"><input type="checkbox" id="xpDelOn"${xp.delOff ? '' : ' checked'}> مسح الفواتير المُرحَّلة من الإقرار بعد التأكد من وجودها في ExpensesT</label>
         <label class="f" id="xpCodeW"${xp.delOff ? ' hidden' : ''}><span>رمز المسح (يُطلب مرة واحدة هنا)</span><input id="xpCode0" inputmode="numeric" autocomplete="off" placeholder="الرمز"></label></div>` : ''}
       <div class="vdb"><button type="button" class="primary" id="xpAuto"${xp.q && !run ? '' : ' disabled'}>▶ ابدأ الترحيل التلقائي</button>${J && J.st !== 'run' ? '<button type="button" id="xpLast">نتيجة آخر ترحيل</button>' : ''}<button type="button" id="xpX">إغلاق</button></div>`;
@@ -5374,7 +5377,7 @@
   async function xpAutoStart() {
     const del = !!($('xpDelOn') || {}).checked, code = ($('xpCode0') || {}).value || '';
     if (del && !(await bdCodeOk(code))) { toast('رمز المسح غير صحيح. اكتبه أو ألغِ خيار المسح'); const c = $('xpCode0'); if (c) c.focus(); const a = $('xpAuto'); if (a) a.disabled = false; return; }
-    xp.auto = { del, code, log: [], st: 'run', job: '' }; xpCheck();
+    xp.auto = { del, code, xls: !!($('xpXlsOn') || {}).checked, log: [], st: 'run', job: '' }; xpCheck();
   }
   function xpAutoAfterCheck(j) {
     const err = [j.sup.error, j.prod.error, j.link.error].filter(Boolean), go = j.inv + j.already || j.sup.add + j.prod.add + j.link.add || j.nBlk || (j.sup.rm || []).length || (j.prod.rm || []).length;
@@ -5406,8 +5409,14 @@
     return '';
   }
   async function xpAutoClear(J) {
-    const A = xp.auto; if (!A.del) { A.st = 'end'; A.log.push('— مسح المُرحَّلة: لم يُطلب'); return; }
-    A.st = 'clr'; if ($('xpDlg').open && $('xpB').dataset.live === J.id) xpDrawDone(J);
+    const A = xp.auto, redraw = () => { if ($('xpDlg').open && $('xpB').dataset.live === J.id) xpDrawDone(J); };
+    if (A.xls) { A.st = 'clr'; A.xlsBusy = 1; redraw(); // طلب المستخدم 12 ديسمبر: نسخة Excel من المُرحَّلة قبل المسح (افتراضيًا مع المسح)
+      const r = await declXls({ q: J.q, sheet: 'InvoiceT', name: `الإقرار-InvoiceT-${J.q}-${new Date().toISOString().slice(0, 10)}.xlsx` }); A.xlsBusy = 0;
+      if (r && r.ok) { A.xlsR = r; A.log.push(`✓ نسخة Excel من InvoiceT للربع: ${r.rows} فاتورة في الملف «${r.name}» (نُزِّل إلى الجهاز)`); }
+      else if (r && r.none) A.log.push('— نسخة Excel: لا توجد فواتير لهذا الربع في الإقرار');
+      else { A.st = 'end'; A.clr = { err: 'لم تُعمل نسخة Excel (' + (r && r.error || 'خطأ') + ')، فلم يُمسح شيء من الإقرار. أعد المحاولة من «🧹 مسح سجلات من الإقرار»' }; redraw(); return; } }
+    if (!A.del) { A.st = 'end'; A.log.push('— مسح المُرحَّلة: لم يُطلب'); redraw(); return; }
+    A.st = 'clr'; redraw();
     const fin = c => { A.clr = c; A.st = 'end'; if (c.ok) A.log.push(`✓ مسح المُرحَّلة: حُذفت ${c.cleared} فاتورة من الإقرار${c.bk ? ' (نسخة الإقرار قبل المسح: «' + c.bk.name + '»)' : ''}`);
       dSt.at = 0; tabD.data = null; if (curTab === 'd') loadTab('d', true); xpMenuAt = 0; if ($('xpDlg').open && $('xpB').dataset.live === J.id) xpDrawDone(J); if (c.ok) toast('✅ حُذفت ' + c.cleared + ' فاتورة مُرحَّلة من الإقرار'); };
     try { let d = null; for (let i = 0; i < 3; i++) { d = await gsPost({ action: 'trClear', dry: 1 }, { ms: 180000 }); if (!(d && d.error && /جارٍ/.test(d.error))) break; await xpWait(4000); }
@@ -5470,7 +5479,7 @@
     if (!J) { xpLoad(); return; } const r = J.refs || { sup: 0, prod: 0, link: 0 };
     const A = xp.auto && xp.auto.job === J.id ? xp.auto : null, C = A && A.clr, pc = J.total ? Math.round(J.done / J.total * 100) : 100;
     const busy = J.st === 'run' || (A && A.st === 'clr');
-    xpB().innerHTML = xpPath(J.st === 'run' ? 3 : A && A.st === 'clr' ? 4 : 5, J.st !== 'run' && !(A && (A.st === 'clr' || C && C.ok)) ? 4 : -1) + (A && busy ? XP_WORK : A && J.st === 'done' && !(C && C.err) ? '<p class="xpfin" role="status">✅ تم الانتهاء وتم الترحيل</p>' : '') + (A ? '' : `<p class="tnote">نتيجة ترحيل سابق${J.end ? ' (' + esc(new Date(J.end).toLocaleString('en-GB', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })) + ')' : ''}. هذه النافذة تعرض آخر نتيجة محفوظة فقط، ولا تعني أن الفواتير ما زالت في الإقرار.</p>`) + (A ? `<ul class="xpchk">${xpLogH()}${J.st === 'run' ? `<li>⏳ الترحيل: ${J.done} من ${J.total}${J.cur ? ' · الآن ' + xpId(J.cur) : ''}<div class="xpbar"><i style="width:${pc}%"></i></div></li>` : ''}${A.st === 'clr' ? '<li>⏳ مسح الفواتير المُرحَّلة من الإقرار: نسخة من الإقرار أولًا، ثم التحقق من وجود كل فاتورة في ExpensesT، ثم الحذف…</li>' : ''}</ul>` : '')
+    xpB().innerHTML = xpPath(J.st === 'run' ? 3 : A && A.st === 'clr' ? 4 : 5, J.st !== 'run' && !(A && (A.st === 'clr' || C && C.ok)) ? 4 : -1) + (A && busy ? XP_WORK : A && J.st === 'done' && !(C && C.err) ? '<p class="xpfin" role="status">✅ تم الانتهاء وتم الترحيل</p>' : '') + (A ? '' : `<p class="tnote">نتيجة ترحيل سابق${J.end ? ' (' + esc(new Date(J.end).toLocaleString('en-GB', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })) + ')' : ''}. هذه النافذة تعرض آخر نتيجة محفوظة فقط، ولا تعني أن الفواتير ما زالت في الإقرار.</p>`) + (A ? `<ul class="xpchk">${xpLogH()}${J.st === 'run' ? `<li>⏳ الترحيل: ${J.done} من ${J.total}${J.cur ? ' · الآن ' + xpId(J.cur) : ''}<div class="xpbar"><i style="width:${pc}%"></i></div></li>` : ''}${A.st === 'clr' ? (A.xlsBusy ? '<li>⏳ عمل نسخة Excel من ورقة InvoiceT لهذا الربع…</li>' : '<li>⏳ مسح الفواتير المُرحَّلة من الإقرار: نسخة من الإقرار أولًا، ثم التحقق من وجود كل فاتورة في ExpensesT، ثم الحذف…</li>') : ''}</ul>` : '')
       + (C && C.err ? `<p class="refwarn">⚠ لم يتم مسح المُرحَّلة: ${esc(C.err)}</p>` : '')
       + (J.st === 'done' ? `<p class="refok">✅ اكتمل ترحيل ${qLbl(J.q)}: ${J.done} فاتورة، ${r.sup} مورد، ${r.prod} منتج، ${r.link} ربط.${C && C.ok ? ` ثم حُذفت ${C.cleared} فاتورة مُرحَّلة من الإقرار.` : ''}</p>`
       : J.st === 'run' ? (A ? '' : `<p>⏳ الترحيل جارٍ (${qLbl(J.q)}): ${J.done} من ${J.total}.</p><div class="xpbar"><i style="width:${pc}%"></i></div>`)
@@ -5485,6 +5494,7 @@
       + xpList('مكررة لم تُرحَّل (بقيت في الإقرار)', J.dup, J.nDup, xpDupL)
       + xpList('InvID مستخدم في ExpensesT لفاتورة أخرى: لم تُرحَّل', J.idClash, J.nIdClash, xpIdL)
       + (C && C.kept && C.kept.length ? `<p class="tnote">بقيت ${C.kept.length} فاتورة عليها وقت ترحيل لكنها غير موجودة في ExpensesT، فلم تُحذف: ${C.kept.slice(0, 30).map(xpId).join('، ')}</p>` : '')
+      + (A && A.xlsR && !busy ? `<p class="xpbks"><b>📄 نسخة Excel:</b> «<bdi dir="ltr">${esc(A.xlsR.name)}</bdi>» (${A.xlsR.rows} فاتورة) ${IS_IOS ? 'في تطبيق «الملفات» ← التنزيلات.' : 'في مجلد التنزيلات.'} <span><button type="button" id="xpXlsDl">⬇ تنزيل مرة أخرى</button>${navigator.canShare ? ' <button type="button" id="xpXlsSh">حفظ / مشاركة</button>' : ''}</span></p>` : '')
       + `<div class="vdb">${J.st !== 'run' && !(A && A.st === 'clr') ? `<button type="button" id="xpBack">📅 ترحيل ربع آخر</button>` : ''}<button type="button" id="xpX">${J.st === 'run' || (A && A.st === 'clr') ? 'إغلاق النافذة (يكمل في الخلفية)' : 'إغلاق'}</button></div>`;
   }
   // المربع العائم: المطلوب، المنقول، InvID الجاري. يبقى حتى يُغلق بعد انتهاء الترحيل
@@ -5544,17 +5554,19 @@
   $('xpDlg').addEventListener('click', e => { const q = e.target.closest('[data-xpq]'); if (q) { xp.q = q.dataset.xpq; xpDraw1(); const c = $('xpChk'); if (c) c.focus(); return; }
     const b = e.target.closest('button'); if (!b) return; xpB().dataset.live = '';
     if (b.id === 'xpX') { $('xpDlg').close(); return; }
+    if (b.id === 'xpXlsDl' && xp.auto && xp.auto.xlsR) { download(xp.auto.xlsR.blob, xp.auto.xlsR.name); return; }
+    if (b.id === 'xpXlsSh' && xp.auto && xp.auto.xlsR) { const r = xp.auto.xlsR; navigator.share({ files: [new File([r.blob], r.name, { type: r.blob.type })], title: r.name }).catch(() => { }); return; }
     if (b.id === 'xpAuto') { b.disabled = true; xpAutoStart(); return; }
     if (b.id === 'xpAgain' || b.id === 'xpBack') { if (!xp.auto || xp.auto.st === 'end') xp.auto = null; xpLoad(); return; }
     if (b.id === 'xpChk' || b.id === 'xpBackChk') { xpCheck(); return; }
-    if (b.id === 'xpCont') { b.disabled = true; if (!xp.auto) xp.auto = { del: false, code: '', log: [], st: 'run', job: '' }; xpAutoMap(); return; }
+    if (b.id === 'xpCont') { b.disabled = true; if (!xp.auto) xp.auto = { del: false, code: '', xls: false, log: [], st: 'run', job: '' }; xpAutoMap(); return; }
     if (b.id === 'xpMapNat') { xp.map.tabs.forEach(T => { const e = xp.mapEd[T.name] = {}; T.cols.forEach(c => { if (c.t && !c.locked) { const n = T.decl.find(d => d.toLowerCase() === c.t.toLowerCase()) || ''; if (n !== c.src) e[c.t] = n; } }); }); xpMapDraw(); return; }
     if (b.dataset.xpt) { xp.mapTab = b.dataset.xpt; xpMapDraw(); return; }
     if (b.id === 'xpGo') { b.disabled = true; xpGo(); return; }
     if (b.id === 'xpLast') { xpB().dataset.live = xp.job ? xp.job.id : ''; xpDrawDone(xp.job); return; }
     if (b.id === 'xpClr') { $('xpDlg').close(); setGate(wpOpen); return; }
     if (b.id === 'xpClrGo') { b.disabled = true; xpClrGo(); return; } });
-  $('xpDlg').addEventListener('change', e => { if (e.target.id === 'xpDelOn') { xp.delOff = !e.target.checked; const w = $('xpCodeW'); if (w) w.hidden = xp.delOff; return; } const sl = e.target.closest('[data-xpm]'); if (!sl || !xp.map) return; const T = xp.map.tabs.find(t => t.name === xp.mapTab), c = T.cols.find(x => x.t === sl.dataset.xpm);
+  $('xpDlg').addEventListener('change', e => { if (e.target.id === 'xpXlsOn') { xp.xlsOff = !e.target.checked; return; } if (e.target.id === 'xpDelOn') { xp.delOff = !e.target.checked; const w = $('xpCodeW'); if (w) w.hidden = xp.delOff; return; } const sl = e.target.closest('[data-xpm]'); if (!sl || !xp.map) return; const T = xp.map.tabs.find(t => t.name === xp.mapTab), c = T.cols.find(x => x.t === sl.dataset.xpm);
     const ed = xp.mapEd[T.name] = xp.mapEd[T.name] || {}; if (sl.value === c.src) delete ed[c.t]; else ed[c.t] = sl.value; xpMapDraw(); const n = document.querySelector(`[data-xpm="${CSS.escape(c.t)}"]`); if (n) n.focus(); });
   document.addEventListener('input', async e => { if (e.target.id !== 'xpCode') return; const ok = await bdCodeOk(e.target.value); const g = $('xpClrGo'); if (g && $('xpCode') === e.target) g.disabled = !ok; });
   $('xpFl').addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return;
