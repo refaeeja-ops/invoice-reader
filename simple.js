@@ -4575,7 +4575,8 @@
   const manTabs = cur => `<div class="seg mant">${[['inv', '＋ فاتورة'], ['sup', '＋ مورد'], ['add', '＋ منتج'], ['link', '🔗 ربط']].map(([m, t]) => `<button type="button" data-man="${m}" aria-pressed="${m === cur}">${t}</button>`).join('')}</div>`;
   const manQ = []; let manBusy = false;
   const manWait = () => manQ.filter(q => q.st === 'wait');
-  function manPush(o) { o.st = 'wait'; manQ.unshift(o); if (manQ.length > 40) manQ.length = 40; manDrawQ(); manRun(); }
+  function manPush(o) { o.st = 'wait'; manQ.unshift(o); if (manQ.length > 40) manQ.length = 40; manDrawQ(); manRun();
+    const b = $('prOk'); if (b && !b.dataset.t) { b.dataset.t = b.textContent; b.disabled = true; b.textContent = '⏳ جاري الحفظ…'; setTimeout(() => { if (b.isConnected) { b.textContent = b.dataset.t; b.disabled = false; } delete b.dataset.t; }, 1200); } }
   let manNoMany = false;
   async function manRun() {
     if (manBusy) return; const W = manWait(), o = W.pop(); if (!o) return; manBusy = true; manDrawQ();
@@ -4601,7 +4602,15 @@
   function manDrawQ() {
     const w = manWait().length, el = $('manQ');
     if (el) el.innerHTML = !manQ.length || !$('prB').dataset.man ? '' : `<h3>الحفظ في الخلفية${w ? ` <small>(${w} قيد الحفظ)</small>` : ''}</h3><ul>${manQ.map(q => `<li class="${q.st}">${q.st === 'wait' ? '⏳' : q.st === 'ok' ? '✓' : '⛔'} ${esc(q.lbl)}<span>${q.st === 'wait' ? 'يُحفظ في الإقرار…' : esc(q.res || '')}</span></li>`).join('')}</ul>`;
+    const st = $('manSt'); if (st) { st.className = 'manst ' + manStC(); st.innerHTML = manStH(); }
     const p = $('manPill'); if (p) { p.hidden = !w || $('prDlg').open; p.textContent = `⏳ يُحفظ في الخلفية: ${w}`; }
+  }
+  // رسالة واضحة بجانب زر الحفظ: «جاري الحفظ…» ثم «تم الحفظ» أو «لم يُحفظ» (طلب المستخدم 12 ديسمبر)
+  const manStC = () => { const w = manWait().length, l = manQ[0]; return w ? 'wait' : l ? l.st : ''; };
+  function manStH() {
+    const W = manWait(), l = manQ[0]; if (!l) return '';
+    if (W.length) return `<b class="spn" aria-hidden="true"></b> جاري الحفظ في الإقرار: ${esc(W[W.length - 1].lbl)}…${W.length > 1 ? ` <small>(${W.length} في الانتظار)</small>` : ''}<small class="manstn">يمكنك إدخال سجل آخر أثناء الحفظ.</small>`;
+    return l.st === 'ok' ? `✓ تم الحفظ في الإقرار: ${esc(l.lbl)}${l.res ? ' · ' + esc(l.res) : ''}` : `⛔ لم يُحفظ: ${esc(l.lbl)} — ${esc(l.res || 'تعذّر الحفظ')}`;
   }
   const manBad = (ids, t) => { document.querySelectorAll('#prB .bad').forEach(x => x.classList.remove('bad')); ids.forEach(i => { const e = $(i); if (e) e.closest('label').classList.add('bad'); }); $('prM').innerHTML = t ? prMsg(t, 'bad') : ''; return !t; };
   const manQd = (kind, f) => manQ.find(q => q.kind === kind && q.st !== 'bad' && f(q));
@@ -4624,7 +4633,7 @@
       return r || q ? manBad(['miNo'], `⛔ مكررة: لهذا المورد فاتورة بنفس الرقم ${r ? 'في الإقرار برقم InvID ' + idT(r[E.id]) : 'في طابور الحفظ'}`) : manBad([], ''); }
     return true;
   }
-  const manFoot = (btn, note) => `<div id="prM"></div><p class="tnote">${note}</p><div class="vdb"><button type="button" class="vgo" id="prOk">${btn}</button><button type="button" data-prx>إغلاق</button></div>`;
+  const manFoot = (btn, note) => `<div id="prM"></div><p class="tnote">${note}</p><div id="manSt" class="manst ${manStC()}" role="status" aria-live="polite">${manStH()}</div><div class="vdb"><button type="button" class="vgo" id="prOk">${btn}</button><button type="button" data-prx>إغلاق</button></div>`;
   function manSup(B) {
     B.innerHTML = manTabs('sup') + `<label class="f"><span>اسم المورد *</span><input type="text" id="msN" maxlength="150" autocomplete="off"></label>
       <label class="f"><span>الرقم الضريبي (15 رقمًا) *</span><input type="text" id="msV" dir="ltr" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="3xxxxxxxxxxxxx3"></label>`
@@ -4717,6 +4726,7 @@
       const inv = read(); if (!check(inv)) return; if (!manLive('inv')) return;
       const body = { action: 'invAdd', inv }, f = $('miF').files[0];
       if (f) { if (f.size > 15e6) return manBad(['miF'], '⚠ الملف أكبر من 15 ميغابايت');
+        const st = $('manSt'); if (st) { st.className = 'manst wait'; st.innerHTML = '<b class="spn" aria-hidden="true"></b> جاري تجهيز الملف للحفظ…'; }
         const b = new Uint8Array(await f.arrayBuffer()); let bin = ''; for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
         body.b64 = btoa(bin); body.mime = f.type || 'application/pdf'; body.ext = (f.name.match(/\.([a-z0-9]+)$/i) || [, 'pdf'])[1].toLowerCase(); }
       manPush({ kind: 'inv', sup: inv.SupID, no: prKey(inv.InvoiceNo), lbl: `فاتورة ${inv.InvoiceNo} · ${prS(inv.SupID)}`, body });
