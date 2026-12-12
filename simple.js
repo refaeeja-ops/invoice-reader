@@ -4396,7 +4396,7 @@
   $('dbOk').onclick = () => {
     const j = tabD.data, E = deCols(j), v = $('dbS').value; if (!v) return; const nv = v === '__clr' ? '' : v; let n = 0;
     [...tabD.sel].forEach(id => { if (deIn.has(id)) return; const r = j.rows.find(x => String(x[E.id]) === id); if (!r) return; const p = Object.assign({}, deP[r[E.id]]);
-      if (nv === String(r[E[dbK]] ?? '')) delete p[dbK]; else p[dbK] = nv === '' ? '' : dbK === 'pm' ? nv : +nv; // نفس طريقة التعديل الفردي
+      if (nv === String(r[E[dbK]] ?? '')) delete p[dbK]; else p[dbK] = nv === '' ? '' : dbK === 'pm' || dbK === 'pd' ? nv : +nv; // نفس طريقة التعديل الفردي
       if (Object.keys(p).length) deP[r[E.id]] = p; else delete deP[r[E.id]]; n++; });
     $('dbDlg').close(); drawTab('d'); toast(`طُبّق على ${n} ${n === 1 ? 'فاتورة' : 'فواتير'}. اضغط «💾 حفظ التعديلات» للحفظ في الإقرار`);
   };
@@ -4436,15 +4436,15 @@
   $('deB').addEventListener('click', e => {
     if (e.target.closest('#dePdM')) { deMenu($('dePdMenu').hidden); return; }
     const b = e.target.closest('[data-pm]'); if (!b) return; deMenu(false);
-    const sid = $('deDlg').dataset.sup, sup = sid ? +sid : null, pd = $('dePd').value;
-    prOpen(b.dataset.pm, { sup, pid: pd ? +pd : null, inv: 1 });
+    const sid = $('deDlg').dataset.sup, sup = sid ? String(sid) : null, pd = $('dePd').value;
+    prOpen(b.dataset.pm, { sup, pid: pd ? String(pd) : null, inv: 1 });
   });
 
   // ---------- المنتجات: إضافة منتج (ProductsT) وتعديله وربطه بمورد (SupplierProductT) ----------
   let PR = null, prCtx = {}; // PR = { products:[{id,name,active}], sups:[{id,name}], links:[{s,p,a}] }
   const prKey = s => String(s ?? '').replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').replace(/(^| )و /g, '$1و').trim();
-  const prN = id => (PR.products.find(p => p.id === +id) || {}).name || ('منتج ' + id);
-  const prS = id => (PR.sups.find(x => x.id === +id) || {}).name || ('SupID ' + id);
+  const prN = id => (PR.products.find(p => String(p.id) === String(id)) || {}).name || ('منتج ' + id);
+  const prS = id => (PR.sups.find(x => String(x.id) === String(id)) || {}).name || ('SupID ' + id);
   const prDup = (v, except) => PR.products.find(p => p.id !== except && prKey(p.name) === prKey(v));
   const PR_OLD = 'كود الإقرار قديم: الصق Code.gs الجديد في الإقرار وانشر نسخة جديدة (New version)';
   function prApply(k) {
@@ -4498,7 +4498,7 @@
     if (mode === 'add') {
       B.innerHTML = `<label class="f"><span>اسم المنتج</span><input type="text" id="prName" autocomplete="off" maxlength="120" placeholder="مثال: لوحات توزيع"></label><div id="prM"></div>
         ${o.sup ? `<label class="prck"><input type="checkbox" id="prLk" checked> اربطه بالمورد «${esc(prS(o.sup))}»${o.inv ? ' واختره لهذه الفاتورة' : ''}</label>` : ''}
-        <p class="tnote">رقم المنتج يُعطى تلقائيًا (أكبر رقم + 10)، وقيمة Active = FALSE.</p>
+        <p class="tnote">رقم المنتج يُعطى تلقائيًا (8 خانات عشوائية بصيغة AppSheet، مثل 3fa9c07e)، وقيمة Active = FALSE.</p>
         <div class="vdb"><button type="button" class="vgo" id="prOk" disabled>إضافة المنتج</button><button type="button" data-prx>إلغاء</button></div>`;
       const inp = $('prName'), ok = $('prOk'), M = $('prM');
       const chk = () => { const v = inp.value.trim(); M.innerHTML = ''; ok.disabled = !v; if (!v) return null;
@@ -4522,7 +4522,7 @@
         <div class="vdb"><button type="button" data-prx>إغلاق</button></div>`;
       const sel = $('prEP');
       $('prEQ').oninput = () => { const q = prKey($('prEQ').value), cur = sel.value; sel.innerHTML = '<option value="">اختر المنتج</option>' + ps.filter(p => !q || prKey(p.name).includes(q) || String(p.id) === q).map(p => `<option value="${p.id}"${String(p.id) === cur ? ' selected' : ''}>${esc(p.name)} (${p.id})</option>`).join(''); };
-      sel.onchange = () => { prCtx.pid = sel.value ? +sel.value : null; prEdit(); }; prEdit();
+      sel.onchange = () => { prCtx.pid = sel.value ? String(sel.value) : null; prEdit(); }; prEdit();
       return;
     }
     // link
@@ -4530,15 +4530,15 @@
       <label class="f"><span>المنتج</span><input type="search" id="prLQ" placeholder="ابحث في المنتجات…" autocomplete="off"><select id="prLP" size="7" class="prlist"></select></label><div id="prM"></div>
       <div class="vdb"><button type="button" class="vgo" id="prOk" disabled>ربط</button><button type="button" data-prx>إلغاء</button></div>`;
     const S = $('prLS'), Q = $('prLQ'), P = $('prLP'), ok = $('prOk'), M = $('prM');
-    const fill = () => { const s = +S.value, q = prKey(Q.value), cur = P.value;
+    const fill = () => { const s = S.value, q = prKey(Q.value), cur = P.value;
       P.innerHTML = PR.products.slice().sort((a, b) => a.name.localeCompare(b.name, 'ar')).filter(p => !q || prKey(p.name).includes(q)).map(p => { const r = s && PR.links.find(x => x.s === s && x.p === p.id);
         return `<option value="${p.id}"${r && r.a ? ' disabled' : ''}${String(p.id) === cur ? ' selected' : ''}>${esc(p.name)}${r ? (r.a ? ' ✓ مربوط' : ' (ربط موقوف)') : ''}</option>`; }).join(''); upd(); };
-    const upd = () => { const s = +S.value, p = +P.value; M.innerHTML = ''; ok.disabled = !(s && p); ok.textContent = 'ربط';
+    const upd = () => { const s = S.value, p = P.value; M.innerHTML = ''; ok.disabled = !(s && p); ok.textContent = 'ربط';
       if (s && p) { const r = PR.links.find(x => x.s === s && x.p === p);
         if (r && r.a) { ok.disabled = true; M.innerHTML = prMsg('هذا الربط موجود مسبقًا.', 'bad'); }
         else if (r) { ok.textContent = 'إعادة تفعيل الربط'; M.innerHTML = prMsg('يوجد ربط سابق موقوف (Active = FALSE). سيُحدَّث إلى TRUE بدل إضافة صف جديد.', 'inf'); } } };
     S.onchange = fill; Q.oninput = fill; P.onchange = upd; fill(); Q.focus();
-    ok.onclick = async () => { const s = +S.value, p = +P.value;
+    ok.onclick = async () => { const s = S.value, p = P.value;
       try { const k = await prSend({ op: 'link', sup: s, pid: p, active: true }, ok); prAfter(k, o.inv ? p : null);
         $('prB').innerHTML = prMsg(`✓ ${k.msg}: «${prN(p)}» ← «${prS(s)}»`) + '<div class="vdb"><button type="button" data-prx>إغلاق</button></div>'; }
       catch (e) { M.innerHTML = prMsg('⚠ ' + e.message, 'bad'); } };
@@ -4588,7 +4588,7 @@
       const dn = n && (PR.sups.find(s => prKey(s.name) === n) || manQd('sup', q => prKey(q.name) === n)); return dn ? manBad(['msN'], `⛔ يوجد مورد بنفس الاسم${dn.id ? ': SupID ' + dn.id : ' في طابور الحفظ'}`) : manBad([], ''); }
     if (m === 'add') { const n = prKey($('mpN').value), d = n && (PR.products.find(p => prKey(p.name) === n) || manQd('add', q => prKey(q.name) === n));
       return d ? manBad(['mpN'], `⛔ يوجد منتج بنفس الاسم: «${d.name}»${d.id ? ' (ProductID ' + d.id + ')' : ' في طابور الحفظ'}`) : manBad([], ''); }
-    if (m === 'link') { const s = +$('mlS').value, p = +$('mlP').value; if (!s || !p) return manBad([], '');
+    if (m === 'link') { const s = $('mlS').value, p = $('mlP').value; if (!s || !p) return manBad([], '');
       const r = PR.links.find(x => x.s === s && x.p === p);
       if ((r && r.a) || manQd('link', q => q.s === s && q.p === p)) return manBad(['mlP'], `⛔ «${prN(p)}» مربوط بـ «${prS(s)}» من قبل`);
       $('prM').innerHTML = r ? prMsg('يوجد ربط سابق موقوف (Active = FALSE): سيُعاد تفعيله بدل إضافة صف جديد.', 'inf') : ''; document.querySelectorAll('#prB .bad').forEach(x => x.classList.remove('bad')); return true; }
@@ -4602,7 +4602,7 @@
   function manSup(B) {
     B.innerHTML = manTabs('sup') + `<label class="f"><span>اسم المورد *</span><input type="text" id="msN" maxlength="150" autocomplete="off"></label>
       <label class="f"><span>الرقم الضريبي (15 رقمًا) *</span><input type="text" id="msV" dir="ltr" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="3xxxxxxxxxxxxx3"></label>`
-      + manFoot('حفظ وإضافة غيره', 'يُخزَّن في SuppliersT: SupID = أكبر رقم + 10، و VATID = أول 10 أرقام، و Active = TRUE. يُرفض إن وُجد مورد بنفس الرقم الضريبي أو الاسم.');
+      + manFoot('حفظ وإضافة غيره', 'يُخزَّن في SuppliersT: SupID = 8 خانات عشوائية بصيغة AppSheet (لا تتكرر مع ExpensesT)، و VATID = أول 10 أرقام، و Active = TRUE. يُرفض إن وُجد مورد بنفس الرقم الضريبي أو الاسم.');
     $('msN').oninput = $('msV').oninput = () => manLive('sup'); $('msN').focus();
     $('prOk').onclick = () => { const name = $('msN').value.trim(), vat = P.normDigits($('msV').value || '').replace(/\D/g, '');
       if (!name) return manBad(['msN'], '⚠ اكتب اسم المورد');
@@ -4614,7 +4614,7 @@
   }
   function manProd(B) {
     B.innerHTML = manTabs('add') + `<label class="f"><span>اسم المنتج *</span><input type="text" id="mpN" maxlength="120" autocomplete="off" placeholder="مثال: لوحات توزيع"></label>`
-      + manFoot('حفظ وإضافة غيره', 'ProductID = أكبر رقم + 10، و Active = FALSE. يُرفض إن وُجد منتج بنفس الاسم (مع تجاهل المسافات والهمزات والتاء المربوطة).');
+      + manFoot('حفظ وإضافة غيره', 'ProductID = 8 خانات عشوائية بصيغة AppSheet (لا تتكرر مع ExpensesT)، و Active = FALSE. يُرفض إن وُجد منتج بنفس الاسم (مع تجاهل المسافات والهمزات والتاء المربوطة).');
     $('mpN').oninput = () => manLive('add'); $('mpN').onkeydown = e => { if (e.key === 'Enter') $('prOk').click(); }; $('mpN').focus();
     $('prOk').onclick = () => { const name = $('mpN').value.trim().replace(/\s+/g, ' '); if (!name) return manBad(['mpN'], '⚠ اكتب اسم المنتج'); if (!manLive('add')) return;
       manPush({ kind: 'add', name, lbl: 'منتج: ' + name, body: { action: 'prod', op: 'add', name, linkSup: '' } }); $('mpN').value = ''; $('prM').innerHTML = ''; $('mpN').focus(); };
@@ -4626,7 +4626,7 @@
       + manFoot('ربط وإضافة غيره', 'يُرفض إن كان المنتج نفسه مربوطًا بالمورد نفسه. رقم الربط = أكبر رقم + 1.');
     const fill = () => { const q = prKey($('mlQ').value), cur = $('mlP').value; $('mlP').innerHTML = '<option value="">اختر المنتج</option>' + ps.filter(p => !q || prKey(p.name).includes(q)).map(p => `<option value="${p.id}"${String(p.id) === cur ? ' selected' : ''}>${esc(p.name)}</option>`).join(''); manLive('link'); };
     $('mlQ').oninput = fill; $('mlS').onchange = $('mlP').onchange = () => manLive('link'); fill();
-    $('prOk').onclick = () => { const s = +$('mlS').value, p = +$('mlP').value; if (!s || !p) return manBad([!s && 'mlS', !p && 'mlP'].filter(Boolean), '⚠ اختر المورد والمنتج'); if (!manLive('link')) return;
+    $('prOk').onclick = () => { const s = $('mlS').value, p = $('mlP').value; if (!s || !p) return manBad([!s && 'mlS', !p && 'mlP'].filter(Boolean), '⚠ اختر المورد والمنتج'); if (!manLive('link')) return;
       manPush({ kind: 'link', s, p, lbl: `ربط: ${prN(p)} ← ${prS(s)}`, body: { action: 'prod', op: 'link', sup: s, pid: p, active: true } }); $('mlP').value = ''; $('mlQ').value = ''; fill(); };
   }
   // قائمة موردين قابلة للبحث: خانة واحدة تكتب فيها جزءًا من الاسم أو الرقم الضريبي، وتظهر تحتها النتائج (يُخزَّن SupID)
@@ -4667,7 +4667,7 @@
       + (ed ? `<div id="prM"></div><div class="vdb"><button type="button" class="vgo" id="prOk">💾 حفظ التعديل</button><button type="button" data-prx>إلغاء</button></div>`
         : manFoot('حفظ وإضافة غيرها', 'يُخزَّن رقم المورد (SupID) ورقم المنتج ورقم المشروع. InvID بنفس صيغة AppSheet عند الحفظ (الرقم التالي ثم - وحرفان، مثل 3095-A7C2). بعد الحفظ تُفرَّغ الخانات وينتقل المؤشر إلى خانة المورد.'));
     const PD = $('miP');
-    const fillP = keep => { const sid = +$('miS').value, mine = PR.links.filter(x => x.s === sid && x.a).map(x => x.p), cur = keep != null ? String(keep) : PD.value;
+    const fillP = keep => { const sid = $('miS').value, mine = PR.links.filter(x => x.s === sid && x.a).map(x => x.p), cur = keep != null ? String(keep) : PD.value;
       const ps = PR.products.filter(p => mine.includes(p.id) || (ed && String(p.id) === cur));
       PD.innerHTML = !sid ? '<option value="">اختر المورد أولًا</option>' : `<option value="">بدون منتج</option>${ps.sort((a, b) => a.name.localeCompare(b.name, 'ar')).map(p => `<option value="${p.id}"${String(p.id) === cur ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}` + (!ps.length ? '<option value="" disabled>لا منتجات مربوطة بهذا المورد</option>' : ''); if (!ed) manLive('inv'); };
     const SC = supCombo($('miSB'), sups, ed ? ed.SupID : o.sup, () => fillP());
@@ -4697,7 +4697,7 @@
       SC.clear(); ['miNo', 'miD', 'miT', 'miV', 'miN', 'miF', 'miJ', 'miM'].forEach(id => { $(id).value = ''; }); vatMan = false; fillP(''); $('prM').innerHTML = ''; $('miQ').focus(); };
   }
   const MAN_F = { inv: manInv, sup: manSup, add: manProd, link: manLink };
-  $('prDlg').addEventListener('click', e => { const b = e.target.closest('button[data-man]'); if (!b) return; const m = b.dataset.man, sup = b.dataset.msup ? +b.dataset.msup : null;
+  $('prDlg').addEventListener('click', e => { const b = e.target.closest('button[data-man]'); if (!b) return; const m = b.dataset.man, sup = b.dataset.msup ? String(b.dataset.msup) : null;
     prCtx = { mode: m, sup }; $('prT').textContent = MAN_T[m]; $('prB').dataset.man = m; MAN_F[m]($('prB'), prCtx); manDrawQ(); });
   $('prDlg').addEventListener('close', () => { delete $('prB').dataset.man; manDrawQ(); });
   $('manPill').onclick = () => prOpen('inv', {});
@@ -4717,8 +4717,8 @@
     const run = async (body, btn) => { try { const k = await prSend(body, btn); prEdit('✓ ' + k.msg); } catch (e) { M.innerHTML = prMsg('⚠ ' + e.message, 'bad'); } };
     sv.onclick = () => run({ op: 'edit', id, name: N.value, active: A.checked }, sv);
     $('prEL').onchange = () => { $('prELb').disabled = !$('prEL').value; };
-    $('prELb').onclick = () => run({ op: 'link', sup: +$('prEL').value, pid: id, active: true }, $('prELb'));
-    B.querySelectorAll('[data-ps]').forEach(b => b.onclick = () => run({ op: 'link', sup: +b.dataset.ps, pid: id, active: b.dataset.pa === '1' }, b));
+    $('prELb').onclick = () => run({ op: 'link', sup: $('prEL').value, pid: id, active: true }, $('prELb'));
+    B.querySelectorAll('[data-ps]').forEach(b => b.onclick = () => run({ op: 'link', sup: String(b.dataset.ps), pid: id, active: b.dataset.pa === '1' }, b));
   }
   $('prDlg').addEventListener('click', e => { if (e.target.closest('[data-prx]')) $('prDlg').close(); });
   $('sPrNew').onclick = () => prOpen('add', {});
@@ -4732,7 +4732,7 @@
   // تحميل القوائم مسبقًا عند فتح صفحة الإضافة أو الإقرار (لفتح نموذج الإدخال بسرعة)
   document.querySelectorAll('#topNav [data-nv=add],#topNav [data-nv=fin]').forEach(b => b.addEventListener('click', () => { if (gs && GURL && (!PR || !PR.at || Date.now() - PR.at > 300000)) prLoad().catch(() => { }); })); $('sSupNew').onclick = () => prOpen('sup', {});
   $('sPrEd').onclick = () => prOpen('edit', {});
-  $('sT').addEventListener('click', e => { const b = e.target.closest('[data-sl]'); if (b) prOpen('link', { sup: +b.dataset.sl }); });
+  $('sT').addEventListener('click', e => { const b = e.target.closest('[data-sl]'); if (b) prOpen('link', { sup: String(b.dataset.sl) }); });
   const deP = {}; // تعديلات لم تُحفظ بعد: invId → { pj?, pd? }
   const deCount = () => Object.keys(deP).length;
   const deIn = new Set(); // فواتير قيد الحفظ في الخلفية (لا تُعدَّل حتى ينتهي حفظها)
@@ -4741,7 +4741,7 @@
   function deSave() { // من صندوق الحوار: يُسجَّل التعديل محليًا فقط
     const d = $('deDlg'), id = d.dataset.id, j = tabD.data, E = deCols(j), r = j.rows.find(x => String(x[E.id]) === String(id)); if (!r) return;
     const p = Object.assign({}, deP[id]), pj = $('dePj'), pd = $('dePd'), pm = $('dePm');
-    const set = (k, el, c) => { if (!el) return; if (el.value === String(r[c] ?? '')) delete p[k]; else p[k] = el.value === '' ? '' : k === 'pm' ? el.value : +el.value; };
+    const set = (k, el, c) => { if (!el) return; if (el.value === String(r[c] ?? '')) delete p[k]; else p[k] = el.value === '' ? '' : k === 'pm' || k === 'pd' ? el.value : +el.value; };
     set('pj', pj, E.pj); set('pd', pd, E.pd); set('pm', pm, E.pm);
     if (Object.keys(p).length) deP[r[E.id]] = p; else delete deP[r[E.id]];
     d.close(); drawTab('d');
