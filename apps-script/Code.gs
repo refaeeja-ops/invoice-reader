@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261246;
+const CODE_VER = 20261248;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -2080,7 +2080,7 @@ function trInfo_(ss) {
   const T = trTab_(ss, 'InvoiceT'), q = {}; let noDate = 0;
   if (T.v.length) { const ci = trC_(T, 'InvID'), cd = trC_(T, 'InvDate'), ct = trC_(T, TR_COL);
     T.v.slice(1).forEach(r => { if (ci < 0 || !idOk_(r[ci])) return; const k = cd < 0 ? '' : qName_(dKey_(r[cd])); if (!k) { noDate++; return; }
-      const o = q[k] = q[k] || { q: k, n: 0, t: 0, last: '' }; o.n++;
+      const o = q[k] = q[k] || { q: k, n: 0, t: 0, last: '', open: trQOpen_(k) }; o.n++;
       if (ct >= 0 && str_(r[ct])) { o.t++; const s = r[ct] instanceof Date ? Utilities.formatDate(r[ct], Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm') : str_(r[ct]); if (s > o.last) o.last = s; } }); }
   const qs = Object.keys(q).map(k => q[k]).sort((a, b) => (b.q.slice(3) + b.q[1]).localeCompare(a.q.slice(3) + a.q[1]));
   const x = cfgRead_(ss)[CFG_EXP] || {};
@@ -2259,8 +2259,11 @@ function trTrig_(on) {
   if (!on) t.forEach(x => ScriptApp.deleteTrigger(x));
 }
 // بدء النقل (داخل القفل، بكلمة مرور الإعدادات): خطة، ثم نسخة احتياطية سليمة، ثم مهمة تعمل في الخلفية
+// قرار المستخدم 12 ديسمبر: لا يُقفل ربع (ترحيل ومسح) قبل انتهائه؛ قبل ذلك مراجعة وتعديل فقط
+function trQOpen_(q) { const m = /^Q([1-4])-(\d{4})$/.exec(q || ''); if (!m) return false; const tz = Session.getScriptTimeZone(), today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'), mo = +m[1] * 3 + 1, end = mo > 12 ? (+m[2] + 1) + '-01-01' : m[2] + '-' + String(mo).padStart(2, '0') + '-01'; return today < end; }
 function trStart_(ss, b, who) {
   const q = str_(b.q); if (!/^Q[1-4]-\d{4}$/.test(q)) return { ok: false, tr: 1, error: 'اختر ربع السنة' };
+  if (trQOpen_(q)) return { ok: false, tr: 1, code: 'open', error: 'لا يُقفل ' + q + ' قبل انتهائه: يبقى متاحًا للمراجعة والتعديل حتى آخر يوم فيه' };
   const J0 = trJob_(); if (J0 && J0.st === 'run') return { ok: false, tr: 1, code: 'running', error: 'يوجد نقل جارٍ الآن (' + J0.q + '). انتظر حتى ينتهي', job: trJobOut_(J0) };
   const X = trExp_(ss), P = trPlan_(ss, X, q);
   const nRef = P.sup.add.length + P.prod.add.length + P.link.add.length;

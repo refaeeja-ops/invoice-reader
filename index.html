@@ -808,9 +808,9 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
   <button type="button" data-nv="dec">📊 الإقرار</button>
   <span class="nvmore"><button type="button" id="nvMoreB" aria-haspopup="true" aria-expanded="false" aria-controls="nvMoreM">⋯ المزيد</button>
     <span class="nvmm" id="nvMoreM" role="menu" hidden>
+      <button type="button" role="menuitem" data-mr="xls"><b>⬇ تصدير الإقرار إلى Excel</b><small>كل الفواتير، مع اختيار الأعمدة وترتيبها (ورقة InvoiceT لا تتغير)</small></button>
       <button type="button" role="menuitem" data-mr="tr" class="mrx"><b>🏁 إقفال الربع وترحيله إلى سجل المصاريف <i class="cnt"></i></b><small>تلقائي: فحص، نسخة احتياطية، ترحيل، نسخة Excel للإقرار، ثم تنظيف الإقرار</small></button>
       <button type="button" role="menuitem" data-mr="wipe" class="mrx mrdel"><b>🧹 مسح سجلات من الإقرار <i class="cnt"></i></b><small>اختر الفواتير التي تُمسح من الإقرار، مع حالة ترحيل كل فاتورة</small></button>
-      <button type="button" role="menuitem" data-mr="xls"><b>⬇ تصدير الإقرار إلى Excel</b><small>كل الفواتير، مع اختيار الأعمدة وترتيبها (ورقة InvoiceT لا تتغير)</small></button>
       <button type="button" role="menuitem" data-mr="set"><b>⚙️ الإعدادات</b><small>المجلدات، الربط، القوالب، ذاكرة الجهاز</small></button>
     </span></span>
   <button type="button" class="hlpb" data-hlp="" aria-label="مساعدة: دليل الاستخدام" title="دليل الاستخدام لهذه الصفحة">❓<span> مساعدة</span></button>
@@ -1031,7 +1031,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612121604'; window.APP_VERSION = V;
+(function () { var V = '202612121611'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1044,16 +1044,16 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612121604"></script>
-<script src="parse.js?v=202612121604"></script>
-<script src="export.js?v=202612121604"></script>
-<script src="digits.js?v=202612121604"></script>
-<script src="split.js?v=202612121604"></script>
-<script src="scan.js?v=202612121604"></script>
-<script src="scan-ui.js?v=202612121604"></script>
-<script src="simple.js?v=202612121604"></script>
-<script src="help.js?v=202612121604"></script>
-<script src="search-select.js?v=202612121604"></script>
+<script src="config.js?v=202612121611"></script>
+<script src="parse.js?v=202612121611"></script>
+<script src="export.js?v=202612121611"></script>
+<script src="digits.js?v=202612121611"></script>
+<script src="split.js?v=202612121611"></script>
+<script src="scan.js?v=202612121611"></script>
+<script src="scan-ui.js?v=202612121611"></script>
+<script src="simple.js?v=202612121611"></script>
+<script src="help.js?v=202612121611"></script>
+<script src="search-select.js?v=202612121611"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

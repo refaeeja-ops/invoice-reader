@@ -5389,13 +5389,17 @@
   const xpPath = (n, skip) => `<ol class="xppath" aria-label="خطوات الترحيل">${XP_STEPS.map((x, i) => i === skip ? `<li class="skip"><span class="c" aria-hidden="true">—</span><span class="t">${x[1]}: لم يتم</span></li>` : `<li class="${i < n ? 'done' : i === n ? 'on' : ''}"${i === n ? ' aria-current="step"' : ''}><span class="c" aria-hidden="true">${i < n ? '✓' : x[0]}</span><span class="t">${x[1]}</span></li>`).join('')}</ol>`;
   const xpHero = (ic, t, p) => `<div class="xphero"><span class="big" aria-hidden="true">${ic}</span><div><h3>${t}</h3>${p ? `<p class="tnote">${p}</p>` : ''}</div></div>`;
   async function xpOpen() { if (!GURL || !gs) { toast('اربط التطبيق بالإقرار أولًا'); return; } const d = $('xpDlg'); if (!d.open) d.showModal(); xpLoad(); }
+  // قرار المستخدم 12 ديسمبر: لا يُقفل ربع (ترحيل ومسح) قبل انتهائه؛ قبل ذلك يبقى متاحًا للمراجعة والتعديل فقط
+  const qEnd = q => { const m = /^Q([1-4])-(\d{4})$/.exec(q || ''); return m ? new Date(+m[2], +m[1] * 3, 1) : null; }; // أول يوم بعد الربع
+  const qOpen = q => { const e = qEnd(q); return !!e && Date.now() < e.getTime(); };
+  const qLastDay = q => { const e = qEnd(q); if (!e) return ''; const d = new Date(e.getTime() - 86400000); return d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear(); };
   async function xpLoad() {
     xpB().innerHTML = '<p class="note">⏳ أقرأ أرباع الإقرار…</p>';
     try { const j = await gsPost({ action: 'trInfo' }, { ms: 90000 }); if (!j || !j.tr) throw new Error(refOld(j && j.error) || PR_OLD); if (!j.ok) throw new Error(j.error);
       xp.info = j; xpSet(j.job);
       if (!j.exp.set) { xpErr('لم يُحدَّد ملف سجلات المشاريع (ExpensesT) بعد. حدّده من «⋯ المزيد» ← «🔄 تحديث بيانات المنتجات والموردين» ← «تغيير ملف ExpensesT».'); return; }
-      if (xp.q && !j.quarters.some(q => q.q === xp.q && q.n > q.t)) xp.q = '';
-      if (!xp.q) { const k = q => { const m = /^Q(\d)-(\d{4})$/.exec(q.q) || [0, 9, 9999]; return +m[2] * 10 + +m[1]; }; const o = j.quarters.filter(q => q.n > q.t).sort((a, b) => k(a) - k(b))[0]; if (o) xp.q = o.q; } // الأقدم أولًا
+      if (xp.q && !j.quarters.some(q => q.q === xp.q && q.n > q.t && !qOpen(q.q))) xp.q = '';
+      if (!xp.q) { const k = q => { const m = /^Q(\d)-(\d{4})$/.exec(q.q) || [0, 9, 9999]; return +m[2] * 10 + +m[1]; }; const o = j.quarters.filter(q => q.n > q.t && !qOpen(q.q)).sort((a, b) => k(a) - k(b))[0]; if (o) xp.q = o.q; } // الأقدم أولًا
       xpDraw1();
     } catch (e) { xpErr(e.message, '<button type="button" id="xpAgain">إعادة المحاولة</button>'); }
   }
@@ -5404,7 +5408,8 @@
     xpB().innerHTML = xpPath(0) + xpHero('📅', 'اختر ربع السنة', `حسب تاريخ الفاتورة. يُرحَّل إلى <b>${esc(j.exp.name)}</b> مع الموردين والمنتجات والروابط الجديدة. إضافة فقط: لا يُعدَّل ولا يُحذف فيه أي صف.`) + `
       ${run ? `<p class="refwarn">⏳ يوجد ترحيل جارٍ الآن (${qLbl(J.q)}): ${J.done} من ${J.total}. تابعه في المربع الصغير أسفل الشاشة.</p>` : ''}
       ${J && (J.st === 'err' || J.st === 'stopped') ? `<p class="refwarn">⚠ آخر ترحيل (${qLbl(J.q)}) ${J.st === 'err' ? 'توقف بخطأ' : 'أُوقف'} بعد ${J.done} من ${J.total}${J.err ? ': ' + esc(J.err) : ''}. ما رُحِّل محفوظ ومُعلَّم، وإعادة ترحيل نفس الربع تكمل الباقي.</p>` : ''}
-      <div class="xpqs" role="group" aria-label="ربع السنة">${j.quarters.length ? j.quarters.map(q => { const left = q.n - q.t; return `<button type="button" class="xpq" data-xpq="${esc(q.q)}" aria-pressed="${xp.q === q.q}"${left ? '' : ' disabled'}><b>${qLbl(q.q)}</b><span>${left ? left + ' فاتورة لم تُرحَّل' : '✓ رُحِّل كاملًا'}</span><small>${q.n} فاتورة${q.t ? ' · رُحِّل ' + q.t + (q.last ? ' (آخر ترحيل ' + esc(q.last) + ')' : '') : ''}</small></button>`; }).join('') : '<p class="note">لا توجد فواتير في الإقرار.</p>'}</div>
+      <div class="xpqs" role="group" aria-label="ربع السنة">${j.quarters.length ? j.quarters.map(q => { const left = q.n - q.t, op = qOpen(q.q); return `<button type="button" class="xpq" data-xpq="${esc(q.q)}" aria-pressed="${xp.q === q.q}"${left && !op ? '' : ' disabled'}><b>${qLbl(q.q)}</b><span>${op ? '🔒 مفتوح للمراجعة والتعديل · يُقفل بعد ' + qLastDay(q.q) : left ? left + ' فاتورة لم تُرحَّل' : '✓ رُحِّل كاملًا'}</span><small>${q.n} فاتورة${q.t ? ' · رُحِّل ' + q.t + (q.last ? ' (آخر ترحيل ' + esc(q.last) + ')' : '') : ''}</small></button>`; }).join('') : '<p class="note">لا توجد فواتير في الإقرار.</p>'}</div>
+      ${j.quarters.some(q => qOpen(q.q)) ? `<p class="tnote">🔒 لا يُقفل ربع قبل انتهاء تاريخه: الربع الحالي متاح للمراجعة والتعديل في تبويب الإقرار، والإقفال (الترحيل والمسح) يُتاح بعد آخر يوم فيه.</p>` : ''}
       ${j.noDate ? `<p class="tnote">${j.noDate} فاتورة بلا تاريخ لا تظهر في أي ربع، فلا تُرحَّل.</p>` : ''}
       ${xp.q && !run ? `<div class="xpauto"><p class="tnote">▶ عند الضغط تعمل كل الخطوات تلقائيًا وترى التقدم هنا: الفحص (يُكتب كل عمود من العمود الذي له نفس الاسم)، نسخة احتياطية من ExpensesT والتحقق منها، الترحيل، ثم مسح ما تأكدنا من وجوده في ExpensesT من الإقرار (بعد نسخة احتياطية من الإقرار). يتوقف عند أي مشكلة ويعرضها.</p>
         <label class="xpdel"><input type="checkbox" id="xpXlsOn"${xp.xlsOff ? '' : ' checked'}> عمل نسخة Excel من ورقة InvoiceT لهذا الربع، بترتيب الأعمدة الذي حددته (قبل المسح)</label>
@@ -5441,6 +5446,7 @@
   const xpBkA = (t, b) => b && b.url ? ` <a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(t)}: «${esc(b.name)}» ↗</a>` : b && b.name ? ` ${esc(t)}: «${esc(b.name)}»` : ''; // طلب المستخدم 12 ديسمبر: رابط للنسخ الاحتياطية فقط (استثناء من «لا روابط إلى الشيت»)
   const xpLogH = () => xp.auto ? xp.auto.log.map(t => `<li>${esc(t)}</li>`).join('') : '';
   async function xpAutoStart() {
+    if (qOpen(xp.q)) { toast('لا يُقفل ' + qLbl(xp.q) + ' قبل انتهائه (' + qLastDay(xp.q) + ')'); return; }
     const del = !!($('xpDelOn') || {}).checked, code = ($('xpCode0') || {}).value || '';
     if (del && !(await bdCodeOk(code))) { toast('رمز المسح غير صحيح. اكتبه أو ألغِ خيار المسح'); const c = $('xpCode0'); if (c) c.focus(); const a = $('xpAuto'); if (a) a.disabled = false; return; }
     xp.auto = { del, code, xls: !!($('xpXlsOn') || {}).checked, log: [], st: 'run', job: '' }; xpCheck();
@@ -5712,7 +5718,8 @@
     try { const j = await gsPost({ action: 'trInfo' }, { ms: 60000, noRetry: true }); if (!j || !j.tr || !j.ok) return;
       const run = j.job && j.job.st === 'run';
       if (j.left == null && Array.isArray(j.quarters)) { j.left = j.quarters.reduce((s, o) => s + (o.n || 0) - (o.t || 0), 0); j.moved = j.quarters.reduce((s, o) => s + (o.t || 0), 0); } // كود إقرار أقدم لا يرسل العددين
-      a.disabled = !j.left && !run; a.querySelector('.cnt').textContent = j.left ? j.left + ' جاهزة' : ''; a.querySelector('small').textContent = run ? '⏳ ترحيل جارٍ الآن' : j.left ? 'تلقائي: فحص، نسخة احتياطية، ترحيل، نسخة Excel للإقرار، ثم تنظيف الإقرار' : j.noDate ? `${j.noDate} فاتورة بلا تاريخ صحيح لا تُرحَّل: صحّح التاريخ في تبويب الإقرار` : 'لا توجد فواتير لم تُرحَّل';
+      if (Array.isArray(j.quarters)) { j.leftAll = j.left; j.left = j.quarters.reduce((s, o) => s + (qOpen(o.q) ? 0 : (o.n || 0) - (o.t || 0)), 0); j.openQ = j.quarters.filter(o => qOpen(o.q) && o.n > o.t); }
+      a.disabled = !j.left && !run && !(j.openQ && j.openQ.length); a.querySelector('.cnt').textContent = j.left ? j.left + ' جاهزة' : ''; a.querySelector('small').textContent = run ? '⏳ ترحيل جارٍ الآن' : !j.left && j.openQ && j.openQ.length ? '🔒 ' + j.openQ.map(o => qLbl(o.q)).join('، ') + ' مفتوح للمراجعة والتعديل، ويُقفل بعد ' + qLastDay(j.openQ[0].q) : j.left ? 'تلقائي: فحص، نسخة احتياطية، ترحيل، نسخة Excel للإقرار، ثم تنظيف الإقرار' : j.noDate ? `${j.noDate} فاتورة بلا تاريخ صحيح لا تُرحَّل: صحّح التاريخ في تبويب الإقرار` : 'لا توجد فواتير لم تُرحَّل';
       const all = (j.quarters || []).reduce((s, o) => s + (o.n || 0), 0) + (j.noDate || 0);
       d.disabled = !all || run; d.querySelector('.cnt').textContent = all ? all + ' فاتورة' : ''; d.querySelector('small').textContent = run ? 'انتظر حتى ينتهي الترحيل' : all ? 'اختر الفواتير التي تُمسح من الإقرار، مع حالة ترحيل كل فاتورة' : 'لا توجد فواتير في الإقرار';
     } catch { } }
