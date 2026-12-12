@@ -5308,7 +5308,7 @@
     return `<details class="refd bad" open><summary>${esc(t)} (${arr.length})</summary><div class="xpscroll"><table class="xpmap xpdiff"><thead><tr><th>السجل</th><th>الحقل</th><th>في الإقرار</th><th>في ExpensesT</th></tr></thead><tbody>${rows}</tbody></table></div></details>`; };
   const xpWarnL = w => `<li>${xpId(w.id)} ${esc(w.sup)} رقم الفاتورة ${xpId(w.no)}: ${esc(w.why)}</li>`;
   const XP_STEPS = [['📅', 'الربع'], ['🔍', 'الفحص'], ['🔗', 'ربط الأعمدة'], ['💾', 'النسخة الاحتياطية'], ['🚚', 'الترحيل'], ['🗑️', 'مسح المُرحَّلة'], ['✅', 'النتيجة']];
-  const xpPath = n => `<ol class="xppath" aria-label="خطوات الترحيل">${XP_STEPS.map((x, i) => `<li class="${i < n ? 'done' : i === n ? 'on' : ''}"${i === n ? ' aria-current="step"' : ''}><span class="c" aria-hidden="true">${i < n ? '✓' : x[0]}</span><span class="t">${x[1]}</span></li>`).join('')}</ol>`;
+  const xpPath = (n, skip) => `<ol class="xppath" aria-label="خطوات الترحيل">${XP_STEPS.map((x, i) => i === skip ? `<li class="skip"><span class="c" aria-hidden="true">—</span><span class="t">${x[1]}: لم يتم</span></li>` : `<li class="${i < n ? 'done' : i === n ? 'on' : ''}"${i === n ? ' aria-current="step"' : ''}><span class="c" aria-hidden="true">${i < n ? '✓' : x[0]}</span><span class="t">${x[1]}</span></li>`).join('')}</ol>`;
   const xpHero = (ic, t, p) => `<div class="xphero"><span class="big" aria-hidden="true">${ic}</span><div><h3>${t}</h3>${p ? `<p class="tnote">${p}</p>` : ''}</div></div>`;
   async function xpOpen() { if (!GURL || !gs) { toast('اربط التطبيق بالإقرار أولًا'); return; } const d = $('xpDlg'); if (!d.open) d.showModal(); xpLoad(); }
   async function xpLoad() {
@@ -5442,7 +5442,7 @@
   function xpDrawDone(J) {
     if (!J) { xpLoad(); return; } const r = J.refs || { sup: 0, prod: 0, link: 0 };
     const A = xp.auto && xp.auto.job === J.id ? xp.auto : null, C = A && A.clr, pc = J.total ? Math.round(J.done / J.total * 100) : 100;
-    xpB().innerHTML = xpPath(J.st === 'run' ? 4 : A && A.st === 'clr' ? 5 : 6) + (A ? `<ul class="xpchk">${xpLogH()}${J.st === 'run' ? `<li>⏳ الترحيل: ${J.done} من ${J.total}${J.cur ? ' · الآن ' + xpId(J.cur) : ''}<div class="xpbar"><i style="width:${pc}%"></i></div></li>` : ''}${A.st === 'clr' ? '<li>⏳ مسح الفواتير المُرحَّلة من الإقرار: نسخة من الإقرار أولًا، ثم التحقق من وجود كل فاتورة في ExpensesT، ثم الحذف…</li>' : ''}</ul>` : '')
+    xpB().innerHTML = xpPath(J.st === 'run' ? 4 : A && A.st === 'clr' ? 5 : 6, J.st !== 'run' && !(A && (A.st === 'clr' || C && C.ok)) ? 5 : -1) + (A ? '' : `<p class="tnote">نتيجة ترحيل سابق${J.end ? ' (' + esc(new Date(J.end).toLocaleString('en-GB', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })) + ')' : ''}. هذه النافذة تعرض آخر نتيجة محفوظة فقط، ولا تعني أن الفواتير ما زالت في الإقرار.</p>`) + (A ? `<ul class="xpchk">${xpLogH()}${J.st === 'run' ? `<li>⏳ الترحيل: ${J.done} من ${J.total}${J.cur ? ' · الآن ' + xpId(J.cur) : ''}<div class="xpbar"><i style="width:${pc}%"></i></div></li>` : ''}${A.st === 'clr' ? '<li>⏳ مسح الفواتير المُرحَّلة من الإقرار: نسخة من الإقرار أولًا، ثم التحقق من وجود كل فاتورة في ExpensesT، ثم الحذف…</li>' : ''}</ul>` : '')
       + (C && C.err ? `<p class="refwarn">⚠ لم يتم مسح المُرحَّلة: ${esc(C.err)}</p>` : '')
       + (J.st === 'done' ? `<p class="refok">✅ اكتمل ترحيل ${qLbl(J.q)}: ${J.done} فاتورة، ${r.sup} مورد، ${r.prod} منتج، ${r.link} ربط.${C && C.ok ? ` ثم حُذفت ${C.cleared} فاتورة مُرحَّلة من الإقرار.` : ''}</p>`
       : J.st === 'run' ? (A ? '' : `<p>⏳ الترحيل جارٍ (${qLbl(J.q)}): ${J.done} من ${J.total}.</p><div class="xpbar"><i style="width:${pc}%"></i></div>`)
@@ -5461,7 +5461,7 @@
   // المربع العائم: المطلوب، المنقول، InvID الجاري. يبقى حتى يُغلق بعد انتهاء الترحيل
   function xpFl() {
     const el = $('xpFl'), J = xp.job; if (!el) return;
-    if (!J || (J.st !== 'run' && (xp.hide === J.id + J.st || (J.end && Date.now() - Date.parse(J.end) > 6 * 3600e3)))) { el.hidden = true; return; }
+    if (!J || (J.st !== 'run' && (xp.hide === J.id + J.st || (J.end && Date.now() - Date.parse(J.end) > 15 * 60e3)))) { el.hidden = true; return; }
     const p = J.total ? Math.round(J.done / J.total * 100) : 100, st = { run: '⏳ يعمل', done: '✅ اكتمل', stopped: '⏹ أُوقف', err: '⚠ توقف بخطأ' }[J.st] || J.st;
     el.hidden = false; el.classList.toggle('min', xp.min);
     el.innerHTML = `<div class="xpfh"><b>🚚 الترحيل إلى سجلات المشاريع · ${qLbl(J.q)}</b><span><button type="button" id="xpFlMin" aria-label="${xp.min ? 'تكبير' : 'تصغير'}">${xp.min ? '▢' : '▁'}</button>${J.st !== 'run' ? '<button type="button" id="xpFlX" aria-label="إغلاق">✕</button>' : ''}</span></div>
