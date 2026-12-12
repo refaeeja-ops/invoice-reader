@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261245;
+const CODE_VER = 20261246;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -1009,13 +1009,10 @@ function doPost(e) { T0_ = Date.now(); FI_ST_MEMO_ = null; RV_M_ = null;
     if (body.action === 'refApply') { try { return json_(refApply_(ss, body, who)); } catch (er) { return json_({ ok: false, ref: 1, code: er && er.code || '', error: String(er && er.message || er) }); } } // تطبيق التحديث في «نموذج الفواتير» فقط
     if (body.action === 'refSync') { try { return json_(refSync_(ss)); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // تحديث الموردين والمنتجات من ExpensesT
     if (body.action === 'prod') { let T; try { T = tgt_(ss); } catch (er) { return json_({ ok: false, code: 'tgt', error: er.message }); } return json_(prodOp_(T, body, who)); } // إضافة منتج أو تعديله أو ربطه بمورد (في الملف النهائي)
-    if (body.action === 'appInvoices') { // الحفظ المباشر في InvoiceT + «تفاصيل الفواتير»
-      try { const results = commit_(ss, body.invoices, who); return json_({ ok: true, direct: true, results, copy: { msg: commitMsg_(results) }, ver: true }); }
-      catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); }
-    }
+    // appInvoices (الكتابة المباشرة في InvoiceT بلا اعتماد) حُذف 12 ديسمبر: الفاتورة تصل الإقرار فقط عبر fiApprove بعد الاعتماد
     if (body.action === 'copyToInvoiceT') return json_({ ok: true, direct: true, results: [], copy: { msg: 'لا توجد فواتير معتمدة بانتظار النقل.' } });
     if (body.action === 'zones') { zonesWrite_(ss, body.put, who); const z = zonesRead_(ss); return json_({ ok: true, zones: z.zones, deleted: z.deleted }); }
-    // الطريقة القديمة (إرسال بلا نوع طلب) أُوقفت: كل الحفظ يمر عبر appInvoices و«رفع جديد»
+    // الطريقة القديمة (إرسال بلا نوع طلب) أُوقفت: كل الحفظ يمر عبر fiApprove بعد الاعتماد
     return json_({ ok: false, error: 'طلب غير معروف. حدّث التطبيق (أعد تحميل الصفحة)' });
   } finally { lock.releaseLock(); }
 }
@@ -1383,6 +1380,8 @@ function fiApprove_(ss, b, who, pre) {
   if (!S.bk) { try { tgt_(ss); } catch (e) { return { ok: false, fi: 1, code: 'tgt', state: S.st, error: e.message }; } }
   if (!S.st.ready) return { ok: false, fi: 1, code: 'folders', state: S.st, error: 'حدّد مجلد الوجهة في Drive من ⚙️ الإعدادات' };
   const id = str_(b.id), inv = b.inv || {}; if (!id) return { ok: false, fi: 1, error: 'فاتورة بلا معرّف' };
+  // قاعدة المستخدم 12 ديسمبر: لا تصل أي فاتورة إلى الإقرار إلا بعد ضغط زر «اعتماد» يدويًا في التطبيق
+  if (b.approved !== true) return { ok: false, fi: 1, code: 'notapproved', error: 'رُفضت: الفاتورة لم تُعتمد بزر «اعتماد» في التطبيق. حدّث التطبيق (أعد تحميل الصفحة) ثم اعتمدها' };
   if (b.edit && idOk_(b.edit.invId) && trIsMoved_(tgt_(ss), b.edit.invId)) return { ok: false, fi: 1, code: 'moved', error: TR_LOCK_MSG_ };
   const tag = tagOf_(S.bk);
   const vat = vatDigits_(inv.VATID);
@@ -1815,7 +1814,7 @@ function invAdd_(ss, b, who) {
   const short = vatShort_(s[cv]); if (short === null) return { ok: false, field: 'sup', error: 'الرقم الضريبي لهذا المورد في SuppliersT غير صالح. صحّحه أولًا' };
   const pj = str_(inv.Project), pd = str_(inv.Product);
   { const bad = manRefBad_(T, sid, pj, pd); if (bad) return bad; } // أسرع: تُقرأ ProjectsT فقط إن اختير مشروع، وجداول المنتجات فقط إن اختير منتج
-  const body = { id: 'manual-' + Utilities.getUuid().slice(0, 8), manual: true, nofile: !b.b64, b64: b.b64, mime: b.mime, ext: b.ext,
+  const body = { id: 'manual-' + Utilities.getUuid().slice(0, 8), manual: true, approved: true, /* الإدخال اليدوي: الحفظ نفسه هو الاعتماد (إلى أن يُقرَّر غير ذلك) */ nofile: !b.b64, b64: b.b64, mime: b.mime, ext: b.ext,
     inv: { InvoiceNo: str_(inv.InvoiceNo), Date: str_(inv.Date), Total: inv.Total, Vat: inv.Vat, Vendor: str_(s[cn]), VATID: String(short), Payment: str_(inv.Payment), Project: pj, Product: pd, Note: str_(inv.Note) } };
   const r = fiApprove_(ss, body, who);
   return Object.assign(r, { manual: 1 });

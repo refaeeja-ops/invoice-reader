@@ -738,7 +738,7 @@
       // تعديل: نفس InvID دائمًا، والإقرار يتحقق أنه صفها من رقم الفاتورة والرقم الضريبي قبل التعديل
       const edit = x.srvGone ? null : { invId: (x.srvKey && x.srvKey.inv) || x._drvInv || (x.drvCopy && x.drvCopy.serial) || x.sentInvId || x.serial || '', no: String(x.invoice_number || ''), vat: String(x.vendor_tax_number || '') };
       Object.assign(x, d);
-      try { await drvApprove(x, edit); }
+      try { await drvApprove(x, edit, true); }
       catch (e) { delete edBusy[x.id]; Object.assign(x, old); delete x.dupOrig; if (e && e.code === 'edit') edGone[x.id] = 1; save(); fail((e && e.message) || 'تعذّر الاتصال بالإقرار'); return; }
       delete edBusy[x.id]; delete edErr[x.id]; delete edGone[x.id];
       drvSent(x);
@@ -755,7 +755,7 @@
     const keys = ['srvGone', 'srvKey', '_drvInv', 'sentInvId'], old = {}; Object.keys(d).concat(keys).forEach(k => { old[k] = x[k]; });
     edBusy[x.id] = 1; delete edErr[x.id]; delete edWipeAsk[x.id]; edBar(x);
     Object.assign(x, d); x.srvGone = true; ['srvKey', '_drvInv', 'sentInvId'].forEach(k => delete x[k]);
-    try { await drvApprove(x, null); }
+    try { await drvApprove(x, null, true); }
     catch (e) { delete edBusy[x.id]; Object.keys(old).forEach(k => { if (old[k] === undefined) delete x[k]; else x[k] = old[k]; }); save(); fail((e && e.message) || 'تعذّر الاتصال بالإقرار'); return; }
     delete edBusy[x.id]; delete edErr[x.id]; delete edGone[x.id]; drvSent(x);
     Object.keys(d).forEach(k => { (x.edited = x.edited || {})[k] = 1; if (x.zsrc) delete x.zsrc[k]; });
@@ -3141,9 +3141,9 @@
   }
   // رقم الفاتورة والرقم الضريبي كما نُقلا آخر مرة (من بصمة آخر نقل، للفواتير المعتمدة قبل حفظ srvKey)
   const lastSent = x => { try { const a = JSON.parse(String(x.sentSig || '').replace(/\|v$/, '')); return Array.isArray(a) ? { no: String(a[0] ?? ''), vat: String(a[5] ?? '') } : null; } catch { return null; } };
-  async function drvApprove(x, edit) { const P0 = await drvPrep(x, edit); return drvFin(x, await fiCall(P0.body), P0.had); }
+  async function drvApprove(x, edit, press) { const P0 = await drvPrep(x, edit, press); return drvFin(x, await fiCall(P0.body), P0.had); }
   // يُجهَّز طلب الرفع (الملف + البيانات) منفصلًا عن إرساله، حتى تُرسل عدة فواتير في طلب واحد
-  async function drvPrep(x, edit) {
+  async function drvPrep(x, edit, press) { // press: المستخدم ضغط زر الاعتماد أو حفظ التعديل الآن. الإقرار يرفض أي فاتورة بلا علامة «معتمدة»
     if (undoQ().some(u => u.id === x.id)) { await undoQRun(); if (undoQ().some(u => u.id === x.id)) throw new Error('التراجع السابق عن اعتماد هذه الفاتورة لم يصل إلى الإقرار بعد. تحقق من الاتصال ثم أعد المحاولة'); }
     const d = x.drv, had = !!x.drvCopy;
     let b64 = '', ext = '', mime = '', nofile = false;
@@ -3161,7 +3161,7 @@
     if (!edit && !x.srvGone && !x.drvCopyDel) { const k = x.srvKey, id0 = (k && k.inv) || x._drvInv || prev;
       if (id0) { const o = k || lastSent(x); edit = { invId: id0, no: o ? o.no : String(x.invoice_number || ''), vat: o ? o.vat : String(x.vendor_tax_number || '') }; } }
     if (nofile && !edit) throw new Error('لا يوجد ملف لهذه الفاتورة، والفاتورة لا تُعتمد بلا ملف. أعد رفع ملفها ثم اعتمدها'); // لا اعتماد بلا ملف
-    return { had, body: { action: 'fiApprove', id: x.id, srcId: d && !d.local ? d.src : '', part: d ? d.part : 1, parts: d ? d.parts : 1, ext, b64, mime, nofile, inv: invOf(x), sent: x.sentVals || null, serial: prev, url: had ? x.drvCopy.url || '' : '', edit: edit || null } };
+    return { had, body: { action: 'fiApprove', id: x.id, srcId: d && !d.local ? d.src : '', part: d ? d.part : 1, parts: d ? d.parts : 1, ext, b64, mime, nofile, inv: invOf(x), sent: x.sentVals || null, serial: prev, url: had ? x.drvCopy.url || '' : '', edit: edit || null, approved: !!(press || x.verified) } };
   }
   function drvFin(x, j, had) {
     if (j && j.state) fi.st = j.state.lite ? null : j.state;
@@ -3306,7 +3306,7 @@
     drvAll().forEach(y => { if (y.drvCopy) y.drvCopy.fresh = false; });
     for (const x of xs) {
       if (!srvOn()) { err = err || 'اربط التطبيق بالإقرار أولًا: الاعتماد يكتب الفاتورة في الإقرار ويحفظ ملفها في مجلد الوجهة'; continue; }
-      try { if (await drvApprove(x)) fresh.push(x); ok.push(x); if (x.drvCopy.dupOf.length) dups.push(x); }
+      try { if (await drvApprove(x, null, true)) fresh.push(x); ok.push(x); if (x.drvCopy.dupOf.length) dups.push(x); }
       catch (e) { console.warn(e); err = err || ((e && e.message) || 'تعذّر الاتصال بالإقرار'); if (e && e.dup && !dupX) dupX = x; }
     }
     if (dupX) dupShow(dupX);
