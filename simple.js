@@ -5480,7 +5480,7 @@
       const r = await declXls({ q: J.q, sheet: 'InvoiceT', noDl: 1, name: `الإقرار-InvoiceT-${J.q}-${new Date().toISOString().slice(0, 10)}.xlsx` }); A.xlsBusy = 0;
       if (r && r.ok) { A.xlsR = r; A.log.push(`✓ نسخة Excel من InvoiceT للربع: ${r.rows} فاتورة في الملف «${r.name}»`); }
       else if (r && r.none) A.log.push('— نسخة Excel: لا توجد فواتير لهذا الربع في الإقرار');
-      else { A.st = 'end'; A.clr = { err: 'لم تُعمل نسخة Excel (' + (r && r.error || 'خطأ') + ')، فلم يُمسح شيء من الإقرار. أعد المحاولة من «🧹 تنظيف وصيانة الإقرار»' }; redraw(); return; } }
+      else { A.st = 'end'; A.clr = { err: 'لم تُعمل نسخة Excel (' + (r && r.error || 'خطأ') + ')، فلم يُمسح شيء من الإقرار. أعد المحاولة من «🧹 مسح سجلات من الإقرار»' }; redraw(); return; } }
     if (!A.del) { A.st = 'end'; A.log.push('— مسح المُرحَّلة: لم يُطلب'); redraw(); return; }
     A.st = 'clr'; redraw();
     // التنزيل بعد المسح: على الآيفون قد يقطع حفظُ الملف طلبَ المسح الجاري
@@ -5497,7 +5497,7 @@
         if (!j || !j.tr) throw new Error(refOld(j && j.error) || PR_OLD); if (!j.ok) throw new Error(j.error);
         fin(j); return;
       } catch (e) { last = e; if (!/تعذّر الوصول|انتهت مهلة|رد غير متوقع|مشغول/.test(e.message || '')) break; } }
-    fin({ err: 'انقطع الاتصال بالإقرار أثناء المسح (' + ((last && last.message) || 'خطأ') + '). الترحيل تم بنجاح ولم يتأثر؛ امسح الفواتير المُرحَّلة من «⋯ المزيد ← 🧹 تنظيف وصيانة الإقرار»' });
+    fin({ err: 'انقطع الاتصال بالإقرار أثناء المسح (' + ((last && last.message) || 'خطأ') + '). الترحيل تم بنجاح ولم يتأثر؛ امسح الفواتير المُرحَّلة من «⋯ المزيد ← 🧹 مسح سجلات من الإقرار»' });
   }
   // 🔗 ربط الأعمدة (قرار المستخدم 11 ديسمبر): لكل عمود في ExpensesT يُختار عمود الإقرار الذي يُكتب فيه. لا تتغير عناوين الأعمدة ولا ترتيبها في أي من الملفين
   // الفواتير والموردون فقط (المنتجات وروابطها تُرحَّل كما هي: قرار المستخدم)
@@ -5646,7 +5646,7 @@
     if (b.id === 'xpFlX') { xp.hide = xp.job ? xp.job.id + xp.job.st : ''; xpFl(); return; }
     if (b.id === 'xpFlD') { const d = $('xpDlg'); if (!d.open) d.showModal(); xpB().dataset.live = xp.job ? xp.job.id : ''; xpDrawDone(xp.job); return; }
     if (b.id === 'xpFlStop') { setGate(async () => { try { const j = await gsPost({ action: 'trStop' }, { ms: 60000 }); if (j && j.code === 'pw') { toast('🔒 ' + j.error); return; } if (j && j.tr && j.ok) xpSet(j.job); else toast('⚠ ' + (j && j.error || 'تعذّر الإيقاف')); } catch (er) { toast('⚠ ' + er.message); } }); } });
-  // 🧹 تنظيف وصيانة الإقرار (قرار المستخدم 12 ديسمبر): كل فواتير الإقرار مع حالة ترحيلها الآن في ExpensesT، يختار المستخدم ما يُمسح
+  // 🧹 مسح سجلات من الإقرار (قرار المستخدم 12 ديسمبر): كل فواتير الإقرار مع حالة ترحيلها الآن في ExpensesT، يختار المستخدم ما يُمسح
   // الافتراضي: المُرحَّلة فقط مختارة. تحذير + تأكيد فقط إن كانت بين المختارة فاتورة لم تُرحَّل فعلًا. رمز المسح مطلوب، ونسخة من الإقرار قبل المسح (على الخادم)
   const wp = { rows: [], sel: new Set(), ack: false, code: '', exp: '' };
   // رمز الحالة عند InvID (قرار المستخدم 12 ديسمبر): ✓ مرفوعة مسبقًا، ♻ مكررة في ExpensesT، ! لم تُرفع وغير مكررة (لا تحذفها)
@@ -5714,7 +5714,7 @@
       if (j.left == null && Array.isArray(j.quarters)) { j.left = j.quarters.reduce((s, o) => s + (o.n || 0) - (o.t || 0), 0); j.moved = j.quarters.reduce((s, o) => s + (o.t || 0), 0); } // كود إقرار أقدم لا يرسل العددين
       a.disabled = !j.left && !run; a.querySelector('.cnt').textContent = j.left ? j.left + ' جاهزة' : ''; a.querySelector('small').textContent = run ? '⏳ ترحيل جارٍ الآن' : j.left ? 'تلقائي: فحص، نسخة احتياطية، ترحيل، نسخة Excel للإقرار، ثم تنظيف الإقرار' : j.noDate ? `${j.noDate} فاتورة بلا تاريخ صحيح لا تُرحَّل: صحّح التاريخ في تبويب الإقرار` : 'لا توجد فواتير لم تُرحَّل';
       const all = (j.quarters || []).reduce((s, o) => s + (o.n || 0), 0) + (j.noDate || 0);
-      d.disabled = !all || run; d.querySelector('.cnt').textContent = all ? all + ' فاتورة' : ''; d.querySelector('small').textContent = run ? 'انتظر حتى ينتهي الترحيل' : all ? 'حذف سجلات مختارة يدويًا للتنظيف، مع حالة ترحيل كل فاتورة' : 'لا توجد فواتير في الإقرار';
+      d.disabled = !all || run; d.querySelector('.cnt').textContent = all ? all + ' فاتورة' : ''; d.querySelector('small').textContent = run ? 'انتظر حتى ينتهي الترحيل' : all ? 'اختر الفواتير التي تُمسح من الإقرار، مع حالة ترحيل كل فاتورة' : 'لا توجد فواتير في الإقرار';
     } catch { } }
   $('nvMoreB').addEventListener('click', () => { if (!$('nvMoreM').hidden) xpMenuSync(); });
   // عند فتح التطبيق: إن كان ترحيل جارٍ (أو انتهى قريبًا) يظهر المربع الصغير
