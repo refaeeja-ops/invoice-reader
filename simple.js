@@ -3664,14 +3664,59 @@
     el.className = 'nvmem' + (n ? '' : ' ok'); el.textContent = n ? `على الجهاز: ${n} ${n === 1 ? 'فاتورة' : n === 2 ? 'فاتورتان' : n <= 10 ? 'فواتير' : 'فاتورة'}` : '✓ الجهاز نظيف';
     el.title = 'ما يحفظه التطبيق على هذا الجهاز' + (memUse != null ? ` · المساحة المستعملة الآن ${(memUse / 1048576).toFixed(1)} م.ب` : ''); }
   // الضغط على «على الجهاز: N»: يفتح 🧾 الفواتير عند مكان هذه الفواتير (تحت المراجعة، أو المعتمدة التي لم تُحفظ بعد في الإقرار، أو المرفوضة والمحذوفة)
-  function memGo() {
-    const nr = list.filter(x => !x.verified).length, nv = list.length - nr;
-    if (!list.length && !trash.length) { toast('✓ لا توجد فواتير على هذا الجهاز'); return; }
-    const go = () => { if (nr) { nvGo('rev'); setTimeout(() => { const l = $('list'); if (l) l.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 40); }
-      else if (nv) nvGo('up');
-      else { nvGo('rev'); trShow = true; draw(); setTimeout(() => { const t = $('trSec'); if (t && !t.hidden) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 40); } };
-    go(); if (nr && nv) toast(`${nr} تحت المراجعة · ${nv} معتمدة تنتظر الحفظ في الإقرار (زر «عرض المعتمدة التي لم تُرفع»)`);
+  // الضغط على «على الجهاز: N» (طلب المستخدم 12 ديسمبر): نافذة تبيّن كل فاتورة باقية ولماذا، وتتحقق من الإقرار مباشرة:
+  // المعتمدة الموجودة في الإقرار (نفس المورد والرقم والتاريخ والإجمالي، ولها ملف) تُنظَّف تلقائيًا، والتي تحت المراجعة ووُجدت في الإقرار يُعرض حذفها من الجهاز
+  const memNav = () => { const nr = list.filter(x => !x.verified).length, nv = list.length - nr;
+    if (nr) { nvGo('rev'); setTimeout(() => { const l = $('list'); if (l) l.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 40); }
+    else if (nv) nvGo('up');
+    else { nvGo('rev'); trShow = true; draw(); setTimeout(() => { const t = $('trSec'); if (t && !t.hidden) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 40); } };
+  function memWhy(x) {
+    if (x.memIn) return `موجودة في الإقرار برقم ${idT(x.memIn)}${x.verified ? '' : ' (نسخة تحت المراجعة على الجهاز)'}`;
+    if (!x.verified) return dupLive(x) ? 'تحت المراجعة: مكررة لفاتورة في الإقرار' : must(x).length ? 'تحت المراجعة: ناقصة' : 'تحت المراجعة: لم تُعتمد بعد';
+    if (!upl(x)) return x.upQd ? 'في طابور الرفع على الخادم' : x.upErr ? 'لم تُرفع: ' + x.upErr : 'معتمدة تنتظر الحفظ في الإقرار';
+    if (edA[x.id]) return 'قيد التعديل'; if (syncPending(x)) return 'تغيير لم يصل إلى الإقرار بعد';
+    if (x.drv && !x.drvGone) return 'محفوظة في الإقرار، وملفها المصدر في مجلد «رفع جديد» لم يُنقل بعد'; if (ipd.pend && ipd.pend.has(x.id)) return 'قيد الحفظ الآن';
+    return 'محفوظة في الإقرار'; }
+  const memName = x => `${esc(x.invoice_number || 'بلا رقم')} · ${esc(x.vendor_name || '')}${x.total !== '' && x.total != null ? ' · ' + esc(x.total) : ''}`;
+  let memBusy = false;
+  function memDlgDraw(st) { const B = $('memB'); if (!B) return; const ins = list.filter(x => x.memIn && !x.verified);
+    B.innerHTML = (st ? `<p class="prmsg ${st[1]}">${esc(st[0])}</p>` : '') + (list.length ? `<ul class="memul">${list.map(x => `<li><b>${memName(x)}</b><span>${esc(memWhy(x))}</span></li>`).join('')}</ul>` : '<p class="prmsg ok">✓ الجهاز نظيف: لا فواتير باقية</p>');
+    const f = $('memDel'); f.hidden = !ins.length; f.textContent = `🗑 احذف${ins.length > 1 ? ' ' + ins.length : ''} من الجهاز`; $('memShow').hidden = !list.length; }
+  // التحقق من الإقرار: يرجع عدد ما نُظِّف
+  async function memChk(quiet) {
+    if (memBusy || !gs || !GURL || !navigator.onLine) return -1; const xs = list.filter(x => x.vendor_tax_number && x.invoice_number && !edA[x.id] && !x.upQd && !(ipd.pend && ipd.pend.has(x.id)) && !syncPending(x)); if (!xs.length) return 0; memBusy = true;
+    try {
+      const srcs = new Set(xs.filter(x => x.verified && upl(x) && x.drv && !x.drvGone && x.drv.src).map(x => x.drv.src)); // ملف المصدر لم يُنقل: محاولة أخرى
+      try { await Promise.all([...srcs].map(s0 => drvSettle(s0))); } catch (e) { console.warn(e); }
+      const ys = xs.filter(x => list.includes(x) && !purgeOk(x)); let n = 0; if (xs.some(x => list.includes(x) && purgeOk(x))) { const g = xs.filter(x => list.includes(x) && purgeOk(x)); n += g.length; upPurge(g, true); }
+      if (!ys.length) return n;
+      const j = await gsPost({ action: 'invCheck', orig: 1, items: ys.map(x => ({ id: x.id, no: String(x.invoice_number || ''), vat: String(x.vendor_tax_number || ''), inv: String(upId(x) || ''), d: dOf(x), t: n2(x.total) })) }, { ms: 60000, noRetry: true });
+      if (!j || !j.ok || !j.found) throw new Error(j && j.error || 'تعذّر التحقق من الإقرار');
+      const ok = [];
+      ys.forEach(x => { delete x.memIn; const f = j.found[x.id]; if (!f || !f.length || !(j.files && j.files[x.id])) return;
+        const o = (j.origs ? f.map(k => j.origs[k]) : []).find(o => o && (!o.date || !dOf(x) || o.date === dOf(x)) && (o.total === '' || x.total === '' || x.total == null || Math.abs(Number(o.total) - Number(n2(x.total))) < 0.01));
+        if (!o) return; x.memIn = String(o.invId);
+        if (!x.verified) return; // تحت المراجعة: يُعرض حذفها، لا يُحذف شيء تلقائيًا
+        if (!upl(x)) setInvId(x, o.invId); delete x.upErr; delete x.srvMiss; if (x.drv && !x.drvGone) x.drvGone = true; // الفاتورة وملفها في الإقرار: لا تبقى على الجهاز بسبب ملف المصدر
+        ok.push(x); });
+      save(); if (ok.length) { n += ok.length; upPurge(ok, quiet); }
+      return n;
+    } finally { memBusy = false; memDraw(); }
   }
+  async function memGo() {
+    const d = $('memDlg'); if (!d) { memNav(); return; }
+    if (!list.length && !trash.length) { toast('✓ لا توجد فواتير على هذا الجهاز'); return; }
+    if (!list.length) { memNav(); return; }
+    memDlgDraw(gs ? ['⏳ جاري التحقق من الإقرار…', 'inf'] : null); if (!d.open) d.showModal(); if (!gs) return;
+    try { const n = await memChk(true); memDlgDraw(n > 0 ? [`✓ نُظِّف الجهاز من ${n} فاتورة محفوظة في الإقرار`, 'ok'] : n < 0 ? null : list.length ? ['تحققت من الإقرار: هذه الفواتير ما زالت على الجهاز للأسباب المكتوبة', 'inf'] : null); }
+    catch (e) { memDlgDraw(['⚠ تعذّر التحقق من الإقرار: ' + ((e && e.message) || 'تعذّر الاتصال'), 'bad']); }
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('#memDel,#memShow'); if (!b) return; const d = $('memDlg');
+    if (b.id === 'memShow') { d.close(); memNav(); return; }
+    const xs = list.filter(x => x.memIn && !x.verified); if (!xs.length) return;
+    if (b.dataset.arm !== '1') { b.dataset.arm = '1'; b.textContent = `⚠ اضغط مرة أخرى للتأكيد: حذف ${xs.length} من الجهاز`; setTimeout(() => { if (b.isConnected) { b.dataset.arm = ''; memDlgDraw(); } }, 6000); return; }
+    b.dataset.arm = ''; xs.forEach(x => trashInv(x, `موجودة في الإقرار برقم ${x.memIn}`)); memDraw(); d.close(); }); // تُغلق النافذة ليظهر شريط «تراجع»
+  setTimeout(() => { if (list.some(x => x.verified)) memChk(false).catch(e => console.warn(e)); }, 9000);
   $('nvMem').addEventListener('click', memGo); $('nvMem').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); memGo(); } });
   // «✓ اعتمد السليمة (N)» فوق قائمة الفواتير: كل فاتورة كاملة بلا ملاحظات ولا تكرار تُعتمد بلمستين، ثم تُحفظ في الإقرار في الخلفية
   let okArm = 0;
