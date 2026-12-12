@@ -3660,7 +3660,7 @@
   }
   // مؤشر «ذاكرة الجهاز» في الشريط العلوي: عدد الفواتير الباقية على هذا الجهاز (والمساحة التي يشغلها التطبيق)
   let memUse = null;
-  function memDraw() { try { okAllDraw(); } catch (e) { } const el = $('nvMem'); if (!el) return; const n = list.length;
+  function memDraw() { const el = $('nvMem'); if (!el) return; const n = list.length;
     el.className = 'nvmem' + (n ? '' : ' ok'); el.textContent = n ? `على الجهاز: ${n} ${n === 1 ? 'فاتورة' : n === 2 ? 'فاتورتان' : n <= 10 ? 'فواتير' : 'فاتورة'}` : '✓ الجهاز نظيف';
     el.title = 'ما يحفظه التطبيق على هذا الجهاز' + (memUse != null ? ` · المساحة المستعملة الآن ${(memUse / 1048576).toFixed(1)} م.ب` : ''); }
   // الضغط على «على الجهاز: N»: يفتح 🧾 الفواتير عند مكان هذه الفواتير (تحت المراجعة، أو المعتمدة التي لم تُحفظ بعد في الإقرار، أو المرفوضة والمحذوفة)
@@ -3718,11 +3718,6 @@
     b.dataset.arm = ''; xs.forEach(x => trashInv(x, `موجودة في الإقرار برقم ${x.memIn}`)); memDraw(); d.close(); }); // تُغلق النافذة ليظهر شريط «تراجع»
   setTimeout(() => { if (list.some(x => x.verified)) memChk(false).catch(e => console.warn(e)); }, 9000);
   $('nvMem').addEventListener('click', memGo); $('nvMem').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); memGo(); } });
-  // «✓ اعتمد السليمة (N)» فوق قائمة الفواتير: كل فاتورة كاملة بلا ملاحظات ولا تكرار تُعتمد بلمستين، ثم تُحفظ في الإقرار في الخلفية
-  let okArm = 0;
-  function okAllDraw() { const b = $('okAll'); if (!b) return; let n = 0; try { n = hmData().clean.filter(x => !x.verified).length; } catch (e) { }
-    b.hidden = n < 2; b.className = 'okallb' + (okArm ? ' arm' : ''); b.textContent = okArm ? `⚠ اضغط مرة أخرى: اعتماد ${n} وحفظها في الإقرار` : `✓ اعتمد السليمة (${n})`; }
-  $('okAll').onclick = () => { if (!okArm) { okArm = 1; okAllDraw(); setTimeout(() => { if (okArm) { okArm = 0; okAllDraw(); } }, 6000); return; } okArm = 0; hmApproveClean(); okAllDraw(); };
   function memEst() { try { if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { memUse = e && e.usage; memDraw(); }).catch(() => { }); } catch (e) { } memDraw(); }
   // تنظيف عند فتح التطبيق: الفواتير المحفوظة في الإقرار الباقية على الجهاز، وملفات IndexedDB التي لا تتبع أي فاتورة (بقايا قديمة)
   const TR_DAYS = 30;
@@ -4616,6 +4611,7 @@
   }
   // ---------- الإدخال اليدوي (قرار المستخدم 9 ديسمبر): القوائم تعرض الأسماء وتُخزَّن الأرقام، وكل رقم جديد = أكبر رقم + 1 ----------
   // الحفظ في الخلفية: يُفرَّغ النموذج فورًا لسجل آخر، والسجلات تُحفظ واحدًا بعد واحد، والإقرار يعيد فحص التكرار عند الحفظ
+  const MAN_OK = '✓ اعتماد وحفظ في الإقرار';
   const MAN_T = { inv: '＋ فاتورة يدوية', sup: '＋ مورد جديد', add: '＋ منتج جديد', link: '🔗 ربط منتج بمورد' };
   const manTabs = cur => `<div class="seg mant">${[['inv', '＋ فاتورة'], ['sup', '＋ مورد'], ['add', '＋ منتج'], ['link', '🔗 ربط']].map(([m, t]) => `<button type="button" data-man="${m}" aria-pressed="${m === cur}">${t}</button>`).join('')}</div>`;
   const manQ = []; let manBusy = false;
@@ -4745,7 +4741,7 @@
       <label class="f mw"><span>ملاحظات</span><input type="text" id="miN" maxlength="300" autocomplete="off"></label>
       ${ed ? '' : '<label class="f mw"><span>ملف الفاتورة (اختياري: PDF أو صورة)</span><input type="file" id="miF" accept="application/pdf,image/*"></label>'}</div>`
       + (ed ? `<div id="prM"></div><div class="vdb"><button type="button" class="vgo" id="prOk">💾 حفظ التعديل</button><button type="button" data-prx>إلغاء</button></div>`
-        : manFoot('حفظ وإضافة غيرها', 'يُخزَّن رقم المورد (SupID) ورقم المنتج ورقم المشروع. InvID بنفس صيغة AppSheet عند الحفظ (الرقم التالي ثم - وحرفان، مثل 3095-A7C2). بعد الحفظ تُفرَّغ الخانات وينتقل المؤشر إلى خانة المورد.'));
+        : manFoot(MAN_OK, 'يُخزَّن رقم المورد (SupID) ورقم المنتج ورقم المشروع. InvID بنفس صيغة AppSheet عند الحفظ (الرقم التالي ثم - وحرفان، مثل 3095-A7C2). بعد الحفظ تُفرَّغ الخانات وينتقل المؤشر إلى خانة المورد.'));
     const PD = $('miP');
     const fillP = keep => { const sid = $('miS').value, mine = PR.links.filter(x => x.s === sid && x.a).map(x => x.p), cur = keep != null ? String(keep) : PD.value;
       const ps = PR.products.filter(p => mine.includes(p.id) || (ed && String(p.id) === cur));
@@ -4767,8 +4763,13 @@
         try { const k = await gsPost({ action: 'invEdit', invId: ed.invId, inv }, { ms: 120000, noRetry: true }); if (!k || !('ok' in k) || (k.error && /غير معروف/.test(k.error))) throw new Error(PR_OLD); if (!k.ok) throw new Error(k.error || 'تعذّر الحفظ');
           $('prDlg').close(); toast(k.changed && k.changed.length ? `✓ حُفظ تعديل الفاتورة ${idT(ed.invId)}` : 'لم يتغير شيء'); if (tabD.data) loadTab('d'); }
         catch (e) { manBad([], '⚠ ' + e.message); b.disabled = false; b.textContent = '💾 حفظ التعديل'; } }; return; }
+    let okArm = 0; const okB = $('prOk'), okOff = () => { okArm = 0; clearTimeout(okB._t); if (okB.isConnected && !okB.dataset.t) { okB.textContent = MAN_OK; okB.classList.remove('arm'); } };
+    $('prDlg').querySelectorAll('#prB input, #prB select').forEach(el => el.addEventListener('input', okOff)); // تغيّرت البيانات بعد الضغطة الأولى: يُطلب التأكيد من جديد
     $('prOk').onclick = async () => {
-      const inv = read(); if (!check(inv)) return; if (!manLive('inv')) return;
+      const inv = read(); if (!check(inv)) { okOff(); return; } if (!manLive('inv')) { okOff(); return; }
+      // الحفظ اليدوي = اعتماد: ضغطة للتأكيد قبل الكتابة في الإقرار (قرار المستخدم 12 ديسمبر)
+      if (!okArm) { okArm = 1; okB.textContent = '⚠ اضغط مرة أخرى للتأكيد: تُعتمد وتُحفظ في الإقرار'; okB.classList.add('arm'); okB._t = setTimeout(okOff, 6000); return; }
+      okOff();
       const body = { action: 'invAdd', inv }, f = $('miF').files[0];
       if (f) { if (f.size > 15e6) return manBad(['miF'], '⚠ الملف أكبر من 15 ميغابايت');
         const st = $('manSt'); if (st) { st.className = 'manst wait'; st.innerHTML = '<b class="spn" aria-hidden="true"></b> جاري تجهيز الملف للحفظ…'; }
@@ -4937,7 +4938,7 @@
   const HM_EX = [
     'صوّر الفاتورة أو ارفع ملفاتها (صور أو PDF)، أو اجلب الجديد من مجلد الفواتير. القراءة تعمل في الخلفية، ولا تحتاجك إلا لاختيار تقسيم ملف PDF فيه أكثر من فاتورة.',
     'هنا الفواتير التي تحتاج منك شيئًا: الناقصة (بلا رقم أو تاريخ أو مبلغ أو ضريبة أو مورد ورقمه الضريبي) تكمل بياناتها، والمكررة تحذفها أو تعدّل رقمها، وذات الملاحظات تتأكد منها.',
-    'الفواتير السليمة جاهزة. افتحها وقارنها بملفها، ثم اعتمدها واحدة واحدة أو كلها مرة واحدة. الاعتماد في هذا الجهاز فقط ويمكن التراجع عنه حتى ترفعها.',
+    'الفواتير السليمة جاهزة. افتحها وقارنها بملفها، ثم اعتمد كل فاتورة وحدها بزر «✓ اعتمد». الاعتماد في هذا الجهاز فقط ويمكن التراجع عنه حتى ترفعها.',
     'ترسل المعتمدة إلى الإقرار بترتيب تاريخها، فتأخذ كل فاتورة رقمًا تسلسليًا ويُحفظ ملفها في مجلد ربع السنة. بعد الرفع لا يتغير رقم الفاتورة ولا المورد ولا التاريخ.',
     'عند اكتمال ربع السنة (لا فاتورة منه لم تُرفع في أي جهاز): نسخة احتياطية، ثم تقرير الفروق لتراه قبل أي تغيير، ثم الدمج في ExpensesT.',
     'بعد التأكد من الدمج تُحذف الفواتير المدموجة من الإقرار ومن التطبيق، وتُؤخذ نسخة احتياطية ثانية، وتبدأ دورة جديدة. يحتاج رمز التأكيد، ولا تراجع بعده.'];
@@ -4986,7 +4987,7 @@
     const pri = st[i] === 'now' ? 'primary' : '';
     if (i === 0) return D.split.length ? `<p class="dupn">ملف PDF فيه عدة صفحات ينتظر اختيارك (فاتورة واحدة أم كل صفحة فاتورة). <button type="button" data-hm="list">اختيار التقسيم</button></p>` : '';
     if (i === 1) return D.fix.length ? `<div class="hmb"><button type="button" class="${pri}" data-hminv="1">📋 صحّح ${D.fix.length}</button></div>` : '';
-    if (i === 2) return D.ok.length ? `<div class="hmb">${D.clean.length ? `<button type="button" class="${hm.ask === 'ok' ? 'arm' : 'okb'}" data-hm="okall">${hm.ask === 'ok' ? `⚠ اضغط مرة أخرى للتأكيد: اعتماد ${D.clean.length}` : `✓ اعتماد السليمة (${D.clean.length})`}</button>` : ''}<button type="button" data-hminv="2">📋 اعتمدها واحدة واحدة</button></div>` : '';
+    if (i === 2) return D.ok.length ? `<div class="hmb"><button type="button" data-hminv="2">📋 افتحها واعتمدها واحدة واحدة</button></div>` : '';
     if (i === 3) {
       if (up.busy) return `<p class="upprog" role="status">${esc(up.prog || '⏳ جارٍ الرفع…')}</p>`;
       const n = D.pend.filter(x => !must(x).length).length;
@@ -5078,12 +5079,6 @@
     catch (e) { console.warn(e); } finally { hm.devBusy = false; }
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) hmDevSync(true); });
-  function hmApproveClean() {
-    const xs = hmData().clean; if (!xs.length) return; const at = new Date().toISOString(), prev = xs.map(x => [x, x.vNote || '']);
-    xs.forEach(x => { x.verified = true; x.vNote = ''; x.verAt = at; delete x.upErr; }); upKeep(); save(); draw();
-    undoBar(`✓ اعتُمدت ${xs.length} فاتورة · بانتظار الرفع إلى الإقرار`, () => { prev.forEach(([x, n]) => { x.verified = false; x.vNote = n; delete x.verAt; }); save(); draw(); });
-    upWarnCheck(xs);
-  }
   document.addEventListener('click', async e => {
     const f = e.target.closest('[data-hmforget]'); if (f) { const id = f.dataset.hmforget; hm.devs = hm.devs.filter(d => d.id !== id); hmDraw(); hmDevSync(true, id); return; }
     const h = e.target.closest('[data-hmo]'); if (h) { const i = +h.dataset.hmo, D = hmData(), cur = hmStat(D)[6]; hm.open = (hm.open === -1 ? cur : hm.open) === i ? -2 : i; hm.ask = ''; hmDraw(); return; }
@@ -5099,7 +5094,7 @@
     if (a === 'qi') { hmQi(); return; }
     if (a === 'cur') { hm.open = -1; hm.hideL = -1; hmDraw(); const li = document.querySelector(`#hmL .hmi[data-i="${hm.cur || 0}"]`); if (li) li.scrollIntoView({ block: 'start', behavior: RM ? 'auto' : 'smooth' }); return; }
     if (a === 'list') { showTab('i'); window.scrollTo(0, 0); return; }
-    if (a === 'okall') { if (hm.ask !== 'ok') { hm.ask = 'ok'; hmDraw(); setTimeout(() => { if (hm.ask === 'ok') { hm.ask = ''; hmDraw(); } }, 6000); return; } hm.ask = ''; hmApproveClean(); return; }
+    // «✓ اعتماد السليمة» حُذف 12 ديسمبر (قرار المستخدم): كل فاتورة تُعتمد بزر «اعتماد» وحدها
     if (a === 'up') { if (up.busy) return; if (hm.ask !== 'up') { hm.ask = 'up'; hmDraw(); setTimeout(() => { if (hm.ask === 'up') { hm.ask = ''; hmDraw(); } }, 6000); return; }
       hm.ask = ''; up.sel.clear(); list.filter(pendUp).forEach(x => { if (!must(x).length) up.sel.add(x.id); }); await upRun(); hmDevSync(true); return; }
     if (a === 'upsel') { showTab('v'); up.open = true; if (!up.sel.size) list.filter(pendUp).forEach(x => { if (!x.upErr && !upWarnLive(x) && !must(x).length) up.sel.add(x.id); }); upDraw(); window.scrollTo(0, 0); return; }

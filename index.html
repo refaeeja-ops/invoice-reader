@@ -357,7 +357,7 @@ body.tab-d .topnav,body.tab-s .topnav{max-width:min(1600px,100%)}
 .topnav button[aria-current=page]{background:var(--blue);color:#fff}
 .topnav .nvb{font-style:normal;min-width:22px;padding:0 6px;border-radius:11px;background:#a10f0f;color:#fff;font-size:13px;line-height:22px;text-align:center}.topnav .nvb:empty{display:none}
 .topnav button[aria-current=page] .nvb{background:#fff;color:var(--blue)}
-.okallb{min-height:44px;padding:0 14px;border:2px solid #0a6532;border-radius:10px;background:#dcf3e4;color:#0a6532;font:inherit;font-weight:700;cursor:pointer}.okallb.arm{background:#0a6532;color:#fff}.okallb[hidden]{display:none}
+#prOk.arm{background:#ffe600;border-color:#111;color:#111}
 .topnav .nvmem{margin-inline-start:auto;font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;border:1.5px solid #e3b25a;background:#fff4e0;color:#6b4500;white-space:nowrap}.topnav .nvmem{cursor:pointer}.topnav .nvmem.ok{border-color:#5fb383;background:#dcf3e4;color:#0a6532}.topnav .nvmem:empty{display:none}.topnav .nvf{font-size:13px;color:var(--lbl)}.topnav .nvf.bad{color:#a10f0f;font-weight:700}
 body.nv-add main>section[aria-labelledby=lT]{display:none!important}
 body.nv-up #upSec{display:none!important}
@@ -852,7 +852,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     <div class="upsum" id="upSum" hidden aria-live="polite"></div>
   </section>
   <section class="slip" aria-labelledby="lT">
-    <div class="lhead"><h2 id="lT"><span id="lTn">الفواتير تحت المراجعة</span> <span id="count"></span></h2><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="ipdopen" id="ipdOpen">📋 مراجعة حسب المورد</button><button type="button" class="okallb" id="okAll" hidden></button></span><span class="note" id="sum"></span></div>
+    <div class="lhead"><h2 id="lT"><span id="lTn">الفواتير تحت المراجعة</span> <span id="count"></span></h2><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="ipdopen" id="ipdOpen">📋 مراجعة حسب المورد</button></span><span class="note" id="sum"></span></div>
     <div id="dupCmp" class="dupcmp" hidden></div>
     <div id="upBox" class="upbox" hidden aria-live="polite"></div>
     <div id="chkBar" class="chkbar" hidden><button type="button" id="invChk">🔎 التحقق من وجود الفواتير المعتمدة في الإقرار</button><small id="invChkS" role="status">يبحث في InvoiceT بالرقم الضريبي ورقم الفاتورة معًا.</small><button type="button" class="del" id="clrBtn">🧹 إزالة المعتمدة من التطبيق</button></div>
@@ -1031,7 +1031,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612121522'; window.APP_VERSION = V;
+(function () { var V = '202612121526'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1044,16 +1044,16 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612121522"></script>
-<script src="parse.js?v=202612121522"></script>
-<script src="export.js?v=202612121522"></script>
-<script src="digits.js?v=202612121522"></script>
-<script src="split.js?v=202612121522"></script>
-<script src="scan.js?v=202612121522"></script>
-<script src="scan-ui.js?v=202612121522"></script>
-<script src="simple.js?v=202612121522"></script>
-<script src="help.js?v=202612121522"></script>
-<script src="search-select.js?v=202612121522"></script>
+<script src="config.js?v=202612121526"></script>
+<script src="parse.js?v=202612121526"></script>
+<script src="export.js?v=202612121526"></script>
+<script src="digits.js?v=202612121526"></script>
+<script src="split.js?v=202612121526"></script>
+<script src="scan.js?v=202612121526"></script>
+<script src="scan-ui.js?v=202612121526"></script>
+<script src="simple.js?v=202612121526"></script>
+<script src="help.js?v=202612121526"></script>
+<script src="search-select.js?v=202612121526"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
