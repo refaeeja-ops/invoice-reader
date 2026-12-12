@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>دليل الاستخدام: قراءة الفواتير</title>
+<meta name="robots" content="noindex"><meta name="x-search" content="نموذج دليل استخدام داخل تطبيق قراءة الفواتير. رسم شامل لمراحل العمل من إضافة الفاتورة إلى الترحيل، تضغط أي مرحلة فيظهر شرحها المختصر مع صور حقيقية من شاشات التطبيق. يشبه صفحة مساعدة أو دليل مستخدم مصور.">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Readex+Pro:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#dfe3ee;--band:#1838b8;--ink:#0f1222;--mute:#4a5068;--line:#c3c9da;--blue:#1838b8;--red:#b3121f;--ok:#0b6a35;--soft:#f3f5fa;--warn:#ffe9eb;--yel:#fff7d1}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Readex Pro","IBM Plex Sans Arabic",sans-serif;line-height:1.25;margin:0}
+button{font:inherit;cursor:pointer;color:inherit}
+button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+header{background:var(--band);color:#fff;padding:22px max(4vw,14px) 70px}
+header h1{font-size:clamp(26px,4.5vw,38px)}
+header p{margin:6px 0 0;max-width:820px;opacity:.92}
+.how{display:inline-flex;gap:8px;align-items:center;margin-top:12px;background:#ffffff1f;border-radius:10px;padding:6px 12px;font-size:14px}
+.how b{background:var(--yel);color:#5a4500;border-radius:16px;padding:2px 10px}
+main{max-width:1180px;margin:-50px auto 40px;padding:0 max(2vw,10px);display:grid;gap:16px}
+.box{background:#fff;border-radius:10px;padding:clamp(14px,2.5vw,24px);box-shadow:0 1px 0 var(--line),0 18px 40px -26px #0b1550aa}
+/* الرسم الشامل */
+.map h2{font-size:20px;margin-bottom:4px}
+.map>p{margin:0 0 14px;color:var(--mute);font-size:15px}
+.flow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:24px;position:relative}
+.st{position:relative;text-align:center;border:2px solid var(--line);background:var(--soft);border-radius:14px;padding:12px 8px 10px;min-height:128px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.st:not(:last-child)::after{content:"";position:absolute;inset-inline-start:calc(100% + 4px);top:50%;width:18px;height:3px;background:var(--blue)}
+.st:not(:last-child)::before{content:"";position:absolute;inset-inline-start:calc(100% + 18px);top:calc(50% - 6px);border:7px solid transparent;border-inline-start:0;border-inline-end:9px solid var(--blue);transform:scaleX(-1)}
+.st .n{width:30px;height:30px;border-radius:50%;background:var(--blue);color:#fff;font-weight:700;display:grid;place-items:center}
+.st .ic{font-size:28px;line-height:1}
+.st b{font-family:"Readex Pro",sans-serif;font-size:16px}
+.st small{color:var(--mute);font-size:13px;line-height:1.4}
+.st[aria-pressed=true]{border-color:var(--blue);background:#fff;box-shadow:0 0 0 3px #1838b833}
+.st:hover{border-color:var(--blue)}
+.where{font-size:12px;color:var(--blue);background:#e8ecfb;border-radius:6px;padding:1px 6px;margin-top:auto}
+.side{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}
+.side span{color:var(--mute);font-size:14px;align-self:center}
+.sd{border:2px solid var(--line);background:#fff;border-radius:22px;padding:6px 14px;min-height:44px;font-weight:700;font-size:15px}
+.sd[aria-pressed=true]{border-color:var(--blue);color:var(--blue);box-shadow:0 0 0 3px #1838b833}
+.sd.wn{background:var(--yel);border-color:#d9c06a}
+/* لوحة المرحلة */
+.pane h2{font-size:24px;display:flex;gap:10px;align-items:center}
+.pane .lead{font-size:17px;margin:6px 0 16px;color:var(--mute)}
+.sec{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;align-items:start;padding:16px 0;border-top:1px solid #e3e6ef}
+.sec.one{grid-template-columns:minmax(0,1fr)}
+.sec h3{font-size:18px;margin-bottom:6px}
+.sec ol,.sec ul{margin:0;padding-inline-start:22px}.sec li{margin:4px 0}
+.figs{display:grid;gap:10px}
+.figs.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+figure{margin:0;background:var(--soft);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+figure img{display:block;width:100%;height:auto;cursor:zoom-in}
+figcaption{font-size:13px;color:var(--mute);padding:6px 10px}
+.ways{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:6px}
+.way{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+.way b{display:block;font-size:16px}
+.way .best{display:inline-block;font-size:12px;background:#e6f4ec;color:var(--ok);border-radius:6px;padding:0 6px;margin:2px 0}
+.way p{margin:2px 0 0;font-size:14px;color:var(--mute)}
+.no{background:#fff4e0;border:1px solid #f0c67a;border-radius:10px;padding:10px 14px;margin-top:10px}
+.no b{color:#8a4b00}
+.no ul{margin:4px 0 0}
+.tip{background:#e8f5ee;border:1px solid #a9d8bd;border-radius:10px;padding:10px 14px;margin-top:10px}
+.marks{display:grid;gap:8px;margin-top:6px}
+.mk{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff}
+.mk i{font-style:normal;font-size:22px;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700}
+.fx{width:100%;border-collapse:collapse;font-size:15px}
+.fx th,.fx td{border:1px solid var(--line);padding:8px 10px;text-align:start;vertical-align:top}
+.fx th{background:var(--soft)}
+.qs ol li{margin:8px 0}.qs b{color:var(--blue)}
+.zoom{position:fixed;inset:0;background:#0f1222d9;display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.zoom img{max-width:100%;max-height:100%;border-radius:8px;background:#fff}
+@media(max-width:820px){.flow{grid-template-columns:minmax(0,1fr);gap:22px}.st{min-height:0;flex-direction:row;text-align:start;flex-wrap:wrap;padding:10px 12px}.st small{flex-basis:100%}.where{margin:0;margin-inline-start:auto}
+ .st:not(:last-child)::after{inset-inline-start:50%;top:calc(100% + 3px);width:3px;height:12px}.st:not(:last-child)::before{inset-inline-start:calc(50% - 6px);top:calc(100% + 13px);border:7px solid transparent;border-bottom:0;border-top:8px solid var(--blue);transform:none}
+ .sec{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.figs.two{grid-template-columns:minmax(0,1fr)}.fx{font-size:14px}}
+.emb header{padding:14px 16px 60px}.emb header h1{display:none}.emb .how{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>❓ دليل الاستخدام</h1>
+  <p>اضغط أي مرحلة في الرسم لترى شرحها المختصر مع صور من التطبيق.</p>
+  <div class="how">في التطبيق: زر <b>❓ مساعدة</b> في الشريط العلوي يفتح هذا الدليل على المرحلة التي أنت فيها</div>
+</header>
+<main>
+  <section class="box map" aria-labelledby="mapT">
+    <h2 id="mapT">مراحل العمل</h2>
+    <p>من الفاتورة الورقية إلى سجلات المشاريع. الرقم يوضح الترتيب.</p>
+    <div class="flow" id="flow"></div>
+    <div class="side" id="side"><span>مواضيع أخرى:</span></div>
+  </section>
+  <section class="box pane" id="pane" aria-live="polite"></section>
+  <p style="text-align:center;color:#4a5068;font-size:13px;margin:0">الصور من التطبيق ببيانات تجريبية.</p>
+</main>
+<div class="zoom" id="zoom" hidden role="dialog" aria-label="صورة مكبرة"><img alt="" id="zImg"></div>
+
+<script>
+{
+const F = (src, cap) => `<figure><img src="img/${src}.jpg" alt="${cap}" loading="lazy"><figcaption>${cap}</figcaption></figure>`;
+const L = a => a.map(t => `<li>${t}</li>`).join('');
+const NO = a => `<div class="no"><b>⚠️ تنبيهات مهمة</b><ul>${L(a)}</ul></div>`;
+const STAGES = [
+ {k:'add', ic:'📥', t:'إضافة الفواتير', s:'مسح أو رفع أو إدخال يدوي', w:'🧾 الفواتير', lead:'اختر الطريقة المناسبة لمصدر الفاتورة. بعد الإضافة يقرأ التطبيق الفاتورة وتنتقل إلى المراجعة.',
+  body:`<div class="sec one"><div><h3>طرق الإضافة وميزة كل طريقة</h3><div class="ways">
+   <div class="way"><b>📷 مسح فاتورة</b><span class="best">للفاتورة الورقية</span><p>يقص الفاتورة ويعدّل ميلها ويوضّحها. يمكن جمع عدة صفحات في فاتورة واحدة.</p></div>
+   <div class="way"><b>🗂 من الملفات</b><span class="best">الأدق قراءة</span><p>ملفات PDF من البريد أو iCloud أو Google Drive. ملف PDF الأصلي يُقرأ أدق من الصورة.</p></div>
+   <div class="way"><b>🖼 من الصور</b><span class="best">صور موجودة</span><p>صورة أو عدة صور من ألبوم الجهاز مرة واحدة.</p></div>
+   <div class="way"><b>☁️ من مجلد Drive</b><span class="best">للدفعات الكبيرة</span><p>كل فواتير المجلد دفعة واحدة. المجلد يُحدَّد مرة واحدة من الإعدادات.</p></div>
+   <div class="way"><b>📂 مجلد من الجهاز</b><span class="best">على الكمبيوتر</span><p>كل الصور وملفات PDF داخل مجلد.</p></div>
+   <div class="way"><b>📋 لصق</b><span class="best">الأسرع لصورة منسوخة</span><p>الصق الصورة في المربع المخصص.</p></div>
+   <div class="way"><b>✍️ إدخال يدوي</b><span class="best">فاتورة بلا ملف</span><p>تكتب البيانات بنفسك. ومنه تضيف موردًا أو منتجًا أو ربطًا.</p></div>
+  </div></div></div>
+  <div class="sec"><div><h3>ملف فيه عدة فواتير</h3><p>إذا كان ملف PDF أكثر من صفحة يسألك التطبيق عن كل ملف: <b>فاتورة واحدة</b>، أو <b>كل صفحة فاتورة</b>، أو <b>أحدد بنفسي</b>.</p>${NO(['نفس الملف لا يُضاف مرتين؛ التطبيق يرفضه تلقائيًا.','لتصوير فاتورة استخدم «📷 مسح فاتورة»؛ لا يوجد تصوير عادي.'])}</div>
+   <div class="figs">${F('add','أزرار الإضافة في أعلى صفحة الفواتير')}${F('files','قائمة «📄 رفع ملفات»')}</div></div>
+  <div class="sec"><div><h3>المسح بالكاميرا</h3><ol>${L(['اضغط «📷 مسح فاتورة» ووجّه الكاميرا. يلتقط التطبيق الصورة تلقائيًا عند الثبات.','اختر «محسّنة» أو «أبيض وأسود» أو «أصلية».','«➕ صفحة أخرى» لنفس الفاتورة، ثم «✓ تم».'])}</ol></div><div class="figs">${F('scan','الكاميرا ثم نتيجة المسح')}</div></div>`},
+ {k:'rev', ic:'🔎', t:'المراجعة والتصحيح', s:'تأكد من كل خانة', w:'🧾 الفواتير ← ① تحت المراجعة', lead:'كل فاتورة تُفتح بجانب صورتها. صحّح ما قُرئ خطأ ثم اعتمدها.',
+  body:`<div class="sec"><div><h3>قائمة الفواتير</h3><ul>${L(['<b>جاهزة</b>: بياناتها مكتملة ويمكن اعتمادها.','<b>ناقصة</b>: خانة مطلوبة فارغة أو غير صحيحة.','اضغط أي فاتورة لفتح صفحة المراجعة.'])}</ul></div><div class="figs">${F('list','قائمة «تحت المراجعة»')}</div></div>
+  <div class="sec"><div><h3>صفحة المراجعة: ثلاثة أوضاع</h3><ol>${L(['<b>تصفح</b>: ترى الفاتورة كاملة وتتنقل بين الفواتير والموردين من القائمتين في الأعلى.','<b>تدقيق وإدخال يدوي</b>: اضغط خانة فيُكبَّر مكانها على الصورة. اكتب القيمة الصحيحة ثم Enter للخانة التالية.','<b>تحديث القراءة يدوي</b>: تحدد مكان الخانة على الصورة (انظر المرحلة التالية).'])}</ol>
+   <div class="tip">🎨 لون حافة الخانة: <b style="color:#0b6a35">أخضر</b> من الفاتورة، <b style="color:#9a7b00">أصفر</b> من قالب المورد، <b style="color:#1838b8">أزرق</b> عدّلتها أنت.</div>
+   <div class="tip">⧉ «نسخ المورد والدفع والمشروع لكل فواتير المورد» يوفر الكتابة إذا كانت كلها لنفس المشروع.</div></div>
+   <div class="figs">${F('brw','وضع «تصفح»')}${F('chk','وضع «تدقيق وإدخال يدوي»: الخانة المختارة مظللة على الصورة')}</div></div>
+  <div class="sec"><div><h3>على الجوال</h3><p>عند الكتابة تبقى الصورة في الأعلى، وتحت لوحة المفاتيح أزرار «السابقة / التالية / تم».</p>${NO(['اسم المورد المسجل لا يتغير من الفاتورة؛ إن اختلف الاسم يظهر تنبيه أحمر فقط.','الرقم الضريبي 311273401600003 هو رقمنا كمشترٍ، ولا يُقبل رقمًا للمورد.'])}</div><div class="figs" style="max-width:300px">${F('chkph','التدقيق على الجوال')}</div></div>`},
+ {k:'fix', ic:'📐', t:'تصحيح قراءة خاطئة', s:'تحديد المكان أو الكتابة', w:'صفحة المراجعة', lead:'إذا قرأ التطبيق خانة خطأ أو لم يقرأها، أمامك طريقتان.',
+  body:`<div class="sec one"><div><table class="fx"><tr><th>الطريقة</th><th>متى تستخدمها</th><th>أثرها</th></tr>
+   <tr><td><b>✍️ الكتابة في الخانة</b><br>وضع «تدقيق وإدخال يدوي»</td><td>خطأ في فاتورة واحدة</td><td>هذه الفاتورة فقط</td></tr>
+   <tr><td><b>📐 تحديد المكان على الصورة</b><br>وضع «تحديث القراءة يدوي»</td><td>نفس الخطأ يتكرر في فواتير المورد</td><td>يتعلم التطبيق مكان الخانة لهذا المورد، وتُقرأ فواتيره القادمة صحيحة</td></tr></table></div></div>
+  <div class="sec"><div><h3>تحديد المكان خطوة بخطوة</h3><ol>${L(['اختر وضع «تحديث القراءة يدوي».','اضغط «⌖ حدّد على الصورة» تحت الخانة الخطأ.','ارسم مربعًا حول القيمة الصحيحة في الصورة. تظهر القيمة المقروءة فورًا.','قرر نطاق التعديل (تحت).','اضغط «حفظ التعديلات» ثم «✓ انتهيت من التصحيح».'])}</ol>
+   <div class="tip"><b>نطاق التعديل:</b><br>☑ «احفظ الأماكن المحددة لكل فواتير المورد»: يُعمَّم المكان على كل فواتير هذا المورد.<br>☐ أزل العلامة: التعديل لهذه الفاتورة فقط.</div></div>
+   <div class="figs">${F('pick','رسم مربع حول قيمة الضريبة، وخيار التعميم أسفل اللوحة')}</div></div>
+  <div class="sec"><div><h3>تطبيقه على الفواتير الموجودة</h3><p>إذا كان في القائمة فواتير أخرى لنفس المورد، يعرض التطبيق: «أعد قراءة الفواتير وطبّق التعديل». تظهر لك التغييرات المقترحة، فتعلّم ما تريده فقط.</p><p>الخانات التي عدّلتها بيدك لا تتغير أبدًا.</p></div><div class="figs" style="max-width:340px">${F('offer','عرض إعادة قراءة فواتير المورد نفسه')}</div></div>`},
+ {k:'ok', ic:'✅', t:'الاعتماد', s:'حفظ الفاتورة في الإقرار', w:'زر «✓ اعتمد» في صفحة المراجعة', lead:'الاعتماد يعني: تُحفظ الفاتورة في الإقرار برقم جديد، ويُحفظ ملفها في Drive، ثم تُحذف من جهازك.',
+  body:`<div class="sec"><div><h3>كيف تعتمد</h3><ol>${L(['أكمل الخانات المطلوبة حتى يتحول الزر إلى «✓ اعتمد البيانات؟».','اضغطه. تُحفظ الفاتورة في الخلفية وتُفتح التالية فورًا.','تابع المراجعة، ولا تغلق التطبيق حتى تختفي علامة ⏳.'])}</ol>
+   <h3 style="margin-top:12px">الخانات المطلوبة</h3><p>رقم الفاتورة، التاريخ، المبلغ، الضريبة (أكبر من صفر وأقل من المبلغ)، اسم المورد، والرقم الضريبي للمورد (15 رقمًا يبدأ وينتهي بـ3).<br>المشروع وطريقة الدفع والملاحظات <b>اختيارية</b>، وتكملها لاحقًا في الإقرار.</p></div>
+   <div class="figs">${F('btnno','الزر قبل اكتمال البيانات')}${F('btnok','الزر بعد اكتمالها')}</div></div>
+  <div class="sec one"><div>${NO(['الفاتورة المكررة (نفس المورد ونفس رقم الفاتورة) لا تُعتمد، سواء كان أصلها في التطبيق أو في الإقرار أو في سجلات المشاريع.','لا تراجع بعد الحفظ؛ التصحيح يكون بـ✏️ من تبويب الإقرار.','فاتورة المورد الجديد لا تُعتمد إذا تعذّر الوصول إلى سجلات المشاريع؛ انتظر عودة الاتصال.'])}</div></div>`},
+ {k:'decl', ic:'📊', t:'مراجعة الإقرار', s:'إكمال المنتج والمشروع والدفع', w:'📊 الإقرار', lead:'هنا كل الفواتير المحفوظة. أكمل بياناتها وصحّحها قبل الترحيل.',
+  body:`<div class="sec"><div><h3>ما تفعله هنا</h3><ul>${L(['اضغط عنوان أي عمود للترتيب.','اضغط «+ منتج» أو «+ مشروع» أو «+ طريقة الدفع» في الصف.','✏️ بجانب الرقم: تعديل الفاتورة.','اضغط «💾 حفظ التعديلات» في النهاية. الحفظ يجري في الخلفية.'])}</ul></div><div class="figs">${F('decl','جدول الإقرار، والعلامات بجانب كل رقم')}</div></div>
+  <div class="sec"><div><h3>تحديد جماعي</h3><p>علّم عدة فواتير <b>لنفس المورد</b>، ثم اختر المنتج أو المشروع أو طريقة الدفع لها كلها مرة واحدة. فواتير الموردين الآخرين تصبح باهتة.</p>${NO(['طرق الدفع فقط: حوالة، بطاقة، مدين، دائن (مقدم)، نقدي.','المشاريع تُضاف وتُعدَّل في AppSheet، لا من التطبيق.','رقم الفاتورة والمورد والتاريخ يُعدَّل فقط للفواتير التي أدخلها التطبيق.'])}</div><div class="figs">${F('bulk','فاتورة محددة وشريط الإجراءات الجماعية')}</div></div>
+  <div class="sec one"><div><h3>علامات الفواتير</h3><div class="marks">
+   <div class="mk"><i style="color:#0b6a35;border:2px solid #0b6a35">✓</i><div><b>مُرحَّلة</b>: موجودة في سجلات المشاريع. يمكن مسحها من الإقرار بأمان.</div></div>
+   <div class="mk"><i style="color:#8a6d00;border:2px solid #b08800;background:#fff7d1">♻</i><div><b>مكررة في سجلات المشاريع</b>: نفس المورد ونفس رقم الفاتورة موجودان هناك برقم آخر. لا تُرحَّل مرة ثانية.</div></div>
+   <div class="mk"><i style="color:#b3121f;border:2px solid #b3121f">!</i><div><b>لم تُرحَّل</b>: موجودة في الإقرار فقط. لا تمسحها قبل ترحيلها.</div></div>
+  </div></div></div>`},
+ {k:'tr', ic:'🚚', t:'الترحيل', s:'إلى سجلات المشاريع', w:'⋯ المزيد ← 🚚 ترحيل', lead:'ينقل فواتير ربع سنة من الإقرار إلى سجلات المشاريع، ثم يفرّغها من الإقرار.',
+  body:`<div class="sec"><div><h3>الخطوات</h3><ol>${L(['من «⋯ المزيد» اختر «🚚 ترحيل الفواتير إلى سجلات المشاريع» (يطلب كلمة مرور الإعدادات).','اختر الربع.','اكتب رمز المسح واضغط «▶ ابدأ الترحيل التلقائي».','انتظر حتى تظهر «تم الانتهاء وتم الترحيل».'])}</ol>
+   <h3 style="margin-top:12px">الخيارات</h3><ul>${L(['<b>عمل نسخة Excel</b>: تحفظ نسخة من فواتير الربع قبل المسح.','<b>مسح الفواتير المُرحَّلة من الإقرار</b>: يمسح فقط ما تأكد وجوده في سجلات المشاريع.','إذا ظهرت فواتير فيها مشكلة: «ترحيل الباقي رغم ذلك» يرحّل السليمة فقط، والباقي يبقى مع سبب.'])}</ul></div>
+   <div class="figs">${F('tr','نافذة الترحيل')}</div></div>
+  <div class="sec"><div><h3>🧹 مسح سجلات من الإقرار</h3><p>لمسح فواتير مختارة يدويًا. العدّادات في الأعلى تعرض حالة كل فاتورة بنفس العلامات (✓ ♻ !). اضغط العدّاد لاختيار فئته.</p>${NO(['الفاتورة «! لم تُرحَّل» تُمسح فقط بعد تأكيد التحذير الأحمر؛ الأفضل ترحيلها أولًا.','الترحيل والمسح يحتاجان رمز المسح.'])}<p style="color:var(--mute);font-size:14px">لا يُعدَّل ولا يُحذف أي سطر موجود في سجلات المشاريع، وملفات الفواتير في Drive لا تُحذف.</p></div><div class="figs">${F('wipe','نافذة «مسح سجلات من الإقرار»')}</div></div>`},
+];
+const SIDE = [
+ {k:'dup', t:'🔁 المكررة والمحذوفة', lead:'الفاتورة المكررة تظهر بجانب أصلها حتى تقرر ماذا تفعل بها.', w:'🧾 الفواتير ← ③ المكررة والمحذوفة',
+  body:`<div class="sec"><div><h3>ماذا تفعل</h3><ul>${L(['قارن النسختين خانة بخانة. «👁 عرض الملفات جنبًا إلى جنب» يعرض الصورتين.','نفس الفاتورة فعلًا؟ احذف النسخة الزائدة.','الرقم مقروء خطأ؟ «✏️ تعديل» وصحّحه، فتعود إلى المراجعة.','الفواتير المحذوفة تبقى هنا ويمكن استرجاعها.'])}</ul>${NO(['المكررة لا تُعتمد إلا بعد تعديل رقمها أو موردها؛ لا يوجد زر «ليست مكررة».'])}</div><div class="figs">${F('dups','مكررة داخل التطبيق: نسختان من نفس الفاتورة')}</div></div>`},
+ {k:'ref', t:'🏢 الموردون والمنتجات والمشاريع', lead:'القوائم تأتي من سجلات المشاريع وتتحدث تلقائيًا كل ساعة.', w:'✍️ إدخال يدوي ← مورد / منتج / ربط',
+  body:`<div class="sec"><div><h3>إضافة مورد أو منتج أو ربط</h3><ol>${L(['اضغط «✍️ إدخال يدوي» ثم اختر التبويب: «+ مورد» أو «+ منتج» أو «🔗 ربط».','<b>منتج جديد</b>: اكتب اسمه. يُرفض الاسم المكرر.','<b>ربط منتج بمورد</b>: اختر المورد ثم المنتج. بعدها يظهر المنتج أولًا عند اختيار منتج لفواتير هذا المورد.','<b>مورد جديد</b>: الاسم والرقم الضريبي (15 رقمًا).'])}</ol>
+   <div class="tip">🆕 الجديد يبقى في الإقرار حتى الترحيل، ثم ينتقل إلى سجلات المشاريع.<br>🔄 «قراءة الآن» في تبويب الإقرار يحدّث القوائم فورًا بعد تعديل في AppSheet.</div>
+   ${NO(['المورد أو المنتج الموجود في سجلات المشاريع يُعدَّل في AppSheet، لا من التطبيق.','المشاريع تُضاف في AppSheet.'])}</div>
+   <div class="figs two">${F('prod','منتج جديد')}${F('link','ربط منتج بمورد')}</div></div>`},
+ {k:'help', wn:1, t:'⚠ الانتظار والمشاكل', lead:'متى تنتظر، وماذا يحدث إذا أغلقت التطبيق، وماذا تفعل إذا لم تكتمل عملية.', w:'كل الصفحات',
+  body:`<div class="sec one"><div><h3>إغلاق التطبيق أثناء العمل</h3><table class="fx"><tr><th>أثناء</th><th>إذا أغلقت التطبيق</th></tr>
+   <tr><td>القراءة (جارٍ القراءة / بالانتظار)</td><td>المقروء محفوظ على الجهاز. الذي لم يُقرأ بعد يضيع: أضفه مرة أخرى. انتظر حتى تنتهي القراءة.</td></tr>
+   <tr><td>الاعتماد (⏳ يُحفظ في الإقرار)</td><td>يحذرك التطبيق قبل الخروج. ما لم يُحفظ يبقى «معتمدة بانتظار الرفع» ويُستأنف تلقائيًا عند فتح التطبيق.</td></tr>
+   <tr><td>حفظ تعديلات الإقرار</td><td>يحذرك التطبيق. انتظر حتى يختفي شريط الحفظ.</td></tr>
+   <tr><td>الترحيل</td><td>يكمل وحده حتى لو أغلقت التطبيق. افتحه لاحقًا لترى النتيجة.</td></tr></table></div></div>
+  <div class="sec one"><div><h3>إذا لم تكتمل عملية</h3><table class="fx"><tr><th>المشكلة</th><th>ماذا تفعل</th></tr>
+   <tr><td>قراءة ناقصة أو خطأ</td><td>صحّح يدويًا، أو «⋯ المزيد» ← «🔄 إعادة القراءة من الملف». لا تحذف الفاتورة لترفعها من جديد.</td></tr>
+   <tr><td>لم تُعتمد الفاتورة وظهر سبب</td><td>تبقى تحت المراجعة مع السبب. صحّح واضغط «✓ اعتمد» مرة أخرى.</td></tr>
+   <tr><td>انقطع الإنترنت</td><td>أكمل الإضافة والمراجعة. الحفظ والقراءة السحابية يُستأنفان تلقائيًا عند عودة الاتصال.</td></tr>
+   <tr><td>توقف الترحيل</td><td>اقرأ السبب، صحّح، ثم ابدأ الترحيل مرة أخرى. المُرحَّل لا يتكرر.</td></tr>
+   <tr><td>رسالة «كود الإقرار قديم»</td><td>أبلغ مالك الإقرار ليحدّث الكود.</td></tr></table>
+   ${NO(['لا تمسح بيانات المتصفح وفيه فواتير لم تُحفظ في الإقرار (انظر العدّاد «على الجهاز» في الأعلى).'])}</div></div>`},
+];
+if (window !== window.top) document.body.classList.add('emb');
+const ALL = STAGES.concat(SIDE), $ = id => document.getElementById(id);
+$('flow').innerHTML = STAGES.map((s,i) => `<button class="st" data-k="${s.k}" aria-pressed="false"><span class="n">${i+1}</span><span class="ic">${s.ic}</span><b>${s.t}</b><small>${s.s}</small><span class="where">${s.w.split(' ← ')[0]}</span></button>`).join('');
+$('side').insertAdjacentHTML('beforeend', SIDE.map(s => `<button class="sd${s.wn?' wn':''}" data-k="${s.k}" aria-pressed="false">${s.t}</button>`).join(''));
+function show(k, scroll) {
+  const s = ALL.find(x => x.k === k) || STAGES[0];
+  document.querySelectorAll('[data-k]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === s.k));
+  const n = STAGES.indexOf(s);
+  $('pane').innerHTML = `<h2>${n >= 0 ? `<span style="display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--blue);color:#fff;font-size:18px">${n+1}</span>` : ''}${s.ic ? s.ic + ' ' : ''}${s.t}</h2><p class="lead">${s.lead}<br><small style="color:var(--blue)">📍 ${s.w}</small></p>${s.body}`;
+  if (scroll) $('pane').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block:'start'});
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-k]'); if (b) { if (location.hash.slice(1) === b.dataset.k) show(b.dataset.k, true); else location.hash = b.dataset.k; }
+  const im = e.target.closest('figure img'); if (im) { $('zImg').src = im.src; $('zImg').alt = im.alt; $('zoom').hidden = false; }
+  else if (e.target.closest('#zoom')) $('zoom').hidden = true;
+});
+addEventListener('hashchange', () => { const k = location.hash.slice(1); if (ALL.some(x => x.k === k)) show(k, true); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('zoom').hidden = true; });
+show(location.hash.slice(1) || 'add');
+}
+</script>
+</body>
+</html>

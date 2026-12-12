@@ -785,6 +785,15 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 .icl{list-style:none;margin:8px 0;padding:0;max-height:55vh;overflow:auto;border:1px solid #ccc;border-radius:8px}.icl li{display:flex;align-items:center;gap:6px;padding:4px 8px;border-bottom:1px solid #e3e3e3}.icl li.mv{background:#fff4e0}.icl li b{flex:1;font-weight:700;direction:ltr;text-align:start}.icl li .z{color:#666;min-width:2.2em}.icl button{min-width:40px;min-height:38px;padding:2px 6px}
 .refok{background:#dcf3e4;border:1.5px solid #5fb383;border-radius:8px;padding:8px 12px}.refwarn{background:#fff4e0;border:1.5px solid #e3b25a;border-radius:8px;padding:8px 12px}
 .spdt{border-collapse:collapse;width:100%;font-size:14px}.spdt th,.spdt td{border:1px solid #c9cdd6;padding:5px 8px;text-align:start}.spdt th{background:#eef1f6}
+.topnav .hlpb{border-color:#b08800;background:#fff7d1;color:#5a4500}
+.ipx.hlpi{background:#fff7d1;color:#5a4500;border-color:#b08800;min-width:44px;padding-inline:10px}
+.hlpd{position:absolute;top:14px;inset-inline-end:14px;min-height:36px;padding:2px 12px;font-size:14px;border-radius:18px;border:2px solid #b08800;background:#fff7d1;color:#5a4500;font-weight:700}
+#xpDlg>h2,#wpDlg>h2,#prDlg>h2{padding-inline-end:120px}
+.hlpdlg{width:min(1200px,100vw);max-width:100vw;height:min(100dvh,100vh);max-height:100dvh;margin:auto;padding:0;border:0;border-radius:12px;overflow:hidden;display:none;flex-direction:column;background:#dfe3ee}
+.hlpdlg[open]{display:flex}.hlpdlg::backdrop{background:rgba(15,18,34,.6)}
+.hlpbar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#fff;border-bottom:1px solid #c3c9da}.hlpbar h2{flex:1;font-size:18px}
+.hlpdlg iframe{flex:1;width:100%;border:0;background:#dfe3ee}
+@media(max-width:700px){.topnav .hlpb{flex:0 0 auto}.topnav .hlpb span{display:none}.hlpdlg{border-radius:0;width:100vw;height:100dvh}}
 </style>
 </head>
 <body>
@@ -803,6 +812,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
       <button type="button" role="menuitem" data-mr="xls"><b>⬇ تصدير الإقرار إلى Excel</b><small>كل الفواتير، مع اختيار الأعمدة وترتيبها (ورقة InvoiceT لا تتغير)</small></button>
       <button type="button" role="menuitem" data-mr="set"><b>⚙️ الإعدادات</b><small>المجلدات، الربط، القوالب، ذاكرة الجهاز</small></button>
     </span></span>
+  <button type="button" class="hlpb" data-hlp="" aria-label="مساعدة: دليل الاستخدام" title="دليل الاستخدام لهذه الصفحة">❓<span> مساعدة</span></button>
   <span class="nvmem" id="nvMem" role="button" tabindex="0" title="ما يحفظه التطبيق على هذا الجهاز: اضغط لعرض هذه الفواتير"></span>
   <span class="nvf" id="nvFile" title="الإقرار الذي يكتب فيه التطبيق"></span>
 </nav>
@@ -975,7 +985,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
   <header class="ipbar"><h2 id="ipdH">مراجعة الفواتير حسب المورد</h2><span class="cnt" id="ipdCnt"></span>
     <div class="seg" role="tablist" aria-label="الفواتير"><button type="button" role="tab" data-ipt="rev" aria-pressed="true">📝 تحت المراجعة <span id="ipdRn"></span></button><button type="button" role="tab" data-ipt="ver" aria-pressed="false">✓ المعتمدة <span id="ipdVn"></span></button></div>
     <select id="ipdSub" aria-label="تصفية"></select>
-    <input type="search" id="ipdQ" placeholder="بحث: رقم، مبلغ، مورد" aria-label="بحث في الفواتير"><button type="button" class="ipx" id="ipdX">✕ إغلاق</button></header>
+    <input type="search" id="ipdQ" placeholder="بحث: رقم، مبلغ، مورد" aria-label="بحث في الفواتير"><button type="button" class="ipx hlpi" data-hlp="" aria-label="مساعدة: دليل الاستخدام">❓</button><button type="button" class="ipx" id="ipdX">✕ إغلاق</button></header>
   <div class="ipapp">
     <nav class="ipven" aria-label="اختيار المورد والفاتورة" id="ipdVl"></nav>
     <div class="ipmode" role="radiogroup" aria-label="وضع المراجعة"><input type="radio" name="ipm" id="ipm-brw" value="brw"><label for="ipm-brw"><i></i>تصفح</label><input type="radio" name="ipm" id="ipm-chk" value="chk" checked><label for="ipm-chk"><i></i>تدقيق وإدخال يدوي</label><input type="radio" name="ipm" id="ipm-fix" value="fix"><label for="ipm-fix"><i></i>تحديث القراءة يدوي <span id="ipdTcN"></span></label><button type="button" id="ipdAll" hidden>▦ كل الخانات</button></div>
@@ -998,16 +1008,17 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <dialog id="sdDlg" class="vdlg refdlg" aria-labelledby="sdT"><h2 id="sdT">⚠ اشتباه تكرار</h2><div id="sdB" aria-live="polite"></div></dialog>
 <dialog id="spdDlg" class="vdlg refdlg" aria-labelledby="spdT"><h2 id="spdT">⏱ سرعة الاتصال بالإقرار</h2><div id="spdB" aria-live="polite"></div></dialog>
 <dialog id="icDlg" class="vdlg refdlg" aria-labelledby="icT"><h2 id="icT">⬇ تصدير الإقرار إلى Excel</h2><div id="icB" aria-live="polite"></div></dialog>
-<dialog id="xpDlg" class="vdlg refdlg" aria-labelledby="xpT"><h2 id="xpT">🚚 ترحيل الفواتير إلى سجلات المشاريع</h2><div id="xpB" aria-live="polite"></div></dialog>
-<dialog id="wpDlg" class="vdlg refdlg" aria-labelledby="wpT"><h2 id="wpT">🧹 مسح سجلات من الإقرار</h2><div id="wpB" aria-live="polite"></div></dialog>
+<dialog id="xpDlg" class="vdlg refdlg" aria-labelledby="xpT"><h2 id="xpT">🚚 ترحيل الفواتير إلى سجلات المشاريع</h2><button type="button" class="hlpd" data-hlp="" aria-label="مساعدة: دليل الاستخدام">❓ مساعدة</button><div id="xpB" aria-live="polite"></div></dialog>
+<dialog id="wpDlg" class="vdlg refdlg" aria-labelledby="wpT"><h2 id="wpT">🧹 مسح سجلات من الإقرار</h2><button type="button" class="hlpd" data-hlp="" aria-label="مساعدة: دليل الاستخدام">❓ مساعدة</button><div id="wpB" aria-live="polite"></div></dialog>
 <div class="xpfl" id="xpFl" role="status" aria-live="polite" hidden></div>
 <dialog id="refDlg" class="vdlg refdlg" aria-labelledby="refT"><h2 id="refT">🔄 تحديث بيانات المنتجات والموردين</h2><div id="refB" aria-live="polite"></div></dialog>
+<dialog id="hlpDlg" class="hlpdlg" aria-labelledby="hlpT"><div class="hlpbar"><h2 id="hlpT">❓ دليل الاستخدام</h2><button type="button" id="hlpX">✕ إغلاق</button></div><iframe id="hlpFr" title="دليل الاستخدام"></iframe></dialog>
 <dialog id="setDlg" class="vdlg" aria-labelledby="setT"><h2 id="setT">⚙️ الإعدادات</h2><div id="setB"></div></dialog>
 <dialog id="srvDlg" class="vdlg" aria-labelledby="srvT"><h2 id="srvT">⛔ كود الإقرار قديم</h2><p id="srvMsg"></p><div class="vdb"><form method="dialog"><button>حسنًا</button></form></div></dialog>
 
 <dialog id="dupDlg" class="vdlg" aria-labelledby="dupDlgT"><h2 id="dupDlgT">فاتورة مكررة</h2><div id="dupDlgB"></div><div class="vdb"><button type="button" id="dupDlgEdit">✏️ تعديل الفاتورة الجديدة</button><button type="button" id="dupDlgDel" class="del">🗑 حذف الفاتورة الجديدة</button><button type="button" id="dupDlgNo">إغلاق</button></div></dialog>
 <dialog id="vDlg" class="vdlg" aria-labelledby="vDlgT"><h2 id="vDlgT"></h2><div id="vDlgB"></div><div class="vdb"><button type="button" id="vDlgOk"></button><button type="button" id="vDlgNo">إلغاء</button></div></dialog>
-<dialog id="prDlg" class="vdlg" aria-labelledby="prT"><h2 id="prT"></h2><div id="prB"></div><div id="manQ" class="manq"></div></dialog>
+<dialog id="prDlg" class="vdlg" aria-labelledby="prT"><h2 id="prT"></h2><button type="button" class="hlpd" data-hlp="" aria-label="مساعدة: دليل الاستخدام">❓ مساعدة</button><div id="prB"></div><div id="manQ" class="manq"></div></dialog>
 <button type="button" class="manpill" id="manPill" hidden></button>
 <dialog id="dbDlg" class="vdlg" aria-labelledby="dbT"><h2 id="dbT"></h2><div id="dbB"></div><div class="vdb"><button type="button" id="dbOk" class="vgo">تطبيق على المحددة</button><button type="button" id="dbNo">إلغاء</button></div></dialog>
 <dialog id="deDlg" class="vdlg" aria-labelledby="deT"><h2 id="deT"></h2><div id="deB"></div><div class="vdb"><button type="button" id="deOk" class="vgo"></button><button type="button" id="deNo">إلغاء</button></div></dialog>
@@ -1018,7 +1029,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612120959'; window.APP_VERSION = V;
+(function () { var V = '202612121100'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1031,15 +1042,16 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612120959"></script>
-<script src="parse.js?v=202612120959"></script>
-<script src="export.js?v=202612120959"></script>
-<script src="digits.js?v=202612120959"></script>
-<script src="split.js?v=202612120959"></script>
-<script src="scan.js?v=202612120959"></script>
-<script src="scan-ui.js?v=202612120959"></script>
-<script src="simple.js?v=202612120959"></script>
-<script src="search-select.js?v=202612120959"></script>
+<script src="config.js?v=202612121100"></script>
+<script src="parse.js?v=202612121100"></script>
+<script src="export.js?v=202612121100"></script>
+<script src="digits.js?v=202612121100"></script>
+<script src="split.js?v=202612121100"></script>
+<script src="scan.js?v=202612121100"></script>
+<script src="scan-ui.js?v=202612121100"></script>
+<script src="simple.js?v=202612121100"></script>
+<script src="help.js?v=202612121100"></script>
+<script src="search-select.js?v=202612121100"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
