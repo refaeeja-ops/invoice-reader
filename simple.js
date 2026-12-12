@@ -4376,37 +4376,43 @@
   $('dBulkClr').onclick = () => { tabD.sel.clear(); tabD.selSup = null; drawTab('d'); };
   let dbK = '';
   $('dBulk').addEventListener('click', e => { const b = e.target.closest('[data-bk]'); if (b) dbOpen(b.dataset.bk); });
+  // نافذة واحدة للمنتج والمشروع وطريقة الدفع معًا (طلب المستخدم 12 ديسمبر): كل خانة «بدون تغيير» افتراضيًا، والزر المضغوط يحدد الخانة الأولى
+  const DBK = [['pd', '📦 المنتج'], ['pj', '🏗 المشروع'], ['pm', '💳 طريقة الدفع']];
+  function dbOpts(j, E, k, sid) { const L = j.lists;
+    if (k === 'pd') { const mine = (L.sup[sid] || []).map(String); return L.products.filter(p => mine.includes(String(p.id))).map(p => [String(p.id), p.name]); }
+    if (k === 'pj') return L.projects.filter(p => p.active && p.id >= 0 && p.id <= 99).sort((a, b) => a.id - b.id).map(p => [String(p.id), p.name]);
+    return PAYS.map(x => [x, x]); }
   function dbOpen(k) {
-    const j = tabD.data, E = j && deCols(j); if (!E || !tabD.sel.size) return; dbK = k; const L = j.lists, sid = tabD.selSup;
+    const j = tabD.data, E = j && deCols(j); if (!E || !tabD.sel.size) return; dbK = k; const sid = tabD.selSup;
     const ids = [...tabD.sel].filter(id => !deIn.has(id)); if (!ids.length) { toast('⏳ الفواتير المحددة قيد الحفظ، انتظر حتى ينتهي'); return; }
-    let opts, lbl, extra = '';
-    if (k === 'pd') { const mine = (L.sup[sid] || []).map(String); opts = L.products.filter(p => mine.includes(String(p.id))).map(p => [String(p.id), p.name]); lbl = 'المنتج <small>(منتجات هذا المورد فقط)</small>';
-      if (!opts.length) extra = '<p class="tnote bad">لا توجد منتجات مربوطة بهذا المورد. اربط منتجًا من نافذة تعديل فاتورة واحدة (زر «📦 منتج») أو من تبويب «الموردون والقوالب».</p>'; }
-    else if (k === 'pj') { opts = L.projects.filter(p => p.active && p.id >= 0 && p.id <= 99).sort((a, b) => a.id - b.id).map(p => [String(p.id), p.name]); lbl = 'المشروع <small>(المشاريع النشطة)</small>'; }
-    else { opts = PAYS.map(x => [x, x]); lbl = 'طريقة الدفع'; }
     const r0 = j.rows.find(r => String(r[E.sup]) === sid), nm = r0 ? (E.nm >= 0 ? r0[E.nm] || sid : sid) : sid;
-    $('dbT').textContent = { pd: '📦 تحديد المنتج', pj: '🏗 تحديد المشروع', pm: '💳 تحديد طريقة الدفع' }[k] + ' — ' + (ids.length === 1 ? 'فاتورة واحدة' : ids.length === 2 ? 'فاتورتان' : ids.length + ' فواتير');
-    $('dbB').innerHTML = `<p class="vdv"><b>${esc(nm)}</b></p><label class="f"><span>${lbl}</span><select id="dbS"${opts.length ? '' : ' disabled'}><option value="">— اختر —</option>${opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}<option value="__clr">🧹 إفراغ الخانة</option></select></label>${extra}<div class="dbprev" id="dbP"></div><p class="denote" id="dbN"></p>`;
-    $('dbS').onchange = dbPrev; dbPrev(); $('dbDlg').showModal(); $('dbS').focus();
+    $('dbT').textContent = '✎ تحديث بيانات ' + (ids.length === 1 ? 'فاتورة واحدة' : ids.length === 2 ? 'فاتورتين' : ids.length + ' فواتير');
+    const fs = DBK.filter(([f]) => E[f] >= 0).map(([f, t]) => { const o = dbOpts(j, E, f, sid);
+      return `<label class="f"><span>${t}${f === 'pd' ? ' <small>(منتجات هذا المورد فقط)</small>' : ''}</span><select data-dbf="${f}"${o.length ? '' : ' disabled'}><option value="">— بدون تغيير —</option>${o.map(([v, x]) => `<option value="${esc(v)}">${esc(x)}</option>`).join('')}<option value="__clr">🧹 إفراغ الخانة</option></select>${f === 'pd' && !o.length ? '<small class="bad">لا توجد منتجات مربوطة بهذا المورد. اربط منتجًا من نافذة تعديل فاتورة واحدة أو من تبويب «الموردون والقوالب».</small>' : ''}</label>`; }).join('');
+    $('dbB').innerHTML = `<p class="vdv"><b>${esc(nm)}</b></p><div class="dbfs">${fs}</div><div class="dbprev" id="dbP"></div><p class="denote" id="dbN"></p>`;
+    $('dbB').onchange = dbPrev; dbPrev(); $('dbDlg').showModal(); const f0 = $('dbB').querySelector(`[data-dbf="${k}"]:not([disabled])`) || $('dbB').querySelector('select:not([disabled])'); if (f0) f0.focus();
   }
-  function dbCur(r, E) { const p = deP[r[E.id]]; return p && dbK in p ? p[dbK] : r[E[dbK]]; }
-  function dbNm(j, v) { return blank(v) ? '' : dbK === 'pm' ? String(v) : deName(j, dbK === 'pj', v); }
+  const dbVals = () => [...document.querySelectorAll('#dbB [data-dbf]')].filter(x => x.value).map(x => [x.dataset.dbf, x.value === '__clr' ? '' : x.value]);
+  function dbCur(r, E, k) { const p = deP[r[E.id]]; return p && k in p ? p[k] : r[E[k]]; }
+  function dbNm(j, k, v) { return blank(v) ? '' : k === 'pm' ? String(v) : deName(j, k === 'pj', v); }
   function dbPrev() {
-    const j = tabD.data, E = deCols(j), v = $('dbS').value, nv = v === '__clr' ? '' : v;
+    const j = tabD.data, E = deCols(j), ch = dbVals(), lab = Object.fromEntries(DBK.map(([f, t]) => [f, t.replace(/^\S+ /, '')]));
     const rs = [...tabD.sel].filter(id => !deIn.has(id)).map(id => j.rows.find(r => String(r[E.id]) === id)).filter(Boolean);
     let rep = 0;
-    $('dbP').innerHTML = rs.map(r => { const c = dbCur(r, E), cs = blank(c) ? '' : String(c), cn = dbNm(j, c) || 'فارغ', nn = dbNm(j, nv) || 'فارغ';
-      if (v && cs && cs !== nv) rep++;
-      const R = !v ? `<span class="same">${esc(cn)}</span>` : cs === nv ? `<span class="same">${esc(cn)} (بدون تغيير)</span>` : `${cs ? `<span class="old">${esc(cn)}</span> ← ` : ''}<span class="nw">${esc(nn)}</span>`;
-      return `<div><span><bdi>${esc(idT(r[E.id]))} · ${esc(E.no >= 0 ? r[E.no] : '')}</bdi></span><span>${R}</span></div>`; }).join('');
-    $('dbOk').disabled = !v;
-    $('dbN').textContent = (rep ? `⚠ ${rep} من الفواتير فيها قيمة مختلفة وستُستبدل. ` : '') + 'التغيير يظهر بالأصفر ولا يُحفظ في الإقرار إلا بعد «💾 حفظ التعديلات».';
+    $('dbP').innerHTML = rs.map(r => { const hd = `<b>فاتورة <bdi dir="ltr">${esc(E.no >= 0 ? r[E.no] : '')}</bdi></b> <small>${esc(E.dt >= 0 ? r[E.dt] : '')}${E.am >= 0 && !blank(r[E.am]) ? ' · ' + esc(money(r[E.am])) : ''}</small>`;
+      const L = (ch.length ? ch : DBK.filter(([f]) => E[f] >= 0).map(([f]) => [f, null])).map(([f, nv]) => { const c = dbCur(r, E, f), cs = blank(c) ? '' : String(c), cn = dbNm(j, f, c) || 'فارغ';
+        if (nv == null) return `<span class="same">${lab[f]}: ${esc(cn)}</span>`;
+        if (cs === nv) return `<span class="same">${lab[f]}: ${esc(cn)} (بدون تغيير)</span>`;
+        if (cs) rep++; return `<span>${lab[f]}: ${cs ? `<span class="old">${esc(cn)}</span> ← ` : ''}<span class="nw">${esc(dbNm(j, f, nv) || 'فارغ')}</span></span>`; });
+      return `<div class="dbrow"><span>${hd}</span><span class="dbch">${L.join('')}</span></div>`; }).join('');
+    $('dbOk').disabled = !ch.length;
+    $('dbN').textContent = (rep ? `⚠ ${rep} قيمة موجودة ستُستبدل. ` : '') + 'التغيير يظهر بالأصفر ولا يُحفظ في الإقرار إلا بعد «💾 حفظ التعديلات».';
   }
   $('dbNo').onclick = () => $('dbDlg').close();
   $('dbOk').onclick = () => {
-    const j = tabD.data, E = deCols(j), v = $('dbS').value; if (!v) return; const nv = v === '__clr' ? '' : v; let n = 0;
+    const j = tabD.data, E = deCols(j), ch = dbVals(); if (!ch.length) return; let n = 0;
     [...tabD.sel].forEach(id => { if (deIn.has(id)) return; const r = j.rows.find(x => String(x[E.id]) === id); if (!r) return; const p = Object.assign({}, deP[r[E.id]]);
-      if (nv === String(r[E[dbK]] ?? '')) delete p[dbK]; else p[dbK] = nv === '' ? '' : dbK === 'pm' || dbK === 'pd' ? nv : +nv; // نفس طريقة التعديل الفردي
+      ch.forEach(([k, nv]) => { if (nv === String(r[E[k]] ?? '')) delete p[k]; else p[k] = nv === '' ? '' : k === 'pm' || k === 'pd' ? nv : +nv; }); // نفس طريقة التعديل الفردي
       if (Object.keys(p).length) deP[r[E.id]] = p; else delete deP[r[E.id]]; n++; });
     $('dbDlg').close(); drawTab('d'); toast(`طُبّق على ${n} ${n === 1 ? 'فاتورة' : 'فواتير'}. اضغط «💾 حفظ التعديلات» للحفظ في الإقرار`);
   };

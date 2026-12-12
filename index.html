@@ -525,6 +525,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 .dbulk button{min-height:42px;background:#fff;border-color:#fff;color:#1b2a6b;font-weight:700}.dbulk .dbx{background:transparent;color:#fff}.dbulk .lnkb{all:unset;cursor:pointer;text-decoration:underline;font-size:14px}.dbulk .lnkb[hidden]{display:none}
 .dbprev{margin-top:10px;border:1px solid var(--line);border-radius:8px;max-height:240px;overflow:auto;font-size:14px}.dbprev div{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;border-bottom:1px solid var(--cardline)}
 .dbprev .old{color:var(--stamp,#b3121f);text-decoration:line-through}.dbprev .nw{color:var(--ok);font-weight:700}.dbprev .same{color:var(--mute)}
+.dbfs{display:grid;gap:8px}.dbfs .f{margin:0}.dbrow{display:grid!important;gap:4px}.dbch{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}.dbrow small{color:var(--mute)}
 #dbB select{font:inherit;font-size:16px;min-height:46px;width:100%}
 @media (max-width:600px){.dsortm{display:flex}.dsortw .sortchip{display:none}.tt.dt td.ck{order:0;grid-column:1/-1;flex-direction:row;align-items:center;gap:8px}.tt.dt td.ck::before{content:'تحديد للتعديل الجماعي';font-size:13px}
 .dbulk{position:fixed;top:auto;bottom:0;left:0;right:0;border-radius:14px 14px 0 0;margin:0;z-index:20}.dbulk .dbsp{display:none}.dbulk .dbwho{max-width:55%}.dbulk button:not(.lnkb){flex:1 1 22%;font-size:14px;padding:4px 6px}
@@ -1029,7 +1030,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612121114'; window.APP_VERSION = V;
+(function () { var V = '202612121123'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1042,16 +1043,16 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612121114"></script>
-<script src="parse.js?v=202612121114"></script>
-<script src="export.js?v=202612121114"></script>
-<script src="digits.js?v=202612121114"></script>
-<script src="split.js?v=202612121114"></script>
-<script src="scan.js?v=202612121114"></script>
-<script src="scan-ui.js?v=202612121114"></script>
-<script src="simple.js?v=202612121114"></script>
-<script src="help.js?v=202612121114"></script>
-<script src="search-select.js?v=202612121114"></script>
+<script src="config.js?v=202612121123"></script>
+<script src="parse.js?v=202612121123"></script>
+<script src="export.js?v=202612121123"></script>
+<script src="digits.js?v=202612121123"></script>
+<script src="split.js?v=202612121123"></script>
+<script src="scan.js?v=202612121123"></script>
+<script src="scan-ui.js?v=202612121123"></script>
+<script src="simple.js?v=202612121123"></script>
+<script src="help.js?v=202612121123"></script>
+<script src="search-select.js?v=202612121123"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
