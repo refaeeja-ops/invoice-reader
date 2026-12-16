@@ -1374,7 +1374,7 @@
     status((done ? (done > 1 ? `انتهت القراءة: ${done} فواتير. راجع الخانات الحمراء وأكملها.` : 'تمت القراءة. راجع الخانات وأكمل الناقص.') : '') + tt);
   }
   $('pick').addEventListener('change', e => { addFiles(e.target.files, false, 'files'); e.target.value = ''; });
-  $('dir').addEventListener('change', e => { const n = e.target.files ? e.target.files.length : 0; if (!n) toast('لم يصل أي ملف من المجلد. على الآيباد: «🗂 من الملفات» ← افتح المجلد ← «تحديد» ← اختر كل الملفات'); else addFiles(e.target.files, false, 'dir'); e.target.value = ''; const m = $('filesMenu'); if (m) { m.hidden = true; $('filesBtn').setAttribute('aria-expanded', 'false'); } });
+  $('dir').addEventListener('change', e => { const n = e.target.files ? e.target.files.length : 0; if (!n) toast('لم يصل أي ملف من المجلد. إن لم يسمح جهازك باختيار مجلد: «📄 رفع ملف فاتورة واحدة» ← افتح المجلد ← «تحديد» ← اختر كل الملفات'); else addFiles(e.target.files, false, 'dir'); e.target.value = ''; const m = $('filesMenu'); if (m) { m.hidden = true; $('filesBtn').setAttribute('aria-expanded', 'false'); } });
   // «📷 مسح فاتورة»: ماسح مستندات (اكتشاف الحواف + قص + تصحيح الميل + تبييض الورقة، وعدة صفحات = فاتورة واحدة PDF)
   const scanDone = fs => addFiles(fs, true);
   $('scanBtn').addEventListener('click', () => { if (window.DocScanUI && window.DocScan) DocScanUI.open(scanDone); else $('cam').click(); });
@@ -5065,7 +5065,7 @@
   var hm = { open: -1, ask: '', devs: [], last: null, devAt: 0, devSig: '', devBusy: false, built: false, hideL: -1, cur: null, qi: null, qiBusy: false };
   const HM_T = ['إضافة الفواتير', 'المراجعة والتصحيح', 'الاعتماد', 'الرفع إلى الإقرار', 'الدمج في ExpensesT', 'التفريغ وبدء دورة جديدة'];
   const HM_EX = [
-    'صوّر الفاتورة أو ارفع ملفاتها (صور أو PDF)، أو اجلب الجديد من مجلد الفواتير. القراءة تعمل في الخلفية، ولا تحتاجك إلا لاختيار تقسيم ملف PDF فيه أكثر من فاتورة.',
+    'ارفع مجلد فواتير أو ملف فاتورة، أو امسحها بالكاميرا، أو أدخل بياناتها يدويًا. القراءة تعمل في الخلفية، ولا تحتاجك إلا لاختيار تقسيم ملف PDF فيه أكثر من فاتورة.',
     'هنا الفواتير التي تحتاج منك شيئًا: الناقصة (بلا رقم أو تاريخ أو مبلغ أو ضريبة أو مورد ورقمه الضريبي) تكمل بياناتها، والمكررة تحذفها أو تعدّل رقمها، وذات الملاحظات تتأكد منها.',
     'الفواتير السليمة جاهزة. افتحها وقارنها بملفها، ثم اعتمد كل فاتورة وحدها بزر «✓ اعتمد». الاعتماد في هذا الجهاز فقط ويمكن التراجع عنه حتى ترفعها.',
     'ترسل المعتمدة إلى الإقرار بترتيب تاريخها، فتأخذ كل فاتورة رقمًا تسلسليًا ويُحفظ ملفها في مجلد ربع السنة. بعد الرفع لا يتغير رقم الفاتورة ولا المورد ولا التاريخ.',
