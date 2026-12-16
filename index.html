@@ -812,6 +812,25 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 .hlpbar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#fff;border-bottom:1px solid #c3c9da}.hlpbar h2{flex:1;font-size:18px}
 .hlpdlg iframe{flex:1;width:100%;border:0;background:#dfe3ee}
 @media(max-width:700px){.topnav .hlpb{flex:0 0 auto}.topnav .hlpb span{display:none}.hlpdlg{border-radius:0;width:100vw;height:100dvh}}
+
+/* 2026-12-16: زر المراجعة في الشريط العلوي، شريط القراءة، لوحة إكمال الخانات، ما أضفته من هذا الجهاز */
+.topnav .nvipd{background:var(--blue);color:#fff}.topnav .nvipd .nvb{background:#fff;color:var(--blue)}.topnav .nvipd .nvb:empty{display:none}
+.iprd{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.15);border-radius:10px;padding:4px 8px;font-size:14px}.iprd[hidden]{display:none}
+.iprd .pr{width:90px;height:7px;background:rgba(255,255,255,.3);border-radius:4px;overflow:hidden}.iprd .pr i{display:block;height:100%;background:#ffe600}
+.iprd button{min-height:38px;border:0;border-radius:8px;background:#fff;color:var(--blue);font:inherit;font-weight:700;padding:2px 12px;cursor:pointer}
+#ipdMf:empty{display:none}#ipdMf{padding:6px 0}.mfgo{width:100%;min-height:50px;border:0;border-radius:10px;background:var(--blue);color:#fff;font:inherit;font-weight:700;font-size:16px;cursor:pointer}
+.mfdlg{max-width:none;width:min(920px,96vw);max-height:94dvh;padding:0;border-radius:14px;overflow:auto}.mfh{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;background:var(--blue);color:#fff;padding:10px 14px}.mfh h2{margin:0;font-size:18px;color:#fff}.mfh small{opacity:.9}.mfpos{margin-inline-start:auto;background:rgba(255,255,255,.16);border-radius:8px;padding:3px 10px}.mfh button{min-height:40px;border:0;border-radius:8px;background:#fff;color:var(--blue);font:inherit;font-weight:700;padding:2px 12px}
+.mfv{height:min(300px,30dvh);background:#e7eaf2;display:flex;flex-direction:column;overflow:hidden}.mfv .rvvp{flex:1;height:auto!important;min-height:0}.mfv .rvthumbs{display:none}.mfb{padding:12px 16px 16px;display:flex;flex-direction:column;gap:10px}.mfb>label{font-size:18px;font-weight:700}
+#mfW input,#mfW select{width:100%;box-sizing:border-box;min-height:54px;font:inherit;font-size:20px;padding:6px 12px;border:2px solid var(--blue);border-radius:10px;background:var(--inbg)}
+.mfst{display:flex;flex-wrap:wrap;gap:8px}.mfst button{min-height:42px;border-radius:21px;border:2px solid var(--cardline);background:#fff;font:inherit;font-size:14px;font-weight:600;padding:2px 12px}.mfst button[aria-current]{border-color:var(--blue)}.mfst button.ok{background:#e5f4ea}
+.mfbt{display:flex;flex-wrap:wrap;gap:8px}.mfbt span{flex:1}.mfbt button{min-height:50px;border:2px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-weight:600;padding:2px 14px}.mfbt .pri{border:0;background:var(--blue);color:#fff;font-weight:700;font-size:16px;padding:2px 24px}
+.mfmsg:empty{display:none}.mfmsg.bad{background:var(--warnbg);border-color:var(--stamp);color:var(--stampink)}.mfmsg{margin:0;padding:8px 12px;border-radius:10px;background:#e5f4ea;border:1.5px solid var(--ok);color:var(--ok);font-weight:700}
+.devdlg{max-width:none;width:min(1100px,97vw)}.devh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:8px}.devh h2{margin:0;flex:1 1 auto}.devh select{min-height:42px;font:inherit;border-radius:8px;width:auto;flex:0 1 320px}.devh button{min-height:42px}
+.devc{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}.devc button{min-height:42px;border-radius:21px;border:2px solid var(--line);background:#fff;font:inherit;font-size:14px;font-weight:600;padding:2px 12px}.devc button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.devb{border:1px solid var(--cardline);border-radius:12px;padding:10px 12px;margin-bottom:10px;background:#fff}.devb h3{margin:0 0 8px;font-size:16px}.devb h3 small{font-weight:400;color:var(--mute);margin-inline-start:8px}
+.devr{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.6fr) 100px minmax(0,1.6fr) auto;gap:8px;align-items:center;padding:7px 8px;border:1px solid var(--cardline);border-radius:8px;margin-top:6px;font-size:14px}.devr>*{overflow:hidden;text-overflow:ellipsis}.devr .f{font-weight:600;white-space:nowrap}.devr .st{font-weight:700}.devr .st small{display:block;font-weight:400;color:var(--mute)}.devr button,.devr a{min-height:40px;display:inline-flex;align-items:center;border:1.5px solid var(--line);border-radius:8px;background:#fff;font:inherit;font-size:14px;padding:2px 10px;color:inherit;text-decoration:none}
+.dv-read{color:var(--mute)}.dv-rev{color:var(--blue)}.dv-ok{color:#6b4500}.dv-up{color:var(--ok)}.dv-del{color:var(--stampink)}.dv-bad{color:var(--stamp)}
+@media(max-width:640px){.devr{grid-template-columns:minmax(0,1fr) auto}.devr .v,.devr .a{display:none}}
 </style>
 </head>
 <body>
@@ -822,6 +841,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="offbar" id="offBar" role="status" hidden><b>📴 أنت دون اتصال بالإنترنت.</b> يمكنك فتح التطبيق ومسح الفواتير وإضافتها ومراجعتها، وتُحفظ على هذا الجهاز. أما القراءة السحابية والرفع إلى الإقرار وتحديث قوائم الموردين فتنتظر عودة الاتصال، وتُستأنف تلقائيًا.</div>
 <nav class="topnav" id="topNav" aria-label="أقسام التطبيق">
   <button type="button" data-nv="rev">🧾 الفواتير <i class="nvb" id="nvRev"></i></button>
+  <button type="button" class="nvipd" id="ipdOpen" title="مراجعة الفواتير حسب المورد">📋 مراجعة <i class="nvb" id="nvIpd"></i></button>
   <button type="button" data-nv="dec">📊 الإقرار</button>
   <span class="nvmore"><button type="button" id="nvMoreB" aria-haspopup="true" aria-expanded="false" aria-controls="nvMoreM">⋯ المزيد</button>
     <span class="nvmm" id="nvMoreM" role="menu" hidden>
@@ -870,7 +890,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     <div class="upsum" id="upSum" hidden aria-live="polite"></div>
   </section>
   <section class="slip" aria-labelledby="lT">
-    <div class="lhead"><h2 id="lT"><span id="lTn">الفواتير تحت المراجعة</span> <span id="count"></span></h2><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="ipdopen" id="ipdOpen">📋 مراجعة حسب المورد</button></span><span class="note" id="sum"></span></div>
+    <div class="lhead"><h2 id="lT"><span id="lTn">الفواتير تحت المراجعة</span> <span id="count"></span></h2><span style="display:flex;gap:8px;flex-wrap:wrap"></span><span class="note" id="sum"></span></div>
     <div id="dupCmp" class="dupcmp" hidden></div>
     <div id="upBox" class="upbox" hidden aria-live="polite"></div>
     <div id="chkBar" class="chkbar" hidden><button type="button" id="invChk">🔎 التحقق من وجود الفواتير المعتمدة في الإقرار</button><small id="invChkS" role="status">يبحث في InvoiceT بالرقم الضريبي ورقم الفاتورة معًا.</small><button type="button" class="del" id="clrBtn">🧹 إزالة المعتمدة من التطبيق</button></div>
@@ -1004,7 +1024,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
   <header class="ipbar"><h2 id="ipdH">مراجعة الفواتير حسب المورد</h2><span class="cnt" id="ipdCnt"></span>
     <div class="seg" role="tablist" aria-label="الفواتير"><button type="button" role="tab" data-ipt="rev" aria-pressed="true">📝 تحت المراجعة <span id="ipdRn"></span></button><button type="button" role="tab" data-ipt="ver" aria-pressed="false">✓ المعتمدة <span id="ipdVn"></span></button></div>
     <select id="ipdSub" aria-label="تصفية"></select>
-    <input type="search" id="ipdQ" placeholder="بحث: رقم، مبلغ، مورد" aria-label="بحث في الفواتير"><button type="button" class="ipx hlpi" data-hlp="" aria-label="مساعدة: دليل الاستخدام">❓</button><button type="button" class="ipx" id="ipdX">✕ إغلاق</button></header>
+    <input type="search" id="ipdQ" placeholder="بحث: رقم، مبلغ، مورد" aria-label="بحث في الفواتير"><span class="iprd" id="ipdRd" role="status" aria-live="polite" hidden></span><button type="button" class="ipx hlpi" data-hlp="" aria-label="مساعدة: دليل الاستخدام">❓</button><button type="button" class="ipx" id="ipdX">✕ إغلاق</button></header>
   <div class="ipapp">
     <nav class="ipven" aria-label="اختيار المورد والفاتورة" id="ipdVl"></nav>
     <div class="ipmode" role="radiogroup" aria-label="وضع المراجعة"><input type="radio" name="ipm" id="ipm-brw" value="brw"><label for="ipm-brw"><i></i>تصفح</label><input type="radio" name="ipm" id="ipm-chk" value="chk" checked><label for="ipm-chk"><i></i>تدقيق وإدخال يدوي</label><input type="radio" name="ipm" id="ipm-fix" value="fix"><label for="ipm-fix"><i></i>تحديث القراءة يدوي <span id="ipdTcN"></span></label><button type="button" id="ipdAll" hidden>▦ كل الخانات</button></div>
@@ -1013,6 +1033,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     <section class="ipform" aria-label="بيانات الفاتورة">
       <div class="iph"><h3 id="ipdT"></h3><span id="ipdSt"></span><details class="more ipmore" id="ipdMore"><summary class="btn" aria-label="خيارات أخرى للفاتورة">⋯ المزيد</summary><div class="pop" id="ipdMoreP"></div></details></div>
       <div class="ipsum" id="ipdSum"></div>
+      <div id="ipdMf"></div>
       <div class="ipbrw" id="ipdBrw"></div>
       <div class="ipbody" id="ipdBody"><div data-ippane="t" hidden><p class="iptst" id="ipdTcS"></p>
         <div class="iptb"><button type="button" id="ipdAiTpl"><b>✨ اقتراح ذكي</b><small>الذكاء يحدد كل الخانات</small></button><button type="button" id="ipdTplFull"><b>🔍 فتح الصورة</b><small>شاشة كاملة</small></button></div>
@@ -1028,6 +1049,14 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <dialog id="spdDlg" class="vdlg refdlg" aria-labelledby="spdT"><h2 id="spdT">⏱ سرعة الاتصال بالإقرار</h2><div id="spdB" aria-live="polite"></div></dialog>
 <dialog id="icDlg" class="vdlg refdlg" aria-labelledby="icT"><h2 id="icT">⬇ تصدير الإقرار إلى Excel</h2><div id="icB" aria-live="polite"></div></dialog>
 <dialog id="xpDlg" class="vdlg refdlg" aria-labelledby="xpT"><h2 id="xpT">🏁 إقفال الربع وترحيله إلى سجل المصاريف</h2><button type="button" class="hlpd" data-hlp="" aria-label="مساعدة: دليل الاستخدام">❓ مساعدة</button><div id="xpB" aria-live="polite"></div></dialog>
+<dialog id="mfDlg" class="vdlg mfdlg" aria-labelledby="mfT"><div class="mfh"><h2 id="mfT">✍️ أكمل الخانات الناقصة</h2><small id="mfSub"></small><span class="mfpos" id="mfPos"></span><button type="button" id="mfX">✕ إغلاق</button></div>
+  <div class="rvh mfv" id="mfV"></div>
+  <div class="mfb"><label for="mfIn" id="mfL"></label><div id="mfW"></div>
+    <p class="note">كل حرف تكتبه يُحفظ فورًا كمسودة. قراءة الفواتير في الخلفية لا تغيّر هذه اللوحة ولا تغلق لوحة المفاتيح.</p>
+    <div class="mfst" id="mfSt" role="group" aria-label="الخانات"></div>
+    <div class="mfbt"><button type="button" id="mfPrev">→ السابقة</button><button type="button" id="mfSkip">غير مقروءة، أتجاوزها</button><span></span><button type="button" class="pri" id="mfNext">التالية ←</button></div>
+    <p class="mfmsg" id="mfMsg" role="status" aria-live="polite"></p></div></dialog>
+<dialog id="devDlg" class="vdlg refdlg devdlg" aria-labelledby="devT"><div class="devh"><h2 id="devT">📱 ما أضفته من هذا الجهاز</h2><label for="devSel">الجهاز</label><select id="devSel"></select><button type="button" data-dev="x">✕ إغلاق</button></div><div id="devB" aria-live="polite"></div></dialog>
 <dialog id="flDlg" class="vdlg refdlg fldlg" aria-labelledby="flT"><h2 id="flT">🗂 سجل الملفات</h2><button type="button" class="hlpd" data-hlp="" aria-label="مساعدة: دليل الاستخدام">❓ مساعدة</button><div id="flB" aria-live="polite"></div></dialog>
 <dialog id="wpDlg" class="vdlg refdlg" aria-labelledby="wpT"><h2 id="wpT">🧹 مسح سجلات من الإقرار</h2><button type="button" class="hlpd" data-hlp="" aria-label="مساعدة: دليل الاستخدام">❓ مساعدة</button><div id="wpB" aria-live="polite"></div></dialog>
 <div class="xpfl" id="xpFl" role="status" aria-live="polite" hidden></div>
@@ -1050,7 +1079,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612160437'; window.APP_VERSION = V;
+(function () { var V = '202612160455'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1063,16 +1092,16 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612160437"></script>
-<script src="parse.js?v=202612160437"></script>
-<script src="export.js?v=202612160437"></script>
-<script src="digits.js?v=202612160437"></script>
-<script src="split.js?v=202612160437"></script>
-<script src="scan.js?v=202612160437"></script>
-<script src="scan-ui.js?v=202612160437"></script>
-<script src="simple.js?v=202612160437"></script>
-<script src="help.js?v=202612160437"></script>
-<script src="search-select.js?v=202612160437"></script>
+<script src="config.js?v=202612160455"></script>
+<script src="parse.js?v=202612160455"></script>
+<script src="export.js?v=202612160455"></script>
+<script src="digits.js?v=202612160455"></script>
+<script src="split.js?v=202612160455"></script>
+<script src="scan.js?v=202612160455"></script>
+<script src="scan-ui.js?v=202612160455"></script>
+<script src="simple.js?v=202612160455"></script>
+<script src="help.js?v=202612160455"></script>
+<script src="search-select.js?v=202612160455"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
