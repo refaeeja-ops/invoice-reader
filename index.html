@@ -283,7 +283,7 @@ button,.btn{touch-action:manipulation}
 .spkh{display:flex;justify-content:space-between;align-items:center}.spkh h3{margin:0;font-size:19px}.spkx{min-height:40px;width:40px;padding:0}.spkn{margin:0;font-size:13.5px;color:var(--mute)}
 #spkQ{font-size:17px;min-height:48px;width:100%}.spkc{color:var(--mute);font-size:12.5px}.spkl{list-style:none;margin:0;padding:0;overflow:auto;display:grid;gap:4px;min-height:120px}
 .spkl button{width:100%;display:flex;flex-direction:column;align-items:flex-start;text-align:start;gap:1px;padding:8px 12px;min-height:50px;border:1px solid var(--cardline);border-radius:10px;background:#fff}.spkl button:hover,.spkl button:focus{border-color:var(--blue);background:#f3f6ff}.spkl small{color:var(--mute);font-size:12px}.spke{padding:14px;color:var(--mute);text-align:center}
-.tw{background:#fff;border:2px solid var(--blue);border-radius:12px;padding:10px 12px;margin:8px 10px;display:grid;gap:8px;font-size:14.5px}.tw p{margin:0}.twh{display:flex;justify-content:space-between;align-items:center}.twh b{font-size:16px;color:var(--blue)}.twx{min-height:36px;width:36px;padding:0}
+.tw{background:#fff;border:2px solid var(--blue);border-radius:12px;padding:10px 12px;margin:8px 10px;display:grid;gap:8px;font-size:14.5px}.tw p{margin:0}.twh{display:flex;justify-content:space-between;align-items:center}.twh b{font-size:16px;color:var(--blue)}.twx{min-height:36px;padding:0 10px;white-space:nowrap}
 .twst{display:flex;flex-wrap:wrap;gap:4px}.twst span{font-size:12px;padding:2px 8px;border-radius:20px;background:var(--soft);border:1px solid var(--cardline);color:var(--mute)}.twst span.on{background:var(--blue);border-color:var(--blue);color:#fff}.twst span.done{background:#e5f3ea;border-color:#a8d5b8;color:var(--ok)}
 .twnav{display:flex;gap:8px;align-items:center}.twnav span{flex:1}.twnav button{min-height:44px;font-weight:700;padding:4px 14px}.twnav .pri{background:#111;color:#fff;border-color:#111}.twnav button:disabled{opacity:.45}
 .twv{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.twv .bad,.tw .bad{color:var(--stamp)}.twv button,.twl button,.twf button,.fvpick{min-height:40px;font-weight:600}
@@ -298,6 +298,7 @@ button,.btn{touch-action:manipulation}
 .sacc{font-style:normal;font-size:11px;color:#8a5a00;background:#fff3c4;border-radius:5px;padding:0 4px;margin-inline-start:4px}
 .zchip.weak{background:#fff3c4;border-color:#e0c35a}.zmeta,.zacc{display:block;color:var(--mute);margin-top:4px}.zacc.weak{color:#8a5a00}
 .zhow{background:#eef2ff;border:1px solid #b9c4ef;border-radius:10px;padding:8px 12px;font-size:14.5px;margin:0 0 10px}
+.twex,.twnew{display:grid;gap:3px;border-radius:10px;padding:8px 10px;font-size:14px}.twex{background:var(--tplbg);border:1.5px solid #d8c24a}.twex small{color:var(--mute)}.twnew{background:#e5f3ea;border:1.5px solid #a8d5b8}
 .usdet>summary{cursor:pointer;font-weight:600;padding:4px 0;color:var(--mute)}
 .spbad{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;background:#fdecea;border:1px solid #e3a59d;border-inline-start:4px solid var(--stamp);border-radius:8px;padding:8px 10px;margin:6px 0;font-size:14px;color:#7a1d12}
 .spbad button{min-height:38px;background:#fff;border:1px solid var(--stamp);color:var(--stamp);font-weight:600;border-radius:8px;padding:4px 10px}
@@ -1114,7 +1115,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612161104'; window.APP_VERSION = V;
+(function () { var V = '202612161115'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1127,16 +1128,16 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612161104"></script>
-<script src="parse.js?v=202612161104"></script>
-<script src="export.js?v=202612161104"></script>
-<script src="digits.js?v=202612161104"></script>
-<script src="split.js?v=202612161104"></script>
-<script src="scan.js?v=202612161104"></script>
-<script src="scan-ui.js?v=202612161104"></script>
-<script src="simple.js?v=202612161104"></script>
-<script src="help.js?v=202612161104"></script>
-<script src="search-select.js?v=202612161104"></script>
+<script src="config.js?v=202612161115"></script>
+<script src="parse.js?v=202612161115"></script>
+<script src="export.js?v=202612161115"></script>
+<script src="digits.js?v=202612161115"></script>
+<script src="split.js?v=202612161115"></script>
+<script src="scan.js?v=202612161115"></script>
+<script src="scan-ui.js?v=202612161115"></script>
+<script src="simple.js?v=202612161115"></script>
+<script src="help.js?v=202612161115"></script>
+<script src="search-select.js?v=202612161115"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

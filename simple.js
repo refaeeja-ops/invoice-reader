@@ -1006,7 +1006,7 @@
   // ---------- ① معالج «📐 إنشاء قالب لهذا المورد» ----------
   const TW_F = ['invoice_number', 'invoice_date', 'total', 'tax_amount'], TW_S = ['المورد', 'بصمة المورد', 'قيم ثابتة', 'حدد الخانات', 'جرّب واحفظ'];
   const tw = { id: null, step: 0, lines: null, lid: null, d: {} };
-  function twOpen(id) { tw.id = id; tw.step = 0; tw.tried = 0; tw.lines = null; tw.lid = null; tw.d = {}; if (ipd.open) { ipdMode('brw'); ipdDraw(); } const el = $('ipdTw'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+  function twOpen(id) { if (tw.snap && tw.id && tw.id !== id) twCancel(true); tw.snap = JSON.stringify(zones); tw.ex = null; tw.id = id; tw.step = 0; tw.tried = 0; tw.lines = null; tw.lid = null; tw.d = {}; if (ipd.open) { ipdMode('brw'); ipdDraw(); } const el = $('ipdTw'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
   function twKey(x) { return vendorKey(x) || zoneFor(x); }
   async function twLines(x) { // أسطر رأس الفاتورة (مرشحات البصمة)
     if (tw.lid === x.id && tw.lines) return; tw.lid = x.id; tw.lines = 'wait'; ipdDraw();
@@ -1020,14 +1020,18 @@
   }
   function twHtml(x) {
     if (tw.id !== x.id) return '';
-    const k = twKey(x), t = k && zones[k], m = (t && t.meta) || {}, fx = Object.assign({ name: true, vat: true, pay: '', tax15: true }, m.fx || {}, tw.d.fx || {});
+    const k = twKey(x), t = k && zones[k], m = (t && t.meta) || {}; if (tw.ex == null && t && tw.snap && JSON.parse(tw.snap)[k]) tw.ex = 1; const fx = Object.assign({ name: true, vat: true, pay: '', tax15: true }, m.fx || {}, tw.d.fx || {});
     const st = `<div class="twst">${TW_S.map((s, i) => `<span class="${i === tw.step ? 'on' : i < tw.step ? 'done' : ''}">${i < tw.step ? '✓ ' : ''}${i + 1} ${s}</span>`).join('')}</div>`;
     const nav = (back, next, ok) => `<div class="twnav">${back ? `<button type="button" data-tws="${tw.step - 1}">→ السابق</button>` : ''}<span></span>${next ? `<button type="button" class="pri" data-tws="${tw.step + 1}"${ok ? '' : ' disabled'}>${next} ←</button>` : ''}</div>`;
     let b = '';
     if (tw.step === 0) {
       const v = vatShort(x.vendor_tax_number), nm = regOf(x) || x.vendor_name;
+      const ex = v && k && zones[k] && (Object.keys(zones[k].fields || {}).length || (zones[k].meta && (zones[k].meta.fp || zones[k].meta.fx))) ? zones[k] : null;
+      const sm = ex ? [Object.keys(ex.fields || {}).length ? 'الخانات: ' + Object.keys(ex.fields).map(f => label(f)).join('، ') : '', ex.meta && ex.meta.fp ? `البصمة: «${esc(ex.meta.fp)}»` : 'بلا بصمة', accPct(k) != null ? `الدقة: ${accPct(k)}%` : ''].filter(Boolean).join(' · ') : '';
       b = `<p>اختر مورد هذه الفاتورة أولًا. القالب يُحفظ له، ويُستعمل لكل فواتيره القادمة.</p>
-        <div class="twv">${v ? `<b>${esc(nm || '')}</b> <bdi dir="ltr">${esc(x.vendor_tax_number)}</bdi>` : '<b class="bad">لم يُحدَّد المورد</b>'} <button type="button" data-spk="${esc(x.id)}">🏷 ${v ? 'غيّر المورد' : 'من المورد؟'}</button></div>` + nav(0, 'التالي: بصمة المورد', !!v);
+        <div class="twv">${v ? `<b>${esc(nm || '')}</b> <bdi dir="ltr">${esc(x.vendor_tax_number)}</bdi>` : '<b class="bad">لم يُحدَّد المورد</b>'} <button type="button" data-spk="${esc(x.id)}">🏷 ${v ? 'غيّر المورد' : 'من المورد؟'}</button></div>
+        ${!v ? '' : ex ? `<div class="twex"><b>📐 لهذا المورد قالب محفوظ.</b><small>${sm}</small><span>هل تريد تعديله؟ لن يتغير شيء حتى تضغط «✓ حفظ القالب» في الخطوة الأخيرة.</span></div>` : '<div class="twnew"><b>🆕 لا يوجد قالب لهذا المورد بعد.</b><span>سيُنشأ قالب جديد عند «✓ حفظ القالب» في الخطوة الأخيرة.</span></div>'}`
+        + (ex ? `<div class="twnav"><button type="button" id="twCancel">↩ تراجع</button><span></span><button type="button" class="pri" data-tws="1">✏️ تعديل القالب ←</button></div>` : nav(0, 'التالي: بصمة المورد', !!v));
     } else if (tw.step === 1) {
       if (tw.lid !== x.id || !tw.lines) twLines(x);
       const fp = tw.d.fp != null ? tw.d.fp : (m.fp || '');
@@ -1053,8 +1057,12 @@
         ${others.length ? `<div class="twl">${others.slice(0, 6).map(y => `<button type="button" data-twtry="${esc(y.id)}">جرّب على: ${esc(y.invoice_number || y.file || 'فاتورة')} ${blank(y.total) ? '' : '· ' + esc(money(y.total))}</button>`).join('')}</div>` : '<p class="mini">لا توجد الآن فاتورة أخرى لهذا المورد تحت المراجعة. سيُطبَّق القالب على فواتيره القادمة تلقائيًا.</p>'}
         <div class="twnav"><button type="button" data-tws="3">→ عدّل الأماكن</button><span></span><button type="button" class="pri" id="twSave">✓ حفظ القالب</button></div>`;
     }
-    return `<section class="tw" aria-label="إنشاء قالب للمورد"><div class="twh"><b>📐 إنشاء قالب لهذا المورد</b><button type="button" class="twx" id="twX" aria-label="إغلاق المعالج">✕</button></div>${st}${b}</section>`;
+    return `<section class="tw" aria-label="إنشاء قالب للمورد"><div class="twh"><b>📐 ${tw.ex ? 'تعديل قالب هذا المورد' : 'إنشاء قالب لهذا المورد'}</b><button type="button" class="twx" id="twX" aria-label="إلغاء: يعود القالب كما كان">✕ إلغاء</button></div>${st}${b}</section>`;
   }
+  function twCancel(quiet) { // يعيد كل القوالب كما كانت عند فتح المعالج
+    if (tw.snap) { let old = {}; try { old = JSON.parse(tw.snap); } catch (e) { } const ks = new Set([...Object.keys(old), ...Object.keys(zones)]);
+      ks.forEach(k => { if (JSON.stringify(old[k] || null) !== JSON.stringify(zones[k] || null)) { if (old[k]) zones[k] = old[k]; else delete zones[k]; zMark(k); } }); saveZones(); }
+    tw.snap = null; tw.id = null; tw.d = {}; tw.ex = null; if (ipd.mode === 'fix') ipdMode('brw'); if (!quiet) { ipdDraw(); toast('أُلغي: القالب كما كان'); } }
   function twSaveMeta(x) { // يحفظ البصمة والقيم الثابتة في قالب المورد (ويُنشئه إن لم يوجد)
     const k = twKey(x); if (!k) return '';
     const t = zones[k] = zones[k] || { fields: {} }; Object.assign(t, { name: regOf(x) || x.vendor_name || t.name || '', vat: vatOf(x) || t.vat || '', nameKey: nameKey(regOf(x) || x.vendor_name) || t.nameKey || '', at: new Date().toISOString() });
@@ -1063,15 +1071,16 @@
     saveZones(); zMark(k); return k;
   }
   document.addEventListener('click', e => {
-    const b = e.target.closest && e.target.closest('[data-tw],[data-tws],[data-twfp],[data-twpk],[data-twtry],#twX,#twSave'); if (!b) return;
+    const b = e.target.closest && e.target.closest('[data-tw],[data-tws],[data-twfp],[data-twpk],[data-twtry],#twX,#twSave,#twCancel,[data-twback]'); if (!b) return;
+    if (b.dataset.twback) { if (list.some(y => y.id === tw.id)) ipdSel(tw.id); else twCancel(); return; }
     if (b.dataset.tw) { twOpen(b.dataset.tw); return; }
     const x = list.find(y => y.id === tw.id); if (!x) { tw.id = null; return; }
-    if (b.id === 'twX') { tw.id = null; ipdDraw(); return; }
-    if (b.dataset.tws) { if (tw.step >= 1 && tw.step <= 2) twSaveMeta(x); tw.step = Math.max(0, Math.min(4, +b.dataset.tws)); if (tw.step === 3 && !$('ipd').classList.contains('m-fix')) ipdMode('fix'); else if (tw.step !== 3) ipdMode('brw'); ipdDraw(); return; }
+    if (b.id === 'twX' || b.id === 'twCancel') { twCancel(); return; }
+    if (b.dataset.tws) { tw.step = Math.max(0, Math.min(4, +b.dataset.tws)); if (tw.step === 3 && !$('ipd').classList.contains('m-fix')) ipdMode('fix'); else if (tw.step !== 3) ipdMode('brw'); ipdDraw(); return; }
     if (b.dataset.twfp) { tw.d.fp = tw.lines[+b.dataset.twfp]; ipdDraw(); return; }
     if (b.dataset.twpk) { const t = document.createElement('button'); t.type = 'button'; t.hidden = true; t.dataset.pick = x.id; t.dataset.pk = b.dataset.twpk; document.body.appendChild(t); t.click(); t.remove(); return; }
     if (b.dataset.twtry) { const id = b.dataset.twtry; twSaveMeta(x); reread(id); toast('جارٍ قراءة الفاتورة بالقالب… ستُفتح أمامك'); const w = setInterval(() => { if (!live[id]) { clearInterval(w); tw.id = id; tw.step = 4; tw.tried = (tw.tried || 0) + 1; ipdSel(id); } }, 700); setTimeout(() => clearInterval(w), 90000); return; }
-    if (b.id === 'twSave') { const k = twSaveMeta(x); tw.id = null; ipdDraw(); toast(k ? `✓ حُفظ قالب «${(zones[k] && zones[k].name) || 'المورد'}». فواتيره القادمة تُقرأ به، ويُتعرَّف عليها بالبصمة` : 'تعذّر حفظ القالب: حدّد المورد'); return; }
+    if (b.id === 'twSave') { const k = twSaveMeta(x); tw.id = null; tw.snap = null; ipdDraw(); toast(k ? `✓ حُفظ قالب «${(zones[k] && zones[k].name) || 'المورد'}». فواتيره القادمة تُقرأ به، ويُتعرَّف عليها بالبصمة` : 'تعذّر حفظ القالب: حدّد المورد'); return; }
   });
   document.addEventListener('input', e => { if (e.target.id === 'twFp') { tw.d.fp = e.target.value; } });
   document.addEventListener('change', e => { const f = e.target.dataset && e.target.dataset.twfx; if (!f) return; tw.d.fx = tw.d.fx || {}; tw.d.fx[f] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; if (e.target.id === 'twFp') return; });
@@ -2187,7 +2196,7 @@
         if (oldKey && oldKey !== key && zones[oldKey]) { zones[key] = { ...zones[oldKey], fields: { ...zones[oldKey].fields, ...((zones[key] || {}).fields || {}) } }; delete zones[oldKey]; zMark(oldKey); }
         const t = zones[key] = zones[key] || { fields: {} };
         Object.assign(t, { name: x.vendor_name || t.name || '', vat: vatOf(x) || t.vat || '', nameKey: nameKey(x.vendor_name) || t.nameKey || '', at: new Date().toISOString() });
-        const fld = t.fields[k] = { pg: r.pg, x: +r.x.toFixed(4), y: +r.y.toFixed(4), w: +r.w.toFixed(4), h: +r.h.toFixed(4) };
+        const fld = t.fields[k] = { pg: r.pg, x: +r.x.toFixed(4), y: +r.y.toFixed(4), w: +r.w.toFixed(4), h: +r.h.toFixed(4) }; if (t.meta && t.meta.acc && t.meta.acc[k]) delete t.meta.acc[k]; // مكان جديد: تبدأ دقة الخانة من الصفر
         if (pk.anchor && pk.anchor.rect === r && pk.anchor.a) fld.a = pk.anchor.a;
         saveZones(); zMark(key); saved = true;
         const n = list.filter(y => y !== x && zoneFor(y) === key).length;
@@ -2437,7 +2446,7 @@
         const t = zones[key] = zones[key] || { fields: {} };
         Object.assign(t, { name: x.vendor_name || t.name || '', vat: vatOf(x) || t.vat || '', nameKey: nameKey(x.vendor_name) || t.nameKey || '', at: new Date().toISOString() });
         picked.forEach(k => { const d = pk.d[k], r = d.r;
-          const fld = t.fields[k] = { pg: r.pg, x: +r.x.toFixed(4), y: +r.y.toFixed(4), w: +r.w.toFixed(4), h: +r.h.toFixed(4) };
+          const fld = t.fields[k] = { pg: r.pg, x: +r.x.toFixed(4), y: +r.y.toFixed(4), w: +r.w.toFixed(4), h: +r.h.toFixed(4) }; if (t.meta && t.meta.acc && t.meta.acc[k]) delete t.meta.acc[k]; // مكان جديد: تبدأ دقة الخانة من الصفر
           if (d.a) fld.a = JSON.parse(JSON.stringify(d.a)); else if (d.nolink) fld.fx = 1;
           x.zsrc[k] = 'tpl'; saved++; });
         saveZones(); zMark(key);
@@ -3105,7 +3114,7 @@
     const rj = ipd.rej === x.id; $('ipdDel').hidden = !rj; $('ipd').classList.toggle('rejon', rj);
     if (rj) { if (!$('ipdDelB').firstChild || $('ipdDelB').dataset.id !== x.id) { $('ipdDelB').innerHTML = delHtml(x); $('ipdDelB').dataset.id = x.id; } } else if ($('ipdDelB').firstChild) { $('ipdDelB').innerHTML = ''; $('ipdDelB').dataset.id = ''; }
     $('ipdW').innerHTML = (w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>') + (ns ? `<p class="nosupline">⚠ مورد غير موجود في جدول الموردين</p>` : '') + (x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : '') + (dupLive(x) ? `<p class="dupn">⛔ مكررة للفاتورة رقم ${esc(dupLive(x).ids.join('، '))} في الإقرار، فلا يمكن اعتمادها. <button type="button" data-dupshow="${esc(x.id)}">عرض الأصلية</button></p>` : '') + dupAppHtml(x).replace(/<button type="button" data-openipd[^>]*>[^<]*<\/button>/, '').replace(/<button type="button" class="del"[^>]*>[^<]*<\/button>/, '') + rrHtml(x);
-    { const h = (x.fpKey && x.fpWhy === 'fp' && zones[x.fpKey] ? `<p class="fphit">🔎 تعرّف التطبيق على المورد من بصمته «${esc((zones[x.fpKey].meta || {}).fp || '')}». <button type="button" data-spk="${esc(x.id)}">غيّر المورد</button></p>` : '') + (x.vkWarn && !x.verified ? `<p class="vkwarn">⚠ ${esc(x.vkWarn)}</p>` : '') + (x.taxCalc && !(x.edited && x.edited.tax_amount) && !x.verified ? '<p class="fphit">🧮 الضريبة محسوبة 15% من الإجمالي حسب قالب المورد: تأكد أنها تطابق الفاتورة.</p>' : '') + (tw.id === x.id ? '' : ''+ (!x.verified && !upl(x) && (x.noQr || !vatShort(x.vendor_tax_number) || noSup(x) || (x.noQr === undefined && !zoneFor(x))) ? `<p class="spkline">${x.noQr ? 'لا يوجد رمز QR في هذه الفاتورة.' : !vatShort(x.vendor_tax_number) || noSup(x) ? 'المورد غير معروف.' : 'لا يوجد قالب لهذا المورد.'} <button type="button" data-spk="${esc(x.id)}">🏷 من المورد؟</button> <button type="button" data-tw="${esc(x.id)}">📐 ${zoneFor(x) ? 'تعديل قالب هذا المورد' : 'إنشاء قالب لهذا المورد'}</button></p>` : '') + (x.spl && spWhy(x.spl.o) ? spRowHtml({ o: x.spl.o, why: spWhy(x.spl.o), ps: spParts(x.spl.o) }) : '') ); if ($('ipdHint').dataset.h !== h) { $('ipdHint').innerHTML = h; $('ipdHint').dataset.h = h; } }
+    { const h = (tw.snap && tw.id && tw.id !== x.id ? `<p class="vkwarn">📐 تعديل قالب لم يُحفظ بعد. <button type="button" data-twback="1">عودة إليه</button> <button type="button" id="twCancel">✕ إلغاء</button></p>` : '') + (x.fpKey && x.fpWhy === 'fp' && zones[x.fpKey] ? `<p class="fphit">🔎 تعرّف التطبيق على المورد من بصمته «${esc((zones[x.fpKey].meta || {}).fp || '')}». <button type="button" data-spk="${esc(x.id)}">غيّر المورد</button></p>` : '') + (x.vkWarn && !x.verified ? `<p class="vkwarn">⚠ ${esc(x.vkWarn)}</p>` : '') + (x.taxCalc && !(x.edited && x.edited.tax_amount) && !x.verified ? '<p class="fphit">🧮 الضريبة محسوبة 15% من الإجمالي حسب قالب المورد: تأكد أنها تطابق الفاتورة.</p>' : '') + (tw.id === x.id ? '' : ''+ (!x.verified && !upl(x) && (x.noQr || !vatShort(x.vendor_tax_number) || noSup(x) || (x.noQr === undefined && !zoneFor(x))) ? `<p class="spkline">${x.noQr ? 'لا يوجد رمز QR في هذه الفاتورة.' : !vatShort(x.vendor_tax_number) || noSup(x) ? 'المورد غير معروف.' : 'لا يوجد قالب لهذا المورد.'} <button type="button" data-spk="${esc(x.id)}">🏷 من المورد؟</button> <button type="button" data-tw="${esc(x.id)}">📐 ${zoneFor(x) ? 'تعديل قالب هذا المورد' : 'إنشاء قالب لهذا المورد'}</button></p>` : '') + (x.spl && spWhy(x.spl.o) ? spRowHtml({ o: x.spl.o, why: spWhy(x.spl.o), ps: spParts(x.spl.o) }) : '') ); if ($('ipdHint').dataset.h !== h) { $('ipdHint').innerHTML = h; $('ipdHint').dataset.h = h; } }
     { const el = $('ipdTw'); if (el && document.activeElement !== $('twFp')) { const h = twHtml(x); if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; } el.hidden = !h; } }
     $('ipdD').innerHTML = drvHtml(x) + (live[x.id] ? '<p class="iprr">⏳ جارٍ إعادة القراءة…</p>' : ''); // زر إعادة القراءة في «⋯ المزيد» فقط
     { const o = ipdOrder(), j = o.indexOf(x), pv = o[j - 1], nx = o[j + 1], nm = y => esc(String(regOf(y) || y.vendor_name || 'بدون مورد').slice(0, 26)); // التنقل: الموقع «n من N» واسم مورد الفاتورة التالية
