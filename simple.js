@@ -1015,7 +1015,10 @@
       return `<section class="grp${c ? ' closed' : ''}"><button type="button" class="gh" data-grp="${esc(id)}" aria-expanded="${!c}"><span class="ar" aria-hidden="true">${c ? '◀' : '▼'}</span><span class="gn">${esc(G.name(k))}</span>${meta ? `<span class="gm">${esc(meta)}</span>` : ''}<span class="gs">${statsHtml(sumOf(xs))}</span></button>
         <div class="gb">${c ? '' : itemsHtml(xs, hide)}</div></section>`; }).join('');
   }
-  function draw() {
+  // أثناء القراءة في الخلفية: تحديث واحد كل 0.7 ثانية على الأكثر، ولا يُعاد بناء خانات المراجعة وأنت تكتب
+  let bgT = 0; function drawBg() { if (bgT) return; bgT = setTimeout(() => { bgT = 0; draw(true); }, 700); }
+  function draw(bg) {
+    if (!bg && bgT) { clearTimeout(bgT); bgT = 0; }
     { let ch = false; list.forEach(x => { if (regName(x)) ch = true; }); if (ch) save(); } // الاسم المسجل افتراضيًا
     const dw = delAsk && $('dr-' + delAsk), keepWhy = dw ? dw.value : '';
     const qi = Object.fromEntries(queue.map((j, i) => [j.id, i]));
@@ -1029,7 +1032,7 @@
       + (listHtml() || (pend.length ? '' : '<p class="empty">لا توجد فواتير بعد. ارفع فاتورة أو صوّرها للبدء.</p>'));
     upDraw(); { const cb = $('chkBar'); if (cb) cb.hidden = !isVerTab() || !srvOn() || !list.some(x => x.verified && upl(x)); const cx = $('clrBox'); if (cx && !isVerTab() && clr) { clr = null; cx.hidden = true; } }
     drawBar(); drawDups(); drawZones(); drawTrash(); rvAllLabel(); mountViewers(); hmDraw(); if (typeof drawU === 'function') try { drawU(); } catch (e) { }
-    if (ipd.open) ipdDraw();
+    if (ipd.open) ipdDraw(bg === true);
     if (keepWhy) { const t = $('dr-' + delAsk), ok = document.querySelector(`[data-delok="${CSS.escape(delAsk)}"]`); if (t) { t.value = keepWhy; rsnSync(t); } if (ok) ok.disabled = !keepWhy.trim(); }
   }
   const trSel = new Set(); let trBulkAsk = false;
@@ -1299,7 +1302,7 @@
     while (queue.length) {
       await orderQueue();
       if (!queue.length) break;
-      const job = curJob = queue.shift(); live[job.id].status = 'working'; draw();
+      const job = curJob = queue.shift(); live[job.id].status = 'working'; drawBg();
       const N = done + 1 + queue.length;
       const say = m => status(N > 1 ? `فاتورة ${done + 1} من ${N}: ${m}` : m);
       progress(0.02);
@@ -1316,27 +1319,27 @@
           if (x) { save(); delete rvPages[job.id]; IMG.get(job.id).then(r0 => IMG.put(job.id, { pages, blob: (r0 && r0.blob) || job.file })); }
           toast(changed ? `أُعيدت القراءة: تحدّثت ${changed} من الخانات` : 'أُعيدت القراءة ولم تتغير البيانات');
         } catch (e) { console.error(e); toast('تعذّرت إعادة القراءة'); }
-        deep = false; delete live[job.id]; done++; draw(); continue;
+        deep = false; delete live[job.id]; done++; drawBg(); continue;
       }
       // ملف PDF بأكثر من صفحة: نسأل المستخدم هل هو فاتورة واحدة أو كل صفحة فاتورة أو يحدد بنفسه
       if (!job.split && job.pages === 1) job.split = true; // عدد صفحاته معروف من ترتيب القائمة: ملف بصفحة واحدة لا يحتاج فتحه مرة أخرى لسؤال التقسيم
       if (!job.split && window.InvoiceSplit && InvoiceSplit.isPdf(job.file)) {
-        job.split = true; live[job.id].status = 'split'; draw(); say('جارٍ فحص صفحات الملف…');
+        job.split = true; live[job.id].status = 'split'; drawBg(); say('جارٍ فحص صفحات الملف…');
         const more = queue.filter(j => !j.reread && !j.split && InvoiceSplit.isPdf(j.file)).length;
         let r; try { r = await InvoiceSplit.ask(job.file, { more }); } catch (e) { console.warn(e); r = { files: [job.file] }; }
-        if (!r) { if (job.batch) { job.batch.skipped = (job.batch.skipped || 0) + 1; job.batch.added--; if (job.batch === upSum) drawSum(); } delete live[job.id]; draw(); toast('حُذف الملف ولم يُقرأ'); continue; }
+        if (!r) { if (job.batch) { job.batch.skipped = (job.batch.skipped || 0) + 1; job.batch.added--; if (job.batch === upSum) drawSum(); } delete live[job.id]; drawBg(); toast('حُذف الملف ولم يُقرأ'); continue; }
         if (r.files.length !== 1 || r.files[0] !== job.file) { // كل فاتورة تصبح ملفًا مستقلًا يُقرأ لوحده
           delete live[job.id];
           const subs = r.files.map((f, i) => ({ id: job.id + '-' + (i + 1), file: f, batch: job.batch, split: true, sig0: sig(job.file), fkey0: fkeyOf(job.file), drv: job.drv ? Object.assign({}, job.drv, { part: i + 1, parts: r.files.length }) : undefined }));
           subs.forEach(j => { live[j.id] = { status: 'queued', file: j.file.name, sig: j.sig0, fkey: j.fkey0 }; });
           if (job.batch) { job.batch.added += subs.length - 1; job.batch.splitFiles = (job.batch.splitFiles || 0) + 1; if (job.batch === upSum) drawSum(); }
-          queue.unshift(...subs); draw(); continue;
+          queue.unshift(...subs); drawBg(); continue;
         }
-        live[job.id].status = 'working'; draw();
+        live[job.id].status = 'working'; drawBg();
       }
       try {
         const { d, pages, src, plines } = await processFile(job.file, say);
-        if (job.cancel) { if (job.batch) { job.batch.skipped = (job.batch.skipped || 0) + 1; job.batch.added--; if (job.batch === upSum) drawSum(); } delete live[job.id]; draw(); continue; }
+        if (job.cancel) { if (job.batch) { job.batch.skipped = (job.batch.skipped || 0) + 1; job.batch.added--; if (job.batch === upSum) drawSum(); } delete live[job.id]; drawBg(); continue; }
         const x = { id: job.id, at: new Date().toISOString(), file: d.file, file_name: d.file_name, sig: job.sig0 || sig(job.file), fkey: job.fkey0 || fkeyOf(job.file),
           invoice_number: d.invoice_number || '', invoice_date: d.invoice_date || '', total: d.total ?? '', tax_amount: d.tax_amount ?? '',
           vendor_name: d.vendor_name || '', vendor_tax_number: d.vendor_tax_number || '', payment_method: payNorm(d.payment_method), note: '' };
@@ -1349,12 +1352,12 @@
         autoRev(x);
       } catch (e) {
         console.error(e);
-        if (job.cancel) { delete live[job.id]; draw(); continue; }
+        if (job.cancel) { delete live[job.id]; drawBg(); continue; }
         const x = { id: job.id, at: new Date().toISOString(), file: live[job.id].file, sig: job.sig0 || sig(job.file), fkey: job.fkey0 || fkeyOf(job.file), invoice_number: '', invoice_date: '', total: '', tax_amount: '', vendor_name: '', vendor_tax_number: '', payment_method: '', note: 'تعذّرت قراءة الملف تلقائيًا: أدخل البيانات يدويًا' };
         drvTag(x, job);
         list.unshift(x); save(); IMG.put(job.id, { pages: [], blob: job.file }); if (job.batch) { job.batch.failed++; if (job.batch === upSum) drawSum(); }
       }
-      delete live[job.id]; done++; draw();
+      delete live[job.id]; done++; drawBg();
     }
     busy = false; curJob = null; progress(null);
     const tt = (aiTpl.new ? ` أُنشئ ${aiTpl.new} قالب مورد جديد بالذكاء السحابي.` : '') + (aiTpl.fix ? ` صُحّح ${aiTpl.fix} قالب.` : '');
@@ -2260,18 +2263,26 @@
   const VPK = 'invoice-simple-viewer-v1';
   let vpref = { fit: 'w', auto: true }; try { Object.assign(vpref, JSON.parse(localStorage.getItem(VPK) || '{}')); } catch { }
   const saveVpref = () => { try { localStorage.setItem(VPK, JSON.stringify(vpref)); } catch { } };
-  const rotCache = new Map(); // صور الصفحات بعد التدوير (للعرض فقط)
+  // صور الصفحات بعد التدوير (للعرض فقط): نسخة لا يزيد ضلعها عن 2400 بكسل في ملف مؤقت (لا نص طويل في الذاكرة)، وأقصى 6 نسخ، حتى لا تزاحم ذاكرة الآيباد أثناء قراءة فواتير في الخلفية
+  const rotCache = new Map();
   async function rotSrc(src, r) {
-    if (!r) return src; const k = r + '|' + src; if (rotCache.has(k)) return rotCache.get(k);
-    const p = loadImg(src).then(im => { const c = document.createElement('canvas'), q = r % 180 !== 0; c.width = q ? im.naturalHeight : im.naturalWidth; c.height = q ? im.naturalWidth : im.naturalHeight;
-      const g = c.getContext('2d'); g.translate(c.width / 2, c.height / 2); g.rotate(r * Math.PI / 180); g.drawImage(im, -im.naturalWidth / 2, -im.naturalHeight / 2); return c.toDataURL('image/jpeg', .9); }).catch(() => src);
-    if (rotCache.size > 30) rotCache.clear(); rotCache.set(k, p); return p;
+    if (!r) return src; const k = r + '|' + src; if (rotCache.has(k)) { const p = rotCache.get(k); rotCache.delete(k); rotCache.set(k, p); return p; }
+    const p = loadImg(src).then(im => new Promise(ok => { const s0 = Math.min(1, 2400 / Math.max(im.naturalWidth, im.naturalHeight, 1)), w = Math.max(1, Math.round(im.naturalWidth * s0)), h = Math.max(1, Math.round(im.naturalHeight * s0));
+      const c = document.createElement('canvas'), q = r % 180 !== 0; c.width = q ? h : w; c.height = q ? w : h;
+      const g = c.getContext('2d'); if (!g) return ok(src); g.translate(c.width / 2, c.height / 2); g.rotate(r * Math.PI / 180); g.drawImage(im, -w / 2, -h / 2, w, h);
+      c.toBlob(b => { c.width = c.height = 0; ok(b && b.size > 100 ? URL.createObjectURL(b) : src); }, 'image/jpeg', .88); })).catch(() => src);
+    rotCache.set(k, p); p.then(u => { if (u === src) rotCache.delete(k); });
+    while (rotCache.size > 6) { const [k0, p0] = rotCache.entries().next().value; rotCache.delete(k0); p0.then(u => { if (u && u.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(u), 30000); }); }
+    return p;
   }
+  // اتجاه كل فاتورة بعد التدوير يُحفظ على هذا الجهاز ويبقى عند الرجوع إليها
+  const ROTK = 'invoice-simple-rot-v1'; let rotMem = {}; try { rotMem = JSON.parse(localStorage.getItem(ROTK) || '{}') || {}; } catch { }
+  const rotSave = (id, r) => { if (r) rotMem[id] = r; else delete rotMem[id]; const ks = Object.keys(rotMem); if (ks.length > 300) ks.slice(0, ks.length - 300).forEach(z => delete rotMem[z]); try { localStorage.setItem(ROTK, JSON.stringify(rotMem)); } catch { } };
   // تحويل مستطيل الخانة (نسب من الصفحة الأصلية) إلى الصفحة بعد التدوير باتجاه عقارب الساعة
   const rotBox = (b, r) => r === 90 ? { x: 1 - b.y - b.h, y: b.x, w: b.h, h: b.w } : r === 180 ? { x: 1 - b.x - b.w, y: 1 - b.y - b.h, w: b.w, h: b.h } : r === 270 ? { x: b.y, y: 1 - b.x - b.w, w: b.h, h: b.w } : b;
   function makeViewer(host, x) {
-    const id = x.id, st = rv.st[id] = rv.st[id] || { pg: 0, zoom: 1, l: 0, t: 0, rot: 0 };
-    if (st.rot == null) st.rot = 0;
+    const id = x.id, st = rv.st[id] = rv.st[id] || { pg: 0, zoom: 1, l: 0, t: 0, rot: +rotMem[id] || 0 };
+    if (st.rot == null) st.rot = +rotMem[id] || 0;
     host.innerHTML = `<div class="rvtb" role="toolbar" aria-label="أدوات عرض الفاتورة">
       <span class="grp"><button type="button" data-z="-" aria-label="تصغير">−</button><span class="zl">100%</span><button type="button" data-z="+" aria-label="تكبير">+</button></span>
       <button type="button" data-fit="" title="بدّل بين ملاءمة عرض الصفحة وإظهار الصفحة كاملة"></button>
@@ -2298,7 +2309,7 @@
       const b = paper.getBoundingClientRect(); vp.scrollLeft += b.left + fx * b.width - cx; vp.scrollTop += b.top + fy * b.height - cy;
       zBtns(z);
     }
-    let za = 0, gl = 0;
+    let za = 0, gl = 0, rotBusy = false;
     const anim = (to, cx, cy, done) => { to = Math.max(1, Math.min(8, to)); cancelAnimationFrame(za); if (RM) { setZoom(to, cx, cy); if (done) done(); return; } const f = st.zoom, t0 = performance.now();
       const s = t => { const q = Math.min(1, (t - t0) / 180); setZoom(f + (to - f) * (1 - (1 - q) ** 3), cx, cy); if (q < 1) za = requestAnimationFrame(s); else if (done) done(); }; za = requestAnimationFrame(s); };
     const vbox = () => box && box.pg === st.pg ? rotBox(box, st.rot) : null;
@@ -2371,7 +2382,7 @@
       if (b.dataset.p) { showPg(st.pg + +b.dataset.p); if (me.onPage) me.onPage(); }
       if (b.dataset.tp) { showPg(+b.dataset.tp); if (me.onPage) me.onPage(); }
       if (b.dataset.fit !== undefined) { vpref.fit = vpref.fit === 'w' ? 'p' : 'w'; saveVpref(); prefLbl(); st.zoom = 1; paper.style.width = fitW() + 'px'; zBtns(1); vp.scrollTop = 0; drawBox(); }
-      if (b.dataset.rot) { st.rot = (st.rot + 90) % 360; st.zoom = 1; drawThumbs(); showPg(st.pg, false); }
+      if (b.dataset.rot) { if (rotBusy) return; rotBusy = true; b.disabled = true; st.rot = (st.rot + 90) % 360; rotSave(id, st.rot); st.zoom = 1; drawThumbs(); const done = () => { rotBusy = false; b.disabled = false; }; showPg(st.pg, false).then(done, done); setTimeout(done, 4000); }
       if (b.dataset.auto !== undefined) { vpref.auto = !vpref.auto; saveVpref(); prefLbl(); if (vpref.auto && vbox()) zoomToBox(); }
       if (b.dataset.full !== undefined) setFull(!host.classList.contains('rvfull'));
     });
@@ -2874,19 +2885,24 @@
     const s = $('ipdSub'), h = opts.map(([k, t, n]) => `<option value="${k}"${k === ipd.filt ? ' selected' : ''}>${esc(t)} (${n})</option>`).join('');
     if (s.dataset.h !== h) { s.innerHTML = h; s.dataset.h = h; }
   }
-  function ipdDraw() {
+  function ipdDraw(bg) {
     ipdTabsDraw();
     if (ipd.cur && !list.some(x => x.id === ipd.cur)) ipd.cur = null;
     if (!ipd.cur) { const o = ipdOrder(); const n = o.find(x => !x.verified) || o[0]; ipd.cur = n ? n.id : null; ipd.k = ''; }
     const G = ipdGroups(), x = ipd.cur && list.find(y => y.id === ipd.cur);
+    { const fe = document.activeElement; // تحديث من الخلفية وأنت تكتب أو تختار: لا نلمس الخانات ولا القوائم ولا الصورة، ونكمل بعد خروجك من الخانة
+      if (bg && x && ipd.fid === x.id && fe && fe !== document.body && $('ipd').contains(fe) && fe.matches('input:not([type=radio]):not([type=checkbox]),select,textarea') && fe.id !== 'ipdQ') { ipd.stale = true; return; } }
     const sc = $('ipdVl').scrollTop; $('ipdVl').innerHTML = ipdVendors(G, x); $('ipdVl').scrollTop = sc;
     const n = list.length, ok = list.filter(y => y.verified).length;
     $('ipdCnt').textContent = ''; // العدد صار على التبويبين
     $('ipdMain').hidden = !x; $('ipdNone').hidden = !!x;
     if (!x) { $('ipdNone').textContent = list.length ? (ipd.filt ? 'لا توجد فواتير بهذا الاختيار.' : ipd.tab === 'ver' ? 'لا توجد فواتير معتمدة بعد.' : 'لا توجد فواتير تحت المراجعة. كلها معتمدة ✓') : 'لا توجد فواتير بعد. ارفع فواتير ثم افتح اللوحة.'; if (ipd.v) { ipd.v.ro.disconnect(); ipd.v = null; } ipd.vid = null; return; }
+    ipd.stale = false;
+    const dirty = ipd.fid === x.id ? [...$('ipdF').querySelectorAll('input[data-ik]')].filter(i => !i.readOnly && i.value !== i.defaultValue).map(i => [i.id, i.value, i.defaultValue, i.selectionStart, i.selectionEnd]) : []; // ما كتبته ولم يُحفظ بعد لا يضيع
     const g = G.find(z => z.k === (vKey(x) || '?')), bad = ipdBad(x), act = document.activeElement && document.activeElement.id && document.activeElement.id.startsWith('ipf-') ? document.activeElement.id : '';
     const Fx = Object.fromEntries(F.map(f => [f[0], f])), many = g.xs.length > 1, f1 = k => ipdField(x, k === 'project' ? ['project', 'المشروع', 'proj'] : Fx[k], bad, many);
     $('ipdF').innerHTML = (x.srvMiss && upl(x) ? missNote(x) : '') + (!x.verified && upl(x) && !x.srvMiss ? `<p class="edt ipro">☁ هذه الفاتورة مرفوعة في الإقرار${upId(x) ? ' برقم ' + esc(idT(upId(x))) : ''}، ثم أُلغي اعتمادها للتعديل. سجلها باقٍ في الإقرار كما هو حتى تضغط «اعتمد البيانات؟» فيُحدَّث نفس السجل. رقم الفاتورة والمورد وتاريخها لا تتغير بعد الرفع. ${wdBtn(x)}</p>` : '') + (x.verified ? (pendUp(x) ? `<p class="edt ipro">✓ معتمدة · بانتظار الرفع إلى الإقرار. <button type="button" data-ver="${esc(x.id)}" data-v="0">↩ تراجع عن الاعتماد للتعديل</button></p>` : x.srvMiss ? '' : `<p class="edt ipro">☁ مرفوعة في الإقرار${upId(x) ? ' برقم ' + esc(idT(upId(x))) : ''}: خاناتها للقراءة فقط. <button type="button" data-ipedit="${esc(x.id)}">✏️ تعديل الفاتورة</button> ${wdBtn(x)}</p>`) + '<fieldset class="ro" disabled>' : '') + f1('vendor_name') + f1('vendor_tax_number') + f1('invoice_number') + f1('invoice_date') + f1('total') + f1('tax_amount') + f1('payment_method') + f1('project') + (x.verified ? '</fieldset>' : '') + (many && !x.verified ? `<p class="cpline"><button type="button" data-ipcpall="1">⧉ نسخ المورد والدفع والمشروع لكل فواتير المورد</button></p>` : '');
+    ipd.fid = x.id; dirty.forEach(([id, v, d0, a, b]) => { const el = $(id); if (el && el.defaultValue === d0) { el.value = v; } });
     ipdInfo(x, g);
     { const n = F.filter(([k]) => tplHas(x, k)).length, s = $('ipdTcS'); $('ipdTcN').textContent = `(${n}/${F.length})`;
       s.textContent = n ? `✓ يعرف التطبيق مكان ${n} من ${F.length} خانات لهذا المورد، وتُقرأ بها فواتيره القادمة.` : 'لا يعرف التطبيق بعد أماكن الخانات لهذا المورد. استخدم «تصحيح» أو «اقتراح ذكي».'; s.className = 'iptst' + (n ? '' : ' no');
@@ -2899,7 +2915,7 @@
     { const Pv = (k, v) => `<div><span>${esc(label(k) || k)}</span><b dir="auto">${esc(blank(v) ? '—' : v)}</b></div>`; // ملخص للقراءة فقط في وضع «تصفح»
       $('ipdBrw').innerHTML = Pv('vendor_name', x.vendor_name) + Pv('invoice_number', x.invoice_number) + Pv('invoice_date', x.invoice_date) + Pv('total', blank(x.total) ? '' : money(x.total)) + Pv('tax_amount', blank(x.tax_amount) ? '' : money(x.tax_amount)) + Pv('payment_method', x.payment_method) + `<div><span>المشروع</span><b dir="auto">${esc(x.project ? projLabel(x.project) : '—')}</b></div>`; }
     ipdMarks();
-    if (act && $(act)) { ipd.refocus = true; $(act).focus({ preventScroll: true }); ipd.refocus = false; } // إعادة التركيز بعد إعادة الرسم لا تحرّك الصورة ولا تغيّر تكبيرها
+    if (act && $(act)) { ipd.refocus = true; $(act).focus({ preventScroll: true }); ipd.refocus = false; const t = dirty.find(z => z[0] === act); if (t && t[3] != null) try { $(act).setSelectionRange(t[3], t[4]); } catch (e) { } } // إعادة التركيز بعد إعادة الرسم لا تحرّك الصورة ولا تغيّر تكبيرها
     const cur = $('ipdVl').querySelector('[aria-current]'); if (cur) cur.scrollIntoView({ block: 'nearest' });
   }
   window.addEventListener('beforeunload', e => { if (ipd.pend.size || up.busy) { e.preventDefault(); e.returnValue = ''; } }); // فواتير قيد الحفظ في الإقرار
@@ -3051,6 +3067,7 @@
     ipd.k = k; rv.cur[ipd.cur] = k; $('ipdAll').hidden = ipd.mode !== 'chk'; ipd.v.marks(null); ipd.v.focus(k, ipd.mode === 'chk'); if (ipd.mode === 'fix') ipdMarks(); });
   $('ipd').addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement; if (!a || !a.closest || !a.closest('#ipdF')) $('ipd').classList.remove('typing'); }, 150));
   // Enter ينقل إلى الخانة التالية (ومعها تظليل مكانها)، و Esc يعرض كل الخانات
+  $('ipd').addEventListener('focusout', () => { if (!ipd.stale) return; setTimeout(() => { const a = document.activeElement; if (!ipd.stale || !ipd.open || (a && a !== document.body && $('ipd').contains(a) && a.matches('input,select,textarea'))) return; ipdDraw(); }, 60); }); // تحديثات أُجّلت أثناء الكتابة
   $('ipdF').addEventListener('keydown', e => { const el = e.target; if (!el.matches('input[data-ik],select[data-ik],select[data-proj]')) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); el.blur(); ipdShowAll(); return; }
     if (e.key !== 'Enter' || el.tagName !== 'INPUT') return; e.preventDefault();
