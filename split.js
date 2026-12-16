@@ -33,6 +33,8 @@
   }
 
   // ---------- التقسيم ----------
+  // عدد رموز QR المختلفة (فواتير مختلفة) داخل فاتورة واحدة: أكثر من واحد = تقسيم مشكوك فيه
+  function qrKinds(S, g) { const k = new Set(); g.pages.forEach(i => { const q = S.pages[i] && S.pages[i].qr; if (q && (q.seller || q.total)) k.add([q.seller, q.vat, q.total, q.date].join('|')); }); return k.size; }
   function groupsOf(S) { // الصفحات المتجاهلة لا تدخل في أي فاتورة
     if (!S.mode) return [];
     // لكل صفحة حالة واحدة فقط: بداية / تكملة / تجاهل. أول صفحة غير متجاهلة تبدأ فاتورة دائمًا، و«تكملة» بعد صفحات متجاهلة تتبع آخر فاتورة قبلها
@@ -225,7 +227,8 @@
         if (S.mode) {
           const anyQr = S.pages.some(p => p.qr), skipped = man ? S.pages.filter(p => p.skip).length : 0;
           sum.innerHTML = `<h3>الفواتير التي ستُقرأ (${gs.length})</h3><ul>${gs.map((g, k) => {
-            const w = [];
+            const w = [], nq = qrKinds(S, g);
+            if (nq > 1) w.push(`فيها ${nq} رموز QR لفواتير مختلفة: يبدو أنها أكثر من فاتورة`);
             if (g.pages.length > PER) w.push(`فيها ${g.pages.length} صفحات: ستُقرأ أول ${PER} فقط`);
             if (anyQr && !g.pages.some(i => S.pages[i].qr)) w.push('لا يوجد فيها رمز QR: تأكد أنها فاتورة كاملة');
             const q = g.qr ? `من رمز QR: ${esc(g.qr.seller)}${g.qr.total ? ` · الإجمالي ${(+g.qr.total).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''}` : '';
@@ -267,7 +270,7 @@
         else if (b === R('ok') && !S.cf) { S.cf = true; draw(); const bd = el.querySelector('.spbody'); if (bd) bd.scrollTop = 0; }
         else if (b === R('ok')) {
           b.disabled = true; b.textContent = 'جارٍ تجهيز الفواتير…';
-          try { close({ files: S.mode === 'one' ? [file] : await toFiles(S) }); }
+          try { const gs = groupsOf(S); close({ files: S.mode === 'one' ? [file] : await toFiles(S), meta: { mode: S.mode, n: S.total, groups: gs.map(g => ({ pages: g.pages.map(i => i + 1), mq: qrKinds(S, g) })) } }); }
           catch (err) { console.error(err); R('st').textContent = 'تعذّر تقسيم الملف. يمكنك اختيار «فاتورة واحدة».'; b.disabled = false; draw(); }
         }
       });

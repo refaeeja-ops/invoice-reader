@@ -862,6 +862,79 @@
       () => { trash.splice(trash.indexOf(x), 1); delete x.deletedAt; delete x.delReason; delete x.drvDelSrc; if (onUndo) onUndo(); list.splice(Math.min(i, list.length), 0, x); save(); saveTrash(); draw(); if (ipd.open) ipdDraw(); },
       () => { if (!x.deletedAt) return; if (x.drvCopy || delPending(x)) drvDropCopy(x); else if (x.drv) drvReject(x); });
   }
+  // تقسيم مشكوك فيه: ملف قُسّم إلى فواتير لكن البيانات تقول إن التقسيم خطأ
+  const spParts = o => list.filter(y => y.spl && y.spl.o === o);
+  function spWhy(o) {
+    const ps = spParts(o); if (!ps.length) return '';
+    if (queue.some(j => j.spl && j.spl.o === o)) return ''; // ما زالت أجزاؤه تُقرأ
+    if (ps.some(y => (y.spl.mq || 0) > 1)) return ps.length > 1 ? 'في إحدى الفواتير صفحات لأكثر من فاتورة (أكثر من رمز QR)' : 'الملف قُرئ فاتورة واحدة لكن فيه رموز QR لأكثر من فاتورة';
+    if (ps.length > 1) {
+      const nil = y => blank(y.invoice_number) && blank(y.total) && blank(y.vendor_name);
+      if (ps.some(nil)) return 'جزء منه بلا رقم ولا مبلغ ولا مورد: ربما صفحة تكملة لفاتورة قبلها';
+      if (ps.some(y => y.noQr) && ps.some(y => !y.noQr)) return 'بعض فواتيره فيها رمز QR وبعضها بلا رمز: ربما صفحات تكملة لفاتورة واحدة';
+      const k = y => blank(y.invoice_number) ? '' : vatShort(y.vendor_tax_number) + '|' + String(y.invoice_number).trim();
+      const ks = ps.map(k).filter(Boolean); if (new Set(ks).size < ks.length) return 'جزآن بنفس رقم الفاتورة ونفس المورد: يبدو أنهما فاتورة واحدة';
+    }
+    return '';
+  }
+  const spBad = () => [...new Set(list.filter(y => y.spl).map(y => y.spl.o))].map(o => ({ o, why: spWhy(o), ps: spParts(o) })).filter(r => r.why);
+  const spRowHtml = r => `<div class="spbad"><span>⚠ «${esc(r.ps[0].spl.nm)}» (${r.ps.length > 1 ? r.ps.length + ' فواتير' : 'فاتورة واحدة'}): ${esc(r.why)}</span><button type="button" data-spredo="${esc(r.o)}">↺ احذف فواتيره وأعد اختيار التقسيم</button></div>`;
+  function spRedo(o) {
+    const ps = spParts(o); if (!ps.length) return;
+    if (queue.some(j => j.spl && j.spl.o === o) || ps.some(y => live[y.id])) { toast('انتظر حتى تنتهي قراءة فواتير هذا الملف'); return; }
+    const ver = ps.filter(y => y.verified || upl(y)); if (ver.length) { toast(`فيه ${ver.length} فاتورة معتمدة. تراجع عن اعتمادها أولًا ثم أعد اختيار التقسيم.`); return; }
+    if (ps.some(y => y.drv)) { toast('هذا الملف من مجلد Drive: احذف فواتيره ثم أعده إلى مجلد المصدر'); return; }
+    const f = SPO[o]; if (!f) { toast('الملف الأصلي لم يعد في الذاكرة (أُغلق التطبيق بعد قراءته). احذف فواتيره ثم ارفع الملف من جديد.'); return; }
+    if (!ps.every(y => y.spAsk)) { ps.forEach(y => y.spAsk = 1); toast(`اضغط الزر مرة ثانية للتأكيد: تُنقل ${ps.length} فاتورة إلى «الفواتير المحذوفة» ويُعاد سؤالك عن طريقة تقسيم الملف`); setTimeout(() => ps.forEach(y => delete y.spAsk), 6000); return; }
+    const at = new Date().toISOString();
+    ps.forEach(y => { delete y.spAsk; const i = list.indexOf(y); if (i < 0) return; y.delReason = 'إعادة اختيار التقسيم'; list.splice(i, 1); y.deletedAt = at; trash.unshift(y); delete rrS[y.id]; });
+    if (ipd.open && ps.some(y => y.id === ipd.cur)) ipd.cur = null;
+    save(); saveTrash(); delete SPO[o]; addFiles([f], false, 'files');
+    toast('حُذفت فواتير الملف. اختر طريقة التقسيم من جديد');
+  }
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-spredo]'); if (b) spRedo(b.dataset.spredo); });
+  // «🏷 من المورد؟»: فاتورة بلا رمز QR → اختيار المورد من القائمة ببحث سريع، ثم قراءة الفارغ فقط بقالبه
+  const arN = s => P.normDigits(String(s || '')).normalize('NFKC').toLowerCase().replace(/[ً-ٰٟـ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  function setFld(x, k, v) { const t = document.createElement('input'); t.type = 'hidden'; t.dataset.iid = x.id; t.dataset.ik = k; t.value = v; $('ipdF').appendChild(t); t.dispatchEvent(new Event('change', { bubbles: true })); t.remove(); }
+  const spk = { id: null };
+  function spkList() {
+    const m = new Map(); Object.entries(supNames || {}).forEach(([v, n]) => { if (n && !P.blockedVat(v)) m.set(v, { v, n: String(n), r: 0 }); });
+    if (PR && PR.sups) PR.sups.forEach(z => { const v = vatShort(z.vat); if (v && !m.has(v) && z.name && !P.blockedVat(v)) m.set(v, { v, n: String(z.name), r: 0 }); });
+    list.concat(trash).forEach(y => { const v = vatShort(y.vendor_tax_number); if (v && m.has(v)) { const e = m.get(v), t = Date.parse(y.at || '') || 1; if (t > e.r) e.r = t; } }); // الأحدث استخدامًا أولًا
+    return [...m.values()].map(e => Object.assign(e, { k: arN(e.n) }));
+  }
+  function spkDraw() {
+    const q = arN($('spkQ').value), qd = P.normDigits($('spkQ').value).replace(/\D/g, ''), all = spk.all || [];
+    const ws = q ? q.split(' ') : [], hit = all.filter(e => (!ws.length || ws.every(w => e.k.includes(w))) || (qd.length >= 3 && e.v.includes(qd)));
+    hit.sort((a, b) => (q && b.k.startsWith(q)) - (q && a.k.startsWith(q)) || b.r - a.r || a.n.localeCompare(b.n, 'ar'));
+    $('spkL').innerHTML = hit.slice(0, 60).map(e => `<li><button type="button" data-spkv="${esc(e.v)}"><b>${esc(e.n)}</b><small dir="ltr">${esc(e.v)}…${e.r ? ' · استُخدم مؤخرًا' : ''}</small></button></li>`).join('') || `<li class="spke">لا يوجد مورد بهذا الاسم. اكتب اسمه في خانة «اسم المورد» يدويًا.</li>`;
+    $('spkC').textContent = q || qd ? `${hit.length} نتيجة` : `${all.length} مورد · الأحدث استخدامًا أولًا`;
+  }
+  function spkOpen(id) {
+    const x = list.find(y => y.id === id); if (!x) return; spk.id = id;
+    let d = $('spkDlg'); if (!d) { d = document.createElement('dialog'); d.id = 'spkDlg'; d.className = 'spkdlg'; d.setAttribute('aria-labelledby', 'spkT');
+      d.innerHTML = `<div class="spkh"><h3 id="spkT">🏷 من المورد؟</h3><button type="button" class="spkx" data-spkx aria-label="إغلاق">✕</button></div><p class="spkn">اكتب جزءًا من الاسم أو الرقم الضريبي. بعد الاختيار يملأ التطبيق اسم المورد ورقمه، ثم يقرأ الخانات الفارغة فقط بقالب المورد (ما كتبته أنت لا يتغير).</p><input type="search" id="spkQ" placeholder="بحث: اسم المورد أو رقمه الضريبي" autocomplete="off" enterkeyhint="search"><small id="spkC" class="spkc"></small><ul id="spkL" class="spkl"></ul>`;
+      (ipd.open ? $('ipd') : document.body).appendChild(d);
+      d.addEventListener('input', e => { if (e.target.id === 'spkQ') spkDraw(); });
+      d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-spkx]')) { d.close(); return; } const b = e.target.closest('[data-spkv]'); if (b) spkPick(b.dataset.spkv); }); }
+    else if (ipd.open && d.parentNode !== $('ipd')) $('ipd').appendChild(d);
+    spk.all = spkList(); $('spkQ').value = ''; spkDraw(); d.showModal(); try { $('spkQ').focus(); } catch (e) { }
+  }
+  function spkPick(v) {
+    const x = list.find(y => y.id === spk.id), d = $('spkDlg'); if (d) d.close(); if (!x) return;
+    const e = (spk.all || []).find(z => z.v === v); if (!e) return;
+    if (locked(x, 'vendor_name') || locked(x, 'vendor_tax_number')) { toast(lockMsg(x)); return; }
+    if (vatShort(x.vendor_tax_number) !== v) setFld(x, 'vendor_tax_number', v + '00003');
+    if (x.vendor_name !== e.n) setFld(x, 'vendor_name', e.n);
+    const empty = F.filter(([k]) => k !== 'payment_method' && (blank(x[k]) || String(x[k]).trim() === '')).length;
+    if (!empty) { toast(`✓ المورد: ${e.n}`); return; }
+    if (zoneFor(x) || aiReady()) { toast(`✓ المورد: ${e.n}. جارٍ قراءة الخانات الفارغة بقالبه…`); reread(x.id, true); }
+    else toast(`✓ المورد: ${e.n}. لا يوجد قالب لهذا المورد والقراءة السحابية غير متاحة: أكمل الخانات يدويًا`);
+  }
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-spk]'); if (b) spkOpen(b.dataset.spk); });
+  // ضريبة مقترحة 15% من الإجمالي (الإجمالي ÷ 115 × 15): زر «استخدمها» فقط، لا تُكتب تلقائيًا
+  const taxSug = x => { if (!blank(x.tax_amount) && String(x.tax_amount).trim() !== '' && !vatOff(x.total, x.tax_amount) && !(+n2(x.tax_amount) >= +n2(x.total))) return ''; const t = +n2(x.total); return t > 0 ? (Math.round(t * 15 / 115 * 100) / 100).toFixed(2) : ''; };
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-taxsug]'); if (!b) return; const x = list.find(y => y.id === b.dataset.taxsug); if (!x) return; const v = taxSug(x); if (v) { setFld(x, 'tax_amount', v); toast('✓ كُتبت الضريبة ' + v + '. تأكد أنها تطابق الفاتورة'); } });
   function unverify(x, undoFn) {
     if (!x || !x.verified || qdBlock(x)) return;
     x.verified = false; x.vNote = 'عُدّلت بعد الاعتماد، فرجعت «غير معتمدة». اعتمدها من جديد.'; save();
@@ -1033,7 +1106,7 @@
       + (listHtml() || (pend.length ? '' : '<p class="empty">لا توجد فواتير بعد. ارفع فاتورة أو صوّرها للبدء.</p>'));
     upDraw(); { const cb = $('chkBar'); if (cb) cb.hidden = !isVerTab() || !srvOn() || !list.some(x => x.verified && upl(x)); const cx = $('clrBox'); if (cx && !isVerTab() && clr) { clr = null; cx.hidden = true; } }
     drawBar(); drawDups(); drawZones(); drawTrash(); rvAllLabel(); mountViewers(); hmDraw(); if (typeof drawU === 'function') try { drawU(); } catch (e) { }
-    if (ipd.open) ipdDraw(bg === true); rdDraw();
+    if (ipd.open) ipdDraw(bg === true); rdDraw(); try { if (upSum) drawSum(); } catch (e) { }
     if (keepWhy) { const t = $('dr-' + delAsk), ok = document.querySelector(`[data-delok="${CSS.escape(delAsk)}"]`); if (t) { t.value = keepWhy; rsnSync(t); } if (ok) ok.disabled = !keepWhy.trim(); }
   }
   const trSel = new Set(); let trBulkAsk = false;
@@ -1208,7 +1281,7 @@
   const sig = f => String(pathOf(f)).trim().toLowerCase();
   const fkeyOf = f => String(f.name || '').trim().toLowerCase() + '|' + (f.size || 0); // نفس الملف حتى لو رُفع من مجلد آخر // منع التكرار: نفس الملف بنفس المسار (ملفان بنفس الاسم في مجلدين فرعيين مختلفين لا يُعدّان تكرارًا)
   // ملخص آخر عملية رفع: عدد الملفات، وما أُضيف، والمكرر، وغير المدعوم، ونتيجة القراءة
-  let upSum = null;
+  let upSum = null; const SPO = {}; // الملف الأصلي لكل ملف قُسّم (في هذه الجلسة فقط) لإعادة اختيار التقسيم
   const isInv = f => /^image\//.test(f.type) || /\.(pdf|jpe?g|png|webp|heic|bmp|gif)$/i.test(f.name || '') || f.type === 'application/pdf';
   function addFiles(files, fromCam, kind) {
     // نقارن بما في القائمة وما في الانتظار وما يُقرأ الآن (ومنه ملف ينتظر اختيار طريقة التقسيم)
@@ -1232,8 +1305,12 @@
     const where = b.kind === 'drive' ? 'عدد الملفات الجديدة في مجلد المصدر' : b.kind === 'dir' ? 'عدد الملفات في المجلد' : b.kind === 'drop' ? 'عدد الملفات المسحوبة' : b.kind === 'paste' ? 'عدد الملفات الملصقة' : b.kind === 'cam' ? 'عدد الصور من الكاميرا' : 'عدد الملفات المختارة';
     const left = b.added - b.read - b.failed;
     const names = (t, a) => a.length ? `<details><summary>${t} (${a.length})</summary><ul>${a.map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>` : '';
-    el.innerHTML = `<div class="ushead"><b>ملخص آخر رفع</b><button type="button" class="usx" id="upSumX" aria-label="إغلاق الملخص">✕</button></div>
-      <ul class="usn"><li><span>${where}</span><b>${b.total}</b></li>
+    const od = el.querySelector('.usdet'), wasOpen = od ? od.open : null;
+    const fin = b.read + b.failed, pc = b.added ? Math.round(100 * fin / b.added) : 100, bad = spBad();
+    el.innerHTML = `<div class="ushead"><b>${left > 0 ? `جارٍ قراءة ${Math.min(fin + 1, b.added)} من ${b.added}` : b.added ? `✓ انتهت القراءة: ${b.read} فاتورة${b.failed ? ` (وتعذّرت ${b.failed})` : ''}` : 'ملخص آخر رفع'}</b><button type="button" class="usx" id="upSumX" aria-label="إغلاق الملخص">✕</button></div>
+      ${b.added ? `<div class="usbar" role="progressbar" aria-valuenow="${pc}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pc}%"></i></div>` : ''}
+      ${bad.map(spRowHtml).join('')}
+      <details class="usdet"${(wasOpen == null ? !b.added : wasOpen) ? ' open' : ''}><summary>التفاصيل</summary><ul class="usn"><li><span>${where}</span><b>${b.total}</b></li>
         <li class="ok"><span>أُضيفت للقراءة</span><b>${b.added}</b></li>
         ${b.subDirs ? `<li><span>منها في المجلدات الفرعية (${b.subDirs} مجلد فرعي)</span><b>${b.subFiles}</b></li>` : ''}
         <li class="${b.dups.length ? 'bad' : ''}"><span>لم تُضف لأنها مكررة (نفس الملف موجود في القائمة أو قيد القراءة)</span><b>${b.dups.length}</b></li>
@@ -1241,10 +1318,10 @@
         ${b.skipped ? `<li><span>ملفات تم تخطيها</span><b>${b.skipped}</b></li>` : ''}
         ${b.other.length ? `<li><span>ليست صورة أو PDF فتم تجاهلها</span><b>${b.other.length}</b></li>` : ''}
         ${b.added ? `<li><span>${left > 0 ? 'قُرئت حتى الآن' : 'قُرئت'}</span><b>${b.read}${b.failed ? ` <small>(وتعذّرت قراءة ${b.failed})</small>` : ''}${left > 0 ? ` <small>من ${b.added}</small>` : ''}</b></li>` : ''}</ul>
-      ${names('أسماء الملفات المكررة', b.dups)}${names('الملفات التي تم تجاهلها', b.other)}`;
+      ${names('أسماء الملفات المكررة', b.dups)}${names('الملفات التي تم تجاهلها', b.other)}</details>`;
   }
   document.addEventListener('click', e => { if (e.target.closest('#upSumX')) { upSum = null; drawSum(); } });
-  async function reread(id) {
+  async function reread(id, fill) {
     const x = list.find(y => y.id === id); if (!x || live[id]) return;
     if (x.verified) { toast('هذه الفاتورة معتمدة فلا تتغير. تراجع عن اعتمادها أولًا ثم أعد قراءتها.'); return; }
     if (upl(x)) { toast(LOCK_MSG); return; }
@@ -1257,7 +1334,7 @@
     }
     if (!file) { toast('لا يوجد ملف محفوظ لهذه الفاتورة. ارفعها من جديد.'); return; }
     if (!(file instanceof File)) file = new File([file], x.file_name || x.file || 'invoice.jpg', { type: file.type || 'image/jpeg' });
-    queue.push({ id, file, reread: true }); live[id] = { status: 'queued', file: x.file, reread: true };
+    queue.push({ id, file, reread: true, fill: !!fill }); live[id] = { status: 'queued', file: x.file, reread: true };
     draw(); pump();
   }
   // الملفات التي فيها أكثر من صفحة تُقرأ أولًا، والتي أُجّلت («لاحقًا») في الآخر
@@ -1320,14 +1397,16 @@
         const x = list.find(y => y.id === job.id);
         deep = true;
         try {
+          const keep = job.fill && x ? Object.fromEntries(F.map(([k]) => [k, x[k]]).filter(([, v]) => !blank(v) && String(v).trim() !== '')) : null; // «من المورد؟»: نملأ الخانات الفارغة فقط
           const { d, pages, src, plines } = await processFile(job.file, say);
           let changed = 0; if (x) delete x.mis;
           F.forEach(([k]) => { const nv = k === 'total' || k === 'tax_amount' ? (d[k] ?? '') : k === 'payment_method' ? payNorm(d[k]) : (d[k] || ''); if (x && !(x.edited && x.edited[k]) && !blank(nv) && nv !== x[k]) { x[k] = nv; if (x.zsrc) delete x.zsrc[k]; changed++; } });
           if (x) aiTemplate(x, d, src.length);
           if (x && zoneFor(x)) { say('جارٍ تطبيق قالب المورد…'); try { changed += await applyZones(x, src, plines, d._via === 'ai'); } catch (e) { console.warn(e); } }
+          if (x && keep) { changed = 0; F.forEach(([k]) => { if (k in keep) { if (x[k] !== keep[k]) { x[k] = keep[k]; if (x.zsrc) delete x.zsrc[k]; } } else if (!blank(x[k])) changed++; }); }
           if (x) { x.loc = Object.assign({}, d._loc || {}, locAll(x, plines)); if (d._via) x.via = d._via; else delete x.via; }
           if (x) { save(); delete rvPages[job.id]; IMG.get(job.id).then(r0 => IMG.put(job.id, { pages, blob: (r0 && r0.blob) || job.file })); }
-          toast(changed ? `أُعيدت القراءة: تحدّثت ${changed} من الخانات` : 'أُعيدت القراءة ولم تتغير البيانات');
+          toast(keep ? (changed ? `✓ قُرئت الفاتورة بقالب المورد: امتلأت ${changed} من الخانات الفارغة` : 'قُرئت الفاتورة ولم تمتلئ خانات جديدة: أكملها يدويًا') : changed ? `أُعيدت القراءة: تحدّثت ${changed} من الخانات` : 'أُعيدت القراءة ولم تتغير البيانات');
         } catch (e) { console.error(e); toast('تعذّرت إعادة القراءة'); }
         deep = false; delete live[job.id]; done++; drawBg(); continue;
       }
@@ -1340,11 +1419,14 @@
         if (!r) { if (job.batch) { job.batch.skipped = (job.batch.skipped || 0) + 1; job.batch.added--; if (job.batch === upSum) drawSum(); } delete live[job.id]; drawBg(); toast('حُذف الملف ولم يُقرأ'); continue; }
         if (r.files.length !== 1 || r.files[0] !== job.file) { // كل فاتورة تصبح ملفًا مستقلًا يُقرأ لوحده
           delete live[job.id];
-          const subs = r.files.map((f, i) => ({ id: job.id + '-' + (i + 1), file: f, batch: job.batch, split: true, sig0: sig(job.file), fkey0: fkeyOf(job.file), drv: job.drv ? Object.assign({}, job.drv, { part: i + 1, parts: r.files.length }) : undefined }));
+          SPO[job.id] = job.file; const mt = r.meta || {}, gs = mt.groups || [];
+          const subs = r.files.map((f, i) => ({ id: job.id + '-' + (i + 1), file: f, batch: job.batch, split: true, sig0: sig(job.file), fkey0: fkeyOf(job.file), drv: job.drv ? Object.assign({}, job.drv, { part: i + 1, parts: r.files.length }) : undefined,
+            spl: { o: job.id, nm: job.file.name || '', i: i + 1, n: r.files.length, mode: mt.mode || '', mq: (gs[i] && gs[i].mq) || 0, pg: (gs[i] && gs[i].pages) || [] } }));
           subs.forEach(j => { live[j.id] = { status: 'queued', file: j.file.name, sig: j.sig0, fkey: j.fkey0 }; });
           if (job.batch) { job.batch.added += subs.length - 1; job.batch.splitFiles = (job.batch.splitFiles || 0) + 1; if (job.batch === upSum) drawSum(); }
           queue.unshift(...subs); drawBg(); continue;
         }
+        if (r.meta && r.meta.n > 1) { SPO[job.id] = job.file; job.spl = { o: job.id, nm: job.file.name || '', i: 1, n: 1, mode: r.meta.mode || 'one', mq: (r.meta.groups && r.meta.groups[0] && r.meta.groups[0].mq) || 0, pg: (r.meta.groups && r.meta.groups[0] && r.meta.groups[0].pages) || [] }; }
         live[job.id].status = 'working'; drawBg();
       }
       try {
@@ -1353,7 +1435,7 @@
         const x = { id: job.id, at: new Date().toISOString(), file: d.file, file_name: d.file_name, sig: job.sig0 || sig(job.file), fkey: job.fkey0 || fkeyOf(job.file),
           invoice_number: d.invoice_number || '', invoice_date: d.invoice_date || '', total: d.total ?? '', tax_amount: d.tax_amount ?? '',
           vendor_name: d.vendor_name || '', vendor_tax_number: d.vendor_tax_number || '', payment_method: payNorm(d.payment_method), note: '' };
-        drvTag(x, job);
+        drvTag(x, job); if (job.spl) x.spl = job.spl; if (!d._qr) x.noQr = 1;
         const tm = aiTemplate(x, d, src.length); if (tm) aiTpl[tm]++;
         if (zoneFor(x)) { say('جارٍ تطبيق قالب المورد…'); try { await applyZones(x, src, plines, d._via === 'ai'); } catch (e) { console.warn(e); } }
         x.loc = Object.assign({}, d._loc || {}, locAll(x, plines)); if (d._via) { x.via = d._via; x.viaTier = d._tier; }
@@ -1364,7 +1446,7 @@
         console.error(e);
         if (job.cancel) { delete live[job.id]; drawBg(); continue; }
         const x = { id: job.id, at: new Date().toISOString(), file: live[job.id].file, sig: job.sig0 || sig(job.file), fkey: job.fkey0 || fkeyOf(job.file), invoice_number: '', invoice_date: '', total: '', tax_amount: '', vendor_name: '', vendor_tax_number: '', payment_method: '', note: 'تعذّرت قراءة الملف تلقائيًا: أدخل البيانات يدويًا' };
-        drvTag(x, job);
+        drvTag(x, job); if (job.spl) x.spl = job.spl; x.noQr = 1;
         list.unshift(x); save(); IMG.put(job.id, { pages: [], blob: job.file }); if (job.batch) { job.batch.failed++; if (job.batch === upSum) drawSum(); }
       }
       delete live[job.id]; done++; drawBg();
@@ -2842,7 +2924,7 @@
     const cp = '';
     const sc = ipdSrc(x, k), zb = sc ? `<em class="sic" title="${{ 's-doc': 'من الفاتورة', 's-tpl': 'من قالب المورد', 's-man': 'عدّلتها أنت' }[sc]}">${{ 's-doc': '📄', 's-tpl': '📐', 's-man': '✍️' }[sc]}</em>` : '';
     const has = tplHas(x, k), pk = k === 'project' ? '' : locked(x, k) ? '<span class="pkw lk">🔒 مرفوعة في الإقرار: لا تُصحَّح</span>' : `<button type="button" class="pkw" data-pick="${esc(x.id)}" data-pk="${k}" aria-label="حدّد مكان ${esc(lb)} على صورة الفاتورة وحدّث قالب المورد">⌖ حدّد على الصورة <small title="${has ? 'مكانها محفوظ في قالب المورد' : 'مكانها غير محفوظ في القالب'}">${has ? '✓' : '○'}</small></button>`;
-    return `<div class="f${k === 'vendor_name' || k === 'vendor_tax_number' ? ' w' : ''} ${sc}${x.mis && x.mis[k] ? ' mis' : ''}${k === 'tax_amount' && vatOff(x.total, x.tax_amount) ? ' vbad' : ''}"><span class="fl"><label for="ipf-${k}">${esc(lb)}</label>${zb}<span class="fsp"></span>${cp}</span>${inp}${misHtml(x, k)}${pk}</div>`;
+    return `<div class="f${k === 'vendor_name' || k === 'vendor_tax_number' ? ' w' : ''} ${sc}${x.mis && x.mis[k] ? ' mis' : ''}${k === 'tax_amount' && vatOff(x.total, x.tax_amount) ? ' vbad' : ''}"><span class="fl"><label for="ipf-${k}">${esc(lb)}</label>${zb}<span class="fsp"></span>${cp}</span>${inp}${k === 'tax_amount' && !x.verified && !locked(x, k) && taxSug(x) ? `<small class="taxsug">المقترحة 15%: <b dir="ltr">${taxSug(x)}</b> <button type="button" data-taxsug="${esc(x.id)}">استخدمها</button></small>` : ''}${misHtml(x, k)}${pk}</div>`;
   }
   function ipdVendors(G, x) { // شريط علوي: قائمة منسدلة للموردين وبجانبها قائمة منسدلة لفواتير المورد المختار
     const gk = x ? (vKey(x) || '?') : '';
@@ -2873,9 +2955,13 @@
       const m = $('ipdMore'); if ($('ipdMoreP').dataset.h !== h) { $('ipdMoreP').innerHTML = h; $('ipdMoreP').dataset.h = h; } m.hidden = !h; if (!h) m.open = false; }
     const rj = ipd.rej === x.id; $('ipdDel').hidden = !rj; $('ipd').classList.toggle('rejon', rj);
     if (rj) { if (!$('ipdDelB').firstChild || $('ipdDelB').dataset.id !== x.id) { $('ipdDelB').innerHTML = delHtml(x); $('ipdDelB').dataset.id = x.id; } } else if ($('ipdDelB').firstChild) { $('ipdDelB').innerHTML = ''; $('ipdDelB').dataset.id = ''; }
-    $('ipdW').innerHTML = (w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>') + (ns ? `<p class="nosupline">⚠ مورد غير موجود في جدول الموردين</p>` : '') + (x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : '') + (dupLive(x) ? `<p class="dupn">⛔ مكررة للفاتورة رقم ${esc(dupLive(x).ids.join('، '))} في الإقرار، فلا يمكن اعتمادها. <button type="button" data-dupshow="${esc(x.id)}">عرض الأصلية</button></p>` : '') + dupAppHtml(x).replace(/<button type="button" data-openipd[^>]*>[^<]*<\/button>/, '').replace(/<button type="button" class="del"[^>]*>[^<]*<\/button>/, '') + rrHtml(x);
+    $('ipdW').innerHTML = (w.length ? `<ul class="warn">${w.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="okline">✓ البيانات الأساسية مكتملة</p>') + (!x.verified && !upl(x) && (x.noQr || !vatShort(x.vendor_tax_number) || noSup(x)) ? `<p class="spkline">${x.noQr ? 'لا يوجد رمز QR في هذه الفاتورة.' : 'المورد غير معروف.'} <button type="button" data-spk="${esc(x.id)}">🏷 من المورد؟</button></p>` : '') + (x.spl && spWhy(x.spl.o) ? spRowHtml({ o: x.spl.o, why: spWhy(x.spl.o), ps: spParts(x.spl.o) }) : '') + (ns ? `<p class="nosupline">⚠ مورد غير موجود في جدول الموردين</p>` : '') + (x.vNote ? `<p class="vnote">${esc(x.vNote)}</p>` : '') + (dupLive(x) ? `<p class="dupn">⛔ مكررة للفاتورة رقم ${esc(dupLive(x).ids.join('، '))} في الإقرار، فلا يمكن اعتمادها. <button type="button" data-dupshow="${esc(x.id)}">عرض الأصلية</button></p>` : '') + dupAppHtml(x).replace(/<button type="button" data-openipd[^>]*>[^<]*<\/button>/, '').replace(/<button type="button" class="del"[^>]*>[^<]*<\/button>/, '') + rrHtml(x);
     $('ipdD').innerHTML = drvHtml(x) + (live[x.id] ? '<p class="iprr">⏳ جارٍ إعادة القراءة…</p>' : ''); // زر إعادة القراءة في «⋯ المزيد» فقط
-    const o = ipdOrder(); $('ipdPrev').disabled = o.indexOf(x) <= 0; $('ipdNx').disabled = o.indexOf(x) >= o.length - 1;
+    { const o = ipdOrder(), j = o.indexOf(x), pv = o[j - 1], nx = o[j + 1], nm = y => esc(String(regOf(y) || y.vendor_name || 'بدون مورد').slice(0, 26)); // التنقل: الموقع «n من N» واسم مورد الفاتورة التالية
+      $('ipdPrev').disabled = !pv; $('ipdNx').disabled = !nx;
+      $('ipdPrev').innerHTML = `→ السابقة${pv ? `<small>${nm(pv)}</small>` : ''}`;
+      $('ipdNx').innerHTML = `التالية ←<small>${nx ? nm(nx) : 'لا توجد'}</small>`;
+      $('ipdPos').textContent = j >= 0 ? `${j + 1} من ${o.length}` : ''; if (j >= 0 && o.length > 1) $('ipdT').innerHTML = `${esc($('ipdT').textContent)} <small class="ippos2">· ${j + 1} من ${o.length} في القائمة</small>`; }
     const b = $('ipdOk'); ipd.armed = false; b.classList.remove('arm');
     const more = ipdLeft(x); // الزر الأخضر يعمل فقط إن بقيت فواتير للمراجعة (أو تحذير مكررة ينتظر «إنهاء»)
     b.disabled = x.verified && !more && !r0dup(x);
@@ -2907,7 +2993,7 @@
     const n = list.length, ok = list.filter(y => y.verified).length;
     $('ipdCnt').textContent = ''; // العدد صار على التبويبين
     $('ipdMain').hidden = !x; $('ipdNone').hidden = !!x;
-    if (!x) { $('ipdNone').textContent = list.length ? (ipd.filt ? 'لا توجد فواتير بهذا الاختيار.' : ipd.tab === 'ver' ? 'لا توجد فواتير معتمدة بعد.' : 'لا توجد فواتير تحت المراجعة. كلها معتمدة ✓') : 'لا توجد فواتير بعد. ارفع فواتير ثم افتح اللوحة.'; if (ipd.v) { ipd.v.ro.disconnect(); ipd.v = null; } ipd.vid = null; return; }
+    if (!x) { $('ipdNone').textContent = list.length ? (ipd.filt ? 'لا توجد فواتير بهذا الاختيار.' : ipd.tab === 'ver' ? 'لا توجد فواتير معتمدة تنتظر الرفع. الفواتير المرفوعة تُحذف من الجهاز وتجدها في «📊 في الإقرار».' : 'لا توجد فواتير تحت المراجعة. كلها معتمدة ✓') : 'لا توجد فواتير بعد. ارفع فواتير ثم افتح اللوحة.'; if (ipd.v) { ipd.v.ro.disconnect(); ipd.v = null; } ipd.vid = null; return; }
     ipd.stale = false;
     const dirty = ipd.fid === x.id ? [...$('ipdF').querySelectorAll('input[data-ik]')].filter(i => !i.readOnly && i.value !== i.defaultValue).map(i => [i.id, i.value, i.defaultValue, i.selectionStart, i.selectionEnd]) : []; // ما كتبته ولم يُحفظ بعد لا يضيع
     const g = G.find(z => z.k === (vKey(x) || '?')), bad = ipdBad(x), act = document.activeElement && document.activeElement.id && document.activeElement.id.startsWith('ipf-') ? document.activeElement.id : '';
@@ -2924,7 +3010,7 @@
       ipd.v.onTap = ipdTapK; ipd.v.onPage = () => { if (ipd.mode !== 'brw') ipdMode('brw'); else ipd.v.reset(null, false, 'p'); }; // التنقل بين الصفحات يعيد «تصفح» والصفحة كاملة
       if (ipd.mode === 'brw') ipd.v.reset(null, true, 'p'); else if (!ipd.k) ipd.v.reset(ipd.mode === 'chk' || ipd.mode === 'fix' ? F.map(([k]) => k) : null, true); }
     $('ipdAll').hidden = ipd.mode !== 'chk' || !ipd.k;
-    { const bd = ipdBad(x), Pv = (k, v, lt, opt) => `<div class="${blank(v) ? (opt ? 'emp' : 'mis') : bd.has(k) ? 'chk' : ''}"><span>${esc(label(k) || k)}</span><b${lt ? ' dir="ltr" class="num"' : ' dir="auto"'}>${esc(blank(v) ? (opt ? '—' : 'لم تُقرأ') : v)}</b></div>`; // ملخص واضح للقراءة فقط في وضع «تصفح»: عنوان كل خانة وقيمتها كاملة، والناقصة بالأحمر
+    { const bd = ipdBad(x), SRC_T = { 's-doc': 'من الفاتورة', 's-tpl': 'من القالب', 's-man': 'عدّلتها أنت' }, Pv = (k, v, lt, opt) => { const sc = blank(v) ? '' : ipdSrc(x, k); return `<div class="${blank(v) ? (opt ? 'emp' : 'mis') : bd.has(k) ? 'chk' : ''}"><span>${esc(label(k) || k)}${sc ? ` <i class="bsrc ${sc}">${SRC_T[sc]}</i>` : ''}</span><b${lt ? ' dir="ltr" class="num"' : ' dir="auto"'}>${esc(blank(v) ? (opt ? '—' : 'لم تُقرأ') : v)}</b></div>`; }; // ملخص واضح للقراءة فقط في وضع «تصفح»: عنوان كل خانة وقيمتها كاملة، والناقصة بالأحمر
       const dt = /^\d{4}-\d{2}-\d{2}$/.test(x.invoice_date || '') ? x.invoice_date.split('-').reverse().join('/') : x.invoice_date;
       $('ipdBrw').innerHTML = Pv('vendor_name', x.vendor_name) + Pv('vendor_tax_number', x.vendor_tax_number, 1) + Pv('invoice_number', x.invoice_number, 1) + Pv('invoice_date', dt, 1) + Pv('total', blank(x.total) ? '' : money(x.total), 1) + Pv('tax_amount', blank(x.tax_amount) ? '' : money(x.tax_amount), 1) + Pv('payment_method', x.payment_method, 0, 1) + `<div class="${x.project ? '' : 'emp'}"><span>المشروع</span><b dir="auto">${esc(x.project ? projLabel(x.project) : '—')}</b></div>`; }
     ipdMarks();
@@ -3074,6 +3160,7 @@
   }
   $('ipdOpen').onclick = ipdOpen;
   $('ipdX').onclick = ipdClose;
+  $('ipdDec').onclick = () => { ipdClose(); nvGo('dec'); }; // الفواتير المرفوعة تُعرض من الإقرار (لا تبقى على الجهاز)
   $('ipdDel').addEventListener('click', e => { if (e.target.id === 'ipdDel') { ipd.rej = null; ipdDraw(); } }); // الضغط خارج نافذة الحذف يغلقها
   $('ipdMoreP').addEventListener('click', e => { if (e.target.closest('[data-reread]')) $('ipdMore').open = false; });
   $('ipd').addEventListener('click', async e => {

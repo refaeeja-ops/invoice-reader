@@ -151,7 +151,8 @@ button,.btn{touch-action:manipulation}
 .filrow{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:6px;padding:8px 10px}.filrow span{display:grid;gap:2px}.filrow small{color:var(--mute);font-size:13px}.filrow small.ok{color:var(--ok);font-weight:700}.filrow small.bad{color:var(--stamp);font-weight:700}.filrow button{flex:none}.fibtns{display:flex;gap:8px}.fibtns button{flex:1}
 .ipnav{color:var(--mute)}.ipmore>summary{min-height:40px;padding:0 12px;font-weight:700;white-space:nowrap}.ipmore .pop{min-width:250px}.ipmore .pop .del{color:var(--stamp)}.ipmore .pop hr{border:0;border-top:1px solid var(--cardline);margin:2px 4px;width:auto}
 .ipdlg{position:absolute;inset:0;z-index:60;background:rgba(15,18,34,.45);display:flex;align-items:center;justify-content:center;padding:16px}.ipdlg[hidden]{display:none}#ipd.rejon .ipact{visibility:hidden}
-.ipdbox{background:#fff;border-radius:16px;width:min(100%,480px);max-height:92%;overflow:auto;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.4)}.ipdbox .iprej{border:0;padding:0;margin:0;gap:10px}.ipdbox h3{margin:0;font-size:20px;color:var(--stamp);font-family:"Readex Pro","IBM Plex Sans Arabic",sans-serif}.ipdbox .rsn{display:grid;gap:6px}.ipdbox .rsn label{display:flex;align-items:center;gap:8px;border:1.5px solid var(--cardline);border-radius:10px;padding:8px 12px;min-height:44px;cursor:pointer}.ipdbox .rsn label:has(input:checked){border-color:var(--stamp);background:var(--warnbg)}.ipdbox .rsn input{width:20px;height:20px;min-height:0;margin:0;flex:none;accent-color:var(--stamp)}.ipdbox #ipdRejW{min-height:44px;font-size:16px}.ipact .ipnav{padding-inline:12px}
+.ipdbox{background:#fff;border-radius:16px;width:min(100%,480px);max-height:92%;overflow:auto;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.4)}.ipdbox .iprej{border:0;padding:0;margin:0;gap:10px}.ipdbox h3{margin:0;font-size:20px;color:var(--stamp);font-family:"Readex Pro","IBM Plex Sans Arabic",sans-serif}.ipdbox .rsn{display:grid;gap:6px}.ipdbox .rsn label{display:flex;align-items:center;gap:8px;border:1.5px solid var(--cardline);border-radius:10px;padding:8px 12px;min-height:44px;cursor:pointer}.ipdbox .rsn label:has(input:checked){border-color:var(--stamp);background:var(--warnbg)}.ipdbox .rsn input{width:20px;height:20px;min-height:0;margin:0;flex:none;accent-color:var(--stamp)}.ipdbox #ipdRejW{min-height:44px;font-size:16px}.ipact .ipnav{padding-inline:12px}.ipact .ipnav{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;color:var(--ink);font-weight:700;border:1.5px solid var(--line);background:#fff}.ipact .ipnav{min-width:0;padding-inline:6px}.ipact .ipnav small{font-weight:400;font-size:11.5px;color:var(--mute);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ipact .ipnav:disabled{opacity:.45}.ippos2{font-size:12px;font-weight:400;color:var(--mute)}.ippos{align-self:center;font-weight:700;font-size:13px;color:var(--mute);white-space:nowrap;font-family:"Readex Pro",sans-serif}
+.bsrc{font-style:normal;font-size:11px;border-radius:6px;padding:0 5px;margin-inline-start:4px;white-space:nowrap}.bsrc.s-doc{background:#e5f3ea;color:var(--ok)}.bsrc.s-tpl{background:var(--tplbg);color:#6a5a00}.bsrc.s-man{background:#e6ebfb;color:var(--blue)}
 .ipdbox .delbb{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ipdbox .delbb button{min-height:50px;font-weight:700}.ipdbox .delbb .keep{background:#111;color:#fff;border-color:#111}.ipdbox .delbb .del{background:#fff;color:var(--stamp);border-color:var(--stamp)}.ipdbox .delbb .del:not(:disabled){background:var(--stamp);color:#fff}
 .ipact button{white-space:nowrap}.ipact .okb{white-space:normal;line-height:1.25}.ipact.has-rej button:not(.okb){padding-inline:10px}.ipact.has-rej .okb{font-size:16px}#ipdD:empty{display:none}.ipskip{border:2px solid var(--blue);border-radius:6px;padding:10px 12px;display:grid;gap:6px;margin:6px 0;background:var(--soft)}.ipskip ul{margin:0;padding-inline-start:18px;display:grid;gap:3px;font-size:14px}#ipdD{margin-bottom:8px}
 .drvdup{background:#f4cccc;border:2px solid var(--stamp);color:#111;border-radius:6px;padding:8px 10px;font-weight:700;margin:6px 0}
@@ -275,6 +276,16 @@ button,.btn{touch-action:manipulation}
 .upsum{margin-top:12px;border:2px solid var(--blue);border-radius:8px;padding:10px 14px;background:#eef2ff;display:grid;gap:6px}
 .ushead{display:flex;justify-content:space-between;align-items:center}.ushead b{font-size:16px}
 .usx{min-height:34px;width:34px;padding:0}
+.usbar{height:10px;border-radius:6px;background:var(--cardline);overflow:hidden;margin:6px 0 8px}.usbar i{display:block;height:100%;background:var(--ok);transition:width .4s}
+.spkline{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;background:#eef2ff;border:1px solid #b9c4ef;border-radius:8px;padding:6px 10px;margin:6px 0;font-size:14px}.spkline button{min-height:40px;font-weight:700;border:1.5px solid var(--blue);color:var(--blue);background:#fff;border-radius:8px;padding:2px 12px}
+.taxsug{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:13px;color:var(--mute)}.taxsug button{min-height:32px;padding:0 10px;font-size:13px;border:1px solid var(--ok);color:var(--ok);background:#fff;border-radius:7px;font-weight:700}
+.spkdlg{width:min(96vw,520px);max-height:86dvh;border:0;border-radius:16px;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.35);display:none;flex-direction:column;gap:8px}.spkdlg[open]{display:flex}.spkdlg::backdrop{background:rgba(15,18,34,.45)}
+.spkh{display:flex;justify-content:space-between;align-items:center}.spkh h3{margin:0;font-size:19px}.spkx{min-height:40px;width:40px;padding:0}.spkn{margin:0;font-size:13.5px;color:var(--mute)}
+#spkQ{font-size:17px;min-height:48px;width:100%}.spkc{color:var(--mute);font-size:12.5px}.spkl{list-style:none;margin:0;padding:0;overflow:auto;display:grid;gap:4px;min-height:120px}
+.spkl button{width:100%;display:flex;flex-direction:column;align-items:flex-start;text-align:start;gap:1px;padding:8px 12px;min-height:50px;border:1px solid var(--cardline);border-radius:10px;background:#fff}.spkl button:hover,.spkl button:focus{border-color:var(--blue);background:#f3f6ff}.spkl small{color:var(--mute);font-size:12px}.spke{padding:14px;color:var(--mute);text-align:center}
+.usdet>summary{cursor:pointer;font-weight:600;padding:4px 0;color:var(--mute)}
+.spbad{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;background:#fdecea;border:1px solid #e3a59d;border-inline-start:4px solid var(--stamp);border-radius:8px;padding:8px 10px;margin:6px 0;font-size:14px;color:#7a1d12}
+.spbad button{min-height:38px;background:#fff;border:1px solid var(--stamp);color:var(--stamp);font-weight:600;border-radius:8px;padding:4px 10px}
 .usn{list-style:none;margin:0;padding:0;display:grid;gap:2px;font-size:15px}
 .usn li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--cardline);padding:3px 0}
 .usn li b{font-family:"Readex Pro",sans-serif;white-space:nowrap}.usn li small{font-family:"IBM Plex Sans Arabic",sans-serif;font-weight:400;color:var(--mute)}
@@ -680,12 +691,12 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 .ipf .bad{border-color:var(--stamp);background:var(--warnbg)}.ipfnote{display:block;color:var(--stamp);font-weight:700;font-size:13px;margin-top:3px}
 .ipbody .warn{margin:0}
 .ipbody .ghost{background:transparent;border:0;color:var(--blue);text-decoration:underline;min-height:40px;justify-self:start;padding:0;font-size:14px}
-.ipact{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--cardline);background:var(--soft)}
-.ipact .okb{min-height:56px;font-size:18px}
+.ipact{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr);gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--cardline);background:var(--soft)}
+.ipact .okb{min-height:56px;font-size:18px}.ipact .okb,.ipact .pkdone,.ipact #ipdUnv{grid-column:2;grid-row:1}.ipact #ipdPrev{grid-column:1;grid-row:1}.ipact #ipdNx{grid-column:3;grid-row:1}.ippos{display:none}
 .ipact .okb,.ipact .okb:hover{background:#111;border-color:#111;color:#fff}.ipact .okb.arm,.ipact .okb.warn{font-size:14px;box-shadow:inset 0 -5px 0 #ffd23f}.ipact .okb.arm{outline:3px solid #ffd23f;outline-offset:1px}
 @media (max-width:1100px){.ipapp{grid-template-columns:minmax(0,1fr) 350px}}
 @media (max-width:900px){.ipapp{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,50%) minmax(0,50%)}.ipmid,.ipform{grid-column:1}.ipmid{border-inline-end:0;border-bottom:1px solid var(--cardline)}}
-@media (max-width:640px){.ipact{grid-template-columns:1fr 1fr;position:fixed;inset-inline:0;bottom:0;z-index:50;box-shadow:0 -4px 14px rgba(0,0,0,.12)}.ipapp{padding-bottom:150px}.ipact .okb,.ipact .pkdone{grid-column:1/-1;order:-1}.ipdlg{position:fixed;align-items:flex-end;padding:0}.ipdbox{width:100%;border-radius:20px 20px 0 0;max-height:88dvh;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}.ipd{overflow:auto}.ipapp{display:flex;flex-direction:column;flex:none}.ipven{flex:none}.ipmid{height:52vh;flex:none}.ipform{min-height:0}.ipbody{overflow:visible}#ipdQ{width:100%}.ipbar .cnt{flex:none}}
+@media (max-width:640px){.ipact .okb,.ipact .pkdone,.ipact #ipdUnv{grid-column:1/-1;grid-row:1}.ipact #ipdPrev{grid-row:2;grid-column:1}.ipact #ipdNx{grid-row:2;grid-column:3}.ippos{display:block;grid-row:2;grid-column:2}.ipact{grid-template-columns:1fr auto 1fr;position:fixed;inset-inline:0;bottom:0;z-index:50;box-shadow:0 -4px 14px rgba(0,0,0,.12)}.ipapp{padding-bottom:150px}.ipact .okb,.ipact .pkdone{grid-column:1/-1;order:-1}.ipdlg{position:fixed;align-items:flex-end;padding:0}.ipdbox{width:100%;border-radius:20px 20px 0 0;max-height:88dvh;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}.ipd{overflow:auto}.ipapp{display:flex;flex-direction:column;flex:none}.ipven{flex:none}.ipmid{height:52vh;flex:none}.ipform{min-height:0}.ipbody{overflow:visible}#ipdQ{width:100%}.ipbar .cnt{flex:none}}
 #ipd:not(.pick) .pkb{display:none}
 /* أوضاع المراجعة: تصفح / تدقيق وإدخال يدوي / تحديث القراءة يدوي */
 .ipapp{grid-template-rows:auto auto minmax(0,1fr)}
@@ -1029,7 +1040,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 </div>
 <section class="ipd" id="ipd" hidden role="dialog" aria-modal="true" aria-labelledby="ipdH">
   <header class="ipbar"><h2 id="ipdH">مراجعة الفواتير حسب المورد</h2><span class="cnt" id="ipdCnt"></span>
-    <div class="seg" role="tablist" aria-label="الفواتير"><button type="button" role="tab" data-ipt="rev" aria-pressed="true">📝 تحت المراجعة <span id="ipdRn"></span></button><button type="button" role="tab" data-ipt="ver" aria-pressed="false">✓ المعتمدة <span id="ipdVn"></span></button></div>
+    <div class="seg" role="tablist" aria-label="الفواتير"><button type="button" role="tab" data-ipt="rev" aria-pressed="true">📝 تحت المراجعة <span id="ipdRn"></span></button><button type="button" role="tab" data-ipt="ver" aria-pressed="false">✓ المعتمدة <span id="ipdVn"></span></button><button type="button" id="ipdDec" title="الفواتير التي وصلت إلى الإقرار">📊 في الإقرار</button></div>
     <select id="ipdSub" aria-label="تصفية"></select>
     <input type="search" id="ipdQ" placeholder="بحث: رقم، مبلغ، مورد" aria-label="بحث في الفواتير"><span class="iprd" id="ipdRd" role="status" aria-live="polite" hidden></span><button type="button" class="ipx hlpi" data-hlp="" aria-label="مساعدة: دليل الاستخدام">❓</button><button type="button" class="ipx" id="ipdX">✕ إغلاق</button></header>
   <div class="ipapp">
@@ -1047,7 +1058,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
         <div class="iptchips" id="ipdTcC"></div><p class="ipfixh">اضغط «⌖ حدّد على الصورة» تحت الخانة التي قُرئت خطأ، ثم ارسم مربعًا حول قيمتها الصحيحة.</p></div><div data-ippane="d">
       <div class="ipf" id="ipdF"></div><div class="iplg" aria-label="مصدر القيمة"><span><i class="sw s-doc"></i>من الفاتورة</span><span><i class="sw s-tpl"></i>من القالب</span><span><i class="sw s-man"></i>عدّلتها أنت</span></div><div id="ipdW"></div><div id="ipdD"></div></div>
 </div>
-      <div class="ipact"><button type="button" id="ipdPrev" class="ipnav" aria-label="الفاتورة السابقة">→ السابقة</button><button type="button" id="ipdNx" class="ipnav" aria-label="الفاتورة التالية دون اعتماد">التالية ←</button><button type="button" id="ipdUnv" hidden>↩ إلغاء الاعتماد</button><button type="button" class="okb" id="ipdOk">✓ اعتمد البيانات؟</button><button type="button" class="pkdone" id="ipdPickDone">✓ انتهيت من التصحيح</button></div>
+      <div class="ipact"><button type="button" id="ipdPrev" class="ipnav" aria-label="الفاتورة السابقة">→ السابقة</button><span class="ippos" id="ipdPos" aria-live="polite"></span><button type="button" id="ipdNx" class="ipnav" aria-label="الفاتورة التالية دون اعتماد">التالية ←</button><button type="button" id="ipdUnv" hidden>↩ إلغاء الاعتماد</button><button type="button" class="okb" id="ipdOk">✓ اعتمد البيانات؟</button><button type="button" class="pkdone" id="ipdPickDone">✓ انتهيت من التصحيح</button></div>
       <div class="ipdlg" id="ipdDel" hidden><div class="ipdbox" role="dialog" aria-modal="true" aria-labelledby="ipdDelH" id="ipdDelB"></div></div>
     </section>
   </div>
@@ -1086,7 +1097,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612160912'; window.APP_VERSION = V;
+(function () { var V = '202612161002'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1099,16 +1110,16 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612160912"></script>
-<script src="parse.js?v=202612160912"></script>
-<script src="export.js?v=202612160912"></script>
-<script src="digits.js?v=202612160912"></script>
-<script src="split.js?v=202612160912"></script>
-<script src="scan.js?v=202612160912"></script>
-<script src="scan-ui.js?v=202612160912"></script>
-<script src="simple.js?v=202612160912"></script>
-<script src="help.js?v=202612160912"></script>
-<script src="search-select.js?v=202612160912"></script>
+<script src="config.js?v=202612161002"></script>
+<script src="parse.js?v=202612161002"></script>
+<script src="export.js?v=202612161002"></script>
+<script src="digits.js?v=202612161002"></script>
+<script src="split.js?v=202612161002"></script>
+<script src="scan.js?v=202612161002"></script>
+<script src="scan-ui.js?v=202612161002"></script>
+<script src="simple.js?v=202612161002"></script>
+<script src="help.js?v=202612161002"></script>
+<script src="search-select.js?v=202612161002"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
