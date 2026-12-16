@@ -931,7 +931,7 @@
     const at = new Date().toISOString();
     ps.forEach(y => { delete y.spAsk; const i = list.indexOf(y); if (i < 0) return; y.delReason = 'إعادة اختيار التقسيم'; list.splice(i, 1); y.deletedAt = at; trash.unshift(y); delete rrS[y.id]; });
     if (ipd.open && ps.some(y => y.id === ipd.cur)) ipd.cur = null;
-    save(); saveTrash(); delete SPO[o]; addFiles([f], false, 'files');
+    save(); saveTrash(); delete SPO[o]; addFiles([f], false, 'files', null, true);
     toast('حُذفت فواتير الملف. اختر طريقة التقسيم من جديد');
   }
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-spredo]'); if (b) spRedo(b.dataset.spredo); });
@@ -1517,21 +1517,60 @@
   // ملخص آخر عملية رفع: عدد الملفات، وما أُضيف، والمكرر، وغير المدعوم، ونتيجة القراءة
   let upSum = null; const SPO = {}; // الملف الأصلي لكل ملف قُسّم (في هذه الجلسة فقط) لإعادة اختيار التقسيم
   const isInv = f => /^image\//.test(f.type) || /\.(pdf|jpe?g|png|webp|heic|bmp|gif)$/i.test(f.name || '') || f.type === 'application/pdf';
-  function addFiles(files, fromCam, kind, vk) {
+  // منع إعادة قراءة الملفات المرفوعة (طلب المستخدم 16 ديسمبر): عند قراءة مجلد أو ملفات مرة أخرى لا يُضاف ملف
+  // ① رُفعت فاتورته إلى الإقرار من هذا الجهاز (سجل محلي بمسار الملف واسمه وحجمه، يُكتب لحظة إزالة الفاتورة المرفوعة من الجهاز)
+  // ② أو اسمه في «🗂 سجل الملفات» بالإقرار: في الإقرار/مُرحَّلة من أي جهاز، أو تحت المراجعة في جهاز آخر (مقارنة بالاسم فقط)
+  // ③ أو موجود في قائمة هذا الجهاز أو قيد القراءة (الفحص القديم). يبقى زر «اقرأها رغم ذلك» للحالات النادرة
+  const UPF_K = 'invoice-upfiles-v1', UPF_MAX = 8000; let UPF = null;
+  const upfMap = () => { if (!UPF) { try { UPF = JSON.parse(localStorage.getItem(UPF_K) || '{}') || {}; } catch { UPF = {}; } } return UPF; };
+  function upfAdd(x) {
+    if (!x || !upl(x)) return; const m = upfMap(), v = { i: String(upId(x) || ''), t: Date.now() };
+    [x.sig, x.fkey].filter(Boolean).forEach(k => { m[k] = v; });
+    clearTimeout(upfAdd.t); upfAdd.t = setTimeout(() => { const ks = Object.keys(m); if (ks.length > UPF_MAX) ks.sort((a, b) => m[a].t - m[b].t).slice(0, ks.length - UPF_MAX).forEach(k => delete m[k]);
+      try { localStorage.setItem(UPF_K, JSON.stringify(m)); } catch (e) { console.warn(e); } }, 0);
+  }
+  const upfSrv = { at: 0, idx: null };
+  const flBase = n => String(n || '').trim().toLowerCase().replace(/\.[a-z0-9]{2,5}$/i, '');
+  async function upfServer() { // أسماء الملفات من «سجل الملفات» (قراءة فقط، تُحفظ دقيقتين)
+    if (!srvOn() || !navigator.onLine) return null; if (upfSrv.idx && Date.now() - upfSrv.at < 120000) return upfSrv.idx;
+    try { const j = await gsPost({ action: 'flogList' }, { ms: 20000, noRetry: true }); if (!j || !j.ok || !Array.isArray(j.rows)) return null;
+      const me = String((flDev() || {}).id || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 16), idx = {};
+      j.rows.forEach(r => { const st = r.Status, other = String(r.DeviceID || '') !== me;
+        if (!(st === 'saved' || st === 'moved' || (other && /^(review|approved|dup)$/.test(st)))) return;
+        const fn = String(r.FileName || '').trim().toLowerCase(); if (!fn) return;
+        const v = { st, inv: String(r.InvID || ''), dev: other ? String(r.DeviceName || 'جهاز آخر') : '' };
+        const mm = fn.match(/^(.*?) - فاتورة \d+( - |\.pdf$)/); // جزء من ملف قُسّم: اسمه يبدأ باسم الملف الأصلي
+        [fn, flBase(fn), mm && flBase(mm[1])].filter(Boolean).forEach(k => { if (!idx[k] || idx[k].st !== 'saved') idx[k] = v; }); });
+      upfSrv.idx = idx; upfSrv.at = Date.now(); return idx; } catch (e) { console.warn('upf', e); return null; }
+  }
+  function upfWhy(f, s, fk, idx) {
+    const m = upfMap(), l = m[s] || m[fk]; if (l) return 'رُفعت إلى الإقرار' + (l.i ? ' برقم ' + idT(l.i) : '');
+    if (!idx) return ''; const n = String(f.name || '').trim().toLowerCase(), r = idx[n] || idx[flBase(n)]; if (!r) return '';
+    return r.st === 'saved' ? 'في الإقرار' + (r.inv ? ' برقم ' + idT(r.inv) : '') + ' (بنفس الاسم)' : r.st === 'moved' ? 'رُحِّلت إلى سجلات المشاريع (بنفس الاسم)' : 'تحت المراجعة في «' + r.dev + '» (بنفس الاسم)';
+  }
+  async function addFiles(files, fromCam, kind, vk, force) {
+    const fs = [...(files || [])]; // نسخة فورية: بعض المصادر تُفرَّغ بعد الاستدعاء
+    let idx = null;
+    if (!fromCam && !force && fs.some(f => !f.drv && isInv(f))) { const t = setTimeout(() => toast('⏳ أتحقق هل رُفعت هذه الملفات من قبل…'), 700); try { idx = await upfServer(); } finally { clearTimeout(t); } }
+    addFiles0(fs, fromCam, kind, vk, force, idx);
+  }
+  function addFiles0(files, fromCam, kind, vk, force, idx) {
     // نقارن بما في القائمة وما في الانتظار وما يُقرأ الآن (ومنه ملف ينتظر اختيار طريقة التقسيم)
     const seen = new Set(list.flatMap(x => [x.sig, String(x.file || '').toLowerCase(), x.fkey]).filter(Boolean)
       .concat(queue.flatMap(j => [j.sig0 || sig(j.file), j.fkey0 || fkeyOf(j.file)]), Object.values(live).flatMap(v => [v.sig, v.fkey]).filter(Boolean)));
     const all = [...(files || [])].filter(f => !/(^|\/)\./.test(pathOf(f))); // نتجاهل الملفات والمجلدات المخفية مثل .DS_Store
-    const b = { kind: fromCam ? 'cam' : kind || 'files', total: all.length, added: 0, dups: [], other: [], read: 0, failed: 0 };
+    const b = { kind: fromCam ? 'cam' : kind || 'files', total: all.length, added: 0, dups: [], prev: [], other: [], read: 0, failed: 0, vk };
     const sub = new Set(all.map(f => pathOf(f).split('/')).filter(a => a.length > 2).map(a => a.slice(0, -1).join('/')));
     b.subDirs = sub.size; b.subFiles = all.filter(f => pathOf(f).split('/').length > 2).length;
     all.forEach((f, i) => {
       if (!isInv(f)) { b.other.push(pathOf(f)); return; }
-      const s = sig(f), fk = fkeyOf(f); if (!fromCam && !f.drv && (seen.has(s) || seen.has(fk))) { b.dups.push(pathOf(f)); return; } seen.add(s); seen.add(fk);
+      const s = sig(f), fk = fkeyOf(f); if (!fromCam && !f.drv && (seen.has(s) || seen.has(fk))) { b.dups.push(pathOf(f)); return; }
+      if (!fromCam && !f.drv && !force) { const w = upfWhy(f, s, fk, idx); if (w) { b.prev.push({ f, n: pathOf(f), w }); return; } }
+      seen.add(s); seen.add(fk);
       const id = Date.now().toString(36) + '-' + i + '-' + Math.random().toString(36).slice(2, 6);
       queue.push({ id, file: f, batch: b, drv: f.drv, split: f.scanOne ? true : undefined, vk: vk || undefined }); /* ملف ممسوح بعدة صفحات = فاتورة واحدة فلا نسأل عن التقسيم */ live[id] = { status: 'queued', file: pathOf(f) || 'صورة من الكاميرا', sig: fromCam ? '' : s, fkey: fromCam ? '' : fk }; b.added++;
     });
-    if (!fromCam || b.dups.length || b.other.length) upSum = b;
+    if (!fromCam || b.dups.length || b.other.length || b.prev.length) upSum = b;
     drawSum(); draw(); pump();
   }
   function drawSum() {
@@ -1548,13 +1587,16 @@
         <li class="ok"><span>أُضيفت للقراءة</span><b>${b.added}</b></li>
         ${b.subDirs ? `<li><span>منها في المجلدات الفرعية (${b.subDirs} مجلد فرعي)</span><b>${b.subFiles}</b></li>` : ''}
         <li class="${b.dups.length ? 'bad' : ''}"><span>لم تُضف لأنها مكررة (نفس الملف موجود في القائمة أو قيد القراءة)</span><b>${b.dups.length}</b></li>
+        ${b.prev.length ? `<li class="bad"><span>لم تُضف لأنها رُفعت من قبل (في الإقرار أو تحت المراجعة في جهاز آخر)</span><b>${b.prev.length}</b></li>` : ''}
         ${b.splitFiles ? `<li><span>ملفات قُسّمت إلى عدة فواتير</span><b>${b.splitFiles}</b></li>` : ''}
         ${b.skipped ? `<li><span>ملفات تم تخطيها</span><b>${b.skipped}</b></li>` : ''}
         ${b.other.length ? `<li><span>ليست صورة أو PDF فتم تجاهلها</span><b>${b.other.length}</b></li>` : ''}
         ${b.added ? `<li><span>${left > 0 ? 'قُرئت حتى الآن' : 'قُرئت'}</span><b>${b.read}${b.failed ? ` <small>(وتعذّرت قراءة ${b.failed})</small>` : ''}${left > 0 ? ` <small>من ${b.added}</small>` : ''}</b></li>` : ''}</ul>
-      ${names('أسماء الملفات المكررة', b.dups)}${names('الملفات التي تم تجاهلها', b.other)}</details>`;
+      ${names('أسماء الملفات المكررة', b.dups)}${b.prev.length ? `<details><summary>الملفات المرفوعة من قبل (${b.prev.length})</summary><ul>${b.prev.map(p => `<li>${esc(p.n)} <small>· ${esc(p.w)}</small></li>`).join('')}</ul>
+        <button type="button" id="upPrevGo">📥 اقرأها رغم ذلك (${b.prev.length})</button> <small>استعمله فقط إن حُذفت فاتورتها من الإقرار أو كان الملف مختلفًا وله الاسم نفسه</small></details>` : ''}${names('الملفات التي تم تجاهلها', b.other)}</details>`;
   }
-  document.addEventListener('click', e => { if (e.target.closest('#upSumX')) { upSum = null; drawSum(); } });
+  document.addEventListener('click', e => { if (e.target.closest('#upSumX')) { upSum = null; drawSum(); }
+    if (e.target.closest('#upPrevGo') && upSum && upSum.prev.length) { const b = upSum, fs = b.prev.map(p => p.f); b.prev = []; addFiles0(fs, false, b.kind, b.vk, true, null); } });
   async function reread(id, fill) {
     const x = list.find(y => y.id === id); if (!x || live[id]) return;
     if (x.verified) { toast('هذه الفاتورة معتمدة فلا تتغير. تراجع عن اعتمادها أولًا ثم أعد قراءتها.'); return; }
@@ -4117,7 +4159,7 @@
   // بعد الحفظ في الإقرار تُحذف الفاتورة من التطبيق فورًا مع صورتها وملفها ومسودتها ونتائج قراءتها (قرار المستخدم 10 ديسمبر: تنظيف الواجهة وذاكرة المتصفح، بلا تراجع).
   // لا تُحذف إلا بعد أن يؤكد الإقرار حفظ السطر والملف. التصحيح بعد ذلك من «📊 الإقرار» ← تعديل (نفس InvID ونفس السطر)
   const purgeOk = x => list.includes(x) && x.verified && upl(x) && !edA[x.id] && !syncPending(x) && (!x.drv || x.drvGone) && !(ipd.pend && ipd.pend.has(x.id));
-  function purgeOne(x) { const i = list.indexOf(x); if (i >= 0) list.splice(i, 1);
+  function purgeOne(x) { upfAdd(x); const i = list.indexOf(x); if (i >= 0) list.splice(i, 1);
     [edA, edBusy, edErr, edGone, edWipeAsk, rvPages, rrS].forEach(o => { try { delete o[x.id]; } catch (e) { } }); IMG.del(x.id); if (ipd.cur === x.id) ipd.cur = null; }
   function upPurge(xs, quiet) {
     const gone = (xs || []).filter(purgeOk); if (!gone.length) { memDraw(); return; }
