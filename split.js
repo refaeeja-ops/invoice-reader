@@ -35,14 +35,14 @@
   // ---------- التقسيم ----------
   function groupsOf(S) { // الصفحات المتجاهلة لا تدخل في أي فاتورة
     if (!S.mode) return [];
-    const isStart = i => i === 0 || S.mode === 'each' || (S.mode === 'manual' && S.pages[i].mark);
-    const isSkip = i => S.mode === 'manual' && S.pages[i].skip;
-    const out = []; let cur = null;
+    // لكل صفحة حالة واحدة فقط: بداية / تكملة / تجاهل. أول صفحة غير متجاهلة تبدأ فاتورة دائمًا، و«تكملة» بعد صفحات متجاهلة تتبع آخر فاتورة قبلها
+    const man = S.mode === 'manual', out = []; let cur = null;
     S.pages.forEach((p, i) => {
-      if (isStart(i) || !cur) { cur = { pages: [], qr: null, color: out.length }; out.push(cur); }
-      if (!isSkip(i)) { cur.pages.push(i); if (p.qr && p.qr.seller && !cur.qr) cur.qr = p.qr; }
+      if (man && p.skip) return;
+      if (!cur || S.mode === 'each' || (man && p.mark)) { cur = { pages: [], qr: null, color: out.length }; out.push(cur); }
+      cur.pages.push(i); if (p.qr && p.qr.seller && !cur.qr) cur.qr = p.qr;
     });
-    return out.filter(g => g.pages.length);
+    return out;
   }
   const rng = a => { // [0,1,2,4] → «1–3، 5»
     const r = []; let s = a[0], e = a[0];
@@ -123,7 +123,7 @@
 .sppg.skip .spth img{opacity:.35}
 .sppg .acts{display:grid;gap:6px;padding:8px}
 .sppg .acts button{min-height:40px;font-size:14px;padding:6px 8px;width:100%}
-.spstart[aria-pressed=true]{background:var(--gc);border-color:var(--gc);color:#fff;font-weight:700}
+.spstart[aria-pressed=true]{background:var(--gc);border-color:var(--gc);color:#fff;font-weight:700}.spstart:disabled{opacity:1;cursor:default}
 .spskip[aria-pressed=true]{background:#ffe600;border-color:#111;color:#111;font-weight:700}
 .spsum h3{font-size:18px;margin-bottom:8px}
 .spsum ul{display:grid;gap:8px;margin:0;padding:0;list-style:none}
@@ -201,17 +201,17 @@
         R('hint').hidden = !(man && qrs);
         if (man && qrs) R('hint').innerHTML = `<span>وُجد رمز QR في ${qrs} من الصفحات. يمكن أن يقترح البرنامج البدايات: الصفحة التي بعد رمز QR تبدأ فاتورة جديدة.</span><button type="button" data-spact="sug">طبّق الاقتراح</button><button type="button" data-spact="clr">مسح التحديد</button>`;
         const gOf = {}; gs.forEach(g => g.pages.forEach(i => { gOf[i] = g; }));
-        let g = -1;
+        const first = man ? S.pages.findIndex(p => !p.skip) : 0;
         R('pages').innerHTML = S.pages.map((p, i) => {
-          const st = i === 0 || S.mode === 'each' || (man && p.mark), sk = man && p.skip; if (st) g++;
-          const gc = S.mode ? GC[g % 6] : 'var(--line)';
+          const sk = man && p.skip, gi = gOf[i], g = gi ? gs.indexOf(gi) : -1, st = !!gi && gi.pages[0] === i;
+          const gc = S.mode && !sk ? GC[g % 6] : 'var(--line)';
           const head = !S.mode ? `<span>صفحة ${i + 1}</span>` : sk ? '<span>متجاهلة</span>' : `<span>فاتورة ${g + 1}</span><span>${st ? 'بداية' : 'تكملة'}</span>`;
           return `<article class="sppg${sk ? ' skip' : ''}" style="--gc:${gc}">
             <div class="gh${!S.mode ? ' none' : st ? '' : ' cont'}">${head}</div>
             <div class="meta"><span>صفحة ${i + 1}</span>${p.qr ? '<span class="spqr" title="وُجد رمز QR في هذه الصفحة">QR</span>' : ''}</div>
             <button type="button" class="spth" data-spview="${i}" aria-label="تكبير الصفحة ${i + 1}"><img src="${p.img}" alt=""></button>
             ${man ? `<div class="acts">
-              ${i > 0 ? `<button type="button" class="spstart" data-spstart="${i}" aria-pressed="${!!p.mark}">${p.mark ? '✓ بداية فاتورة جديدة' : 'بداية فاتورة جديدة'}</button>` : ''}
+              ${sk ? '' : i === first ? '<button type="button" class="spstart" aria-pressed="true" disabled title="أول صفحة غير متجاهلة تبدأ فاتورة دائمًا">✓ بداية فاتورة (أول صفحة)</button>' : `<button type="button" class="spstart" data-spstart="${i}" aria-pressed="${!!p.mark}">${p.mark ? '✓ بداية فاتورة جديدة' : `تكملة فاتورة ${g + 1}: اجعلها بداية`}</button>`}
               <button type="button" class="spskip" data-spskip="${i}" aria-pressed="${!!p.skip}">${p.skip ? 'متجاهلة: إلغاء' : 'تجاهل الصفحة'}</button>
             </div>` : ''}</article>`;
         }).join('');
@@ -237,10 +237,10 @@
         const b = e.target.closest('button'); if (!b) return;
         const d = b.dataset;
         if (d.spmode) { S.mode = d.spmode; draw(); }
-        else if (d.spstart != null) { const p = S.pages[+d.spstart]; p.mark = !p.mark; draw(); }
-        else if (d.spskip != null) { const p = S.pages[+d.spskip]; p.skip = !p.skip; draw(); }
+        else if (d.spstart != null) { const p = S.pages[+d.spstart]; p.mark = !p.mark; if (p.mark) p.skip = false; draw(); }
+        else if (d.spskip != null) { const p = S.pages[+d.spskip]; p.skip = !p.skip; if (p.skip) p.mark = false; draw(); }
         else if (d.spview != null) lbOpen(+d.spview);
-        else if (d.spact === 'sug') { S.pages.forEach((p, i) => { p.mark = i > 0 && !!(S.pages[i - 1].qr); }); draw(); }
+        else if (d.spact === 'sug') { S.pages.forEach((p, i) => { p.mark = i > 0 && !!(S.pages[i - 1].qr) && !p.skip; }); draw(); }
         else if (d.spact === 'clr') { S.pages.forEach(p => { p.mark = false; p.skip = false; }); draw(); }
         else if (d.spdl != null) {
           const gs = groupsOf(S), k = +d.spdl;
