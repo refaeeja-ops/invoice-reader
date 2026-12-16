@@ -123,7 +123,7 @@
 .sppg.skip .spth img{opacity:.35}
 .sppg .acts{display:grid;gap:6px;padding:8px}
 .sppg .acts button{min-height:40px;font-size:14px;padding:6px 8px;width:100%}
-.spstart[aria-pressed=true]{background:var(--gc);border-color:var(--gc);color:#fff;font-weight:700}.spstart:disabled{opacity:1;cursor:default}
+.spstart[aria-pressed=true]{background:var(--gc);border-color:var(--gc);color:#fff;font-weight:700}.spstart:disabled{opacity:1;cursor:default}.spmodes[hidden]{display:none!important}.spcf{margin:0 0 8px;background:#fff4d6;border:1.5px dashed #8a5a00;border-radius:8px;padding:8px 12px}
 .spskip[aria-pressed=true]{background:#ffe600;border-color:#111;color:#111;font-weight:700}
 .spsum h3{font-size:18px;margin-bottom:8px}
 .spsum ul{display:grid;gap:8px;margin:0;padding:0;list-style:none}
@@ -173,6 +173,7 @@
             <button type="button" class="spmode" data-spmode="each" aria-pressed="false">كل صفحة فاتورة<small>كل صفحة تُقرأ لوحدها</small></button>
             <button type="button" class="spmode" data-spmode="manual" aria-pressed="false">أحدد بنفسي<small>أختار بداية كل فاتورة</small></button>
           </fieldset>
+          <p class="spcf" data-r="cfn" hidden></p>
           <p class="sphint" data-r="hint" hidden></p>
           <p class="spst" data-r="st" role="status">جارٍ تجهيز الصفحات…</p>
           <div class="sppages" data-r="pages"></div>
@@ -180,6 +181,7 @@
         </div>
         <div class="spft">
           <button type="button" class="primary" data-r="ok" disabled>اختر طريقة القراءة</button>
+          <button type="button" data-r="back" hidden>↩ تغيير الاختيار</button>
           <button type="button" data-r="cancel">✕ حذف هذا الملف</button>
           <span class="grow"></span>
           ${opt.more ? `<span class="spmore">بعد هذا الملف: ${opt.more} ${opt.more === 1 ? 'ملف PDF آخر' : 'ملفات PDF أخرى'}، وكل ملف متعدد الصفحات يُسأل عنه على حدة</span>` : ''}
@@ -195,10 +197,13 @@
       };
 
       function draw() {
-        const man = S.mode === 'manual', gs = groupsOf(S);
+        const man = S.mode === 'manual', gs = groupsOf(S), cf = !!S.cf; // cf = شاشة «تأكيد طريقة القراءة» قبل البدء
+        el.querySelector('.spmodes').hidden = cf; R('cfn').hidden = !cf;
+        if (cf) R('cfn').innerHTML = `اخترت <b>${{ one: 'فاتورة واحدة', each: 'كل صفحة فاتورة', manual: 'أحدد بنفسي' }[S.mode]}</b>. رقم الفاتورة ولونها فوق كل صفحة، والملخص تحت الصفحات. إن كان صحيحًا اضغط «✓ تأكيد وقراءة»، وإلا «↩ تغيير الاختيار».`; R('back').hidden = !cf; R('cancel').hidden = cf;
+        el.querySelector('#spT').textContent = cf ? 'تأكيد طريقة القراءة' : `الملف فيه ${S.total} صفحات`;
         el.querySelectorAll('[data-spmode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.spmode === S.mode));
         const qrs = S.pages.slice(0, -1).filter(p => p.qr).length;
-        R('hint').hidden = !(man && qrs);
+        R('hint').hidden = !(man && qrs) || cf;
         if (man && qrs) R('hint').innerHTML = `<span>وُجد رمز QR في ${qrs} من الصفحات. يمكن أن يقترح البرنامج البدايات: الصفحة التي بعد رمز QR تبدأ فاتورة جديدة.</span><button type="button" data-spact="sug">طبّق الاقتراح</button><button type="button" data-spact="clr">مسح التحديد</button>`;
         const gOf = {}; gs.forEach(g => g.pages.forEach(i => { gOf[i] = g; }));
         const first = man ? S.pages.findIndex(p => !p.skip) : 0;
@@ -210,7 +215,7 @@
             <div class="gh${!S.mode ? ' none' : st ? '' : ' cont'}">${head}</div>
             <div class="meta"><span>صفحة ${i + 1}</span>${p.qr ? '<span class="spqr" title="وُجد رمز QR في هذه الصفحة">QR</span>' : ''}</div>
             <button type="button" class="spth" data-spview="${i}" aria-label="تكبير الصفحة ${i + 1}"><img src="${p.img}" alt=""></button>
-            ${man ? `<div class="acts">
+            ${man && !cf ? `<div class="acts">
               ${sk ? '' : i === first ? '<button type="button" class="spstart" aria-pressed="true" disabled title="أول صفحة غير متجاهلة تبدأ فاتورة دائمًا">✓ بداية فاتورة (أول صفحة)</button>' : `<button type="button" class="spstart" data-spstart="${i}" aria-pressed="${!!p.mark}">${p.mark ? '✓ بداية فاتورة جديدة' : `تكملة فاتورة ${g + 1}: اجعلها بداية`}</button>`}
               <button type="button" class="spskip" data-spskip="${i}" aria-pressed="${!!p.skip}">${p.skip ? 'متجاهلة: إلغاء' : 'تجاهل الصفحة'}</button>
             </div>` : ''}</article>`;
@@ -229,14 +234,14 @@
           ${gs.length > 1 ? `<div class="spsave"><button type="button" data-spact="zip">تنزيل الفواتير كملفات منفصلة (ZIP)</button><span data-r="saveNote" role="status">${skipped ? `${skipped} ${skipped === 1 ? 'صفحة متجاهلة لن تُحفظ' : 'صفحات متجاهلة لن تُحفظ'}` : ''}</span></div>` : ''}`;
         }
         const ok = R('ok'); ok.disabled = !S.mode || !gs.length || S.loading;
-        ok.textContent = !S.mode ? 'اختر طريقة القراءة' : S.loading ? 'انتظر تجهيز الصفحات…' : gs.length > 1 ? `قراءة ${gs.length} فواتير` : 'قراءة الفاتورة';
+        ok.textContent = !S.mode ? 'اختر طريقة القراءة' : S.loading ? 'انتظر تجهيز الصفحات…' : !cf ? 'التالي: تأكيد التقسيم ←' : gs.length > 1 ? `✓ تأكيد وقراءة ${gs.length} فواتير` : '✓ تأكيد وقراءة الفاتورة';
       }
       const note = t => { const n = R('saveNote'); if (n) n.textContent = t; };
 
       el.addEventListener('click', async e => {
         const b = e.target.closest('button'); if (!b) return;
         const d = b.dataset;
-        if (d.spmode) { S.mode = d.spmode; draw(); }
+        if (d.spmode) { S.mode = d.spmode; S.cf = false; draw(); }
         else if (d.spstart != null) { const p = S.pages[+d.spstart]; p.mark = !p.mark; if (p.mark) p.skip = false; draw(); }
         else if (d.spskip != null) { const p = S.pages[+d.spskip]; p.skip = !p.skip; if (p.skip) p.mark = false; draw(); }
         else if (d.spview != null) lbOpen(+d.spview);
@@ -258,6 +263,8 @@
           if (b.dataset.arm) close(null);
           else { b.dataset.arm = '1'; b.textContent = 'تأكيد: احذفه ولا تقرأه'; b.classList.add('del'); setTimeout(() => { if (!closed && b.dataset.arm) { delete b.dataset.arm; b.textContent = '✕ حذف هذا الملف'; b.classList.remove('del'); } }, 5000); }
         }
+        else if (b === R('back')) { S.cf = false; draw(); }
+        else if (b === R('ok') && !S.cf) { S.cf = true; draw(); const bd = el.querySelector('.spbody'); if (bd) bd.scrollTop = 0; }
         else if (b === R('ok')) {
           b.disabled = true; b.textContent = 'جارٍ تجهيز الفواتير…';
           try { close({ files: S.mode === 'one' ? [file] : await toFiles(S) }); }
