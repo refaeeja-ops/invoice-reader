@@ -462,9 +462,9 @@
   const mf = { id: null, ks: [], i: 0, v: null, d: {}, skip: {} }; // لوحة «✍️ أكمل الخانات الناقصة»
   const ipd = { pend: new Set(), chain: Promise.resolve(), open: false, cur: null, tab: 'rev', filt: '', q: '', v: null, vid: null, k: '', armed: false, busy: false, rej: null, mode: 'brw' };
   let list = [];
-  try { list = JSON.parse(localStorage.getItem(KEY)) || []; } catch { list = []; }
+  var listBad = false; try { list = JSON.parse(localStorage.getItem(KEY)) || []; } catch { list = []; listBad = true; }
   const TK = 'invoice-simple-trash-v1';
-  let trash; try { trash = JSON.parse(localStorage.getItem(TK)) || []; } catch { trash = []; }
+  let trash; try { trash = JSON.parse(localStorage.getItem(TK)) || []; } catch { trash = []; listBad = true; }
   const saveTrash = () => { try { localStorage.setItem(TK, ser(trash)); } catch { saveFail(); } try { flSoon(); } catch { } };
   // النص الخام للقراءة (_raw، حتى 20 ألف حرف لكل فاتورة) لا يُحتاج بعد القراءة: لا يُحفظ في ذاكرة المتصفح (كان يملؤها)
   function ser(a) { return JSON.stringify(a, (k, v) => k === '_raw' ? undefined : v); }
@@ -5573,7 +5573,7 @@
   // ---------- 🗂 سجل الملفات (قرار المستخدم 12 ديسمبر): كل ملف أُضيف من أي جهاز وحالته بالنسبة للإقرار ----------
   // الجهاز يرسل أسطر ملفاته (تحت المراجعة، معتمدة، مكررة، محذوفة) إلى ورقة «سجل الملفات»، والخادم يكتب InvID والرفع والحذف والترحيل
   // دون اتصال: يبقى ما لم يُرسل في الجهاز ويُرسل عند عودة الاتصال (بوقت الإضافة الحقيقي). الملفات الجديدة فقط من يوم التفعيل
-  const FLK = 'invoice-flog-sent-v1', FLS = 'invoice-flog-start-v1';
+  const FLK = 'invoice-flog-sent-v1', FLS = 'invoice-flog-start-v1', FLH = 'invoice-flog-have-v1';
   const fl = { busy: false, old: false, rows: null, devs: [], at: 0, f: { q: '', dev: '', st: '', ven: '', qt: '' }, cur: null, err: '' };
   const flStart = (() => { let s = ''; try { s = localStorage.getItem(FLS) || ''; if (!s) { s = new Date().toISOString(); localStorage.setItem(FLS, s); } } catch { s = new Date().toISOString(); } return s; })();
   const flDev = () => { try { return { id: hmDev.id, name: hmDev.name + hmWhere() }; } catch { return null; } };
@@ -5587,15 +5587,25 @@
     return out;
   }
   function flSoon() { clearTimeout(flSoon.t); flSoon.t = setTimeout(() => { flSync().catch(() => { }); }, 8000); }
+  // جرد الجهاز (إصلاح 16 ديسمبر): مع الأسطر يُرسل معرّفات كل ما على الجهاز فعلًا (القائمة + المحذوفات)، فالخادم يعلّم ما اختفى
+  // من الجهاز دون المرور بالمحذوفات (حذف نهائي، إزالة كل السجلات، ضمّ، تنظيف المحذوفات القديمة) «محذوفة» أو «في الإقرار»
+  const flHave = () => list.concat(trash).map(x => x && x.id).filter(Boolean).map(String).sort();
   async function flSync() {
     if (!srvOn() || fl.busy || fl.old || !navigator.onLine) return; const dev = flDev(); if (!dev) return;
     let sent = {}; try { sent = JSON.parse(localStorage.getItem(FLK) || '{}') || {}; } catch { }
     const L = flLocal(), keep = {}, todo = []; L.forEach(r => { const s = JSON.stringify(r); keep[r.id] = s; if (sent[r.id] !== s) todo.push(r); });
     Object.keys(sent).forEach(k => { if (!keep[k]) delete sent[k]; });
-    if (!todo.length) { try { localStorage.setItem(FLK, JSON.stringify(sent)); } catch { } return; }
+    // الجرد لا يُرسل إن تعذّرت قراءة ذاكرة الجهاز (حتى لا تُعلَّم فواتير موجودة محذوفة)
+    const have = listBad ? null : flHave(), hSig = have ? have.length + ':' + have.join(',').length + ':' + have.reduce((h, k) => { for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) | 0; return h; }, 7) : '';
+    let hOld = ''; try { hOld = localStorage.getItem(FLH) || ''; } catch { }
+    const needHave = !!have && !fl.noHave && hSig !== hOld;
+    if (!todo.length && !needHave) { try { localStorage.setItem(FLK, JSON.stringify(sent)); } catch { } return; }
     fl.busy = true;
-    try { for (let i = 0; i < todo.length; i += 100) { const part = todo.slice(i, i + 100), j = await gsPost({ action: 'flog', dev, rows: part }, { ms: 60000, noRetry: true });
-        if (!j || !j.flog) { fl.old = true; break; } if (!j.ok) break; part.forEach(r => { sent[r.id] = keep[r.id]; }); try { localStorage.setItem(FLK, JSON.stringify(sent)); } catch { } } }
+    try { const parts = []; for (let i = 0; i < todo.length; i += 100) parts.push(todo.slice(i, i + 100)); if (!parts.length) parts.push([]);
+      for (let i = 0; i < parts.length; i++) { const part = parts[i], last = i === parts.length - 1, body = { action: 'flog', dev, rows: part }; if (last && needHave) body.have = have;
+        const j = await gsPost(body, { ms: 60000, noRetry: true });
+        if (!j || !j.flog) { fl.old = true; break; } if (!j.ok) break; part.forEach(r => { sent[r.id] = keep[r.id]; }); try { localStorage.setItem(FLK, JSON.stringify(sent)); } catch { }
+        if (last && needHave) { if (j.have) { try { localStorage.setItem(FLH, hSig); } catch { } } else fl.noHave = true; } } } // خادم قديم بلا جرد: لا يُعاد الإرسال في هذه الجلسة
     catch (e) { console.warn('flog', e); } finally { fl.busy = false; }
   }
   window.addEventListener('online', flSoon); document.addEventListener('visibilitychange', () => { if (!document.hidden) flSoon(); }); setTimeout(flSoon, 4000);
@@ -5650,8 +5660,8 @@
       ${fl.err ? `<p class="refwarn">⚠ ${esc(fl.err)}</p>` : ''}
       ${stuck.length ? `<div class="flal" role="status"><span><b>⚠ ${stuck.length} ${stuck.length === 1 ? 'ملف عالق' : 'ملفات عالقة'} أكثر من يومين:</b> ${Object.keys(byDev).map(k => esc(k) + ' (' + byDev[k] + ')').join('، ')}. افتح التطبيق على ذلك الجهاز لإكمالها.</span><button type="button" data-flk="stuck">اعرضها</button></div>` : ''}
       <div class="flkp" role="group" aria-label="تصفية حسب الحالة">${kp.map(([k, t, n]) => `<button type="button" data-flk="${k}" aria-pressed="${F.st === k}"${k === 'stuck' && n ? ' class="bad"' : ''}><b>${n}</b><span>${esc(t)}</span></button>`).join('')}</div>
-      ${devIds.length ? `<div class="fldv" role="group" aria-label="الأجهزة">${devIds.map(id => { const mine = R.filter(r => r.DeviceID === id), st = mine.filter(r => r.stuck).length, on = mine.filter(r => r.Status === 'review' || r.Status === 'approved').length, d = fl.devs.find(z => z.id === id), me = (flDev() || {}).id === id;
-        return `<button type="button" data-fld="${esc(id)}" aria-pressed="${F.dev === id}"${st ? ' class="bad"' : ''}><b>${esc(flDevName(mine[0]))}${me ? ' (هذا الجهاز)' : ''}</b><small>${d && d.at ? 'آخر اتصال ' + esc(flAgo(d.at)) : esc(mine[0].AddedBy || '')}</small><span>${mine.length} ملف · على الجهاز ${on}${st ? ` · <b>⚠ ${st} عالقة</b>` : ''}</span></button>`; }).join('')}</div>` : ''}
+      ${devIds.length ? `<div class="fldv" role="group" aria-label="الأجهزة">${devIds.map(id => { const mine = R.filter(r => r.DeviceID === id), st = mine.filter(r => r.stuck).length, on = mine.filter(r => r.Status === 'review' || r.Status === 'approved' || r.Status === 'dup').length, d = fl.devs.find(z => z.id === id || z.flid === id), me = (flDev() || {}).id === id;
+        return `<button type="button" data-fld="${esc(id)}" aria-pressed="${F.dev === id}"${st ? ' class="bad"' : ''}><b>${esc(flDevName(mine[0]))}${me ? ' (هذا الجهاز)' : ''}</b><small>${d && d.at ? 'آخر اتصال ' + esc(flAgo(d.at)) : esc(mine[0].AddedBy || '')}${d && d.inv ? ' · آخر جرد ' + esc(flAgo(d.inv)) : ' · لم يُجرد بعد'}</small><span>${mine.length} ملف · على الجهاز ${on}${st ? ` · <b>⚠ ${st} عالقة</b>` : ''}</span></button>`; }).join('')}</div>` : ''}
       <div class="flf"><input type="search" id="flQ" value="${esc(F.q)}" placeholder="🔎 بحث: InvID، رقم الفاتورة، المورد، الرقم الضريبي، اسم الملف" aria-label="بحث">
         <select id="flDev" aria-label="الجهاز">${opt('', 'كل الأجهزة', F.dev)}${devIds.map(id => opt(id, flDevName(R.find(r => r.DeviceID === id)), F.dev)).join('')}</select>
         <select id="flSt" aria-label="الحالة">${opt('', 'كل الحالات', F.st)}${opt('stuck', '⚠ عالقة أكثر من يومين', F.st)}${Object.keys(FLST).map(k => opt(k, FLST[k][0], F.st)).join('')}</select>

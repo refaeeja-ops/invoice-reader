@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261249;
+const CODE_VER = 20261250;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -1716,7 +1716,29 @@ function flPut_(ss, b, who) {
     AddedAt: x.at && !isNaN(Date.parse(x.at)) ? new Date(x.at) : new Date(), VendorName: str_(x.vn).slice(0, 120), VendorVAT: str_(x.vat).slice(0, 20), InvoiceNo: str_(x.no).slice(0, 40), InvDate: dKey_(x.d),
     Amount: x.amt === '' || x.amt == null || isNaN(+x.amt) ? '' : +x.amt, Status: x.st, StatusNote: str_(x.note).slice(0, 300) } }));
   const r = flApply_(ss, items);
-  return { ok: true, flog: 1, n: r.n, ids: items.map(i => i.id) };
+  let gone = null; if (Array.isArray(b.have)) { try { gone = flHave_(ss, b, items.map(i => i.id)); } catch (e) { console.warn('flog have', e); } }
+  return { ok: true, flog: 1, n: r.n, ids: items.map(i => i.id), have: gone ? 1 : 0, gone: gone ? gone.n : 0 };
+}
+// جرد الجهاز (إصلاح 16 ديسمبر): التطبيق يرسل معرّفات كل فواتيره الموجودة فعلًا (القائمة + المحذوفات). سطر لهذا الجهاز ما زال
+// «تحت المراجعة/معتمدة/مكررة» وفاتورته لم تعد على الجهاز (حذف نهائي، 🧹 إزالة كل السجلات، ضمّ، تنظيف المحذوفات القديمة) يصير:
+// «في الإقرار» إن وُجدت في InvoiceT (نفس الرقم الضريبي المختصر ورقم الفاتورة)، وإلا «محذوفة: لم تعد على الجهاز». يرجع لحالته إن عاد الجهاز وأرسله
+function flHave_(ss, b, sentIds) {
+  const dev = str_((b.dev || {}).id).replace(/[^A-Za-z0-9]/g, '').slice(0, 16); if (!dev) return null;
+  const have = {}; b.have.slice(0, 20000).forEach(k => { have[str_(k).slice(0, 60)] = 1; }); (sentIds || []).forEach(k => { have[k] = 1; });
+  const sh = flSheet_(ss, false); let n = 0;
+  if (sh) {
+    const v = values_(sh), miss = [];
+    v.slice(1).forEach(r => { const id = str_(r[FL_.FileLogID]), st = str_(r[FL_.Status]); if (id && str_(r[FL_.DeviceID]) === dev && /^(review|approved|dup)$/.test(st) && !have[id]) miss.push(r); });
+    if (miss.length) {
+      let found = {}; try { const c = invCheck_(ss, { items: miss.map(r => ({ id: str_(r[FL_.FileLogID]), vat: str_(r[FL_.VendorVAT]), no: str_(r[FL_.InvoiceNo]) })) }); if (c && c.ok && c.found) found = c.found; } catch (e) { console.warn('flog have check', e); }
+      flApply_(ss, miss.map(r => { const id = str_(r[FL_.FileLogID]), hit = found[id];
+        return hit && hit.length ? { id, set: { Status: 'saved', InvID: idS_(hit[0]), StatusNote: 'وُجدت في الإقرار بعد مسحها من الجهاز' } }
+          : { id, set: { Status: 'deleted', StatusNote: 'لم تعد على الجهاز (حُذفت نهائيًا أو مُسحت من التطبيق)' } }; }));
+      n = miss.length;
+    }
+  }
+  try { PropertiesService.getScriptProperties().setProperty('FLINV_' + dev, JSON.stringify({ at: new Date().toISOString(), n: Object.keys(have).length })); } catch (e) { }
+  return { n };
 }
 // قراءة فقط: السجل كاملًا + الأجهزة. سطر «في الإقرار» لم يعد رقمه في InvoiceT يظهر «محذوفة: لم تعد في الإقرار» (دون كتابة)
 function flList_(ss) {
@@ -1727,6 +1749,7 @@ function flList_(ss) {
     o.InvID = idS_(o.InvID); if (o.Status === 'saved' && o.InvID && !have[o.InvID.toUpperCase()]) { o.Status = 'deleted'; o.StatusNote = o.StatusNote || 'لم تعد في الإقرار'; o.gone = 1; } return o; });
   const P = PropertiesService.getScriptProperties().getProperties(), devs = [];
   Object.keys(P).forEach(k => { if (k.indexOf('DEV_') !== 0) return; try { const o = JSON.parse(P[k]); if (o && o.id) devs.push({ id: o.id, name: o.name, by: o.by, at: o.at, rev: o.rev, pend: o.pend }); } catch (e) { } });
+  Object.keys(P).forEach(k => { if (k.indexOf('FLINV_') !== 0) return; try { const o = JSON.parse(P[k]), id = k.slice(6); let d = devs.find(z => str_(z.id).replace(/[^A-Za-z0-9]/g, '').slice(0, 16) === id); if (!d) devs.push(d = { id }); d.inv = o.at; d.flid = id; } catch (e) { } }); // آخر جرد للسجل من كل جهاز
   return { ok: true, flog: 1, list: 1, rows, devs, at: new Date().toISOString(), tz };
 }
 // حذف من الإقرار (🗑 فاتورة واحدة، 🧹 مسح سجلات): السطر يصير «محذوفة» مع السبب، أو «مُرحَّلة» إن كانت رُحِّلت
