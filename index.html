@@ -908,7 +908,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     <div class="drop" id="drop">
       <div class="addl" role="group" aria-label="طرق إدخال الفواتير">
         <label class="btn addo"><i>1</i><span><b>📂 رفع مجموعة فواتير من مجلد</b><small>اختر المجلد: كل الصور وملفات PDF فيه</small></span><input id="dir" type="file" webkitdirectory multiple></label>
-        <label class="btn addo"><i>2</i><span><b>📄 رفع ملف فاتورة واحدة</b><small>اختر ملف PDF من الملفات</small></span><input id="pick" type="file" accept="application/pdf,.pdf" multiple></label>
+        <label class="btn addo"><i>2</i><span><b>📄 رفع ملف فاتورة واحدة</b><small>اختر الملف: PDF أو صورة من الملفات</small></span><input id="pick" type="file" accept=".pdf,.jpg,.jpeg,.png,.heic,.heif,.webp,application/pdf" multiple></label>
         <button type="button" class="btn addo" id="scanBtn"><i>3</i><span><b>📷 القراءة بالمسح بالكاميرا</b><small>للفاتورة الورقية: يقصها ويعدّل ميلها ويوضّحها</small></span></button><input id="cam" type="file" accept="image/*" capture="environment" hidden>
         <button type="button" class="btn addo" id="manBtn"><i>4</i><span><b>✍️ الإدخال اليدوي للبيانات</b><small>نموذج تكتب فيه بيانات الفاتورة بنفسك</small></span></button>
         <span hidden><button type="button" id="filesBtn" aria-expanded="false"></button><span id="filesMenu" hidden><input id="pickImg" type="file" accept="image/*" multiple></span><button type="button" id="fiBtn"></button></span>
@@ -1114,7 +1114,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612161102'; window.APP_VERSION = V;
+(function () { var V = '202612161103'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1127,16 +1127,16 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612161102"></script>
-<script src="parse.js?v=202612161102"></script>
-<script src="export.js?v=202612161102"></script>
-<script src="digits.js?v=202612161102"></script>
-<script src="split.js?v=202612161102"></script>
-<script src="scan.js?v=202612161102"></script>
-<script src="scan-ui.js?v=202612161102"></script>
-<script src="simple.js?v=202612161102"></script>
-<script src="help.js?v=202612161102"></script>
-<script src="search-select.js?v=202612161102"></script>
+<script src="config.js?v=202612161103"></script>
+<script src="parse.js?v=202612161103"></script>
+<script src="export.js?v=202612161103"></script>
+<script src="digits.js?v=202612161103"></script>
+<script src="split.js?v=202612161103"></script>
+<script src="scan.js?v=202612161103"></script>
+<script src="scan-ui.js?v=202612161103"></script>
+<script src="simple.js?v=202612161103"></script>
+<script src="help.js?v=202612161103"></script>
+<script src="search-select.js?v=202612161103"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
