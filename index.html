@@ -297,6 +297,7 @@ button,.btn{touch-action:manipulation}
 #ipdHint:empty{display:none}#ipdHint{padding:0 10px}
 .sacc{font-style:normal;font-size:11px;color:#8a5a00;background:#fff3c4;border-radius:5px;padding:0 4px;margin-inline-start:4px}
 .zchip.weak{background:#fff3c4;border-color:#e0c35a}.zmeta,.zacc{display:block;color:var(--mute);margin-top:4px}.zacc.weak{color:#8a5a00}
+.zhow{background:#eef2ff;border:1px solid #b9c4ef;border-radius:10px;padding:8px 12px;font-size:14.5px;margin:0 0 10px}
 .usdet>summary{cursor:pointer;font-weight:600;padding:4px 0;color:var(--mute)}
 .spbad{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;background:#fdecea;border:1px solid #e3a59d;border-inline-start:4px solid var(--stamp);border-radius:8px;padding:8px 10px;margin:6px 0;font-size:14px;color:#7a1d12}
 .spbad button{min-height:38px;background:#fff;border:1px solid var(--stamp);color:var(--stamp);font-weight:600;border-radius:8px;padding:4px 10px}
@@ -882,6 +883,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
   <span class="nvmore"><button type="button" id="nvMoreB" aria-haspopup="true" aria-expanded="false" aria-controls="nvMoreM">⋯ المزيد</button>
     <span class="nvmm" id="nvMoreM" role="menu" hidden>
       <button type="button" role="menuitem" data-mr="xls"><b>⬇ تصدير الإقرار إلى Excel</b><small>كل الفواتير، مع اختيار الأعمدة وترتيبها (ورقة InvoiceT لا تتغير)</small></button>
+      <button type="button" role="menuitem" data-mr="tpl"><b>📐 قوالب الموردين</b><small>القوالب ودقة كل خانة، وكيف تنشئ قالبًا لمورد فواتيره بلا باركود</small></button>
       <button type="button" role="menuitem" data-mr="flog"><b>🗂 سجل الملفات</b><small>كل ملف أُضيف من أي جهاز وأين وصل في الإقرار، مع المورد وInvID والمبلغ</small></button>
       <button type="button" role="menuitem" data-mr="tr" class="mrx"><b>🏁 إقفال الربع وترحيله إلى سجل المصاريف <i class="cnt"></i></b><small>تلقائي: فحص، نسخة احتياطية، ترحيل، نسخة Excel للإقرار، ثم تنظيف الإقرار</small></button>
       <button type="button" role="menuitem" data-mr="wipe" class="mrx mrdel"><b>🧹 مسح سجلات من الإقرار <i class="cnt"></i></b><small>اختر الفواتير التي تُمسح من الإقرار، مع حالة ترحيل كل فاتورة</small></button>
@@ -1112,7 +1114,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612161031'; window.APP_VERSION = V;
+(function () { var V = '202612161054'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1125,16 +1127,16 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612161031"></script>
-<script src="parse.js?v=202612161031"></script>
-<script src="export.js?v=202612161031"></script>
-<script src="digits.js?v=202612161031"></script>
-<script src="split.js?v=202612161031"></script>
-<script src="scan.js?v=202612161031"></script>
-<script src="scan-ui.js?v=202612161031"></script>
-<script src="simple.js?v=202612161031"></script>
-<script src="help.js?v=202612161031"></script>
-<script src="search-select.js?v=202612161031"></script>
+<script src="config.js?v=202612161054"></script>
+<script src="parse.js?v=202612161054"></script>
+<script src="export.js?v=202612161054"></script>
+<script src="digits.js?v=202612161054"></script>
+<script src="split.js?v=202612161054"></script>
+<script src="scan.js?v=202612161054"></script>
+<script src="scan-ui.js?v=202612161054"></script>
+<script src="simple.js?v=202612161054"></script>
+<script src="help.js?v=202612161054"></script>
+<script src="search-select.js?v=202612161054"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
