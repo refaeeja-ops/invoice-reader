@@ -6087,7 +6087,7 @@
       el.innerHTML = `⚠ <b>${miss} فاتورة على هذا الجهاز بلا صورة أو ملف محفوظ.</b> السبب غالبًا فتح التطبيق في <b>التصفح الخاص (Private)</b> في Safari: يمسح الملفات عند إغلاق التبويب أو تعليقه. افتح التطبيق في نافذة عادية (ليست Private)، وأرفق الملف للفواتير الناقصة من «إرفاق ملف الفاتورة». <button type="button" class="lnkb">إخفاء</button>`;
       el.querySelector('button').onclick = () => el.remove(); const m = document.querySelector('main'); if (m) m.prepend(el); } } catch (e) { console.warn(e); } }, 2500);
   const hashTab = Object.keys(TABS).find(k => TABS[k][1] && TABS[k][1] === location.hash); if (!hashTab) nvCur = 'rev'; showTab(hashTab || 'i'); hmDevSync(true);
-  if (!hashTab && GURL && gs && !list.length) setTimeout(() => { if (!document.querySelector('dialog[open]')) prOpen('inv', {}); }, 300); // طلب المستخدم: يفتح التطبيق على نموذج الإدخال اليدوي افتراضيًا (التبسيط: فقط إن لم تكن على الجهاز فواتير تنتظر المراجعة)
+  // صفحة الدخول = خيارات الإضافة الأربعة (طلب المستخدم 2026-12-16): لا يُفتح نموذج الإدخال اليدوي تلقائيًا
   // قوائم «⋯» (details.more): تُغلق عند الضغط خارجها أو بعد اختيار بند منها
   document.addEventListener('click', e => { document.querySelectorAll('details.more[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.pop button, .pop label')) setTimeout(() => { d.open = false; }, 250); }); });
 
