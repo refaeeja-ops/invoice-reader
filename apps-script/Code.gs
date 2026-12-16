@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261250;
+const CODE_VER = 20261251;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -1128,7 +1128,10 @@ function aiRead_(body) {
   const parts = [{ text: AI_PROMPT_ }].concat(pages.map(p => ({ inline_data: { mime_type: p.mime, data: p.data } })));
   if (body.text) parts.push({ text: 'Text layer of the PDF (may help):\n' + String(body.text).slice(0, 20000) });
   if (body.hint) parts.push({ text: 'Known layout of this vendor\'s invoices (where each value usually is; page "last" = last page): ' + String(body.hint).slice(0, 2000) + '. Read the values at those places, but trust what is printed.' });
-  return aiCall_(parts, AI_SCHEMA_, body.tier === 'light' ? 'light' : 'best');
+  let sc = AI_SCHEMA_; // body.fp: معالج قالب المورد يطلب اقتراح «بصمة المورد» أيضًا
+  if (body.fp) { sc = Object.assign({}, AI_SCHEMA_, { properties: Object.assign({}, AI_SCHEMA_.properties, { vendor_fingerprint: { type: 'STRING' } }) });
+    parts.push({ text: 'Also return vendor_fingerprint: a short constant text printed in the SELLER\'s header that appears on every invoice of this seller and identifies it, copied exactly as printed. Prefer the seller\'s commercial registration number (CR, س.ت, السجل التجاري) or VAT number digits, else its phone number, else a distinctive part of its name. Never a date, amount, invoice number or the buyer\'s data.' }); }
+  return aiCall_(parts, sc, body.tier === 'light' ? 'light' : 'best');
 }
 
 // ---------- «رفع جديد»: فواتير من مجلد في Google Drive ----------

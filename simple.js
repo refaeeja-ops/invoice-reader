@@ -270,8 +270,13 @@
   // الصور تُرسل إلى سكربت الإقرار، وهو يرسلها إلى Gemini بالمفتاح المحفوظ عنده. إن تعذّرت نرجع للقراءة داخل المتصفح.
   const AIK = 'invoice-simple-ai-v2'; // القراءة السحابية (Gemini) متوقفة افتراضيًا بطلب المستخدم 9 ديسمبر، وتعمل فقط إذا شغّلها من «الإعداد»
   const ai = { off: false, state: '', model: '', pauseUntil: 0, n: 0 };
-  ai.off = true; try { ai.off = localStorage.getItem(AIK) !== 'on'; localStorage.removeItem('invoice-simple-ai-v1'); } catch { }
+  // متى يُستعمل الذكاء الاصطناعي (قرار المستخدم 16 ديسمبر): ask عند الطلب فقط (الافتراضي، الأسرع) / miss تلقائيًا للفواتير الناقصة / all كل الفواتير
+  // الزران «✨ اقرأها بالذكاء الاصطناعي» و«✨ حسّن القالب بالذكاء الاصطناعي» يعملان في كل الحالات
+  const AIM = 'invoice-simple-ai-mode-v1';
+  ai.off = false; ai.mode = 'ask'; try { const m = localStorage.getItem(AIM); if (/^(ask|miss|all)$/.test(m || '')) ai.mode = m; localStorage.removeItem('invoice-simple-ai-v1'); } catch { }
   const aiReady = () => navigator.onLine && !ai.off && gs && GURL && ai.state !== 'nokey' && ai.state !== 'old' && ai.state !== 'badkey' && Date.now() >= ai.pauseUntil;
+  const aiAuto = () => ai.mode === 'all' && aiReady(); // القراءة التلقائية لكل فاتورة
+  const AI_MN = { ask: 'عند الطلب فقط', miss: 'تلقائيًا للفواتير الناقصة', all: 'كل الفواتير' };
   function jpeg64(c, max) {
     const r = Math.min(1, max / Math.max(c.width, c.height));
     let t = c; if (r < 1) { t = document.createElement('canvas'); t.width = Math.round(c.width * r); t.height = Math.round(c.height * r); const g = t.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, t.width, t.height); }
@@ -285,6 +290,7 @@
     if (text) body.text = text.slice(0, 20000);
     if (opt.tier) body.tier = opt.tier;
     if (opt.hint) body.hint = opt.hint;
+    if (opt.fp) body.fp = 1; // اقتراح بصمة المورد (معالج القالب)
     const j = await gsPost(body, { ms: 60000, noRetry: true });
     if (j && j.ok && !j.data) { ai.state = 'old'; drawSync(); throw new Error('old'); }
     if (!j || !j.ok) {
@@ -314,6 +320,7 @@
       loc[b.field] = { pg, x: r(Math.max(0, x0 - pad)), y: r(Math.max(0, y0 - pad)), w: r(Math.min(1, x1 + pad) - Math.max(0, x0 - pad)), h: r(Math.min(1, y1 + pad) - Math.max(0, y0 - pad)) };
     });
     d._loc = loc; d._via = 'ai'; d._model = j.model || ''; d._tier = opt.tier || 'best';
+    d._fp = String(a.vendor_fingerprint || '').replace(/\s+/g, ' ').trim().slice(0, 60);
     return d;
   }
   // أماكن القالب نصًا يفهمه النموذج: box_2d [ymin, xmin, ymax, xmax] من 0 إلى 1000
@@ -361,11 +368,44 @@
     saveZones(); zMark(key);
     return force ? { key, ks: ks.filter(k => t.fields[k] && t.fields[k].ai) } : fresh ? 'new' : 'fix';
   }
+  // ---------- ✨ الذكاء الاصطناعي عند الطلب لفاتورة واحدة (قرار المستخدم 16 ديسمبر) ----------
+  // يملأ الخانات الفارغة فقط، والخانة التي تختلف فيها قراءته عن القراءة الحالية تظهر بالأحمر لتختار. ما كتبته بيدك وما جاء من رمز QR لا يتغير
+  const AI_REQ = ['invoice_number', 'invoice_date', 'total', 'tax_amount', 'vendor_name', 'vendor_tax_number'];
+  const aiMissing = x => AI_REQ.some(k => blank(x[k]) || (k === 'vendor_tax_number' && !vatShort(x[k])));
+  const ai1 = new Set(); let aiQ = Promise.resolve();
+  async function aiPages(id, x) { const rec = await getRec(id, x); if (!rec || !(rec.pages || []).length) return null;
+    const c = { rec, pages: rec.pages, src: [] }, n = Math.min(5, rec.pages.length), pl = []; for (let i = 0; i < n; i++) pl.push(await loadSrc(c, i)); return pl; }
+  function aiMerge(x, d) { let filled = 0, diff = 0;
+    F.forEach(([k]) => {
+      if (locked(x, k) || (x.edited && x.edited[k])) return;
+      let v = d[k]; if (k === 'payment_method') v = payNorm(v); if (blank(v) || (k === 'vendor_tax_number' && P.blockedVat(v))) return;
+      if (blank(x[k])) { x[k] = v; if (x.zsrc) delete x.zsrc[k]; filled++; return; }
+      if ((k === 'vendor_name' && regOf(x)) || (x.qr_raw && k !== 'invoice_number')) return; // اسم المورد المسجل وقيم رمز QR لا تُقارن
+      if (!misSame(k, v, x[k])) { (x.mis = x.mis || {})[k] = { ai: v, tpl: x[k], cur: 1 }; diff++; }
+    });
+    x.loc = Object.assign({}, x.loc || {}, d._loc || {}); return { filled, diff }; }
+  const aiErrMsg = () => ai.state === 'limit' ? 'انتهت الحصة المجانية للذكاء الاصطناعي مؤقتًا. حاول بعد دقيقة' : ai.state === 'nokey' || ai.state === 'badkey' ? 'الذكاء الاصطناعي غير مفعل في الإقرار: ضع مفتاح Gemini المجاني من «⚙ الذكاء الاصطناعي» تحت منطقة الرفع' : ai.state === 'old' ? 'حدّث كود الإقرار (Code.gs) ثم أعد المحاولة' : 'تعذّرت القراءة بالذكاء الاصطناعي. حاول مرة أخرى';
+  async function aiOne(id, auto) {
+    let x = list.find(y => y.id === id); if (!x || ai1.has(id) || x.verified || upl(x)) return;
+    if (!gs || !GURL) { if (!auto) toast('اربط التطبيق بالإقرار أولًا'); return; }
+    if (!navigator.onLine) { if (!auto) toast('لا يوجد اتصال بالإنترنت'); return; }
+    if (auto && !aiReady()) return;
+    ai1.add(id); if (ipd.open && ipd.cur === id) ipdDraw(true);
+    try {
+      if (!auto) ai.pauseUntil = 0;
+      const pl = await aiPages(id, x); if (!pl) { if (!auto) toast('لا توجد صورة لهذه الفاتورة'); return; }
+      const d = await aiRead(pl, null, '', { tier: 'best' });
+      x = list.find(y => y.id === id); if (!x || x.verified || upl(x)) return; // حُذفت أو اعتُمدت أثناء القراءة
+      const r = aiMerge(x, d); x.aiAt = new Date().toISOString(); save(); draw(); if (ipd.open) ipdDraw(true);
+      if (!auto) toast(r.filled || r.diff ? `✨ الذكاء الاصطناعي: ${r.filled ? `ملأ ${r.filled} خانة فارغة` : ''}${r.filled && r.diff ? '، و' : ''}${r.diff ? `اختلف في ${r.diff} خانة: اختر القيمة الصحيحة (الخانات الحمراء)` : ''}` : '✨ قرأها الذكاء الاصطناعي: لا خانات جديدة، والقراءة مطابقة');
+    } catch (e) { console.warn('ai1', e); if (!auto) toast(aiErrMsg()); }
+    finally { ai1.delete(id); if (ipd.open && ipd.cur === id) ipdDraw(true); }
+  }
+  function aiMissQ(x) { if (ai.mode !== 'miss' || !x || !aiMissing(x)) return; const id = x.id; aiQ = aiQ.then(() => aiOne(id, true)).catch(() => { }); } // واحدة بعد الأخرى في الخلفية، والقراءة داخل الجهاز لا تنتظرها
   // زر «تحديث القالب بالذكاء السحابي»: النموذج الأدق يقرأ الفاتورة ويحدد أماكن خاناتها في قالب المورد
   async function aiTplUpdate(id, btn) {
     const x = list.find(y => y.id === id); if (!x) return;
     if (!gs || !GURL) { toast('اربط التطبيق بالإقرار أولًا (قسم «قوالب الموردين»)'); return; }
-    if (ai.off) { toast('القراءة السحابية متوقفة: شغّلها من «الإعداد» تحت منطقة الرفع'); return; }
     const old = btn && btn.textContent; if (btn) { btn.disabled = true; btn.textContent = '✨ جارٍ تحديث القالب…'; }
     try {
       const rec = await getRec(id, x); if (!rec || !(rec.pages || []).length) { toast('لا توجد صورة لهذه الفاتورة'); return; }
@@ -404,9 +444,9 @@
     let local = null;
     if (hasText) { // ملف PDF رقمي: القراءة المحلية فورية، ونستخدم السحابة فقط إن كانت ناقصة
       const t = list.map(p => p.text).join('\n\n'); local = P.parseInvoice(t, q); local._raw = t.slice(0, 20000);
-      if (good(local) || !aiReady()) return { d: fin(local), pages: list.map(p => toUrl(p.canvas)), src: list, plines: list.map(p => [pdfLines(p.items)]) };
+      if (good(local) || !aiAuto()) return { d: fin(local), pages: list.map(p => toUrl(p.canvas)), src: list, plines: list.map(p => [pdfLines(p.items)]) };
     }
-    if (aiReady()) {
+    if (aiAuto()) {
       say('جارٍ القراءة السحابية…'); setProg(0.3);
       try {
         const d = await aiSmart(list, q, hasText ? list.map(p => p.text).join('\n\n') : '', say);
@@ -617,7 +657,8 @@
   // ---------- العرض ----------
   const misShow = (k, v) => k === 'total' || k === 'tax_amount' ? money(v) : String(v ?? '');
   const misHtml = (x, k) => { const m = x.mis && x.mis[k]; if (!m) return '';
-    return `<div class="misb" role="alert"><small>⚠ اختلفت القراءتان: القالب «<bdi>${esc(misShow(k, m.tpl))}</bdi>» والقراءة السحابية «<bdi>${esc(misShow(k, m.ai))}</bdi>»</small><button type="button" data-mis="${esc(x.id)}" data-mk="${k}" data-mv="tpl">✓ قيمة القالب</button><button type="button" data-mis="${esc(x.id)}" data-mk="${k}" data-mv="ai">✓ القراءة السحابية</button></div>`; };
+    const tn = m.cur ? 'القراءة الحالية' : 'القالب', an = m.cur ? 'الذكاء الاصطناعي' : 'القراءة السحابية';
+    return `<div class="misb" role="alert"><small>⚠ اختلفت القراءتان: ${tn} «<bdi>${esc(misShow(k, m.tpl))}</bdi>» و${an} «<bdi>${esc(misShow(k, m.ai))}</bdi>»</small><button type="button" data-mis="${esc(x.id)}" data-mk="${k}" data-mv="tpl">✓ ${m.cur ? 'القيمة الحالية' : 'قيمة القالب'}</button><button type="button" data-mis="${esc(x.id)}" data-mk="${k}" data-mv="ai">✓ ${an}</button></div>`; };
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-mis]'); if (!b) return; const x = list.find(y => y.id === b.dataset.mis), k = b.dataset.mk, m = x && x.mis && x.mis[k]; if (!m) return;
     if (locked(x, k)) { toast(lockMsg(x)); return; }
     x[k] = b.dataset.mv === 'ai' ? m.ai : m.tpl; (x.edited = x.edited || {})[k] = 1; if (b.dataset.mv === 'ai' && x.zsrc) delete x.zsrc[k];
@@ -931,7 +972,7 @@
     if (x.vendor_name !== e.n) setFld(x, 'vendor_name', e.n);
     const empty = F.filter(([k]) => k !== 'payment_method' && (blank(x[k]) || String(x[k]).trim() === '')).length;
     if (!empty) { toast(`✓ المورد: ${e.n}`); return; }
-    if (zoneFor(x) || aiReady()) { toast(`✓ المورد: ${e.n}. جارٍ قراءة الخانات الفارغة بقالبه…`); reread(x.id, true); }
+    if (zoneFor(x) || aiAuto()) { toast(`✓ المورد: ${e.n}. جارٍ قراءة الخانات الفارغة بقالبه…`); reread(x.id, true); }
     else toast(`✓ المورد: ${e.n}. لا يوجد قالب لهذا المورد والقراءة السحابية غير متاحة: أكمل الخانات يدويًا`);
   }
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-spk]'); if (b) spkOpen(b.dataset.spk); });
@@ -1005,8 +1046,10 @@
   const accPct = k => { const fs = Object.keys((zones[k] && zones[k].meta && zones[k].meta.acc) || {}); let g = 0, n = 0; fs.forEach(f => { const a = accOf(k, f); g += a[0]; n += a[1]; }); return n ? Math.round(100 * g / n) : null; };
   // ---------- ① معالج «📐 إنشاء قالب لهذا المورد» ----------
   const TW_F = ['invoice_number', 'invoice_date', 'total', 'tax_amount'], TW_S = ['المورد', 'بصمة المورد', 'قيم ثابتة', 'حدد الخانات', 'جرّب واحفظ'];
-  const tw = { id: null, step: 0, lines: null, lid: null, d: {} };
-  function twOpen(id) { if (tw.snap && tw.id && tw.id !== id) twCancel(true); tw.snap = JSON.stringify(zones); tw.ex = null; tw.id = id; tw.step = 0; tw.tried = 0; tw.lines = null; tw.lid = null; tw.d = {}; if (ipd.open) { ipdMode('brw'); ipdDraw(); } const el = $('ipdTw'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+  const tw = { id: null, step: 0, lines: null, lid: null, d: {}, ai: null };
+  // ✨ اقتراحات الذكاء في معالج القالب: تُرسم على الصورة قبل قبولها (المختارة فقط)، ولا تُكتب في القالب إلا بـ«✓ استخدم المختار»، ولا تُحفظ إلا بـ«✓ حفظ القالب»
+  function twPrevBox(x, k) { const a = tw.ai; if (!a || a.st !== 'done' || a.id !== x.id) return null; const p = a.props.find(z => z.f === k && z.on); return p ? p.r : null; }
+  function twOpen(id) { if (tw.snap && tw.id && tw.id !== id) twCancel(true); tw.snap = JSON.stringify(zones); tw.ex = null; tw.id = id; tw.step = 0; tw.ai = null; tw.tried = 0; tw.lines = null; tw.lid = null; tw.d = {}; if (ipd.open) { ipdMode('brw'); ipdDraw(); } const el = $('ipdTw'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
   function twKey(x) { return vendorKey(x) || zoneFor(x); }
   async function twLines(x) { // أسطر رأس الفاتورة (مرشحات البصمة)
     if (tw.lid === x.id && tw.lines) return; tw.lid = x.id; tw.lines = 'wait'; ipdDraw();
@@ -1049,7 +1092,7 @@
       const done = TW_F.filter(f => tplHas(x, f));
       b = `<p>اضغط «⌖ حدّد» لكل خانة ثم ارسم مربعًا حول قيمتها على الصورة. يحفظ التطبيق مكانها <b>بجوار عنوانها المطبوع</b> (مثل «الإجمالي»)، فيجدها حتى لو اختلف طول الفاتورة.</p>
         <div class="twf">${TW_F.map(f => `<div class="${tplHas(x, f) ? 'ok' : ''}"><span>${tplHas(x, f) ? '✓' : '○'} ${esc(label(f))}</span><b dir="ltr">${esc(blank(x[f]) ? '—' : x[f])}</b>${tplHas(x, f) && zones[k].fields[f].a ? '<small>بجوار العنوان ✓</small>' : '<small></small>'}<button type="button" data-twpk="${f}">⌖ ${tplHas(x, f) ? 'عدّل' : 'حدّد'}</button></div>`).join('')}</div>
-        ${fx.tax15 && !tplHas(x, 'tax_amount') ? '<p class="mini">الضريبة اختيارية هنا: تُحسب 15% من الإجمالي إن لم تحددها.</p>' : ''}` + nav(1, 'التالي: جرّب القالب', done.filter(f => f !== 'tax_amount' || !fx.tax15).length >= (fx.tax15 ? 3 : 4));
+        ${fx.tax15 && !tplHas(x, 'tax_amount') ? '<p class="mini">الضريبة اختيارية هنا: تُحسب 15% من الإجمالي إن لم تحددها.</p>' : ''}${twAiHtml(x, k)}` + nav(1, 'التالي: جرّب القالب', done.filter(f => f !== 'tax_amount' || !fx.tax15).length >= (fx.tax15 ? 3 : 4));
     } else {
       const others = list.filter(y => y.id !== x.id && !y.verified && !upl(y) && (zoneFor(y) === k || (m.fp && y.noQr && !vatShort(y.vendor_tax_number)))); // فواتير المورد، وفواتير بلا مورد قد يتعرّف عليها التطبيق بالبصمة
       const y0 = tw.tried && x.fpKey === k ? `<p class="fphit">✓ هذه الفاتورة قُرئت بالقالب${x.fpWhy === 'fp' ? ' وتعرّف التطبيق على المورد من البصمة' : ''}. راجع خاناتها في الأسفل.</p>` : tw.tried ? '<p class="vkwarn">⚠ لم يتعرّف التطبيق على بصمة المورد في هذه الفاتورة. جرّب بصمة أقصر (رقم ثابت) من الخطوة 2.</p>' : '';
@@ -1059,10 +1102,49 @@
     }
     return `<section class="tw" aria-label="إنشاء قالب للمورد"><div class="twh"><b>📐 ${tw.ex ? 'تعديل قالب هذا المورد' : 'إنشاء قالب لهذا المورد'}</b><button type="button" class="twx" id="twX" aria-label="إلغاء: يعود القالب كما كان">✕ إلغاء</button></div>${st}${b}</section>`;
   }
+  function twAiHtml(x, k) {
+    const a = tw.ai && tw.ai.id === x.id ? tw.ai : null, t = k && zones[k];
+    if (!gs || !GURL) return '';
+    if (!a || a.st === 'err') return `<div class="twai"><button type="button" class="aigo" id="twAiGo">✨ حسّن القالب بالذكاء الاصطناعي</button><p>يقرأ هذه الفاتورة ويقترح بصمة المورد وأماكن الخانات، وترسم الاقتراحات على الصورة. تختار ما تقبله، ولا يتغير القالب حتى تضغط «✓ حفظ القالب».</p>${a && a.msg ? `<p class="bad">${esc(a.msg)}</p>` : ''}</div>`;
+    if (a.st === 'busy') return '<div class="twai"><button type="button" class="aigo" disabled>⏳ جارٍ قراءة الفاتورة واقتراح أماكن الخانات…</button></div>';
+    const n = a.props.filter(p => p.on).length + (a.fp && a.fpOn ? 1 : 0);
+    const cur = f => t && t.fields && t.fields[f];
+    return `<div class="twai"><p><b>✨ اقتراحات الذكاء الاصطناعي</b> (المختارة مرسومة على الصورة). اختر ما تقبله:</p>
+      ${a.fp ? `<label><input type="checkbox" data-twai="fp"${a.fpOn ? ' checked' : ''}><span><b>بصمة المورد: «${esc(a.fp)}»</b><small>نص ثابت في رأس فواتيره يتعرّف به التطبيق على المورد في الفواتير بلا باركود.${m0fp(k) ? ` البصمة الحالية: «${esc(m0fp(k))}».` : ''}</small></span></label>` : ''}
+      ${a.props.map(p => `<label><input type="checkbox" data-twai="${p.f}"${p.on ? ' checked' : ''}><span><b>${esc(label(p.f))}${p.user ? ' 🔒' : ''}: <bdi dir="ltr">${esc(blank(p.v) ? '—' : misShow(p.f, p.v))}</bdi></b><small>${p.user ? 'مكان حددتَه بيدك: لا يتغير إلا إن اخترت هذا الاقتراح.' : cur(p.f) ? 'يستبدل المكان الحالي في القالب.' : 'مكان جديد: لم تكن في القالب.'}</small></span></label>`).join('') || '<p>لم يحدد الذكاء أماكن واضحة لخانات القالب في هذه الفاتورة.</p>'}
+      <div class="twnav"><button type="button" id="twAiNo">✕ تجاهل الاقتراحات</button><span></span><button type="button" class="pri" id="twAiUse"${n ? '' : ' disabled'}>✓ استخدم المختار (${n}) ←</button></div></div>`;
+  }
+  const m0fp = k => (k && zones[k] && zones[k].meta && zones[k].meta.fp) || '';
+  async function twAi(x) {
+    if (tw.ai && tw.ai.st === 'busy') return; const id = x.id;
+    tw.ai = { id, st: 'busy' }; ipdDraw();
+    try {
+      ai.pauseUntil = 0; const pl = await aiPages(id, x); if (!pl) throw Object.assign(new Error('nopg'), { m: 'لا توجد صورة لهذه الفاتورة' });
+      const d = await aiRead(pl, null, '', { tier: 'best', fp: 1 }); if (!tw.ai || tw.ai.id !== id) return;
+      const k = twKey(x), t = k && zones[k], n = pl.length;
+      const props = TW_F.filter(f => d._loc && d._loc[f]).map(f => { const c = t && t.fields && t.fields[f], user = !!(c && !c.ai), r = d._loc[f]; return { f, v: d[f], user, on: !user, r: { pg: r.pg, x: r.x, y: r.y, w: r.w, h: r.h }, z: { pg: pgFor(f, r.pg, n), x: +r.x.toFixed(4), y: +r.y.toFixed(4), w: +r.w.toFixed(4), h: +r.h.toFixed(4), ai: 1 } }; });
+      const fp = d._fp && fpN(d._fp).length >= 4 && fpN(d._fp) !== fpN(m0fp(k)) ? d._fp : '';
+      tw.ai = { id, st: 'done', d, props, fp, fpOn: !!fp };
+    } catch (e) { console.warn('twAi', e); if (tw.ai && tw.ai.id === id) tw.ai = { id, st: 'err', msg: (e && e.m) || aiErrMsg() }; }
+    if (tw.id === id) { ipdDraw(); ipdMarks(); }
+  }
+  function twAiUse(x) {
+    const a = tw.ai; if (!a || a.st !== 'done' || a.id !== x.id) return; const k = twKey(x); if (!k) { toast('حدّد المورد أولًا (الخطوة 1)'); return; }
+    const on = a.props.filter(p => p.on), t = zones[k] = zones[k] || { fields: {} }; t.fields = t.fields || {};
+    on.forEach(p => { t.fields[p.f] = Object.assign({}, p.z); if (x.zrect) delete x.zrect[p.f]; });
+    if (on.length) { Object.assign(t, { name: t.name || regOf(x) || x.vendor_name || '', vat: t.vat || vatOf(x) || '', nameKey: t.nameKey || nameKey(regOf(x) || x.vendor_name) || '', at: new Date().toISOString() }); saveZones(); zMark(k); }
+    if (a.fp && a.fpOn) tw.d.fp = a.fp;
+    const r = aiMerge(x, a.d); save(); tw.ai = null;
+    tw.step = 4; ipdMode('brw'); ipdDraw(); draw();
+    toast(`✓ أُضيفت اقتراحات الذكاء إلى القالب (${on.length} خانة${a.fp && a.fpOn ? ' والبصمة' : ''})${r.filled ? ` · امتلأت ${r.filled} خانة فارغة` : ''}. جرّبه ثم «✓ حفظ القالب»`);
+  }
+  document.addEventListener('change', e => { const f = e.target.dataset && e.target.dataset.twai; if (!f || !tw.ai || tw.ai.st !== 'done') return;
+    if (f === 'fp') tw.ai.fpOn = e.target.checked; else { const p = tw.ai.props.find(z => z.f === f); if (p) p.on = e.target.checked; }
+    ipdDraw(); ipdMarks(); });
   function twCancel(quiet) { // يعيد كل القوالب كما كانت عند فتح المعالج
     if (tw.snap) { let old = {}; try { old = JSON.parse(tw.snap); } catch (e) { } const ks = new Set([...Object.keys(old), ...Object.keys(zones)]);
       ks.forEach(k => { if (JSON.stringify(old[k] || null) !== JSON.stringify(zones[k] || null)) { if (old[k]) zones[k] = old[k]; else delete zones[k]; zMark(k); } }); saveZones(); }
-    tw.snap = null; tw.id = null; tw.d = {}; tw.ex = null; if (ipd.mode === 'fix') ipdMode('brw'); if (!quiet) { ipdDraw(); toast('أُلغي: القالب كما كان'); } }
+    tw.snap = null; tw.id = null; tw.d = {}; tw.ex = null; tw.ai = null; if (ipd.mode === 'fix') ipdMode('brw'); if (!quiet) { ipdDraw(); toast('أُلغي: القالب كما كان'); } }
   function twSaveMeta(x) { // يحفظ البصمة والقيم الثابتة في قالب المورد (ويُنشئه إن لم يوجد)
     const k = twKey(x); if (!k) return '';
     const t = zones[k] = zones[k] || { fields: {} }; Object.assign(t, { name: regOf(x) || x.vendor_name || t.name || '', vat: vatOf(x) || t.vat || '', nameKey: nameKey(regOf(x) || x.vendor_name) || t.nameKey || '', at: new Date().toISOString() });
@@ -1071,16 +1153,19 @@
     saveZones(); zMark(k); return k;
   }
   document.addEventListener('click', e => {
-    const b = e.target.closest && e.target.closest('[data-tw],[data-tws],[data-twfp],[data-twpk],[data-twtry],#twX,#twSave,#twCancel,[data-twback]'); if (!b) return;
+    const b = e.target.closest && e.target.closest('[data-tw],[data-tws],[data-twfp],[data-twpk],[data-twtry],#twX,#twSave,#twCancel,[data-twback],#twAiGo,#twAiUse,#twAiNo'); if (!b) return;
     if (b.dataset.twback) { if (list.some(y => y.id === tw.id)) ipdSel(tw.id); else twCancel(); return; }
     if (b.dataset.tw) { twOpen(b.dataset.tw); return; }
     const x = list.find(y => y.id === tw.id); if (!x) { tw.id = null; return; }
     if (b.id === 'twX' || b.id === 'twCancel') { twCancel(); return; }
-    if (b.dataset.tws) { tw.step = Math.max(0, Math.min(4, +b.dataset.tws)); if (tw.step === 3 && !$('ipd').classList.contains('m-fix')) ipdMode('fix'); else if (tw.step !== 3) ipdMode('brw'); ipdDraw(); return; }
+    if (b.id === 'twAiGo') { twAi(x); return; }
+    if (b.id === 'twAiUse') { twAiUse(x); return; }
+    if (b.id === 'twAiNo') { tw.ai = null; ipdDraw(); ipdMarks(); toast('تُجوهلت اقتراحات الذكاء: القالب كما هو'); return; }
+    if (b.dataset.tws) { if (tw.ai && tw.ai.st !== 'busy') tw.ai = null; tw.step = Math.max(0, Math.min(4, +b.dataset.tws)); if (tw.step === 3 && !$('ipd').classList.contains('m-fix')) ipdMode('fix'); else if (tw.step !== 3) ipdMode('brw'); ipdDraw(); return; }
     if (b.dataset.twfp) { tw.d.fp = tw.lines[+b.dataset.twfp]; ipdDraw(); return; }
     if (b.dataset.twpk) { const t = document.createElement('button'); t.type = 'button'; t.hidden = true; t.dataset.pick = x.id; t.dataset.pk = b.dataset.twpk; document.body.appendChild(t); t.click(); t.remove(); return; }
     if (b.dataset.twtry) { const id = b.dataset.twtry; twSaveMeta(x); reread(id); toast('جارٍ قراءة الفاتورة بالقالب… ستُفتح أمامك'); const w = setInterval(() => { if (!live[id]) { clearInterval(w); tw.id = id; tw.step = 4; tw.tried = (tw.tried || 0) + 1; ipdSel(id); } }, 700); setTimeout(() => clearInterval(w), 90000); return; }
-    if (b.id === 'twSave') { const k = twSaveMeta(x); tw.id = null; tw.snap = null; ipdDraw(); toast(k ? `✓ حُفظ قالب «${(zones[k] && zones[k].name) || 'المورد'}». فواتيره القادمة تُقرأ به، ويُتعرَّف عليها بالبصمة` : 'تعذّر حفظ القالب: حدّد المورد'); return; }
+    if (b.id === 'twSave') { const k = twSaveMeta(x); tw.id = null; tw.snap = null; tw.ai = null; ipdDraw(); toast(k ? `✓ حُفظ قالب «${(zones[k] && zones[k].name) || 'المورد'}». فواتيره القادمة تُقرأ به، ويُتعرَّف عليها بالبصمة` : 'تعذّر حفظ القالب: حدّد المورد'); return; }
   });
   document.addEventListener('input', e => { if (e.target.id === 'twFp') { tw.d.fp = e.target.value; } });
   document.addEventListener('change', e => { const f = e.target.dataset && e.target.dataset.twfx; if (!f) return; tw.d.fx = tw.d.fx || {}; tw.d.fx[f] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; if (e.target.id === 'twFp') return; });
@@ -1594,7 +1679,7 @@
         x.loc = Object.assign({}, d._loc || {}, locAll(x, plines)); if (d._via) { x.via = d._via; x.viaTier = d._tier; }
         await IMG.put(job.id, { pages, blob: job.file.size < 25e6 ? job.file : null }); // قبل ظهورها في القائمة حتى تظهر صورتها فورًا
         list.unshift(x); save(); if (job.batch) { job.batch.read++; if (job.batch === upSum) drawSum(); }
-        autoRev(x);
+        autoRev(x); aiMissQ(x);
       } catch (e) {
         console.error(e);
         if (job.cancel) { delete live[job.id]; drawBg(); continue; }
@@ -2491,7 +2576,7 @@
   }
   function boxFor(x, k, n) {
     if (!k) return null;
-    let r = x.zrect && x.zrect[k];
+    let r = twPrevBox(x, k) || (x.zrect && x.zrect[k]);
     if (!r && x.zsrc && x.zsrc[k] && x.zsrc[k] !== 'pick') { const key = zoneFor(x); r = key && zones[key].fields && zones[key].fields[k]; }
     if (!r && x.loc) r = x.loc[k];
     if (!r) return null;
@@ -2900,25 +2985,28 @@
     const l = $('aiLine'); if (!l) return;
     if (!GURL || !gs) { l.hidden = true; return; }
     l.hidden = false;
-    const bad = ai.off || ['nokey', 'old', 'badkey', 'limit'].includes(ai.state);
-    l.innerHTML = (ai.off ? '☁️ القراءة السحابية <b>متوقفة</b>: القراءة داخل المتصفح.' : bad ? '☁️ القراءة السحابية <b>غير متاحة الآن</b>: القراءة داخل المتصفح.' : '☁️ القراءة السحابية <b>مفعلة</b> (أسرع وأدق).') + '<button type="button" id="aiSet">الإعداد</button>';
+    const bad = ['nokey', 'old', 'badkey', 'limit'].includes(ai.state);
+    l.innerHTML = `✨ الذكاء الاصطناعي: <b>${AI_MN[ai.mode]}</b>${bad ? ' (غير متاح الآن)' : ''}. ${ai.mode === 'all' ? 'كل فاتورة تمر به (أبطأ).' : 'الفواتير تُقرأ داخل الجهاز بالقوالب.'}` + '<button type="button" id="aiSet">الإعداد</button>';
   }
   function aiHtml() {
-    const tog = `<button type="button" id="aiTog">${ai.off ? 'تشغيل القراءة السحابية' : 'إيقاف القراءة السحابية'}</button>`;
-    if (ai.off) return `<div class="aibox"><p><b>القراءة السحابية متوقفة.</b> الفواتير تُقرأ داخل المتصفح فقط.</p><div class="zbtns">${tog}</div></div>`;
+    const O = [['ask', 'موصى به · الأسرع', 'تُقرأ الفواتير داخل الجهاز بالقوالب ورمز QR. تضغط «✨ اقرأها بالذكاء الاصطناعي» للفاتورة الصعبة فقط، فتبقى الحصة المجانية لها.'],
+      ['miss', '', 'بعد القراءة داخل الجهاز، إن بقيت خانة إلزامية فارغة (رقم الفاتورة، التاريخ، الإجمالي، الضريبة، المورد، الرقم الضريبي) تُرسل تلك الفاتورة وحدها للذكاء في الخلفية.'],
+      ['all', 'أبطأ', 'كل فاتورة تمر بالذكاء الاصطناعي. أدق للفواتير بلا باركود، لكنها تنتظر ردًا لكل فاتورة وتستهلك الحصة أسرع.']];
+    const tog = `<p><b>متى يُستعمل الذكاء الاصطناعي (Gemini المجاني)؟</b></p><div class="aimode" role="radiogroup">${O.map(([k, tag, d]) => `<label><input type="radio" name="aimode" value="${k}"${ai.mode === k ? ' checked' : ''}><span><b>${AI_MN[k]}</b>${tag ? ` <small style="display:inline">· ${tag}</small>` : ''}<small>${d}</small></span></label>`).join('')}</div>
+      <small>في كل الحالات: زر «✨ اقرأها بالذكاء الاصطناعي» لكل فاتورة في صفحة المراجعة، وزر «✨ حسّن القالب بالذكاء الاصطناعي» في معالج قالب المورد. رمز QR يبقى الأدق ولا يغيّر الذكاء قيمه.</small>`;
     const msg = {
       nokey: 'القراءة السحابية غير مفعلة في الإقرار بعد. ضع مفتاح Gemini المجاني هنا مرة واحدة.',
       old: 'لتفعيل القراءة السحابية: حدّث كود Apps Script في الإقرار بالنسخة الجديدة وانشر نسخة جديدة.',
       badkey: 'مفتاح Gemini المحفوظ في الإقرار مرفوض. ضع مفتاحًا جديدًا هنا.',
       limit: 'انتهت الحصة المجانية مؤقتًا. الفواتير تُقرأ داخل المتصفح الآن، وتعود القراءة السحابية بعد دقيقة.'
     }[ai.state];
-    return `<div class="aibox"><p>☁️ <b>القراءة السحابية ${msg ? 'غير متاحة الآن' : 'مفعلة'}</b>${!msg && ai.n ? ` · قُرئت بها ${ai.n} فاتورة` : ''}${msg ? '' : ': أسرع وأدق، والقراءة داخل المتصفح تبقى احتياطًا.'}</p>
+    return `<div class="aibox">${tog}${!msg && ai.n ? `<p>قُرئت بالذكاء الاصطناعي ${ai.n} فاتورة منذ فتح التطبيق.</p>` : ''}
       ${msg ? `<p class="zserr">${esc(msg)}</p>` : ''}
       ${ai.state === 'nokey' || ai.state === 'badkey' ? `<form id="aiKeyForm" class="zsform"><input id="aiKey" type="password" autocomplete="off" placeholder="مفتاح Gemini (يبدأ بـ AQ. أو AIza)" required><button class="primary" id="aiKeyGo">حفظ المفتاح في الإقرار</button></form>
       <small>يُحفظ المفتاح داخل الإقرار فقط ولا يبقى في هذا المتصفح. المفتاح المجاني من aistudio.google.com/apikey.</small>` : ''}
-      <small>تُرسل صور الفواتير إلى Google Gemini (المستوى المجاني) لقراءتها. في المستوى المجاني قد تستخدم Google المحتوى لتحسين خدماتها، فأوقفها إن كانت الفواتير سرية.</small>
-      <div class="zbtns">${tog}</div></div>`;
+      <small>تُرسل صور الفواتير إلى Google Gemini (المستوى المجاني) لقراءتها. في المستوى المجاني قد تستخدم Google المحتوى لتحسين خدماتها، فاختر «عند الطلب فقط» ولا تضغط الزر إن كانت الفاتورة سرية.</small></div>`;
   }
+  document.addEventListener('change', e => { if (e.target.name !== 'aimode') return; ai.mode = e.target.value; if (ai.state !== 'ok') ai.state = ''; ai.pauseUntil = 0; try { localStorage.setItem(AIM, ai.mode); } catch { } drawSync(); toast('✨ الذكاء الاصطناعي: ' + AI_MN[ai.mode]); });
   document.addEventListener('submit', async e => {
     if (e.target.id !== 'aiKeyForm' || !gs) return; e.preventDefault();
     const key = $('aiKey').value.trim(), go = $('aiKeyGo'); if (!key) return;
@@ -2945,7 +3033,7 @@
     if (b.id === 'zsNow') zSync();
     if (b.dataset.skip) skipJob(b.dataset.skip, b.dataset.how);
     if (b.id === 'aiSet') { showTab('z'); setTimeout(() => { const x = document.querySelector('.aibox'); if (x) x.scrollIntoView({ block: 'center' }); }, 50); }
-    if (b.id === 'aiTog') { ai.off = !ai.off; if (!ai.off && ai.state !== 'ok') ai.state = ''; ai.pauseUntil = 0; try { localStorage.setItem(AIK, ai.off ? 'off' : 'on'); } catch { } drawSync(); toast(ai.off ? 'أُوقفت القراءة السحابية' : 'شُغّلت القراءة السحابية'); }
+
     if (b.id === 'zsOff') { const old = gs; gs = null; try { localStorage.setItem(GKEY, JSON.stringify({ url: GURL })); } catch { } drawSync();
       undoBar('أُلغي الربط مع الإقرار. القوالب باقية في هذا المتصفح', () => { gs = old; try { localStorage.setItem(GKEY, JSON.stringify(old)); } catch { } drawSync(); }, () => { }); }
   });
@@ -3161,7 +3249,8 @@
     $('ipdF').innerHTML = (x.srvMiss && upl(x) ? missNote(x) : '') + (!x.verified && upl(x) && !x.srvMiss ? `<p class="edt ipro">☁ هذه الفاتورة مرفوعة في الإقرار${upId(x) ? ' برقم ' + esc(idT(upId(x))) : ''}، ثم أُلغي اعتمادها للتعديل. سجلها باقٍ في الإقرار كما هو حتى تضغط «اعتمد البيانات؟» فيُحدَّث نفس السجل. رقم الفاتورة والمورد وتاريخها لا تتغير بعد الرفع. ${wdBtn(x)}</p>` : '') + (x.verified ? (pendUp(x) ? `<p class="edt ipro">✓ معتمدة · بانتظار الرفع إلى الإقرار. <button type="button" data-ver="${esc(x.id)}" data-v="0">↩ تراجع عن الاعتماد للتعديل</button></p>` : x.srvMiss ? '' : `<p class="edt ipro">☁ مرفوعة في الإقرار${upId(x) ? ' برقم ' + esc(idT(upId(x))) : ''}: خاناتها للقراءة فقط. <button type="button" data-ipedit="${esc(x.id)}">✏️ تعديل الفاتورة</button> ${wdBtn(x)}</p>`) + '<fieldset class="ro" disabled>' : '') + f1('vendor_name') + f1('vendor_tax_number') + f1('invoice_number') + f1('invoice_date') + f1('total') + f1('tax_amount') + f1('payment_method') + f1('project') + (x.verified ? '</fieldset>' : '') + (many && !x.verified ? `<p class="cpline"><button type="button" data-ipcpall="1">⧉ نسخ المورد والدفع والمشروع لكل فواتير المورد</button></p>` : '');
     ipd.fid = x.id; dirty.forEach(([id, v, d0, a, b]) => { const el = $(id); if (el && el.defaultValue === d0) { el.value = v; } });
     ipdInfo(x, g);
-    { const ks = mfKeys(x); $('ipdMf').innerHTML = !x.verified && ks.length ? `<button type="button" class="mfgo" id="mfGo">✍️ أكمل الخانات الناقصة (${ks.length})</button>` : ''; }
+    { const ks = mfKeys(x); $('ipdMf').innerHTML = (!x.verified && ks.length ? `<button type="button" class="mfgo" id="mfGo">✍️ أكمل الخانات الناقصة (${ks.length})</button>` : '')
+      + (!x.verified && !upl(x) && gs && GURL ? `<button type="button" class="aigo" id="aiGo"${ai1.has(x.id) ? ' disabled' : ''}>${ai1.has(x.id) ? '⏳ جارٍ القراءة بالذكاء الاصطناعي…' : '✨ اقرأها بالذكاء الاصطناعي'}</button>` : ''); }
     { const n = F.filter(([k]) => tplHas(x, k)).length, s = $('ipdTcS'); $('ipdTcN').textContent = `(${n}/${F.length})`;
       s.textContent = n ? `✓ يعرف التطبيق مكان ${n} من ${F.length} خانات لهذا المورد، وتُقرأ بها فواتيره القادمة.` : 'لا يعرف التطبيق بعد أماكن الخانات لهذا المورد. استخدم «تصحيح» أو «اقتراح ذكي».'; s.className = 'iptst' + (n ? '' : ' no');
       $('ipdTcC').innerHTML = F.map(([k, lb]) => `<span class="${tplHas(x, k) ? 'y' : ''}">${tplHas(x, k) ? '✓' : '○'} ${esc(lb)}</span>`).join(''); }
@@ -3231,6 +3320,7 @@
       if (!left.length) { mfClose(); toast(x && !mfKeys(x).length ? '✓ حُفظت الخانات. الفاتورة جاهزة للاعتماد' : '✓ حُفظت الخانات. بقيت خانات تجاوزتها'); return; }
       mf.ks = mfKeys(x); mf.i = Math.max(0, mf.ks.indexOf(left[0])); mfDraw(true); $('mfMsg').textContent = '✓ حُفظ ما كتبته. بقيت خانات تحتاج قيمة صحيحة: ' + left.map(label).join('، '); } });
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#mfGo') && ipd.cur) mfOpen(ipd.cur); });
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#aiGo'); if (b && ipd.cur && !b.disabled) aiOne(ipd.cur); });
 
   // ---------- 📱 ما أضفته من هذا الجهاز: دفعات الإضافة وحالة كل ملف (من الجهاز نفسه، ومن «سجل الملفات» لما حُفظ في الإقرار وللأجهزة الأخرى) ----------
   const dv = { dev: '', f: '' };
