@@ -5335,6 +5335,7 @@
     prOpen('inv', { edit: { invId: r[E.id], InvoiceNo: String(g(E.no)), SupID: String(g(E.sup)), Date: String(g(E.dt)).slice(0, 10), Total: g(E.am), Vat: g(E.vt), Product: String(g(E.pd)), Project: String(g(E.pj)), Payment: String(g(E.pm)), Note: String(g(E.nt)) } }); });
   // ↩ التراجع عن رفع فاتورة (طلب المستخدم 17 ديسمبر): يُحذف سطرها من الإقرار ويُنقل ملفها إلى سلة Drive،
   // ثم إما تعود «تحت المراجعة» في هذا الجهاز بملفها وبياناتها (وتُرفع من جديد برقم جديد) أو تُحذف نهائيًا
+  const UN_RSN = ['المبلغ أو الضريبة خطأ', 'رقم الفاتورة أو التاريخ خطأ', 'المورد خطأ', 'فاتورة مكررة', 'ليست فاتورة', 'رُفعت بالخطأ'];
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-iundo]'); if (!b) return;
     const j = tabD.data, E = j && j.lists && deCols(j), id = b.dataset.iundo, r = E && j.rows.find(x => String(x[E.id]) === id); if (!r) { toast('حدّث صفحة الإقرار ثم أعد المحاولة'); return; }
     if (deP[r[E.id]] || deIn.has(String(r[E.id]))) { toast('لهذه الفاتورة تعديلات لم تُحفظ بعد: احفظها أو ألغها أولًا'); return; }
@@ -5347,12 +5348,14 @@
         <label><input type="radio" name="unM" value="back" checked> <b>أعدها إلى «تحت المراجعة» لتصحيحها</b><small>يُحذف سطرها من الإقرار، ويعود ملفها وبياناتها إلى هذا الجهاز تحت المراجعة. بعد اعتمادها تُرفع من جديد برقم جديد.</small></label>
         <label><input type="radio" name="unM" value="del"> <b>احذفها نهائيًا</b><small>يُحذف سطرها من الإقرار ولا تعود إلى التطبيق.</small></label></fieldset>
       <p class="note">في الحالتين يُنقل ملفها من مجلد الوجهة إلى سلة Drive (يمكن استرجاعه من السلة خلال 30 يومًا). الفواتير المُدخلة من AppSheet أو المُرحَّلة إلى سجلات المشاريع لا يمكن التراجع عنها من هنا.</p>
-      <label class="f mw"><span>سبب التراجع (إلزامي)</span><input type="text" id="unW" maxlength="300" autocomplete="off" placeholder="مثال: المبلغ خطأ، فاتورة مكررة…"></label>
+      <b>سبب التراجع (إلزامي)</b><div class="rsn unrsn" role="radiogroup" aria-label="سبب التراجع">${UN_RSN.map(t => `<label><input type="radio" name="unR" value="${esc(t)}"> ${esc(t)}</label>`).join('')}<label><input type="radio" name="unR" value=""> سبب آخر</label></div>
+      <input type="text" id="unW" maxlength="300" autocomplete="off" placeholder="اكتب السبب" aria-label="السبب" hidden>
       <div id="unM" aria-live="polite"></div>
       <div class="vdb"><button type="button" id="unNo">إلغاء</button><button type="button" class="del" id="unOk" disabled>↩ تراجع عن الرفع</button></div>`;
     const W = $('unW'), ok = $('unOk'), msg = $('unM'), mode = () => (d.querySelector('[name=unM]:checked') || {}).value || 'back';
     const lbl = () => { ok.textContent = mode() === 'del' ? '🗑 احذفها من الإقرار نهائيًا' : '↩ أعدها إلى المراجعة'; };
-    W.oninput = () => { ok.disabled = !W.value.trim(); }; d.querySelectorAll('[name=unM]').forEach(x => x.onchange = lbl); lbl();
+    W.oninput = () => { ok.disabled = !W.value.trim(); };
+    d.querySelectorAll('[name=unR]').forEach(x => x.onchange = () => { W.hidden = !!x.value; W.value = x.value; ok.disabled = !W.value.trim(); if (!x.value) W.focus(); }); d.querySelectorAll('[name=unM]').forEach(x => x.onchange = lbl); lbl();
     $('unNo').onclick = () => d.close();
     ok.onclick = async () => { const why = W.value.trim(), m = mode(); if (!why) return; ok.disabled = true; $('unNo').disabled = true; ok.textContent = '⏳ جارٍ التراجع في الإقرار…'; msg.innerHTML = '';
       try { const k = await gsPost({ action: 'invPull', invId: id, mode: m, why }, { ms: 180000, noRetry: true });
