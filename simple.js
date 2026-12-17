@@ -4777,6 +4777,7 @@
     const spCell = r => { const sid = String(r[si] ?? ''), ps = (j.lists.sup[sid] || []).map(id => (j.lists.products.find(p => String(p.id) === String(id)) || {}).name || id);
       return `<td class="c-sp" data-l="المنتجات">${ps.map(n => `<span class="prchip">${esc(n)}</span>`).join('')}${sid ? `<button type="button" class="slk" data-sl="${esc(sid)}">🔗 ربط بمنتج</button>` : ''}</td>`; };
     $(o.T).innerHTML = `<table class="tt${E ? ' dt' + (cols[0] === E.id ? ' idf' : '') : ''}"><thead><tr>${ckTh}${cols.map(i => E ? thH(i) : `<th>${esc(hd(i))}</th>`).join('')}${si >= 0 ? '<th>المنتجات</th>' : ''}</tr></thead><tbody>${R.slice(0, 500).map(r => `<tr${E ? trC(r) : ''}>${E ? ckTd(r) : ''}${cols.map(i => cell(r, i)).join('')}${si >= 0 ? spCell(r) : ''}</tr>` + (E ? trnRow(r, cols.length + 1) : '') + (E && String(tabD.fo) === String(r[E.id]) ? dfPanel(j, E, r, cols.length + 1) : '')).join('') || `<tr><td class="tempty" colspan="${cols.length + (si >= 0 ? 1 : 0) + (E ? 1 : 0) || 1}">${q ? 'لا نتائج لهذا البحث' : 'لا توجد بيانات'}</td></tr>`}</tbody></table>`;
+    if (t === 'd') dTotals(j, E, R, q);
     if (t === 'd') { deBar(); dSortUi(E); dBulkBar(j, E, RS); tabD.rowsShown = E ? RS.map(r => String(r[E.id])) : [];  if (E && tabD.fo != null) dfLoad(String(tabD.fo)); }
     if (t === 'd' && E && (nvCur === 'fin' || nvCur === 'dec') && dRep !== 't') dRepDraw(j, E, rows);
   }
@@ -4868,6 +4869,12 @@
   });
   // ---------- تعديل مشروع/منتج فاتورة في الإقرار (يُحفظ الرقم في InvoiceT) ----------
   // ترتيب أعمدة تبويب «الإقرار» (والتصدير إلى Excel بنفس الترتيب)، محفوظ على هذا الجهاز
+  // إجمالي الفواتير وإجمالي الاسترداد (الضريبة) للصفوف المعروضة حسب البحث والفلاتر (طلب المستخدم 17 ديسمبر)
+  function dTotals(j, E, R, q) { const w = $('dTot'); if (!w) return; if (!E || E.am < 0) { w.innerHTML = ''; return; }
+    let am = 0, vt = 0, n = 0; R.forEach(r => { const a = n2(r[E.am]), v = E.vt >= 0 ? n2(r[E.vt]) : null; if (typeof a === 'number') am += a; if (typeof v === 'number') vt += v; n++; });
+    const flt = q || R.length !== j.rows.length, old = j.older && !tabD.all;
+    w.innerHTML = `<div class="dtc"><span>إجمالي الفواتير</span><b dir="ltr">${money(am)}</b></div>${E.vt >= 0 ? `<div class="dtc rv"><span>إجمالي الاسترداد (الضريبة)</span><b dir="ltr">${money(vt)}</b></div>` : ''}<div class="dtc nb"><span>عدد الفواتير</span><b>${n}</b></div>`
+      + `<small class="dtn">${flt ? 'حسب البحث والفلاتر الحالية' : 'كل الفواتير المعروضة'}${old ? ' — لا يشمل الفواتير الأقدم غير المحمّلة' : ''}</small>`; }
   const DCOL = { id: ['رقم', 8], no: ['الفاتورة', 18], dt: ['التاريخ', 12], am: ['مبلغ الفاتورة', 14], vt: ['الضريبة', 12], sup: ['المورد', 32], pd: ['المنتج', 22], pj: ['المشروع', 18], pm: ['طريقة الدفع', 14], up: ['وقت الرفع', 16], nt: ['ملاحظات', 40] };
   const DORD0 = Object.keys(DCOL), DOK = 'invoice-decl-cols-v1';
   function dOrd() { let a; try { a = JSON.parse(localStorage.getItem(DOK)); } catch { } if (!Array.isArray(a)) return DORD0.slice();
