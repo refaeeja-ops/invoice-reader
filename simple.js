@@ -4623,7 +4623,8 @@
   $('uRev').onclick = () => { showTab('i'); ipdOpen(); };
   // تبويبا «الإقرار» و«الموردون»: من الإقرار مباشرة (قراءة فقط)
   const tabD = { kind: 'decl', T: 'dT', N: 'dN', Q: 'dQ', note: 'dNote' }, tabS = { kind: 'sup', T: 'sT', N: 'sN', Q: 'sQ', note: 'sNote' };
-  // الإقرار: عند الفتح تُحمَّل فواتير آخر 6 أشهر فقط، والأقدم عند الطلب (طلب المستخدم 9 ديسمبر)
+  // الإقرار: تُحمَّل كل الفواتير دائمًا، ولا يوجد خيار «تحميل الفواتير الأقدم» (طلب المستخدم 17 ديسمبر، يلغي قرار 9 ديسمبر)
+  tabD.all = true;
   const dSince = () => { const d = new Date(); d.setMonth(d.getMonth() - 6); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   function dLoadAll() { if (tabD.all) return; const go = () => { tabD.all = true; loadTab('d'); }; if (deIn.size) { toast('⏳ انتظر انتهاء الحفظ في الخلفية'); return; } deUnsaved() ? deLeave(go) : go(); }
   // نسخة محلية من جدول الإقرار والموردين على الجهاز (IndexedDB): تُعرض فورًا، ثم يُسأل الخادم هل تغيّر الملف (يرد «لم يتغير» بلا بيانات)
@@ -4664,7 +4665,7 @@
   function dfFill(j, E) { // قوائم الفلاتر من بيانات الإقرار نفسها
     const sel = (id, opts, first) => { const e = $(id), cur = e.value || e.dataset.want || ''; e.innerHTML = `<option value="">${first}</option>` + opts.map(([v, t]) => `<option value="${esc(v)}"${String(v) === cur ? ' selected' : ''}>${esc(t)}</option>`).join(''); if (cur && opts.some(([v]) => String(v) === cur)) e.value = cur; delete e.dataset.want; };
     const qs = [...new Set(j.rows.map(r => dfQOf(String(r[E.dt] || ''))).filter(Boolean))].sort((a, b) => (b.slice(3) + b[1]).localeCompare(a.slice(3) + a[1]));
-    { const e = $('dfQ'), cur = e.value || e.dataset.want || qs[0] || ''; e.innerHTML = qs.map(q => `<option${q === cur ? ' selected' : ''}>${q}</option>`).join('') + (j.older ? `<option value="__old">⬇ أرباع أقدم (تحميل ${j.older} فاتورة)</option>` : ''); delete e.dataset.want;
+    { const e = $('dfQ'), cur = e.value || e.dataset.want || qs[0] || ''; e.innerHTML = qs.map(q => `<option${q === cur ? ' selected' : ''}>${q}</option>`).join('') ; delete e.dataset.want;
       if (j.older && cur && qs.indexOf(cur) < 0 && dfMode === 'q') { e.dataset.want = cur; setTimeout(dLoadAll, 0); } }
     ['dfD1', 'dfD2', 'dfNo', 'dfId', 'dfA1', 'dfA2'].forEach(id => { const e = $(id); if (e.dataset.want != null) { e.value = e.dataset.want; delete e.dataset.want; } });
     const sups = new Map(); if (E.sup >= 0) j.rows.forEach(r => { const id = String(r[E.sup] ?? ''); if (id && !sups.has(id)) sups.set(id, E.nm >= 0 ? r[E.nm] || id : id); });
@@ -4723,8 +4724,6 @@
     $(o.N).textContent = `(${j.total != null ? j.total : j.rows.length})`;
     $(o.note).className = 'tnote';
     const oldB = t === 'd' && j.older && !tabD.all; $(o.note).textContent = (oldB ? `تُعرض فواتير آخر 6 أشهر (منذ ${j.since})، و${j.older} فاتورة أقدم لم تُحمَّل. ` : '') + (j.old ? 'تعرض أعمدة مختصرة: لعرض كل الأعمدة الصق Code.gs الجديد في الإقرار وانشر نسخة جديدة (New version). ' : '') + (t === 'd' && j.total > j.rows.length + (j.older || 0) ? `يُعرض أحدث ${j.rows.length} من ${j.total} صف، والبحث فيها فقط. ` : '') + (q ? `نتائج البحث: ${rows.length}` : '');
-    if (oldB && dfMode === 'r' && (dfV('dfD1') ? dfV('dfD1') < j.since : dfV('dfD2'))) setTimeout(dLoadAll, 0); // فترة تبدأ قبل آخر 6 أشهر: تُحمَّل الأقدم تلقائيًا
-    if (oldB) { const b = document.createElement('button'); b.type = 'button'; b.className = 'lnkb'; b.textContent = `⬇ تحميل الفواتير الأقدم (${j.older})`; b.onclick = dLoadAll; $(o.note).appendChild(b); }
     { const rx = j.refx || (j.lists && j.lists.refx); if (rx) { // القوائم من سجلات المشاريع (قرار المستخدم 11 ديسمبر)
         const n = $(o.note), sp = document.createElement('span'), ago = rx.at ? Math.max(0, Math.round((Date.now() - new Date(rx.at).getTime()) / 60000)) : null;
         sp.className = 'rxn' + (rx.stale || rx.none ? ' w' : '');
