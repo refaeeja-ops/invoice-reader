@@ -3936,7 +3936,7 @@
       ${up.busy ? `${upCntHtml(up.cnt)}<p class="upprog" role="status">${esc(up.prog)}</p>` : ''}
       ${up.open && P0.length && !up.busy ? `<div class="upl">${P0.map(item).join('')}</div>
         <div class="zbtns"><button type="button" id="upAll">تحديد الكل</button><button type="button" id="upNone">إلغاء التحديد</button>
-        <button type="button" class="vgo${up.ask ? ' arm' : ''}" id="upGo"${n ? '' : ' disabled'}>${up.ask ? `⚠ اضغط مرة أخرى للتأكيد: رفع ${n} فاتورة` : `⬆ رفع ${n || ''} ${n === 1 ? 'فاتورة' : 'فواتير'} إلى الإقرار`}</button></div>
+        <button type="button" class="vgo" id="upGo"${n ? '' : ' disabled'}>⬆ رفع ${n || ''} ${n === 1 ? 'فاتورة' : 'فواتير'} إلى الإقرار…</button></div>
         <small>تُرفع بترتيب تاريخ الفاتورة (الأقدم أولًا). كل فاتورة تأخذ رقم InvID التالي في الإقرار، ويُحفظ ملفها في مجلد الربع في مجلد الوجهة، وتُكتب في InvoiceT ورابط ملفها في InvFileDoc. الفواتير التي تبدو مكررة (نفس الرقم الضريبي ونفس رقم الفاتورة في الإقرار) لا تظهر هنا: تجدها في قسم «🔁 الفواتير المكررة» أعلاه مع الأصلية لتعدّلها أو تحذفها.</small>` : ''}
       ${up.rep ? `<div class="uprep" role="status">${up.rep}<button type="button" class="lnkb" id="upRepX">إغلاق</button></div>` : ''}`;
   }
@@ -4251,9 +4251,24 @@
     if (b.id === 'upAll') { list.filter(x => pendUp(x) && !x.upQd && !upWarnLive(x)).forEach(x => up.sel.add(x.id)); up.ask = false; upDraw(); return; }
     if (b.id === 'upNone') { up.sel.clear(); up.ask = false; upDraw(); return; }
     if (b.id === 'upRepX') { up.rep = ''; upDraw(); return; }
-    if (!up.ask) { up.ask = true; upDraw(); setTimeout(() => { if (up.ask && !up.busy) { up.ask = false; upDraw(); } }, 6000); return; }
-    upRun();
+    upCfm(list.filter(x => up.sel.has(x.id) && pendUp(x) && !x.upQd), () => upRun());
   });
+  // نافذة تأكيد قبل رفع مجموعة فواتير إلى الإقرار (طلب المستخدم 17 ديسمبر: تجنّب الرفع بالخطأ). الزر الافتراضي «إلغاء»
+  function upCfm(xs, go) {
+    xs = xs.slice().sort(upOrder); if (!xs.length) { toast('لا توجد فواتير محددة للرفع'); return; }
+    let d = $('upCfmDlg'); if (!d) { d = document.createElement('dialog'); d.id = 'upCfmDlg'; d.className = 'spkdlg'; d.setAttribute('aria-labelledby', 'upCfmT'); document.body.appendChild(d); }
+    const N = xs.length, sum = k => xs.reduce((a, x) => a + (+n2(x[k]) || 0), 0), ds = xs.map(dOf).filter(Boolean).sort(), M = 8;
+    const row = x => `<li><b>${esc(vLabel(x))}</b> · رقم <bdi>${esc(x.invoice_number || '—')}</bdi> · ${esc(dOf(x) || 'بلا تاريخ')} · ${esc(money(x.total))}</li>`;
+    d.innerHTML = `<div class="spkh"><h3 id="upCfmT">⬆ تأكيد الرفع إلى الإقرار</h3><button type="button" class="spkx" data-ucx aria-label="إلغاء">✕</button></div>
+      <p><b>هل تريد رفع ${N} ${N === 1 ? 'فاتورة' : 'فواتير'} إلى الإقرار الآن؟</b></p>
+      <p class="spkn">الإجمالي: <bdi>${esc(money(sum('total')))}</bdi> · الضريبة: <bdi>${esc(money(sum('tax_amount')))}</bdi>${ds.length ? ` · التواريخ: <bdi>${esc(ds[0])}</bdi>${ds.length > 1 && ds[0] !== ds[ds.length - 1] ? ` إلى <bdi>${esc(ds[ds.length - 1])}</bdi>` : ''}` : ''}</p>
+      <ul class="upcl">${xs.slice(0, M).map(row).join('')}${N > M ? `<li>… و${N - M} ${N - M === 1 ? 'فاتورة أخرى' : 'فواتير أخرى'}</li>` : ''}</ul>
+      <p class="spkn">بعد الرفع تأخذ كل فاتورة رقمًا في الإقرار، ولا يتغير بعدها رقم الفاتورة ولا المورد ولا التاريخ.</p>
+      <div class="twnav"><button type="button" data-ucx>✕ إلغاء</button><span></span><button type="button" class="pri" data-ucgo>✓ نعم، ارفع ${N} ${N === 1 ? 'فاتورة' : 'فواتير'}</button></div>`;
+    d.onclick = e => { const b = e.target.closest('button'); if (e.target === d || (b && b.hasAttribute('data-ucx'))) { d.close(); return; }
+      if (b && b.hasAttribute('data-ucgo')) { d.close(); if (up.busy) { toast('⏳ الرفع جارٍ الآن، انتظر قليلًا'); return; } go(); } };
+    d.showModal(); const c = d.querySelector('[data-ucx]:not(.spkx)'); if (c) c.focus();
+  }
   document.addEventListener('change', e => { const c = e.target.closest && e.target.closest('[data-upsel]'); if (!c) return; if (c.checked) up.sel.add(c.dataset.upsel); else up.sel.delete(c.dataset.upsel); up.ask = false; upDraw(); });
   // «🏁 إغلاق الدورة» (الدمج في ExpensesT) حُذف بقرار المستخدم 10 ديسمبر: كل البيانات في «نموذج الفواتير». الكود القديم في الفرع backup-before-contradictions
   let pwExpired = () => { };
@@ -5506,7 +5521,7 @@
     if (i === 3) {
       if (up.busy) return `<p class="upprog" role="status">${esc(up.prog || '⏳ جارٍ الرفع…')}</p>`;
       const n = D.pend.filter(x => !must(x).length).length;
-      return (D.pend.length ? `<div class="hmb"><button type="button" class="${hm.ask === 'up' ? 'arm' : 'primary'}" data-hm="up"${n ? '' : ' disabled'}>${hm.ask === 'up' ? `⚠ اضغط مرة أخرى للتأكيد: رفع ${n}` : `⬆ رفع ${n} إلى الإقرار`}</button><button type="button" data-hm="upsel">☑ اختيار فواتير معينة</button></div>` : '')
+      return (D.pend.length ? `<div class="hmb"><button type="button" class="primary" data-hm="up"${n ? '' : ' disabled'}>⬆ رفع ${n} إلى الإقرار…</button><button type="button" data-hm="upsel">☑ اختيار فواتير معينة</button></div>` : '')
         + (D.pend.some(x => upDays(x) > 2) ? `<p class="dupn">⚠ فواتير معتمدة منذ أكثر من يومين ولم تُرفع. ملفاتها في هذا المتصفح فقط حتى ترفعها.</p>` : '')
         + (D.gone.length ? `<p class="dupn">⛔ ${D.gone.length} فاتورة مرفوعة لم تعد في الإقرار (حُذف سجلها). <button type="button" data-hm="gone">عرضها وإزالتها</button></p>` : '')
         + (up.rep ? `<div class="uprep" role="status">${up.rep}<button type="button" class="lnkb" data-hm="uprepx">إغلاق</button></div>` : '');
@@ -5610,8 +5625,8 @@
     if (a === 'cur') { hm.open = -1; hm.hideL = -1; hmDraw(); const li = document.querySelector(`#hmL .hmi[data-i="${hm.cur || 0}"]`); if (li) li.scrollIntoView({ block: 'start', behavior: RM ? 'auto' : 'smooth' }); return; }
     if (a === 'list') { showTab('i'); window.scrollTo(0, 0); return; }
     // «✓ اعتماد السليمة» حُذف 12 ديسمبر (قرار المستخدم): كل فاتورة تُعتمد بزر «اعتماد» وحدها
-    if (a === 'up') { if (up.busy) return; if (hm.ask !== 'up') { hm.ask = 'up'; hmDraw(); setTimeout(() => { if (hm.ask === 'up') { hm.ask = ''; hmDraw(); } }, 6000); return; }
-      hm.ask = ''; up.sel.clear(); list.filter(pendUp).forEach(x => { if (!must(x).length) up.sel.add(x.id); }); await upRun(); hmDevSync(true); return; }
+    if (a === 'up') { if (up.busy) return; hm.ask = '';
+      upCfm(list.filter(x => pendUp(x) && !x.upQd && !must(x).length), async () => { up.sel.clear(); list.filter(pendUp).forEach(x => { if (!must(x).length) up.sel.add(x.id); }); await upRun(); hmDevSync(true); }); return; }
     if (a === 'upsel') { showTab('v'); up.open = true; if (!up.sel.size) list.filter(pendUp).forEach(x => { if (!x.upErr && !upWarnLive(x) && !must(x).length) up.sel.add(x.id); }); upDraw(); window.scrollTo(0, 0); return; }
     if (a === 'uprepx') { up.rep = ''; hmDraw(); return; }
     if (a === 'gone') { showTab('v'); vw.show = 'srvmiss'; saveVw(); draw(); window.scrollTo(0, 0); if (!clr) clrStart(); return; }
