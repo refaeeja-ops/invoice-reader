@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261251;
+const CODE_VER = 20261252;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -1000,6 +1000,7 @@ function doPost(e) { T0_ = Date.now(); FI_ST_MEMO_ = null; RV_M_ = null;
       for (const it of items) { if (Date.now() - t0 > 240000) break; let r; try { r = invSet_(ss, it, who, pre); } catch (er) { r = { ok: false, error: String(er && er.message || er) }; } results.push(r); }
       return json_({ ok: true, many: 1, results, ms: Date.now() - t0 });
     }
+    if (body.action === 'invPull') { try { return json_(invPull_(ss, body, who)); } catch (er) { return json_({ ok: false, code: er && er.code || '', error: String(er && er.message || er) }); } } // التراجع عن رفع فاتورة (طلب المستخدم 17 ديسمبر)
     if (body.action === 'invEdit') { try { return json_(invEdit_(ss, body, who)); } catch (er) { return json_({ ok: false, code: er && er.code || '', error: String(er && er.message || er) }); } } // تعديل بيانات فاتورة من صفحة الملف النهائي
     if (body.action === 'supAdd') { try { return json_(supAdd_(ss, body, who)); } catch (er) { return json_({ ok: false, code: er && er.code || '', error: String(er && er.message || er) }); } } // مورد جديد يدويًا
     if (body.action === 'invAddMany') { // عدة فواتير يدوية في طلب واحد (أسرع: اتصال وقفل وفتح ملف مرة واحدة)
@@ -1977,6 +1978,39 @@ function invEdit_(ss, b, who) {
     if (q && fid) { const S = fiState_(ss), f = DriveApp.getFileById(fid), p = parentOf_(f);
       if (S.df && (!p || p.getName() !== q)) { const qf = subFolder_(S.df, q).f; f.moveTo(qf); moved = q; invFileSet_(T, ri + 1, q + '/' + f.getName(), f.getUrl()); } } } catch (e) { moved = ''; } }
   return { ok: true, invId: id, changed: ch, supName: cn >= 0 ? str_(s[cn]) : '', moved };
+}
+// ↩ التراجع عن رفع فاتورة (طلب المستخدم 17 ديسمبر): يُحذف سطرها من InvoiceT ويُنقل ملفها من مجلد الوجهة إلى سلة Drive.
+// mode 'back': يُعاد ملفها وبياناتها إلى التطبيق لتعود «تحت المراجعة» ثم تُرفع من جديد برقم جديد. mode 'del': حذف نهائي.
+// صفوف التطبيق فقط (لا صفوف AppSheet)، ولا الفواتير المُرحَّلة إلى سجلات المشاريع. الملف يُقرأ قبل أي حذف.
+function invPull_(ss, b, who) {
+  const T = tgt_(ss), id = idS_(b.invId), why = str_(b.why).trim().slice(0, 300), back = b.mode === 'back';
+  if (!idOk_(id)) return { ok: false, error: 'رقم InvID غير صحيح' };
+  if (!why) return { ok: false, error: 'اكتب سبب التراجع' };
+  const sh = sheet_(T, 'InvoiceT'), v = sh ? values_(sh) : []; if (!v.length) return { ok: false, error: 'لا توجد ورقة InvoiceT في الإقرار' };
+  const h = v[0].map(str_), c = n => hIdx_(h, n), ci = c('InvID'), ri = v.findIndex((r, i) => i > 0 && idEq_(r[ci], id));
+  if (ri < 0) return { ok: false, code: 'gone', error: 'الفاتورة ' + idTxt_(id) + ' غير موجودة في الإقرار (رُبما حُذفت من قبل)' };
+  const r = v[ri], g = n => { const i = c(n); return i >= 0 ? r[i] : ''; };
+  if (trLocked_(h, r)) return { ok: false, code: 'moved', error: TR_LOCK_MSG_ };
+  if (!/^application/i.test(str_(g('EnteredBy')))) return { ok: false, code: 'appsheet', error: 'هذه الفاتورة أُدخلت من AppSheet وليست مرفوعة من التطبيق: احذفها من AppSheet' };
+  const url = str_(g(INV_URL_COL)) || str_(g('InvFileUrl')), fid = driveId_(url); let f = null; try { if (fid) f = DriveApp.getFileById(fid); } catch (e) { f = null; }
+  const sid = str_(g('SupID')), sv = refVals_(T, 'SuppliersT'), sh0 = sv.length ? sv[0].map(str_) : [], cs = hIdx_(sh0, 'SupID'), s = cs >= 0 ? sv.find((x, i) => i > 0 && idEq_(x[cs], sid)) : null;
+  const sg = n => { const i = hIdx_(sh0, n); return s && i >= 0 ? str_(s[i]) : ''; };
+  const inv = { no: str_(g('InvoiceNo')), date: dKey_(g('InvDate')), total: g('Invamount'), vat: g('InvVat'), supId: sid, vendor: sg('SupfName') || sg('SupName'), vatId: sg('VATID') || str_(g('VATID')),
+    project: str_(g('ProjectID')), product: str_(g('Product')), pay: str_(g('Paymethod')), note: str_(g('InvNote')) };
+  let out = { ok: true, invId: id, mode: back ? 'back' : 'del', inv };
+  if (back) { // نقرأ الملف أولًا: إن تعذّر لا يُحذف شيء
+    if (!f || f.isTrashed()) return { ok: false, code: 'nofile', error: 'لا يوجد ملف لهذه الفاتورة في مجلد الوجهة، فلا يمكن إعادتها للمراجعة. اختر «احذفها نهائيًا» ثم ارفع ملفها من جديد' };
+    if (f.getSize() > 20e6) return { ok: false, code: 'nofile', error: 'ملف الفاتورة أكبر من 20 ميجابايت فلا يمكن إعادته إلى التطبيق. اختر «احذفها نهائيًا» ثم ارفعه من جديد' };
+    out.name = f.getName(); out.mime = f.getMimeType(); out.b64 = Utilities.base64Encode(f.getBlob().getBytes());
+  }
+  rowGuard_(sh, ci, id, ri + 1); sh.deleteRow(ri + 1);
+  let trashed = false; if (f) { try { f.setTrashed(true); trashed = true; } catch (e) { } }
+  out.trashed = trashed;
+  const txt = (back ? 'أُعيدت للمراجعة في التطبيق' : 'حُذفت (تراجع عن الرفع)') + ': ' + safe_(why);
+  try { const d = detByInv_(ss, id); if (d) { const det = sheet_(ss, DET_SHEET), st = str_(d.r[DC.st]), tg = (st.match(/@[\w-]{6}$/) || [''])[0]; det.getRange(d.row, DC.url + 1).setValue(''); det.getRange(d.row, DC.st + 1, 1, 3).setValues([[txt + tg, who, new Date()]]); } } catch (e) { }
+  flMark_(ss, [{ invId: id, st: 'deleted', note: txt }]);
+  log_(ss, [['تراجع عن رفع فاتورة', 'InvID ' + id + ' (' + inv.no + ') ' + txt + (trashed ? ' · نُقل ملفها إلى سلة Drive' : '') + ' · ' + who]], 0, 0);
+  return out;
 }
 // فحص الإعداد (قراءة فقط): ما يلزم ليعمل التطبيق، وما ينقص وأين يُصلح
 function setupCheck_(ss) {

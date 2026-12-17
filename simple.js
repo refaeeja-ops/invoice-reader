@@ -1550,6 +1550,11 @@
     if (!idx) return ''; const n = String(f.name || '').trim().toLowerCase(), r = idx[n] || idx[flBase(n)]; if (!r) return '';
     return r.st === 'saved' ? 'في الإقرار' + (r.inv ? ' برقم ' + idT(r.inv) : '') + ' (بنفس الاسم)' : r.st === 'moved' ? 'رُحِّلت إلى سجلات المشاريع (بنفس الاسم)' : 'تحت المراجعة في «' + r.dev + '» (بنفس الاسم)';
   }
+  // فاتورة أُعيدت من الإقرار («↩ التراجع عن الرفع»): تُملأ خاناتها بما كان في الإقرار، وتبقى تحت المراجعة حتى تُعتمد من جديد
+  function pullApply(x, p) { if (!p) return; const v = (k, t) => { if (t !== '' && t != null) x[k] = t; };
+    v('invoice_number', p.no); v('invoice_date', p.date); v('total', p.total); v('tax_amount', p.vat); v('vendor_name', p.vendor); v('vendor_tax_number', p.vatId);
+    if (p.pay) x.payment_method = payNorm(p.pay) || p.pay; if (p.project) x.project = String(p.project); if (p.product) x.productId = String(p.product);
+    x.note = p.note || ''; x.vNote = `↩ أُعيدت من الإقرار (كان رقمها ${p.invId})${p.why ? ': ' + p.why : ''}. راجعها ثم اعتمدها لتُرفع برقم جديد`; x.pulled = { invId: p.invId, at: new Date().toISOString() }; }
   async function addFiles(files, fromCam, kind, vk, force) {
     const fs = [...(files || [])]; // نسخة فورية: بعض المصادر تُفرَّغ بعد الاستدعاء
     let idx = null;
@@ -1570,7 +1575,7 @@
       if (!fromCam && !f.drv && !force) { const w = upfWhy(f, s, fk, idx); if (w) { b.prev.push({ f, n: pathOf(f), w }); return; } }
       seen.add(s); seen.add(fk);
       const id = Date.now().toString(36) + '-' + i + '-' + Math.random().toString(36).slice(2, 6);
-      queue.push({ id, file: f, batch: b, drv: f.drv, split: f.scanOne ? true : undefined, vk: vk || undefined }); /* ملف ممسوح بعدة صفحات = فاتورة واحدة فلا نسأل عن التقسيم */ live[id] = { status: 'queued', file: pathOf(f) || 'صورة من الكاميرا', sig: fromCam ? '' : s, fkey: fromCam ? '' : fk }; b.added++;
+      queue.push({ id, file: f, batch: b, drv: f.drv, split: f.scanOne || f.pullPre ? true : undefined, vk: vk || undefined, pre: f.pullPre || undefined }); /* ملف ممسوح بعدة صفحات = فاتورة واحدة فلا نسأل عن التقسيم */ live[id] = { status: 'queued', file: pathOf(f) || 'صورة من الكاميرا', sig: fromCam ? '' : s, fkey: fromCam ? '' : fk }; b.added++;
     });
     if (!fromCam || b.dups.length || b.other.length || b.prev.length) upSum = b;
     drawSum(); draw(); pump();
@@ -1719,7 +1724,7 @@
         const tm = aiTemplate(x, d, src.length); if (tm) aiTpl[tm]++;
         try { if (job.vk) await vkApply(x, job.vk, d, src); else if (!d._qr) { say('جارٍ البحث عن بصمة المورد…'); const fk = await fpFind(d, src); if (fk) fpApply(x, fk); } } catch (e) { console.warn(e); }
         if (zoneFor(x)) { say('جارٍ تطبيق قالب المورد…'); try { await applyZones(x, src, plines, d._via === 'ai'); } catch (e) { console.warn(e); } }
-        tplAfter(x);
+        tplAfter(x); pullApply(x, job.pre);
         x.loc = Object.assign({}, d._loc || {}, locAll(x, plines)); if (d._via) { x.via = d._via; x.viaTier = d._tier; }
         await IMG.put(job.id, { pages, blob: job.file.size < 25e6 ? job.file : null }); // قبل ظهورها في القائمة حتى تظهر صورتها فورًا
         list.unshift(x); save(); if (job.batch) { job.batch.read++; if (job.batch === upSum) drawSum(); }
@@ -1728,7 +1733,7 @@
         console.error(e);
         if (job.cancel) { delete live[job.id]; drawBg(); continue; }
         const x = { id: job.id, at: new Date().toISOString(), file: live[job.id].file, sig: job.sig0 || sig(job.file), fkey: job.fkey0 || fkeyOf(job.file), invoice_number: '', invoice_date: '', total: '', tax_amount: '', vendor_name: '', vendor_tax_number: '', payment_method: '', note: 'تعذّرت قراءة الملف تلقائيًا: أدخل البيانات يدويًا' };
-        drvTag(x, job); if (job.spl) x.spl = job.spl; x.noQr = 1;
+        drvTag(x, job); if (job.spl) x.spl = job.spl; x.noQr = 1; pullApply(x, job.pre);
         list.unshift(x); save(); IMG.put(job.id, { pages: [], blob: job.file }); if (job.batch) { job.batch.failed++; if (job.batch === upSum) drawSum(); }
       }
       delete live[job.id]; done++; drawBg();
@@ -4855,7 +4860,7 @@
     const g = i => i >= 0 && !blank(r[i]) ? r[i] : '', url = g(E.fu), fid = driveIdOf(url), nm = E.nm >= 0 ? r[E.nm] || g(E.sup) : g(E.sup);
     const kv = [['رقم الإقرار', idT(g(E.id))], ['رقم الفاتورة', g(E.no)], ['المورد', nm], ['الرقم الضريبي', E.vid >= 0 ? g(E.vid) : ''], ['التاريخ', g(E.dt)], ['الإجمالي', blank(g(E.am)) ? '' : money(g(E.am))], ['الضريبة', blank(g(E.vt)) ? '' : money(g(E.vt))], ['وقت الرفع', g(E.up)]].filter(([, v]) => v !== '');
     const nav = `<div class="dfnav"><button type="button" data-dfnav="-1">→ الأحدث</button><button type="button" data-dfnav="1">الأقدم ←</button></div>`;
-    const side = `<div class="dfside"><dl class="dfkv">${kv.map(([k, v]) => `<dt>${k}</dt><dd><bdi>${esc(v)}</bdi></dd>`).join('')}</dl>${nav}<p class="note">قارن هذه القيم بما في صورة الفاتورة. الملف يُجلب من الإقرار ويُعرض هنا، ولا يحتاج تسجيل الدخول في Google.</p></div>`;
+    const side = `<div class="dfside"><dl class="dfkv">${kv.map(([k, v]) => `<dt>${k}</dt><dd><bdi>${esc(v)}</bdi></dd>`).join('')}</dl>${nav}<button type="button" class="del dfun" data-iundo="${esc(String(r[E.id]))}">↩ التراجع عن رفع هذه الفاتورة…</button><p class="note">قارن هذه القيم بما في صورة الفاتورة. الملف يُجلب من الإقرار ويُعرض هنا، ولا يحتاج تسجيل الدخول في Google.</p></div>`;
     const body = fid ? `<div><div class="dfbar"><b>📄 ملف الفاتورة</b>${g(E.ff) ? `<code dir="ltr">${esc(g(E.ff))}</code>` : ''}<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">↗ فتح في Drive</a><button type="button" data-dfx>✕ إغلاق</button></div>
         <div class="dfv" data-dfload="${esc(String(r[E.id]))}" role="region" aria-label="ملف الفاتورة ${esc(idT(g(E.id)))}"><p class="dfmsg">⏳ جارٍ جلب ملف الفاتورة…</p></div></div>`
       : `<div class="dfnf"><b>⚠ لا يوجد ملف مرتبط بهذه الفاتورة في الإقرار</b><small>${url ? 'الرابط في InvFileDoc ليس رابط ملف Drive: ' + esc(url) : 'عمود InvFileDoc فارغ لهذا السجل.'}</small><button type="button" data-dfx>✕ إغلاق</button></div>`;
@@ -5257,7 +5262,7 @@
       <label class="f"><span>طريقة الدفع</span><select id="miM"><option value="">بدون</option>${pays.map(v => `<option>${esc(v)}</option>`).join('')}</select></label>
       <label class="f mw"><span>ملاحظات</span><input type="text" id="miN" maxlength="300" autocomplete="off"></label>
       ${ed ? '' : '<label class="f mw"><span>ملف الفاتورة (اختياري: PDF أو صورة)</span><input type="file" id="miF" accept="application/pdf,image/*"></label>'}</div>`
-      + (ed ? `<div id="prM"></div><div class="vdb"><button type="button" class="vgo" id="prOk">💾 حفظ التعديل</button><button type="button" data-prx>إلغاء</button></div>`
+      + (ed ? `<div id="prM"></div><div class="vdb"><button type="button" class="vgo" id="prOk">💾 حفظ التعديل</button><button type="button" data-prx>إلغاء</button><button type="button" class="del" data-iundo="${esc(String(ed.invId))}">↩ التراجع عن الرفع…</button></div>`
         : manFoot(MAN_OK, 'يُخزَّن رقم المورد (SupID) ورقم المنتج ورقم المشروع. InvID بنفس صيغة AppSheet عند الحفظ (الرقم التالي ثم - وحرفان، مثل 3095-A7C2). بعد الحفظ تُفرَّغ الخانات وينتقل المؤشر إلى خانة المورد.'));
     const PD = $('miP');
     const fillP = keep => { const sid = $('miS').value, mine = PR.links.filter(x => x.s === sid && x.a).map(x => x.p), cur = keep != null ? String(keep) : PD.value;
@@ -5328,6 +5333,39 @@
     if (deP[r[E.id]] || deIn.has(String(r[E.id]))) { toast('لهذه الفاتورة تعديلات لم تُحفظ بعد: احفظها أولًا'); return; }
     const g = i => i >= 0 ? (r[i] ?? '') : '';
     prOpen('inv', { edit: { invId: r[E.id], InvoiceNo: String(g(E.no)), SupID: String(g(E.sup)), Date: String(g(E.dt)).slice(0, 10), Total: g(E.am), Vat: g(E.vt), Product: String(g(E.pd)), Project: String(g(E.pj)), Payment: String(g(E.pm)), Note: String(g(E.nt)) } }); });
+  // ↩ التراجع عن رفع فاتورة (طلب المستخدم 17 ديسمبر): يُحذف سطرها من الإقرار ويُنقل ملفها إلى سلة Drive،
+  // ثم إما تعود «تحت المراجعة» في هذا الجهاز بملفها وبياناتها (وتُرفع من جديد برقم جديد) أو تُحذف نهائيًا
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-iundo]'); if (!b) return;
+    const j = tabD.data, E = j && j.lists && deCols(j), id = b.dataset.iundo, r = E && j.rows.find(x => String(x[E.id]) === id); if (!r) { toast('حدّث صفحة الإقرار ثم أعد المحاولة'); return; }
+    if (deP[r[E.id]] || deIn.has(String(r[E.id]))) { toast('لهذه الفاتورة تعديلات لم تُحفظ بعد: احفظها أو ألغها أولًا'); return; }
+    const pd = $('prDlg'); if (pd && pd.open) pd.close();
+    const g = i => i >= 0 && !blank(r[i]) ? r[i] : '', nm = E.nm >= 0 ? r[E.nm] || g(E.sup) : g(E.sup);
+    let d = $('unDlg'); if (!d) { d = document.createElement('dialog'); d.id = 'unDlg'; d.className = 'vdlg refdlg'; d.setAttribute('aria-labelledby', 'unT'); document.body.appendChild(d); }
+    d.innerHTML = `<h2 id="unT">↩ التراجع عن رفع الفاتورة ${esc(idT(id))}</h2>
+      <p class="tnote"><b>${esc(nm)}</b> · فاتورة <bdi>${esc(g(E.no))}</bdi> · ${esc(g(E.dt))}${blank(g(E.am)) ? '' : ' · ' + money(g(E.am))}</p>
+      <fieldset class="unopt"><legend>ماذا تريد؟</legend>
+        <label><input type="radio" name="unM" value="back" checked> <b>أعدها إلى «تحت المراجعة» لتصحيحها</b><small>يُحذف سطرها من الإقرار، ويعود ملفها وبياناتها إلى هذا الجهاز تحت المراجعة. بعد اعتمادها تُرفع من جديد برقم جديد.</small></label>
+        <label><input type="radio" name="unM" value="del"> <b>احذفها نهائيًا</b><small>يُحذف سطرها من الإقرار ولا تعود إلى التطبيق.</small></label></fieldset>
+      <p class="note">في الحالتين يُنقل ملفها من مجلد الوجهة إلى سلة Drive (يمكن استرجاعه من السلة خلال 30 يومًا). الفواتير المُدخلة من AppSheet أو المُرحَّلة إلى سجلات المشاريع لا يمكن التراجع عنها من هنا.</p>
+      <label class="f mw"><span>سبب التراجع (إلزامي)</span><input type="text" id="unW" maxlength="300" autocomplete="off" placeholder="مثال: المبلغ خطأ، فاتورة مكررة…"></label>
+      <div id="unM" aria-live="polite"></div>
+      <div class="vdb"><button type="button" id="unNo">إلغاء</button><button type="button" class="del" id="unOk" disabled>↩ تراجع عن الرفع</button></div>`;
+    const W = $('unW'), ok = $('unOk'), msg = $('unM'), mode = () => (d.querySelector('[name=unM]:checked') || {}).value || 'back';
+    const lbl = () => { ok.textContent = mode() === 'del' ? '🗑 احذفها من الإقرار نهائيًا' : '↩ أعدها إلى المراجعة'; };
+    W.oninput = () => { ok.disabled = !W.value.trim(); }; d.querySelectorAll('[name=unM]').forEach(x => x.onchange = lbl); lbl();
+    $('unNo').onclick = () => d.close();
+    ok.onclick = async () => { const why = W.value.trim(), m = mode(); if (!why) return; ok.disabled = true; $('unNo').disabled = true; ok.textContent = '⏳ جارٍ التراجع في الإقرار…'; msg.innerHTML = '';
+      try { const k = await gsPost({ action: 'invPull', invId: id, mode: m, why }, { ms: 180000, noRetry: true });
+        if (!k || !('ok' in k) || (k.error && /غير معروف/.test(k.error))) throw new Error(PR_OLD); if (!k.ok) throw new Error(k.error || 'تعذّر التراجع');
+        d.close();
+        if (m === 'back' && k.b64) { const bin = atob(k.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+          const f = new File([u], k.name || ('invoice-' + id + '.pdf'), { type: k.mime || 'application/pdf' }); f.pullPre = Object.assign({}, k.inv || {}, { invId: id, why });
+          addFiles0([f], false, 'files', undefined, true, null);
+          toast(`✓ حُذفت ${idT(id)} من الإقرار، وعادت إلى «تحت المراجعة» في هذا الجهاز (تُقرأ الآن)`); }
+        else toast(`✓ حُذفت الفاتورة ${idT(id)} من الإقرار${k.trashed ? '، ونُقل ملفها إلى سلة Drive' : ''}`);
+        if (String(tabD.fo) === id) tabD.fo = null; if (tabD.data) loadTab('d'); }
+      catch (er) { msg.innerHTML = `<p class="err">⚠ ${esc(er.message)}</p>`; ok.disabled = false; $('unNo').disabled = false; lbl(); } };
+    d.showModal(); setTimeout(() => $('unNo').focus(), 30); });
   // تحميل القوائم مسبقًا عند فتح صفحة الإضافة أو الإقرار (لفتح نموذج الإدخال بسرعة)
   document.querySelectorAll('#topNav [data-nv=add],#topNav [data-nv=fin]').forEach(b => b.addEventListener('click', () => { if (gs && GURL && (!PR || !PR.at || Date.now() - PR.at > 300000)) prLoad().catch(() => { }); })); $('sSupNew').onclick = () => prOpen('sup', {});
   $('sPrEd').onclick = () => prOpen('edit', {});
