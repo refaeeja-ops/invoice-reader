@@ -832,7 +832,7 @@
   const upNowHtml = x => { if (!pendUp(x) || x.upQd) return ''; const why = upWhy(x);
     return `<span class="upnow">${up && up.busy ? '<small>⏳ جارٍ الرفع…</small>' : `<button type="button" class="vgo" data-upnow="${esc(x.id)}">⬆ ارفع إلى الإقرار الآن</button>`}${why ? `<small class="bad">⚠ ${esc(why)}</small>` : ''}</span>`; };
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-upnow]'); if (!b) return; const x = list.find(y => y.id === b.dataset.upnow); if (!x || !pendUp(x)) return;
-    if (up.busy) { toast('⏳ الرفع جارٍ الآن، انتظر قليلًا'); return; } delete x.upErr; delete x._rt; delete x.upTry; up.sel.add(x.id); save(); toast('⬆ جارٍ رفع الفاتورة إلى الإقرار…'); upRun().catch(er => console.warn(er)); });
+    if (up.busy) { toast('⏳ الرفع جارٍ الآن، انتظر قليلًا'); return; } upCfm([x], () => { delete x.upErr; delete x._rt; delete x.upTry; up.sel.clear(); up.sel.add(x.id); save(); toast('⬆ جارٍ رفع الفاتورة إلى الإقرار…'); upRun().catch(er => console.warn(er)); }); });
   // ---------- التدقيق: مدقق / غير مدقق (اللون على الزر فقط) ----------
   const verSeg = x => x.verified
     ? `<span class="vst"><span class="vok">${upl(x) ? '☁ تم الرفع في الإقرار' + (upId(x) ? ' · رقم ' + esc(idT(upId(x))) : '') : (x.upQd ? '⏱ معتمدة · في طابور الرفع على الخادم (تُرفع حتى لو أُغلق الجهاز)' : '✓ معتمدة · بانتظار الرفع إلى الإقرار')}</span>${upNowHtml(x)}${x.upQd && !upl(x) ? `<button type="button" class="lnkb" data-qdpull="${esc(x.id)}">⏱ اسحبها من الطابور (لتعديلها أو حذفها)</button>` : ''}</span>`
@@ -4083,7 +4083,9 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => upQPoll(), 1200); }); setTimeout(() => upQPoll(), 6000);
   // الاعتماد يرفع الفاتورة إلى الإقرار مباشرة في الخلفية (قرار المستخدم 9 ديسمبر): لا مرحلة «جاهزة للرفع»
   let upSoonT = 0;
-  function upSoon(ms) { clearTimeout(upSoonT); upSoonT = setTimeout(() => {
+  // 17 ديسمبر (طلب المستخدم): لا رفع تلقائي بعد الاعتماد. كل رفع يبدأ من زر الرفع وبعد نافذة التأكيد (upCfm). استئناف دفعة أكّدها المستخدم ثم انقطعت يبقى كما هو
+  const UP_AUTO = false;
+  function upSoon(ms) { if (!UP_AUTO) return; clearTimeout(upSoonT); upSoonT = setTimeout(() => {
     if (up.busy) { upSoon(4000); return; } if (!GURL || !gs || !navigator.onLine || document.hidden) return; if (srv.ver == null) { gsPost({ action: 'zonesGet' }, { ms: 30000, noRetry: true }).then(j => { if (j && j.ok) { srvVer(j.ver); upSoon(500); } }).catch(e => console.warn(e)); return; } if (srvOld()) return; // بلا نوافذ تنبيه في الرفع التلقائي
     const xs = list.filter(x => pendUp(x) && !x.upQd && (!x.upErr || Date.now() - (x.upTry || 0) > 6e5) && !upWarnLive(x) && !must(x).length && !edA[x.id]); if (!xs.length) return; // التي تعذّر رفعها: محاولة تلقائية كل 10 دقائق
     xs.forEach(x => up.sel.add(x.id)); fiAuto = true; upRun().catch(e => console.warn(e)).finally(() => { fiAuto = false; }); }, ms || 2500); }
