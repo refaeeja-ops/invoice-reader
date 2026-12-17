@@ -978,22 +978,24 @@
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-spk]'); if (b) spkOpen(b.dataset.spk); });
   // ② «كل ملفات هذا المجلد من المورد…»: سؤال اختياري بعد اختيار المجلد وقبل القراءة
   const tplOfVat = v => Object.keys(zones).find(k => zones[k].vat && vatShort(zones[k].vat) === v) || '';
-  function fvAsk(files) {
-    const fs = [...files]; let d = $('fvDlg');
+  // تأكيد قبل قراءة مجموعة ملفات (مجلد، أو عدة ملفات، أو مجلد Drive/الكمبيوتر، أو سحب مجلد) — طلب المستخدم 17 ديسمبر: تجنّب الرفع بالخطأ. الزر الافتراضي «إلغاء»
+  function fvAsk(files, kind, after) {
+    const fs = [...files]; let d = $('fvDlg'); kind = kind || 'dir';
     if (!d) { d = document.createElement('dialog'); d.id = 'fvDlg'; d.className = 'spkdlg'; d.setAttribute('aria-labelledby', 'fvT'); document.body.appendChild(d); }
     const st = { mode: 'auto', vk: null };
     const draw = () => { const n = fs.filter(isInv).length, t = st.vk && st.vk.k && zones[st.vk.k];
-      d.innerHTML = `<div class="spkh"><h3 id="fvT">📂 قبل قراءة ${n} ملف</h3><button type="button" class="spkx" data-fvx aria-label="إلغاء">✕</button></div>
+      d.innerHTML = `<div class="spkh"><h3 id="fvT">📂 تأكيد رفع ${n} ملف للقراءة</h3><button type="button" class="spkx" data-fvx aria-label="إلغاء">✕</button></div>
         <label class="twck"><input type="radio" name="fvm" value="auto"${st.mode === 'auto' ? ' checked' : ''}> <span><b>تعرّف على مورد كل ملف تلقائيًا</b><br><small>من رمز QR، وإن لم يوجد فمن بصمة المورد في قالبه</small></span></label>
         <label class="twck"><input type="radio" name="fvm" value="one"${st.mode === 'one' ? ' checked' : ''}> <span><b>كل ملفات هذا المجلد من المورد…</b><br><small>${st.vk ? `${esc(st.vk.n)} ${t ? '· له قالب ✓ يُطبَّق على كل الملفات' : '· ليس له قالب بعد: يُكتب اسمه ورقمه فقط'}` : 'اختر المورد'}</small></span></label>
         ${st.mode === 'one' ? `<button type="button" class="fvpick" data-fvpick>🏷 ${st.vk ? 'غيّر المورد' : 'اختر المورد'}</button>` : ''}
         <p class="spkn">الملف الذي فيه رمز QR لمورد آخر يُؤخذ مورده من الرمز ويُنبَّه عليه.</p>
-        <div class="twnav"><button type="button" data-fvx>إلغاء</button><span></span><button type="button" class="pri" data-fvgo${st.mode === 'one' && !st.vk ? ' disabled' : ''}>▶ ابدأ القراءة</button></div>`; };
+        <p><b>هل تريد إضافة ${n} ملف إلى التطبيق وقراءتها الآن؟</b>${fs.length > n ? ` <small>(${fs.length - n} ملف ليس صورة ولا PDF يُتجاهل)</small>` : ''}</p>
+        <div class="twnav"><button type="button" data-fvx>✕ إلغاء</button><span></span><button type="button" class="pri" data-fvgo${st.mode === 'one' && !st.vk ? ' disabled' : ''}>✓ نعم، ارفع ${n} ملف</button></div>`; };
     d.onclick = e => { const b = e.target.closest('button'); if (e.target === d || (b && b.hasAttribute('data-fvx'))) { d.close(); return; } if (!b) return;
       if (b.hasAttribute('data-fvpick')) { d.close(); spkOpen(null, s0 => { st.vk = { v: s0.v, n: s0.n, k: tplOfVat(s0.v) }; draw(); d.showModal(); }); return; }
-      if (b.hasAttribute('data-fvgo')) { d.close(); addFiles(fs, false, 'dir', st.mode === 'one' ? st.vk : null); } };
+      if (b.hasAttribute('data-fvgo')) { d.close(); addFiles(fs, false, kind, st.mode === 'one' ? st.vk : null); if (after) after(); } };
     d.onchange = e => { if (e.target.name === 'fvm') { st.mode = e.target.value; draw(); } };
-    draw(); d.showModal();
+    draw(); d.showModal(); const c = d.querySelector('.twnav [data-fvx]'); if (c) c.focus();
   }
   // ضريبة مقترحة 15% من الإجمالي (الإجمالي ÷ 115 × 15): زر «استخدمها» فقط، لا تُكتب تلقائيًا
   const taxSug = x => { if (!blank(x.tax_amount) && String(x.tax_amount).trim() !== '' && !vatOff(x.total, x.tax_amount) && !(+n2(x.tax_amount) >= +n2(x.total))) return ''; const t = +n2(x.total); return t > 0 ? (Math.round(t * 15 / 115 * 100) / 100).toFixed(2) : ''; };
@@ -1735,7 +1737,7 @@
     const tt = (aiTpl.new ? ` أُنشئ ${aiTpl.new} قالب مورد جديد بالذكاء السحابي.` : '') + (aiTpl.fix ? ` صُحّح ${aiTpl.fix} قالب.` : '');
     status((done ? (done > 1 ? `انتهت القراءة: ${done} فواتير. راجع الخانات الحمراء وأكملها.` : 'تمت القراءة. راجع الخانات وأكمل الناقص.') : '') + tt);
   }
-  $('pick').addEventListener('change', e => { addFiles(e.target.files, false, 'files'); e.target.value = ''; });
+  $('pick').addEventListener('change', e => { const fs = [...(e.target.files || [])]; e.target.value = ''; if (fs.length > 1) fvAsk(fs, 'files'); else if (fs.length) addFiles(fs, false, 'files'); });
   $('dir').addEventListener('change', e => { const n = e.target.files ? e.target.files.length : 0; if (!n) toast('لم يصل أي ملف من المجلد. إن لم يسمح جهازك باختيار مجلد: «📄 رفع ملف فاتورة واحدة» ← افتح المجلد ← «تحديد» ← اختر كل الملفات'); else fvAsk(e.target.files); e.target.value = ''; const m = $('filesMenu'); if (m) { m.hidden = true; $('filesBtn').setAttribute('aria-expanded', 'false'); } });
   // «📷 مسح فاتورة»: ماسح مستندات (اكتشاف الحواف + قص + تصحيح الميل + تبييض الورقة، وعدة صفحات = فاتورة واحدة PDF)
   const scanDone = fs => addFiles(fs, true);
@@ -1776,7 +1778,7 @@
   // السحب والإفلات: نقرأ المجلدات وكل المجلدات الفرعية تحتها
   drop.addEventListener('drop', async e => {
     const items = [...(e.dataTransfer.items || [])], ents = items.map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
-    if (!ents.some(en => en.isDirectory)) { addFiles(e.dataTransfer.files, false, 'drop'); return; }
+    if (!ents.some(en => en.isDirectory)) { const fs = [...(e.dataTransfer.files || [])]; if (fs.length > 1) fvAsk(fs, 'drop'); else addFiles(fs, false, 'drop'); return; }
     status('جارٍ قراءة المجلد والمجلدات الفرعية…');
     const out = [];
     const readAll = r => new Promise(res => { const acc = []; const step = () => r.readEntries(es => { if (!es.length) return res(acc); acc.push(...es); step(); }, () => res(acc)); step(); });
@@ -1785,7 +1787,7 @@
       else if (en.isDirectory && !/^\./.test(en.name)) for (const c of await readAll(en.createReader())) await walk(c);
     };
     for (const en of ents) await walk(en);
-    status(''); addFiles(out, false, 'dir');
+    status(''); if (out.length) fvAsk(out, 'dir'); else toast('لم أجد ملفات في المجلد');
   });
 
   // تنزيل ملف (يُستخدم لتنزيل نسخة الإقرار من تبويب «الإقرار»)
@@ -4542,8 +4544,8 @@
         } catch (e) { bad.push(m.name + ': ' + e.message); }
       }
       progress(null); status('');
-      if (files.length) { addFiles(files, false, 'drive'); ipdOpen(); }
-      toast((files.length ? `أُضيف ${files.length} ملف من «${src}» للقراءة` : '') + (bad.length ? (files.length ? ' · ' : '') + `⚠ تعذّر جلب ${bad.length}: ${bad[0]}` : ''));
+      if (files.length) fvAsk(files, 'drive', () => { ipdOpen(); toast(`أُضيف ${files.length} ملف من «${src}» للقراءة`); });
+      if (bad.length) toast(`⚠ تعذّر جلب ${bad.length}: ${bad[0]}`);
     } catch (e) { console.warn(e); progress(null); status('⚠ ' + ((e && e.message) || 'تعذّر الاتصال بالإقرار'), true); }
     finally { fi.busy = false; fiBtn(); }
   }
@@ -4566,7 +4568,7 @@
     status('');
     if (!files.length) { const any = drvAll().some(y => y.drv && y.drv.local && !y.drvGone); toast(`لا توجد فواتير جديدة في «${H.src.name}»`); if (any) ipdOpen(); return; }
     files.sort((a, b) => a.lastModified - b.lastModified);
-    addFiles(files, false, 'drive'); ipdOpen(); toast(`أُضيف ${files.length} ملف من «${H.src.name}» للقراءة`);
+    fvAsk(files, 'drive', () => { ipdOpen(); toast(`أُضيف ${files.length} ملف من «${H.src.name}» للقراءة`); });
   }
   // مجلد Drive يُحدَّد ويُغيَّر من الإعدادات فقط (طلب المستخدم 9 ديسمبر)
   function fiNoSrc(why) { status('⚠ ' + (why ? why + '. ' : 'لم يُحدد مجلد Drive للفواتير الجديدة. ') + 'حدّده من ⚙️ الإعدادات ← «📁 المجلدات والإقرار».', true); toast('حدّد مجلد Drive من ⚙️ الإعدادات'); }
