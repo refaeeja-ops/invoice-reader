@@ -281,7 +281,6 @@ button,.btn{touch-action:manipulation}
 .taxsug{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:13px;color:var(--mute)}.taxsug button{min-height:32px;padding:0 10px;font-size:13px;border:1px solid var(--ok);color:var(--ok);background:#fff;border-radius:7px;font-weight:700}
 .spkdlg{width:min(96vw,520px);max-height:86dvh;border:0;border-radius:16px;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.35);display:none;flex-direction:column;gap:8px}.spkdlg[open]{display:flex}.spkdlg::backdrop{background:rgba(15,18,34,.45)}
 .spkh{display:flex;justify-content:space-between;align-items:center}.spkh h3{margin:0;font-size:19px}.spkx{min-height:40px;width:40px;padding:0}.spkn{margin:0;font-size:13.5px;color:var(--mute)}
-.upcl{margin:0;padding:0 18px 0 0;max-height:34dvh;overflow:auto;font-size:14px;display:flex;flex-direction:column;gap:4px}
 #spkQ{font-size:17px;min-height:48px;width:100%}.spkc{color:var(--mute);font-size:12.5px}.spkl{list-style:none;margin:0;padding:0;overflow:auto;display:grid;gap:4px;min-height:120px}
 .spkl button{width:100%;display:flex;flex-direction:column;align-items:flex-start;text-align:start;gap:1px;padding:8px 12px;min-height:50px;border:1px solid var(--cardline);border-radius:10px;background:#fff}.spkl button:hover,.spkl button:focus{border-color:var(--blue);background:#f3f6ff}.spkl small{color:var(--mute);font-size:12px}.spke{padding:14px;color:var(--mute);text-align:center}
 .tw{background:#fff;border:2px solid var(--blue);border-radius:12px;padding:10px 12px;margin:8px 10px;display:grid;gap:8px;font-size:14.5px}.tw p{margin:0}.twh{display:flex;justify-content:space-between;align-items:center}.twh b{font-size:16px;color:var(--blue)}.twx{min-height:36px;padding:0 10px;white-space:nowrap}
@@ -1117,7 +1116,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612171523'; window.APP_VERSION = V;
+(function () { var V = '202612171526'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1130,16 +1129,16 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612171523"></script>
-<script src="parse.js?v=202612171523"></script>
-<script src="export.js?v=202612171523"></script>
-<script src="digits.js?v=202612171523"></script>
-<script src="split.js?v=202612171523"></script>
-<script src="scan.js?v=202612171523"></script>
-<script src="scan-ui.js?v=202612171523"></script>
-<script src="simple.js?v=202612171523"></script>
-<script src="help.js?v=202612171523"></script>
-<script src="search-select.js?v=202612171523"></script>
+<script src="config.js?v=202612171526"></script>
+<script src="parse.js?v=202612171526"></script>
+<script src="export.js?v=202612171526"></script>
+<script src="digits.js?v=202612171526"></script>
+<script src="split.js?v=202612171526"></script>
+<script src="scan.js?v=202612171526"></script>
+<script src="scan-ui.js?v=202612171526"></script>
+<script src="simple.js?v=202612171526"></script>
+<script src="help.js?v=202612171526"></script>
+<script src="search-select.js?v=202612171526"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
