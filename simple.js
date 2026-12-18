@@ -3678,12 +3678,29 @@
     if (!edit && !x.srvGone && !x.drvCopyDel) { const k = x.srvKey, id0 = (k && k.inv) || x._drvInv || prev;
       if (id0) { const o = k || lastSent(x); edit = { invId: id0, no: o ? o.no : String(x.invoice_number || ''), vat: o ? o.vat : String(x.vendor_tax_number || '') }; } }
     if (nofile && !edit) throw new Error('لا يوجد ملف لهذه الفاتورة، والفاتورة لا تُعتمد بلا ملف. أعد رفع ملفها ثم اعتمدها'); // لا اعتماد بلا ملف
-    return { had, body: { action: 'fiApprove', id: x.id, fname: String(x.file_name || x.file || '').split('/').pop(), fsrc: flSrc(x), fdev: flDev(), srcId: d && !d.local ? d.src : '', part: d ? d.part : 1, parts: d ? d.parts : 1, ext, b64, mime, nofile, inv: invOf(x), sent: x.sentVals || null, serial: prev, url: had ? x.drvCopy.url || '' : '', edit: edit || null, approved: !!(press || x.verified) } };
+    return { had, body: { action: 'fiApprove', id: x.id, fname: String(x.file_name || x.file || '').split('/').pop(), fsrc: flSrc(x), fdev: flDev(), srcId: d && !d.local ? d.src : '', part: d ? d.part : 1, parts: d ? d.parts : 1, ext, b64, mime, nofile, inv: invOf(x), sent: x.sentVals || null, serial: prev, url: had ? x.drvCopy.url || '' : '', edit: edit || null, approved: !!(press || x.verified), lateQ: x.lateQ || '' } };
   }
+  // فاتورة تاريخها في ربع رُحِّل إلى سجل المصاريف (قرار المستخدم 18 ديسمبر): خياران، والتاريخ لا يتغير
+  const lqQ = []; let lqOn = false;
+  function lqAsk(x) { if (x && !lqQ.includes(x)) lqQ.push(x); lqNext(); }
+  function lqNext() {
+    if (lqOn) return; const x = lqQ.shift(); if (!x) return; if (!list.includes(x) || !x.lateAsk || x.lateQ) { lqNext(); return; }
+    let d = $('lqDlg'); if (!d) { d = document.createElement('dialog'); d.id = 'lqDlg'; d.className = 'vdlg'; d.setAttribute('aria-labelledby', 'lqT'); document.body.appendChild(d); }
+    const a = x.lateAsk; lqOn = true;
+    d.innerHTML = `<h2 id="lqT">📅 فاتورة من ربع رُحِّل</h2><p><b>${esc(vLabel(x))}</b> · رقم <bdi>${esc(x.invoice_number || '')}</bdi> · <bdi dir="ltr">${esc(x.invoice_date || '')}</bdi></p>
+      <p>تاريخ هذه الفاتورة في <b dir="ltr">${esc(a.q)}</b>، وهذا الربع رُحِّل إلى سجل المصاريف. أين تُحسب؟ (تاريخ الفاتورة لا يتغير)</p>
+      <div class="vdb lqb"><button type="button" data-lq="own">تبقى مع ربعها <bdi dir="ltr">${esc(a.q)}</bdi> (ترحيل تكميلي)</button><button type="button" data-lq="next">تُنقل إلى الربع القادم <bdi dir="ltr">${esc(a.next)}</bdi></button><button type="button" data-lq="">لاحقًا</button></div>`;
+    const done = v => { lqOn = false; if (d.open) d.close(); if (v) { x.lateQ = v; delete x.upErr; delete x.upTry; save(); draw(); toast(v === 'next' ? '✓ تُحفظ في الإقرار وتُرحَّل مع ' + a.next : '✓ تُحفظ في الإقرار وتُرحَّل مع ' + a.q + ' في ترحيل تكميلي'); upSoon(500); } setTimeout(lqNext, 0); };
+    d.onclick = e => { const b = e.target.closest('[data-lq]'); if (b) done(b.dataset.lq); };
+    d.oncancel = e => { e.preventDefault(); done(''); };
+    d.showModal(); setTimeout(() => { const b = d.querySelector('[data-lq=""]'); if (b) b.focus(); }, 30);
+  }
+  setTimeout(() => list.filter(x => pendUp(x) && x.lateAsk && !x.lateQ).forEach(lqAsk), 7000); // بعد فتح الصفحة: الفواتير التي أُجّل اختيار ربعها
   function drvFin(x, j, had) {
     if (j && j.state) fi.st = j.state.lite ? null : j.state;
     if (!j || !j.ok) { j = j || {};
       if (j.code === 'folders') fiOnce('⚠ ' + (j.error || 'حدّد مجلد الوجهة'));
+      if (j.code === 'lateq') { x.lateAsk = { q: j.q || '', next: j.next || '' }; delete x.lateQ; save(); setTimeout(() => lqAsk(x), 0); }
       if (j.code === 'dup') { x.dupOrig = { k: dupSig(x), orig: j.orig || [], ids: j.dupOf || [], xs: !!j.dupX }; save(); throw Object.assign(new Error(j.error || 'مكررة'), { dup: true }); }
       throw Object.assign(new Error(j.error || 'تعذّر الاعتماد في الإقرار'), { code: j.code || '' }); }
     delete x.dupOrig;
@@ -4093,7 +4110,7 @@
   let upSoonT = 0;
   function upSoon(ms) { clearTimeout(upSoonT); upSoonT = setTimeout(() => {
     if (up.busy) { upSoon(4000); return; } if (!GURL || !gs || !navigator.onLine || document.hidden) return; if (srv.ver == null) { gsPost({ action: 'zonesGet' }, { ms: 30000, noRetry: true }).then(j => { if (j && j.ok) { srvVer(j.ver); upSoon(500); } }).catch(e => console.warn(e)); return; } if (srvOld()) return; // بلا نوافذ تنبيه في الرفع التلقائي
-    const xs = list.filter(x => pendUp(x) && !x.upQd && (!x.upErr || Date.now() - (x.upTry || 0) > 6e5) && !upWarnLive(x) && !must(x).length && !edA[x.id]); if (!xs.length) return; // التي تعذّر رفعها: محاولة تلقائية كل 10 دقائق
+    const xs = list.filter(x => pendUp(x) && !x.upQd && !(x.lateAsk && !x.lateQ) && (!x.upErr || Date.now() - (x.upTry || 0) > 6e5) && !upWarnLive(x) && !must(x).length && !edA[x.id]); if (!xs.length) return; // التي تعذّر رفعها: محاولة تلقائية كل 10 دقائق
     xs.forEach(x => up.sel.add(x.id)); fiAuto = true; upRun().catch(e => console.warn(e)).finally(() => { fiAuto = false; }); }, ms || 2500); }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) upSoon(3000); }); addEventListener('online', () => upSoon(3000)); setTimeout(() => upSoon(8000), 0);
   async function upRun(auto) {

@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261253;
+const CODE_VER = 20261254;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -1445,6 +1445,11 @@ function fiApprove_(ss, b, who, pre) {
     if (K.err) return { ok: false, fi: 1, code: 'expx', error: 'تعذّر الوصول إلى سجلات المشاريع (ExpensesT) للتحقق من التكرار، فلم تُرفع الفاتورة. أعد المحاولة لاحقًا. ' + K.err };
     const hit = sk !== null && nk ? (K.m['v' + sk + '|' + nk] || []) : [];
     if (hit.length) return { ok: false, fi: 1, code: 'dup', dupX: 1, dupOf: hit.map(o => o.invId), orig: hit.slice(0, 3), error: 'مكررة: نفس المورد ونفس رقم الفاتورة موجودة في سجلات المشاريع (ExpensesT) برقم ' + hit.map(o => idTxt_(o.invId)).join('، ') }; }
+  // فاتورة جديدة تاريخها في ربع رُحِّل: لا تُحفظ حتى يختار المستخدم (مع ربعها أو الربع القادم). التعديل وإعادة الاعتماد لا يُسألان
+  let lateTo = '';
+  if (!edit && !own) { const dq = qName_(dKey_(inv.Date)); if (dq) { const done = pre ? (pre.doneQ || (pre.doneQ = trDoneQs_(S.bk, invV))) : trDoneQs_(S.bk, invV);
+    if (done[dq]) { const nx = trNextOpen_(done, dq);
+      if (b.lateQ === 'next') lateTo = nx; else if (b.lateQ !== 'own') return { ok: false, fi: 1, code: 'lateq', q: dq, next: nx, error: 'تاريخ الفاتورة في ' + dq + ' وقد رُحِّل هذا الربع إلى سجل المصاريف. اختر: تبقى مع ربعها (ترحيل تكميلي) أو تُنقل إلى ' + nx }; } } }
   const ext = (String(b.ext || '').match(/^\.[a-z0-9]{2,5}$/i) || ['.pdf'])[0].toLowerCase();
   const nameOf = n => (vatShort_(vat) !== null ? String(vatShort_(vat)) : 'بدون') + '-' + idLbl_(n) + ext; // الرقم الضريبي المختصر (10 أرقام) - InvID (أو مN للرقم المؤقت)
   let name = b.nofile ? '' : nameOf(serial);
@@ -1480,6 +1485,8 @@ function fiApprove_(ss, b, who, pre) {
     det.getRange(res.row, DC.ser + 1).setNumberFormat('@'); det.getRange(res.row, DC.file + 1, 1, 2).setValues([[name, serial]]);
   }
   det.getRange(res.row, 1, 1, DET_HEAD.length).setBackground(dups.length ? FI_RED : null);
+  if (lateTo && res.invRow) { try { const h0 = invSh.getRange(1, 1, 1, invSh.getLastColumn()).getValues()[0].map(str_); ensureCol_(invSh, h0, TQ_COL); const tc = hIdx_(invSh.getRange(1, 1, 1, invSh.getLastColumn()).getValues()[0].map(str_), TQ_COL);
+    if (tc >= 0) invSh.getRange(res.invRow, tc + 1).setNumberFormat('@').setValue(lateTo); if (pre) pre.invV = null; } catch (e) { console.warn('TransferQ', e); } }
   if (isNew) P.setProperty(FI_LAST, String(serial));
   if (pre && qd) { pre.q = pre.q || {}; pre.q[qName_(inv.Date)] = { f: qd.f, made: false }; } // لا يُحذف عند فشل فاتورة لاحقة (فيه هذه الفاتورة)
   // اسم المورد في SuppliersT لا يتغير من الفاتورة أبدًا (updName يُتجاهل): يُعدَّل من SuppliersT يدويًا فقط (قرار المستخدم 10 ديسمبر)
@@ -2219,6 +2226,23 @@ function declXls_(ss, headOnly) { // headOnly: أسماء الأعمدة فقط 
 const TR_COL = 'TransferredAt', TR_LOG = 'سجل النقل', TR_LOG_HEAD = ['الوقت', 'الربع', 'بواسطة', 'النوع', 'الرقم', 'التفاصيل'];
 const TR_CFG_FOLDER = 'مجلد نسخ ExpensesT الاحتياطية', TR_JOB = 'TR_JOB', TR_TABS = ['InvoiceT', 'SuppliersT', 'ProductsT', 'SupplierProductT'];
 const TR_CHUNK = 20, TR_STEP_MS = 20000;
+// ---------- فاتورة متأخرة بعد ترحيل ربعها (قرار المستخدم 18 ديسمبر): خياران — تبقى مع ربعها (ترحيل تكميلي) أو تُنقل إلى ربع قادم ----------
+// التاريخ لا يتغير أبدًا (اختيار المستخدم)؛ الربع الجديد يُكتب في عمود TransferQ بورقة InvoiceT في الإقرار، والترحيل والقائمة يتبعانه
+const TQ_COL = 'TransferQ', TR_DONEQ = 'TR_DONE_Q';
+const trQk_ = q => { const m = /^Q([1-4])-(\d{4})$/.exec(str_(q)); return m ? +m[2] * 4 + +m[1] - 1 : -1; };
+const trQn_ = k => 'Q' + (k % 4 + 1) + '-' + Math.floor(k / 4);
+// ربع الفاتورة في الترحيل: TransferQ إن كُتب، وإلا ربع تاريخها
+function trRowQ_(T, r) { const c = trC_(T, TQ_COL), t = c >= 0 ? str_(r[c]) : ''; if (trQk_(t) >= 0) return t; const cd = trC_(T, 'InvDate'); return cd < 0 ? '' : qName_(dKey_(r[cd])); }
+// الأرباع التي رُحِّلت: من سجل الأرباع المكتملة، ومن «سجل النقل» (اكتمل النقل)، ومن صفوف عليها وقت ترحيل
+function trDoneQs_(ss, invV) {
+  const out = {}; try { (JSON.parse(PropertiesService.getScriptProperties().getProperty(TR_DONEQ) || '[]') || []).forEach(q => { if (trQk_(q) >= 0) out[q] = 1; }); } catch (e) { }
+  try { const L = sheet_(ss, TR_LOG); if (L && L.getLastRow() > 1) L.getRange(2, 2, L.getLastRow() - 1, 3).getValues().forEach(r => { if (/^اكتمل النقل/.test(str_(r[2])) && trQk_(r[0]) >= 0) out[str_(r[0])] = 1; }); } catch (e) { }
+  try { const T = invV && invV.length ? { h: invV[0].map(str_), v: invV } : trTab_(ss, 'InvoiceT'), ct = trC_(T, TR_COL); if (ct >= 0) T.v.slice(1).forEach(r => { if (str_(r[ct])) { const q = trRowQ_(T, r); if (q) out[q] = 1; } }); } catch (e) { }
+  return out;
+}
+function trDoneAdd_(q) { const P = PropertiesService.getScriptProperties(); let a = []; try { a = JSON.parse(P.getProperty(TR_DONEQ) || '[]') || []; } catch (e) { } if (a.indexOf(q) < 0) { a.push(q); P.setProperty(TR_DONEQ, JSON.stringify(a.slice(-60))); } }
+// أول ربع بعد q لم يُرحَّل
+function trNextOpen_(done, q) { let k = trQk_(q) + 1; while (done[trQn_(k)]) k++; return trQn_(k); }
 function trTab_(bk, name) { const sh = sheet_(bk, name), v = sh ? values_(sh) : []; return { sh, v, h: v.length ? v[0].map(str_) : [], name }; }
 const trC_ = (T, n) => hIdx_(T.h, n);
 const trFull_ = r => r.some(x => x !== '' && x != null);
@@ -2234,7 +2258,7 @@ function trExp_(ss, id) { // ExpensesT: من الإعدادات، أو من ال
 function trInfo_(ss) {
   const T = trTab_(ss, 'InvoiceT'), q = {}; let noDate = 0;
   if (T.v.length) { const ci = trC_(T, 'InvID'), cd = trC_(T, 'InvDate'), ct = trC_(T, TR_COL);
-    T.v.slice(1).forEach(r => { if (ci < 0 || !idOk_(r[ci])) return; const k = cd < 0 ? '' : qName_(dKey_(r[cd])); if (!k) { noDate++; return; }
+    T.v.slice(1).forEach(r => { if (ci < 0 || !idOk_(r[ci])) return; const k = trRowQ_(T, r); if (!k) { noDate++; return; }
       const o = q[k] = q[k] || { q: k, n: 0, t: 0, last: '', open: trQOpen_(k) }; o.n++;
       if (ct >= 0 && str_(r[ct])) { o.t++; const s = r[ct] instanceof Date ? Utilities.formatDate(r[ct], Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm') : str_(r[ct]); if (s > o.last) o.last = s; } }); }
   const qs = Object.keys(q).map(k => q[k]).sort((a, b) => (b.q.slice(3) + b.q[1]).localeCompare(a.q.slice(3) + a.q[1]));
@@ -2343,7 +2367,7 @@ function trPlan_(ss, X, q) {
     const no = invKey_(r[trC_(T, 'InvoiceNo')]); if (!no) return ''; return v != null ? 'v' + v + '|' + no : s != null ? 's' + s + '|' + no : ''; };
   const eKey = {}, eIds = {}; EI.v.slice(1).forEach(r => { const id = idS_(r[ce('InvID')]); if (!idOk_(id)) return; const U = id.toUpperCase(); if (!eIds[U]) eIds[U] = r; const k = key(EI, r, eV); if (k && !eKey[k]) eKey[k] = id; });
   const seenK = {}, ct = c(TR_COL), pc = c(trProdCol_(DI));
-  DI.v.slice(1).forEach((r, k) => { const id = idS_(r[c('InvID')]); if (!idOk_(id)) return; if (qName_(dKey_(r[c('InvDate')])) !== q) return;
+  DI.v.slice(1).forEach((r, k) => { const id = idS_(r[c('InvID')]); if (!idOk_(id)) return; if (trRowQ_(DI, r) !== q) return;
     if (ct >= 0 && str_(r[ct])) { P.nDone++; return; }
     const s = refInt_(r[c('SupID')]), kk = key(DI, r, dV), info = { id, row: k + 2, sup: s != null && dV[s] ? dV[s].n : '', vat: s != null && dV[s] && dV[s].v != null ? String(dV[s].v) : '', no: str_(r[c('InvoiceNo')]), date: dKey_(r[c('InvDate')]) };
     if (!info.sup && s != null && eV[s]) info.sup = eV[s].n;
@@ -2502,7 +2526,7 @@ function trStep_(ss, ms) {
         if (dif.length) throw new Error('بعد الكتابة في ExpensesT لا تطابق الإقرار: ' + dif.slice(0, 5).map(([i, f]) => i.id + ' (' + f.join('، ') + ')').join('، ') + '. توقف الترحيل ولم تُعلَّم منقولة'); }
       mark(chunk); SpreadsheetApp.flush(); J.done += chunk.length; J.cur = chunk[chunk.length - 1].id; J.beat = Date.now(); trJobSave_(J);
     }
-    if (!P.inv.length) { J.st = 'done'; J.end = new Date().toISOString(); J.cur = '';
+    if (!P.inv.length) { J.st = 'done'; J.end = new Date().toISOString(); J.cur = ''; try { trDoneAdd_(J.q); } catch (e) { }
       log.push(['اكتمل النقل', J.done, 'فواتير: ' + J.done + '، موردون: ' + J.refs.sup + '، منتجات: ' + J.refs.prod + '، روابط: ' + J.refs.link + '، مكررة لم تُنقل: ' + J.nDup + '، InvID مستخدم: ' + J.nIdClash + '، لم تُرحَّل بسبب خطأ: ' + (J.nBlk || 0) + '، سجلات متعارضة: ' + J.clash.length]);
       try { trTrig_(false); } catch (e) { } }
     trLog_(ss, J, log); J.beat = Date.now(); trJobSave_(J);
