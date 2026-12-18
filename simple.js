@@ -1568,7 +1568,7 @@
     const seen = new Set(list.flatMap(x => [x.sig, String(x.file || '').toLowerCase(), x.fkey]).filter(Boolean)
       .concat(queue.flatMap(j => [j.sig0 || sig(j.file), j.fkey0 || fkeyOf(j.file)]), Object.values(live).flatMap(v => [v.sig, v.fkey]).filter(Boolean)));
     const all = [...(files || [])].filter(f => !/(^|\/)\./.test(pathOf(f))); // نتجاهل الملفات والمجلدات المخفية مثل .DS_Store
-    const b = { kind: fromCam ? 'cam' : kind || 'files', total: all.length, added: 0, dups: [], prev: [], other: [], read: 0, failed: 0, vk };
+    const b = { kind: fromCam ? 'cam' : kind || 'files', total: all.length, added: 0, dups: [], prev: [], other: [], read: 0, failed: 0, vk, name: all.length === 1 ? pathOf(all[0]) || all[0].name || '' : '', okF: new Set(), bad: [], skip: [] };
     const sub = new Set(all.map(f => pathOf(f).split('/')).filter(a => a.length > 2).map(a => a.slice(0, -1).join('/')));
     b.subDirs = sub.size; b.subFiles = all.filter(f => pathOf(f).split('/').length > 2).length;
     all.forEach((f, i) => {
@@ -1579,8 +1579,35 @@
       const id = Date.now().toString(36) + '-' + i + '-' + Math.random().toString(36).slice(2, 6);
       queue.push({ id, file: f, batch: b, drv: f.drv, split: f.scanOne || f.pullPre ? true : undefined, vk: vk || undefined, pre: f.pullPre || undefined }); /* ملف ممسوح بعدة صفحات = فاتورة واحدة فلا نسأل عن التقسيم */ live[id] = { status: 'queued', file: pathOf(f) || 'صورة من الكاميرا', sig: fromCam ? '' : s, fkey: fromCam ? '' : fk }; b.added++;
     });
+    b.files = b.added; // عدد الملفات التي دخلت القراءة (قبل تقسيم أي ملف إلى عدة فواتير)
     if (!fromCam || b.dups.length || b.other.length || b.prev.length) upSum = b;
     drawSum(); draw(); pump();
+  }
+  // نتيجة كل ملف في ملخص الرفع: قُرئ بنجاح / تعذّرت قراءته (مع السبب) / حُذف قبل قراءته
+  const jKey = j => j.spl ? j.spl.o : j.id, jName = j => pathOf(j.file) || (j.file && j.file.name) || (live[j.id] && live[j.id].file) || '';
+  function bOk(j) { const b = j.batch; if (!b) return; b.read++; if (b.okF) b.okF.add(jKey(j)); if (b === upSum) drawSum(); }
+  function bBad(j, w) { const b = j.batch; if (!b) return; b.failed++; if (b.bad) b.bad.push({ k: jKey(j), n: jName(j), w }); if (b === upSum) drawSum(); }
+  function bSkip(j, w) { const b = j.batch; if (!b) return; b.skipped = (b.skipped || 0) + 1; b.added--; if (b.skip) b.skip.push({ n: jName(j), w }); if (b === upSum) drawSum(); }
+  function errWhy(e) {
+    const n = (e && e.name) || '', m = String((e && e.message) || ''), ar = /[\u0600-\u06FF]/.test(m);
+    if (n === 'PasswordException' || /password/i.test(m)) return 'الملف محمي بكلمة مرور';
+    if (n === 'InvalidPDFException' || /invalid pdf|pdf structure|corrupt/i.test(m)) return 'ملف PDF تالف أو غير صالح';
+    if (m === 'img') return 'تعذّر فتح الصورة: قد تكون تالفة أو بصيغة لا يدعمها المتصفح (مثل HEIC)';
+    if (n === 'QuotaExceededError') return 'مساحة التخزين في المتصفح ممتلئة';
+    if (ar) return m;
+    return 'تعذّرت قراءة الملف' + (m ? ' (' + m.slice(0, 80) + ')' : '');
+  }
+  const NODATA = 'لم تُستخرج منه أي بيانات: قد لا يكون فاتورة أو الصورة غير واضحة';
+  function sumRes(b) { // أرقام الملخص على مستوى الملفات
+    const ok = b.okF ? b.okF.size : b.read, badK = new Set((b.bad || []).map(r => r.k).filter(k => !(b.okF && b.okF.has(k))));
+    const groups = [], add = (w, it) => { let g = groups.find(x => x.w === w); if (!g) groups.push(g = { w, a: [] }); g.a.push(it); };
+    b.dups.forEach(n => add('مكرر: الملف نفسه موجود في القائمة أو قيد القراءة', { n }));
+    b.prev.forEach(p => add('رُفع من قبل (في الإقرار أو تحت المراجعة في جهاز آخر)', { n: p.n, s: p.w, prev: 1 }));
+    b.other.forEach(n => add('ليس صورة أو PDF', { n }));
+    (b.skip || []).forEach(r => add(r.w, { n: r.n }));
+    (b.bad || []).forEach(r => add('تعذّرت القراءة: ' + r.w, { n: r.n }));
+    const rej = b.dups.length + b.prev.length + b.other.length + (b.skip || []).length + badK.size;
+    return { ok, rej, badN: badK.size, groups };
   }
   function drawSum() {
     const el = $('upSum'), b = upSum; el.hidden = !b; if (!b) return;
@@ -1588,11 +1615,32 @@
     const left = b.added - b.read - b.failed;
     const names = (t, a) => a.length ? `<details><summary>${t} (${a.length})</summary><ul>${a.map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>` : '';
     const od = el.querySelector('.usdet'), wasOpen = od ? od.open : null;
-    const fin = b.read + b.failed, pc = b.added ? Math.round(100 * fin / b.added) : 100, bad = spBad();
+    const fin = b.read + b.failed, pc = b.added ? Math.round(100 * fin / b.added) : 100, bad = spBad(), R = sumRes(b);
+    const bar = `<div class="usbar" role="progressbar" aria-valuenow="${pc}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pc}%"></i></div>`, X = `<button type="button" class="usx" id="upSumX" aria-label="إغلاق الملخص">✕</button>`;
+    const prevBtn = `<button type="button" id="upPrevGo">📥 اقرأها رغم ذلك (${b.prev.length})</button> <small>استعمله فقط إن حُذفت فاتورتها من الإقرار أو كان الملف مختلفًا وله الاسم نفسه</small>`;
+    if (b.total === 1) { // ملف واحد: نجحت القراءة أو فشلت مع السبب فقط
+      const g = R.groups[0], nm = esc(b.name || 'الملف');
+      let t, cls = 'usone';
+      if (left > 0) t = `⏳ جارٍ قراءة الملف «${nm}»…`;
+      else if (R.ok) { cls += ' ok'; t = `✓ تمت قراءة الملف «${nm}» بنجاح` + (b.added > 1 ? ` (${b.read} فواتير)` : ''); }
+      else if (g) { cls += ' bad'; t = `✕ ${R.badN ? 'فشلت قراءة' : 'لم يُقرأ'} الملف «${nm}»<br><small>السبب: ${esc(g.w.replace(/^تعذّرت القراءة: /, ''))}${g.a[0] && g.a[0].s ? ' · ' + esc(g.a[0].s) : ''}</small>`; }
+      else t = 'ملخص آخر رفع';
+      const extra = R.ok && R.groups.length ? `<ul class="usrsn">${R.groups.map(g => `<li>${esc(g.w)} <small>(${g.a.map(i => esc(i.n)).join('، ')})</small></li>`).join('')}</ul>` : '';
+      el.innerHTML = `<div class="ushead"><b class="${cls}">${t}</b>${X}</div>${left > 0 ? bar : ''}${bad.map(spRowHtml).join('')}${extra}
+        ${R.badN && left <= 0 ? '<small>أُضيف إلى «تحت المراجعة» لتدخل بياناته يدويًا أو تحذفه.</small>' : ''}${b.prev.length && left <= 0 ? '<div>' + prevBtn + '</div>' : ''}`;
+      return;
+    }
+    const where0 = b.kind === 'dir' || b.kind === 'drive' ? 'عدد الملفات في المجلد' : where;
+    const main = `<ul class="usn usmain"><li><span>${where0}</span><b>${b.total}</b></li>
+        <li class="ok"><span>${left > 0 ? 'قُرئت بنجاح حتى الآن' : 'قُرئت بنجاح'}</span><b>${R.ok} ملف${b.read !== R.ok ? ` <small>(${b.read} فاتورة)</small>` : ''}</b></li>
+        ${left > 0 ? `<li><span>قيد القراءة</span><b>${left} <small>فاتورة</small></b></li>` : ''}
+        <li class="${R.rej ? 'bad' : ''}"><span>رُفضت أو تعذّرت قراءتها</span><b>${R.rej} ملف</b></li></ul>
+      ${R.groups.length ? `<div class="usrsn"><b>الأسباب:</b>${R.groups.map(g => `<details><summary>${esc(g.w)} <b>(${g.a.length})</b></summary><ul>${g.a.map(i => `<li>${esc(i.n)}${i.s ? ` <small>· ${esc(i.s)}</small>` : ''}</li>`).join('')}</ul>${g.a[0].prev ? prevBtn : ''}</details>`).join('')}</div>` : ''}
+      ${R.badN && left <= 0 ? '<small>الملفات التي تعذّرت قراءتها أُضيفت إلى «تحت المراجعة» لتدخل بياناتها يدويًا أو تحذفها.</small>' : ''}`;
     el.innerHTML = `<div class="ushead"><b>${left > 0 ? `جارٍ قراءة ${Math.min(fin + 1, b.added)} من ${b.added}` : b.added ? `✓ انتهت القراءة: ${b.read} فاتورة${b.failed ? ` (وتعذّرت ${b.failed})` : ''}` : 'ملخص آخر رفع'}</b><button type="button" class="usx" id="upSumX" aria-label="إغلاق الملخص">✕</button></div>
       ${b.added ? `<div class="usbar" role="progressbar" aria-valuenow="${pc}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pc}%"></i></div>` : ''}
-      ${bad.map(spRowHtml).join('')}
-      <details class="usdet"${(wasOpen == null ? !b.added : wasOpen) ? ' open' : ''}><summary>التفاصيل</summary><ul class="usn"><li><span>${where}</span><b>${b.total}</b></li>
+      ${bad.map(spRowHtml).join('')}${main}
+      <details class="usdet"${(wasOpen == null ? false : wasOpen) ? ' open' : ''}><summary>تفاصيل إضافية</summary><ul class="usn"><li><span>${where}</span><b>${b.total}</b></li>
         <li class="ok"><span>أُضيفت للقراءة</span><b>${b.added}</b></li>
         ${b.subDirs ? `<li><span>منها في المجلدات الفرعية (${b.subDirs} مجلد فرعي)</span><b>${b.subFiles}</b></li>` : ''}
         <li class="${b.dups.length ? 'bad' : ''}"><span>لم تُضف لأنها مكررة (نفس الملف موجود في القائمة أو قيد القراءة)</span><b>${b.dups.length}</b></li>
@@ -1601,8 +1649,7 @@
         ${b.skipped ? `<li><span>ملفات تم تخطيها</span><b>${b.skipped}</b></li>` : ''}
         ${b.other.length ? `<li><span>ليست صورة أو PDF فتم تجاهلها</span><b>${b.other.length}</b></li>` : ''}
         ${b.added ? `<li><span>${left > 0 ? 'قُرئت حتى الآن' : 'قُرئت'}</span><b>${b.read}${b.failed ? ` <small>(وتعذّرت قراءة ${b.failed})</small>` : ''}${left > 0 ? ` <small>من ${b.added}</small>` : ''}</b></li>` : ''}</ul>
-      ${names('أسماء الملفات المكررة', b.dups)}${b.prev.length ? `<details><summary>الملفات المرفوعة من قبل (${b.prev.length})</summary><ul>${b.prev.map(p => `<li>${esc(p.n)} <small>· ${esc(p.w)}</small></li>`).join('')}</ul>
-        <button type="button" id="upPrevGo">📥 اقرأها رغم ذلك (${b.prev.length})</button> <small>استعمله فقط إن حُذفت فاتورتها من الإقرار أو كان الملف مختلفًا وله الاسم نفسه</small></details>` : ''}${names('الملفات التي تم تجاهلها', b.other)}</details>`;
+      </details>`;
   }
   document.addEventListener('click', e => { if (e.target.closest('#upSumX')) { upSum = null; drawSum(); }
     if (e.target.closest('#upPrevGo') && upSum && upSum.prev.length) { const b = upSum, fs = b.prev.map(p => p.f); b.prev = []; addFiles0(fs, false, b.kind, b.vk, true, null); } });
@@ -1658,7 +1705,7 @@
     if (i >= 0) {
       const j = queue[i];
       if (how === 'later') { j.later = true; queue.splice(i, 1); queue.push(j); live[id].later = true; draw(); toast('أُجّل الملف إلى آخر القائمة'); return; }
-      queue.splice(i, 1); delete live[id]; if (j.batch) { j.batch.skipped = (j.batch.skipped || 0) + 1; j.batch.added--; if (j.batch === upSum) drawSum(); }
+      queue.splice(i, 1); bSkip(j, 'حذفته من قائمة القراءة قبل قراءته'); delete live[id];
       draw(); toast('حُذف الملف من قائمة القراءة'); return;
     }
     if (curJob && curJob.id === id && !curJob.reread) { curJob.cancel = true; live[id].cancel = true; draw(); toast('سيُحذف الملف بعد انتهاء قراءته الحالية'); }
@@ -1703,7 +1750,7 @@
         job.split = true; live[job.id].status = 'split'; drawBg(); say('جارٍ فحص صفحات الملف…');
         const more = queue.filter(j => !j.reread && !j.split && InvoiceSplit.isPdf(j.file)).length;
         let r; try { r = await InvoiceSplit.ask(job.file, { more }); } catch (e) { console.warn(e); r = { files: [job.file] }; }
-        if (!r) { if (job.batch) { job.batch.skipped = (job.batch.skipped || 0) + 1; job.batch.added--; if (job.batch === upSum) drawSum(); } delete live[job.id]; drawBg(); toast('حُذف الملف ولم يُقرأ'); continue; }
+        if (!r) { bSkip(job, 'حذفته عند سؤال تقسيم الملف'); delete live[job.id]; drawBg(); toast('حُذف الملف ولم يُقرأ'); continue; }
         if (r.files.length !== 1 || r.files[0] !== job.file) { // كل فاتورة تصبح ملفًا مستقلًا يُقرأ لوحده
           delete live[job.id];
           SPO[job.id] = job.file; const mt = r.meta || {}, gs = mt.groups || [];
@@ -1718,7 +1765,7 @@
       }
       try {
         const { d, pages, src, plines } = await processFile(job.file, say);
-        if (job.cancel) { if (job.batch) { job.batch.skipped = (job.batch.skipped || 0) + 1; job.batch.added--; if (job.batch === upSum) drawSum(); } delete live[job.id]; drawBg(); continue; }
+        if (job.cancel) { bSkip(job, 'حذفته أثناء قراءته'); delete live[job.id]; drawBg(); continue; }
         const x = { id: job.id, at: new Date().toISOString(), file: d.file, file_name: d.file_name, sig: job.sig0 || sig(job.file), fkey: job.fkey0 || fkeyOf(job.file),
           invoice_number: d.invoice_number || '', invoice_date: d.invoice_date || '', total: d.total ?? '', tax_amount: d.tax_amount ?? '',
           vendor_name: d.vendor_name || '', vendor_tax_number: d.vendor_tax_number || '', payment_method: payNorm(d.payment_method), note: '' };
@@ -1729,14 +1776,14 @@
         tplAfter(x); pullApply(x, job.pre);
         x.loc = Object.assign({}, d._loc || {}, locAll(x, plines)); if (d._via) { x.via = d._via; x.viaTier = d._tier; }
         await IMG.put(job.id, { pages, blob: job.file.size < 25e6 ? job.file : null }); // قبل ظهورها في القائمة حتى تظهر صورتها فورًا
-        list.unshift(x); save(); if (job.batch) { job.batch.read++; if (job.batch === upSum) drawSum(); }
+        list.unshift(x); save(); if (!x.invoice_number && blank(x.total) && blank(x.tax_amount) && !x.vendor_name && !x.vendor_tax_number) bBad(job, NODATA); else bOk(job);
         autoRev(x); aiMissQ(x);
       } catch (e) {
         console.error(e);
         if (job.cancel) { delete live[job.id]; drawBg(); continue; }
         const x = { id: job.id, at: new Date().toISOString(), file: live[job.id].file, sig: job.sig0 || sig(job.file), fkey: job.fkey0 || fkeyOf(job.file), invoice_number: '', invoice_date: '', total: '', tax_amount: '', vendor_name: '', vendor_tax_number: '', payment_method: '', note: 'تعذّرت قراءة الملف تلقائيًا: أدخل البيانات يدويًا' };
         drvTag(x, job); if (job.spl) x.spl = job.spl; x.noQr = 1; pullApply(x, job.pre);
-        list.unshift(x); save(); IMG.put(job.id, { pages: [], blob: job.file }); if (job.batch) { job.batch.failed++; if (job.batch === upSum) drawSum(); }
+        list.unshift(x); save(); IMG.put(job.id, { pages: [], blob: job.file }); bBad(job, errWhy(e));
       }
       delete live[job.id]; done++; drawBg();
     }

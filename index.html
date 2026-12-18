@@ -306,6 +306,8 @@ button,.btn{touch-action:manipulation}
 .usn li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--cardline);padding:3px 0}
 .usn li b{font-family:"Readex Pro",sans-serif;white-space:nowrap}.usn li small{font-family:"IBM Plex Sans Arabic",sans-serif;font-weight:400;color:var(--mute)}
 .usn li.ok b{color:var(--ok)}.usn li.bad b{color:var(--stamp)}
+.usmain{font-size:16px}.usmain li b{font-size:17px}.usone{line-height:1.6}.usone.ok{color:var(--ok)}.usone.bad{color:var(--stamp)}.usone small{font-weight:400;color:var(--ink)}
+.usrsn{font-size:14px;display:grid;gap:2px}.usrsn summary b{color:var(--stamp)}ul.usrsn{margin:0;padding-inline-start:20px;color:var(--stamp)}
 .upsum details{font-size:14px}.upsum summary{cursor:pointer;color:var(--blue)}.upsum details ul{margin:4px 0 0;padding-inline-start:20px;max-height:200px;overflow:auto;overflow-wrap:anywhere}
 .wipe h2{font-size:20px}.wipe .note{color:var(--mute);font-size:14px;margin:6px 0 10px}
 .wpbox{border:2px solid var(--stamp);border-radius:8px;padding:12px;display:grid;gap:8px;background:var(--warnbg)}
@@ -1118,7 +1120,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612180625'; window.APP_VERSION = V;
+(function () { var V = '202612180632'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1131,16 +1133,16 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612180625"></script>
-<script src="parse.js?v=202612180625"></script>
-<script src="export.js?v=202612180625"></script>
-<script src="digits.js?v=202612180625"></script>
-<script src="split.js?v=202612180625"></script>
-<script src="scan.js?v=202612180625"></script>
-<script src="scan-ui.js?v=202612180625"></script>
-<script src="simple.js?v=202612180625"></script>
-<script src="help.js?v=202612180625"></script>
-<script src="search-select.js?v=202612180625"></script>
+<script src="config.js?v=202612180632"></script>
+<script src="parse.js?v=202612180632"></script>
+<script src="export.js?v=202612180632"></script>
+<script src="digits.js?v=202612180632"></script>
+<script src="split.js?v=202612180632"></script>
+<script src="scan.js?v=202612180632"></script>
+<script src="scan-ui.js?v=202612180632"></script>
+<script src="simple.js?v=202612180632"></script>
+<script src="help.js?v=202612180632"></script>
+<script src="search-select.js?v=202612180632"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
