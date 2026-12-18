@@ -1263,7 +1263,6 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
 <dialog id="flDlg" class="vdlg refdlg fldlg" aria-labelledby="flT"><h2 id="flT">🗂 سجل الملفات</h2><button type="button" class="hlpd" data-hlp="" aria-label="مساعدة: دليل الاستخدام">❓ مساعدة</button><div id="flB" aria-live="polite"></div></dialog>
 <dialog id="wpDlg" class="vdlg refdlg" aria-labelledby="wpT"><h2 id="wpT">🧹 مسح سجلات من الإقرار</h2><button type="button" class="hlpd" data-hlp="" aria-label="مساعدة: دليل الاستخدام">❓ مساعدة</button><div id="wpB" aria-live="polite"></div></dialog>
 <div class="xpfl" id="xpFl" role="status" aria-live="polite" hidden></div>
-<dialog id="refDlg" class="vdlg refdlg" aria-labelledby="refT"><h2 id="refT">🔄 تحديث بيانات المنتجات والموردين</h2><div id="refB" aria-live="polite"></div></dialog>
 <dialog id="clsDlg" class="clsdlg" aria-labelledby="clsT"><div id="clsW" hidden><h2>⚠️ توجد بيانات لم تُحفظ بعد</h2><p>إن أغلقت التطبيق الآن فقد يضيع ما يلي:</p><ul id="clsL"></ul><p><b>انتظر حتى ينتهي أو احفظ تعديلاتك، ثم أغلق.</b></p></div><h2 id="clsT">⏻ طريقة إغلاق التطبيق</h2><p>المتصفح لا يسمح للصفحة بإغلاق نفسها، فأغلقها هكذا:</p><ul><li><b>تطبيق من الشاشة الرئيسية (iPhone / iPad):</b> اسحب من أسفل الشاشة إلى الأعلى ببطء، ثم اسحب بطاقة التطبيق إلى الأعلى.</li><li><b>في Chrome أو Safari:</b> اضغط زر التبويبات ثم ✕ على هذا التبويب.</li></ul><p id="clsOk">✓ لا توجد بيانات غير محفوظة: يمكنك الإغلاق الآن، وكل شيء محفوظ على هذا الجهاز.</p><div class="row"><button type="button" id="clsBack">حسنًا</button></div></dialog>
 <dialog id="hlpDlg" class="hlpdlg" aria-labelledby="hlpT"><div class="hlpbar"><h2 id="hlpT">❓ دليل الاستخدام</h2><button type="button" id="hlpX">✕ إغلاق</button></div><iframe id="hlpFr" title="دليل الاستخدام"></iframe></dialog>
 <dialog id="setDlg" class="vdlg" aria-labelledby="setT"><h2 id="setT">⚙️ الإعدادات</h2><div id="setB"></div></dialog>
@@ -1284,7 +1283,7 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612181702'; window.APP_VERSION = V;
+(function () { var V = '202612181707'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1297,17 +1296,17 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612181702"></script>
-<script src="parse.js?v=202612181702"></script>
-<script src="export.js?v=202612181702"></script>
-<script src="digits.js?v=202612181702"></script>
-<script src="split.js?v=202612181702"></script>
-<script src="scan.js?v=202612181702"></script>
-<script src="scan-ui.js?v=202612181702"></script>
-<script src="simple.js?v=202612181702"></script>
-<script src="closebtn.js?v=202612181702"></script>
-<script src="help.js?v=202612181702"></script>
-<script src="search-select.js?v=202612181702"></script>
+<script src="config.js?v=202612181707"></script>
+<script src="parse.js?v=202612181707"></script>
+<script src="export.js?v=202612181707"></script>
+<script src="digits.js?v=202612181707"></script>
+<script src="split.js?v=202612181707"></script>
+<script src="scan.js?v=202612181707"></script>
+<script src="scan-ui.js?v=202612181707"></script>
+<script src="simple.js?v=202612181707"></script>
+<script src="closebtn.js?v=202612181707"></script>
+<script src="help.js?v=202612181707"></script>
+<script src="search-select.js?v=202612181707"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

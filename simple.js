@@ -5630,7 +5630,6 @@
     if (deCount()) a.push(`${deCount()} ${deCount() === 1 ? 'تعديل' : 'تعديلات'} في جدول الإقرار لم تُحفظ (زر «حفظ التعديلات»)`);
     if (nq) a.push('ملفات ما زالت تُقرأ ولم تنتهِ قراءتها');
     if (fi.busy) a.push('جلب الملفات من المجلد ما زال جاريًا');
-    if (refSt.busy) a.push('تحديث بيانات الموردين والمنتجات ما زال جاريًا');
     return a; }
   $('appClose').onclick = () => { try { flushSave(); } catch { } const a = clsPend();
     $('clsL').innerHTML = a.map(t => `<li>${esc(t)}</li>`).join(''); $('clsW').hidden = !a.length; $('clsOk').hidden = !!a.length; $('clsDlg').showModal(); $('clsBack').focus(); };
@@ -5873,6 +5872,7 @@
   function setHub() {
     const d = $('setDlg');
     $('setB').innerHTML = `<div class="seth"><button type="button" data-set="fi"><b>📁 المجلدات والإقرار</b><small>مجلد الفواتير الجديدة ومجلد الفواتير المعتمدة. الإقرار هو «نموذج الفواتير» نفسه</small></button>
+      <button type="button" data-set="exp"><b>📒 ملف سجلات المشاريع (ExpensesT)</b><small>رابط الملف الذي تُقرأ منه قوائم الموردين والمنتجات والمشاريع، ويُرحَّل إليه</small></button>
       <button type="button" data-set="chk"><b>🩺 فحص الإعداد</b><small>يتأكد أن الإقرار والمجلدات والأعمدة جاهزة للرفع</small></button>
       <button type="button" data-set="tpl"><b>📐 قوالب الموردين</b><small>خانات كل مورد في فواتيره</small></button>
       <button type="button" data-set="sup"><b>🏢 الموردون والمنتجات</b><small>إضافة مورد أو منتج أو ربط منتج بمورد</small></button>
@@ -5892,6 +5892,8 @@
     const s = b.dataset.set; if (!s) return;
     if (s === 'fi') { $('setDlg').close(); fiOpen(null, false); return; }
     if (s === 'chk') { setupChk(); return; }
+    if (s === 'exp') { expView(); return; }
+    if (s === 'expok') { expSave(b); return; }
     if (s === 'mem') { memSweep(true).then(() => { if ($('setDlg').open) setHub(); }); return; }
     if (s === 'wipe') { wipeView(); return; }
     if (s === 'wipego') { wipeGo(); return; }
@@ -5904,6 +5906,30 @@
     if (s === 'devok') { const v = ($('devNm').value || '').trim().slice(0, 30); if (v) { hmDev.name = v; try { localStorage.setItem(DEVK, JSON.stringify(hmDev)); } catch { } hmDevSync(true); } setHub(); return; }
   });
   $('hmSet').onclick = () => setGate(setHub);
+  // ⚙ ← «📒 ملف سجلات المشاريع (ExpensesT)»: الرابط فقط (نُقل من نافذة تحديث الموردين القديمة، 18 ديسمبر)
+  async function expView() {
+    if (!GURL || !gs) { toast('اربط التطبيق بالإقرار أولًا'); return; }
+    $('setB').innerHTML = '<p class="note">⏳ أقرأ الملف المحدد الآن…</p>';
+    const i = await gsPost({ action: 'refInfo' }).catch(() => null), x = i && i.exp;
+    if (!$('setDlg').open) return;
+    $('setB').innerHTML = `<h3>📒 ملف سجلات المشاريع (ExpensesT)</h3>
+      <p>${x && x.set ? `الملف المحدد الآن: <b>${esc(x.name || '')}</b>.` : x ? 'لم يُحدَّد الملف بعد.' : '⚠ تعذّرت قراءة الملف المحدد الآن.'} منه تُقرأ قوائم الموردين والمنتجات والمشاريع، وإليه تُرحَّل الفواتير عند «🏁 إقفال الربع».</p>
+      <label class="f"><span>رابط ملف ExpensesT (Google Sheet)</span><input id="expLink" dir="ltr" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/…"></label>
+      <p class="tnote" id="expLinkN" role="status"></p>
+      <div class="vdb"><button type="button" class="primary" data-set="expok">حفظ الرابط</button><button type="button" data-set="hub">رجوع</button><button type="button" id="setX">إغلاق</button></div>`;
+    $('expLink').focus();
+  }
+  async function expSave(b) {
+    const v = ($('expLink').value || '').trim(), n = $('expLinkN'); if (!v) { n.textContent = 'الصق الرابط أولًا'; return; }
+    b.disabled = true; n.textContent = '⏳ أتحقق من الملف…';
+    try { const j = await gsPost({ action: 'refExpSet', link: v }, { ms: 90000 });
+      if (j && j.code === 'pw') { n.textContent = '🔒 ' + j.error; return; }
+      if (!j || !j.ref) throw new Error(refOld(j && j.error) || PR_OLD); if (!j.ok) throw new Error(j.error);
+      toast('✓ حُفظ ملف ExpensesT: ' + j.exp.name);
+      gsPost({ action: 'refxNow' }, { ms: 120000 }).catch(() => null).then(() => { supVats = null; try { localStorage.removeItem(SUPK); } catch (e) { } try { supSync(); } catch (e) { } PR = null; tabS.data = null; });
+      setHub();
+    } catch (er) { n.textContent = '⚠ ' + er.message; } finally { b.disabled = false; }
+  }
   // أزرار الإعدادات في الواجهة التفصيلية تمر بكلمة المرور أيضًا
   document.addEventListener('click', e => {
     const b = e.target.closest('#fiCfg,#zsOff,#aiSet,#aiTog'); if (!b || !srvOn() || setOk()) return;
@@ -6061,7 +6087,6 @@
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return; e.preventDefault(); const a = [...$('nvMoreM').querySelectorAll('button')], i = a.indexOf(document.activeElement); a[(i + (e.key === 'ArrowDown' ? 1 : a.length - 1)) % a.length].focus(); });
   $('nvMoreM').addEventListener('click', e => { const b = e.target.closest('[data-mr]'); if (!b) return; mrShow(false); const k = b.dataset.mr;
     if (k === 'set') { setGate(setHub); return; }
-    if (k === 'ref') { setGate(refOpen); return; }
     if (k === 'tr') { setGate(xpOpen); return; }
     if (k === 'wipe') { setGate(wpOpen); return; }
     if (k === 'flog') { flOpen(); return; }
@@ -6151,77 +6176,6 @@
       if (!opt.noDl) toast(`✓ تم تنزيل ملف Excel: ${body.length} فاتورة و${j.head.length} عمودًا`); return { ok: true, blob, name, rows: body.length, cols: j.head.length };
     } catch (e) { toast('⚠ تعذّر التصدير: ' + e.message); return { ok: false, error: 'تعذّر التصدير: ' + e.message }; } finally { xlBusy = false; }
   }
-  // تحديث SuppliersT و ProductsT و SupplierProductT من ExpensesT: معاينة أولًا (قراءة فقط) ثم التطبيق بعد الموافقة
-  let refSt = { plan: null, busy: false };
-  const refB = () => $('refB'), refPl = (n, a, b) => n === 1 ? a : n + ' ' + b;
-  function refLinkForm(msg, name) {
-    refB().innerHTML = `${msg ? `<p class="refwarn">${esc(msg)}</p>` : ''}<p>التحديث يقرأ من ملف <b>ExpensesT</b> فقط ولا يكتب فيه شيئًا. ${name ? `الملف المحدد الآن: <b>${esc(name)}</b>.` : 'لم يُحدَّد الملف بعد.'}</p>
-      <label class="f"><span>رابط ملف ExpensesT (Google Sheet)</span><input id="refLink" dir="ltr" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/…"></label>
-      <p class="tnote" id="refLinkN" role="status"></p>
-      <div class="vdb"><button type="button" class="primary" id="refLinkOk">حفظ الرابط والمتابعة</button>${name ? '<button type="button" id="refBack">رجوع</button>' : ''}<button type="button" id="refX">إغلاق</button></div>`;
-    $('refLink').focus();
-  }
-  async function refOpen() {
-    const d = $('refDlg'); if (!GURL || !gs) { toast('اربط التطبيق بالإقرار أولًا'); return; }
-    if (!d.open) d.showModal(); refPlanLoad();
-  }
-  async function refPlanLoad() {
-    refB().innerHTML = '<p class="note">⏳ أقرأ ExpensesT و«نموذج الفواتير» وأقارن الأوراق الثلاث… (قراءة فقط، لا يتغير شيء الآن)</p>';
-    try { const j = await gsPost({ action: 'refPlan' }, { ms: 300000 });
-      if (j && j.code === 'nolink') { const i = await gsPost({ action: 'refInfo' }).catch(() => null); refLinkForm(j.error, i && i.exp && i.exp.name); return; }
-      if (!j || !j.ref) throw new Error(refOld(j && j.error) || PR_OLD); if (!j.ok) throw new Error(j.error);
-      refSt.plan = j; refDraw(j);
-    } catch (e) { refB().innerHTML = `<p class="refwarn">⚠ ${esc(e.message || 'تعذّرت القراءة')}</p><div class="vdb"><button type="button" id="refAgain">إعادة المحاولة</button><button type="button" id="refChg">تغيير ملف ExpensesT</button><button type="button" id="refX">إغلاق</button></div>`; }
-  }
-  function refList(title, arr, total, f) { if (!total) return ''; return `<details class="refd"><summary>${esc(title)} (${total})</summary><ul>${arr.map(f).join('')}${total > arr.length ? `<li>… و${total - arr.length} أخرى</li>` : ''}</ul></details>`; }
-  function refDetails(s) {
-    return refList('➕ تُضاف', s.addL, s.add, a => `<li>${esc(a.label || '')} <span class="z">(${esc(a.id)})</span></li>`)
-      + refList('✏ تتغير', s.updL, s.upd, u => `<li><b>${esc(u.label || u.id)}</b> <span class="z">(${esc(u.id)})</span>${u.ch.map(c => `<span class="ch">${esc(c.c)}: <del>${esc(c.from || 'فارغ')}</del> ← <ins>${esc(c.to || 'فارغ')}</ins></span>`).join('')}</li>`)
-      + refList('⛔ متعارضة: نفس الرقم لشيء آخر هنا (لن تتغير)', s.clash, s.clash.length, c => `<li>رقم ${esc(c.id)}: هنا «${esc(c.here)}»، وفي ExpensesT «${esc(c.there)}»</li>`)
-      + refList('⧉ موجودة هنا برقم آخر (لن تُضاف مرتين)', s.dup, s.nDup, c => `<li>${esc(c.label)}: رقمه في ExpensesT ${esc(c.id)}، وهنا ${esc(c.here)}</li>`)
-      + refList('⚠ ربط لن يُضاف', s.orphan, s.nOrphan, c => `<li>${esc(c.label)}</li>`)
-      + (s.missCols && s.missCols.length ? `<p class="tnote">أعمدة في ExpensesT ليست هنا (لا تُنقل ولا تُضاف): ${esc(s.missCols.join('، '))}</p>` : '');
-  }
-  function refDraw(j, done) {
-    const S = j.sheets, nAdd = S.reduce((a, s) => a + (s.add || 0), 0), nUpd = S.reduce((a, s) => a + (s.upd || 0), 0), af = {}; (j.after || []).forEach(a => { af[a.name] = a.rows; });
-    const dn = {}; (j.done || []).forEach(x => { dn[x.name] = x; });
-    const rows = S.map(s => `<tr><th>${esc(s.title)}<br><span class="z">${esc(s.name)}</span></th>${s.error ? `<td colspan="${done ? 5 : 4}" class="bad">${esc(s.error)}</td>` : done
-      ? `<td class="n">${s.lRows}</td><td class="n">${dn[s.name] ? dn[s.name].add : 0}</td><td class="n">${dn[s.name] ? dn[s.name].upd : 0}</td><td class="n">${af[s.name] != null ? af[s.name] : '—'}</td><td>${(s.clash.length || s.nDup || s.nOrphan) ? `${s.clash.length + s.nDup + s.nOrphan} لم تُنقل` : '—'}${dn[s.name] && dn[s.name].skipF.length ? `<br><small>أعمدة معادلات لم تُكتب: ${esc(dn[s.name].skipF.join('، '))}</small>` : ''}</td>`
-      : `<td class="n">${s.lRows}</td><td class="n">${s.add}</td><td class="n">${s.upd}</td><td class="n">${s.kept}</td>`}</tr>`).join('');
-    const head = done ? '<tr><th></th><th>قبل</th><th>أُضيف</th><th>تغيّر</th><th>بعد</th><th>ملاحظات</th></tr>' : '<tr><th></th><th>صفوف الآن</th><th>جديدة تُضاف</th><th>تتغير</th><th>هنا فقط (تبقى كما هي)</th></tr>';
-    refB().innerHTML = (done ? `<p class="refok">✓ تم التحديث من <b>${esc(j.from)}</b>: أُضيف ${nAddDone(j)} صفًا وتغيّر ${nUpdDone(j)}. لم يُحذف أي صف، ولم يُكتب شيء في ExpensesT.</p>`
-      : `<p>المصدر: <b>${esc(j.from)}</b> (قراءة فقط). الهدف: أوراق «نموذج الفواتير». ${nAdd || nUpd ? 'هذه معاينة: لم يتغير شيء بعد.' : ''}</p>`)
-      + `<table class="refs">${head}${rows}</table>`
-      + (done ? '' : !nAdd && !nUpd ? '<p class="refok">✓ الأوراق الثلاث مطابقة لـ ExpensesT، لا شيء للتحديث.</p>' : '<p class="tnote">لا يُحذف أي صف. الموردون والمنتجات التي أضافها التطبيق ولا توجد في ExpensesT تبقى كما هي. ما يتعارض رقمه مع شيء آخر يُعرض أدناه ولا يتغير.</p>')
-      + S.map(s => { const d = refDetails(s); return d ? `<h3 class="reft">${esc(s.title)}</h3>${d}` : ''; }).join('')
-      + `<div class="vdb">${!done && (nAdd || nUpd) ? `<button type="button" class="primary" id="refGo">✓ تطبيق التحديث (${nAdd} إضافة، ${nUpd} تعديل)</button>` : ''}${done ? '' : '<button type="button" id="refChg">تغيير ملف ExpensesT</button>'}<button type="button" id="refX">${done ? 'تم' : 'إلغاء'}</button></div>`;
-    $('refDlg').scrollTop = 0; const g = $('refGo') || $('refX'); if (g) g.focus({ preventScroll: true });
-  }
-  const nAddDone = j => (j.done || []).reduce((a, d) => a + d.add, 0), nUpdDone = j => (j.done || []).reduce((a, d) => a + d.upd, 0);
-  async function refGo() {
-    if (refSt.busy || !refSt.plan) return; refSt.busy = true; const g = $('refGo'); if (g) { g.disabled = true; g.textContent = '⏳ جارٍ التحديث في «نموذج الفواتير»…'; }
-    try { const j = await gsPost({ action: 'refApply', sig: refSt.plan.sig }, { ms: 300000 });
-      if (j && j.code === 'pw') { $('refDlg').close(); toast('🔒 ' + j.error); return; }
-      if (j && j.code === 'changed') { refSt.plan = j; refDraw(j); refB().insertAdjacentHTML('afterbegin', `<p class="refwarn">${esc(j.error)}</p>`); return; }
-      if (!j || !j.ok) throw new Error(refOld(j && j.error) || 'تعذّر التحديث');
-      refSt.plan = null; refDraw(j, true);
-      supVats = null; try { localStorage.removeItem(SUPK); } catch (e) { } try { supSync(); } catch (e) { } PR = null; tabS.data = null; if (curTab === 's') loadTab('s', true);
-      toast('✓ حُدّثت بيانات المنتجات والموردين');
-    } catch (e) { toast('⚠ ' + e.message); if (g) { g.disabled = false; g.textContent = '✓ تطبيق التحديث'; } }
-    finally { refSt.busy = false; }
-  }
-  $('refDlg').addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return;
-    if (b.id === 'refX') { $('refDlg').close(); return; }
-    if (b.id === 'refGo') { refGo(); return; }
-    if (b.id === 'refAgain' || b.id === 'refBack') { refPlanLoad(); return; }
-    if (b.id === 'refChg') { const i = await gsPost({ action: 'refInfo' }).catch(() => null); refLinkForm('', i && i.exp && i.exp.name); return; }
-    if (b.id === 'refLinkOk') { const v = ($('refLink').value || '').trim(), n = $('refLinkN'); if (!v) { n.textContent = 'الصق الرابط أولًا'; return; }
-      b.disabled = true; n.textContent = '⏳ أتحقق من الملف…';
-      try { const j = await gsPost({ action: 'refExpSet', link: v }, { ms: 90000 });
-        if (j && j.code === 'pw') { n.textContent = '🔒 ' + j.error; return; }
-        if (!j || !j.ref) throw new Error(refOld(j && j.error) || PR_OLD); if (!j.ok) throw new Error(j.error);
-        toast('✓ حُفظ ملف ExpensesT: ' + j.exp.name); refPlanLoad();
-      } catch (er) { n.textContent = '⚠ ' + er.message; } finally { b.disabled = false; } } });
   // ---------- «🏁 إقفال الربع وترحيله إلى سجل المصاريف»: فواتير ربع تختاره ← ExpensesT (إضافة فقط)، بعد نسخة احتياطية سليمة. الترحيل على الخادم في الخلفية ----------
   const xp = { q: '', auto: null, info: null, plan: null, job: null, poll: 0, pumping: false, min: false, hide: '' };
   const xpB = () => $('xpB'), xpId = v => `<bdi dir="ltr">${esc(v == null ? '' : v)}</bdi>`;
