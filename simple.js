@@ -405,7 +405,6 @@
   // زر «تحديث القالب بالذكاء السحابي»: النموذج الأدق يقرأ الفاتورة ويحدد أماكن خاناتها في قالب المورد
   async function aiTplUpdate(id, btn) {
     const x = list.find(y => y.id === id); if (!x) return;
-    if (!(await tplUnlock('تحديث القالب بالذكاء السحابي'))) return;
     if (!gs || !GURL) { toast('اربط التطبيق بالإقرار أولًا (قسم «قوالب الموردين»)'); return; }
     const old = btn && btn.textContent; if (btn) { btn.disabled = true; btn.textContent = '✨ جارٍ تحديث القالب…'; }
     try {
@@ -1154,7 +1153,7 @@
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-tw],[data-tws],[data-twfp],[data-twpk],[data-twtry],#twX,#twSave,#twCancel,[data-twback],#twAiGo,#twAiUse,#twAiNo'); if (!b) return;
     if (b.dataset.twback) { if (list.some(y => y.id === tw.id)) ipdSel(tw.id); else twCancel(); return; }
-    if (b.dataset.tw) { const id = b.dataset.tw; if (tplOpen()) twOpen(id); else tplUnlock('إنشاء قالب المورد أو تعديله').then(o => { if (o) twOpen(id); }); return; }
+    if (b.dataset.tw) { twOpen(b.dataset.tw); return; }
     const x = list.find(y => y.id === tw.id); if (!x) { tw.id = null; return; }
     if (b.id === 'twX' || b.id === 'twCancel') { twCancel(); return; }
     if (b.id === 'twAiGo') { twAi(x); return; }
@@ -1164,7 +1163,6 @@
     if (b.dataset.twfp) { tw.d.fp = tw.lines[+b.dataset.twfp]; ipdDraw(); return; }
     if (b.dataset.twpk) { const t = document.createElement('button'); t.type = 'button'; t.hidden = true; t.dataset.pick = x.id; t.dataset.pk = b.dataset.twpk; document.body.appendChild(t); t.click(); t.remove(); return; }
     if (b.dataset.twtry) { const id = b.dataset.twtry; twSaveMeta(x); reread(id); toast('جارٍ قراءة الفاتورة بالقالب… ستُفتح أمامك'); const w = setInterval(() => { if (!live[id]) { clearInterval(w); tw.id = id; tw.step = 4; tw.tried = (tw.tried || 0) + 1; ipdSel(id); } }, 700); setTimeout(() => clearInterval(w), 90000); return; }
-    if ((b.id === 'twSave' || b.id === 'twAiUse') && !tplOpen()) { tplUnlock('حفظ القالب').then(o => { if (o) b.click(); }); return; }
     if (b.id === 'twSave') { const k = twSaveMeta(x); tw.id = null; tw.snap = null; tw.ai = null; ipdDraw(); toast(k ? `✓ حُفظ قالب «${(zones[k] && zones[k].name) || 'المورد'}». فواتيره القادمة تُقرأ به، ويُتعرَّف عليها بالبصمة` : 'تعذّر حفظ القالب: حدّد المورد'); return; }
   });
   document.addEventListener('input', e => { if (e.target.id === 'twFp') { tw.d.fp = e.target.value; } });
@@ -1443,12 +1441,10 @@
     if (b.dataset.pick && locked(list.find(y => y.id === b.dataset.pick), b.dataset.pk)) { toast(lockMsg(list.find(y => y.id === b.dataset.pick))); return; }
     if (b.dataset.pick) { const k = b.dataset.pk, m = MR.inv.ks.includes(k) ? 'inv' : MR.ven.ks.includes(k) ? 'ven' : ''; if (m) openReview(b.dataset.pick, m, k); else openPick(b.dataset.pick, k); }
     if (b.id === 'tlkLock') { tplLock(); return; }
-    if (b.id === 'tlkOpen') { tplUnlock(); return; }
-    if (b.dataset.zdel && !tplOpen()) { const k0 = b.dataset.zdel; tplUnlock('حذف القالب').then(o => { if (o) { zConfirm = k0; drawZones(); } }); return; }
     if (b.dataset.zdel) { zConfirm = b.dataset.zdel; drawZones(); const n = document.querySelector('[data-zno]'); if (n) n.focus(); }
     if (b.dataset.zno !== undefined) { const k = zConfirm; zConfirm = null; drawZones(); const d = document.querySelector(`[data-zdel="${CSS.escape(k || '')}"]`); if (d) d.focus(); }
     if (b.dataset.zok) {
-      const k = b.dataset.zok, t = zones[k]; if (!t) return; if (!tplOpen()) { zConfirm = null; drawZones(); toast('انتهت مدة فتح القوالب: اكتب الرمز من جديد'); return; }
+      const k = b.dataset.zok, t = zones[k]; if (!t) return;
       delete zones[k]; zConfirm = null; saveZones(); zMark(k); drawZones();
       undoBar(`حُذف قالب «${t.name || 'المورد'}»`, () => { zones[k] = t; saveZones(); zMark(k); drawZones(); }, () => { });
     }
@@ -1998,7 +1994,7 @@
   try { zones = JSON.parse(localStorage.getItem(ZK)) || {}; } catch { zones = {}; }
   try { zIn(); } catch (e) { console.warn(e); }
   const saveZones = () => { try { localStorage.setItem(ZK, JSON.stringify(zones)); } catch { toast('تعذّر حفظ القالب: مساحة المتصفح ممتلئة'); } };
-  // رمز قوالب الموردين (طلب المستخدم 18 ديسمبر): الإنشاء والتعديل والحذف اليدوي أو بالزر يحتاج الرمز؛ القراءة بالقوالب لا تحتاجه
+  // رمز قوالب الموردين (طلب المستخدم 18 ديسمبر): يُطلب فقط عند الدخول إلى تبويب «الموردون والقوالب»؛ كل ما عداه (أزرار القالب في المراجعة، القالب التلقائي) بلا رمز
   // الرمز لا يُحفظ نصًا: بصمته فقط. يبقى مفتوحًا على الجهاز 8 ساعات
   const TLK_HASH = 'd39b7c029e4b63060e680d8abe71f60849d571fa5d3d48f812222c3bac42589d', TLK = 'invoice-tpl-unlock-v1', TLK_MS = 8 * 3600e3;
   const tplOpen = () => { const t = +localStorage.getItem(TLK) || 0; return t > Date.now() && t - Date.now() <= TLK_MS; };
@@ -2010,7 +2006,7 @@
     const d = $('tlkDlg'); if (!d) return Promise.resolve(false);
     tlkP = new Promise(res => {
       const inp = $('tlkIn'), err = $('tlkE'), ok = $('tlkOk'), no = $('tlkNo');
-      $('tlkP').textContent = (why ? why + ' يحتاج رمز القوالب. ' : 'إنشاء قالب مورد أو تعديله أو حذفه يحتاج رمز القوالب. ') + 'قراءة الفواتير بالقوالب الموجودة لا تحتاجه.';
+      $('tlkP').textContent = why || 'الدخول إلى تبويب «🏢 الموردون والقوالب» يحتاج رمز القوالب.';
       inp.value = ''; err.hidden = true;
       const done = r => { ok.onclick = no.onclick = inp.onkeydown = d.oncancel = null; if (d.open) d.close(); tlkP = null; res(r); };
       const go = async () => { if (await tlkOk(inp.value)) { try { localStorage.setItem(TLK, String(Date.now() + TLK_MS)); } catch { } drawZonesSafe(); done(true); } else { err.hidden = false; inp.select(); } };
@@ -2020,7 +2016,7 @@
     });
     return tlkP;
   }
-  const tplLock = () => { try { localStorage.removeItem(TLK); } catch { } drawZonesSafe(); toast('🔒 قُفلت القوالب على هذا الجهاز'); };
+  const tplLock = () => { try { localStorage.removeItem(TLK); } catch { } toast('🔒 قُفل تبويب الموردين والقوالب على هذا الجهاز'); try { showTab('i', true); window.scrollTo(0, 0); } catch { } };
   const drawZonesSafe = () => { try { if (!$('zSec').hidden) drawZones(); } catch { } };
   const vatOf = x => { const d = P.normDigits(x.vendor_tax_number || '').replace(/\D/g, ''); return d.length === 15 ? d : ''; };
   const nameKey = s => P.normDigits(s || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
@@ -2250,7 +2246,7 @@
     const keys = Object.keys(zones).filter(k => Object.keys(zones[k].fields || {}).length);
     $('zSec').hidden = false; $('zCount').textContent = keys.length ? `(${keys.length})` : ''; drawSync();
     const how = '<p class="zhow">➕ <b>لإنشاء قالب لمورد:</b> افتح أي فاتورة له في «📋 مراجعة»، ثم اضغط «⋯ المزيد» بجانب رقم الفاتورة (ليس «المزيد» في الشريط العلوي) ← «📐 إنشاء قالب لهذا المورد». وفي الفاتورة التي بلا رمز QR يظهر الزر أيضًا فوق بياناتها مباشرة.</p>';
-    const lk = `<p class="zlock">${tplOpen() ? `🔓 القوالب مفتوحة على هذا الجهاز للتعديل <button type="button" id="tlkLock">🔒 قفل القوالب</button>` : `🔒 إنشاء القوالب وتعديلها وحذفها يحتاج رمز القوالب <button type="button" id="tlkOpen">فتح بالرمز</button>`}</p>`;
+    const lk = tplOpen() ? `<p class="zlock">🔓 هذا التبويب مفتوح بالرمز على هذا الجهاز <button type="button" id="tlkLock">🔒 قفل الآن</button></p>` : '';
     if (!keys.length) { $('zList').innerHTML = how + lk + '<p class="note">لا توجد قوالب بعد.</p>'; return; }
     $('zList').innerHTML = how + lk + keys.map(k => { const t = zones[k];
       return `<div class="zc"><b>${esc(t.name || (t.vat ? 'مورد بالرقم الضريبي' : 'مورد'))}</b><small>${t.vat ? 'الرقم الضريبي ' + esc(t.vat) : 'بدون رقم ضريبي، يُعرف بالاسم'}</small>
@@ -2297,8 +2293,8 @@
     $('pkP').textContent = 'كبّر الصفحة وحرّكها حتى ترى ' + label(k) + ' بوضوح، ثم اسحب مستطيلًا حول القيمة. لا يضر أن يدخل معها اسم الخانة.';
     $('pkRo').hidden = true; $('pkOk').disabled = true; $('pkVal').value = '';
     const canSave = !!(vendorKey(x) || key);
-    $('pkSaveL').hidden = !canSave; $('pkSave').checked = tplOpen();
-    $('pkSaveT').textContent = 'احفظ هذا المكان لكل فواتير «' + (x.vendor_name || 'هذا المورد') + '»' + (tplOpen() ? '' : ' (🔒 يحتاج رمز القوالب)');
+    $('pkSaveL').hidden = !canSave; $('pkSave').checked = true;
+    $('pkSaveT').textContent = 'احفظ هذا المكان لكل فواتير «' + (x.vendor_name || 'هذا المورد') + '»';
     $('pkNo').textContent = canSave ? '' : 'لن يُحفظ المكان قالبًا لأن اسم المورد ورقمه الضريبي غير معروفين. أكملهما أولًا ليُحفظ.';
     $('pk').hidden = false; document.body.style.overflow = 'hidden';
     setMode('move');
@@ -2424,7 +2420,6 @@
     if (String(x[k] ?? '') !== String(v ?? '')) { const old = x[k], oe = !!(x.edited && x.edited[k]); unverify(x, () => { x[k] = old; if (!oe && x.edited) delete x.edited[k]; }); }
     x[k] = v; (x.edited = x.edited || {})[k] = 1;
     let saved = false;
-    if (!$('pkSaveL').hidden && $('pkSave').checked && !tplOpen() && !(await tplUnlock('حفظ المكان في قالب المورد'))) $('pkSave').checked = false;
     if (!$('pkSaveL').hidden && $('pkSave').checked) {
       const key = vendorKey(x) || oldKey;
       if (key) {
@@ -2547,10 +2542,10 @@
     else ck = 'الرقم الضريبي للمورد هو المكتوب بجانب «البائع» أو «المورد»، وليس رقمنا كمشترٍ.';
     const x = pk.x, canSave = !!(vendorKey(x) || zoneFor(x) || (m === 'ven' && (nameKey(pk.d.vendor_name.v).length >= 3 || /^3\d{13}3$/.test(P.normDigits(String(pk.d.vendor_tax_number.v)).replace(/\D/g, '')))));
     const nm = (m === 'ven' && String(pk.d.vendor_name.v).trim()) || x.vendor_name || 'هذا المورد';
-    const kept = ($('mrTpl') ? $('mrTpl').checked : true) && tplOpen();
+    const kept = $('mrTpl') ? $('mrTpl').checked : true;
     $('mrH').textContent = MR[m].h;
     $('mrB').innerHTML = rows + chips; $('mrF').innerHTML = `<span class="chk${bad ? ' bad' : ''}">${ck}</span>
-      ${canSave ? `<label class="pkchk"><input type="checkbox" id="mrTpl"${kept ? ' checked' : ''}><span>احفظ الأماكن المحددة لكل فواتير «${esc(nm)}»${tplOpen() ? '' : ' (🔒 يحتاج رمز القوالب)'}</span></label>` : '<small class="note">لن تُحفظ الأماكن قالبًا لأن اسم المورد ورقمه الضريبي غير معروفين.</small>'}
+      ${canSave ? `<label class="pkchk"><input type="checkbox" id="mrTpl"${kept ? ' checked' : ''}><span>احفظ الأماكن المحددة لكل فواتير «${esc(nm)}»</span></label>` : '<small class="note">لن تُحفظ الأماكن قالبًا لأن اسم المورد ورقمه الضريبي غير معروفين.</small>'}
       <div class="pkbtns"><button type="button" class="primary" id="mrSave">حفظ التعديلات</button><button type="button" id="mrCancel">إلغاء</button></div>`;
     mrMarks(); mrHint(); tileClamp();
   }
@@ -2662,7 +2657,6 @@
     if (bad.length) { toast('صحّح أولًا: ' + bad.map(k => MRL[k]).join('، ')); pk.k = bad[0]; drawTile(); return; }
     const pend = ks.map(k => pk.d[k].aP).filter(Boolean);
     if (pend.length) { $('mrSave').disabled = true; $('mrSave').textContent = 'جارٍ حفظ العناوين…'; await Promise.race([Promise.all(pend), new Promise(res => setTimeout(res, 8000))]); if (pk.x !== x) return; }
-    if ($('mrTpl') && $('mrTpl').checked && !tplOpen() && !(await tplUnlock('حفظ الأماكن في قالب المورد'))) $('mrTpl').checked = false;
     const oldKey = zoneFor(x), tplOn = !!($('mrTpl') && $('mrTpl').checked);
     const changed = ks.filter(k => pk.d[k].src);
     const before = Object.fromEntries(ks.map(k => [k, x[k]])), bEd = { ...(x.edited || {}) };
@@ -4697,6 +4691,7 @@
   function showTab(t, force) {
     if (t === 'h') t = 'i'; // صفحة الخطوات أُلغيت: الأزرار العلوية بدلها (قرار المستخدم 9 ديسمبر)
     if (t === 'u') { vw.show = ''; saveVw(); t = 'v'; } // تبويب «لم تُنقل» صار فلترًا في «المعتمدة»
+    if ((t === 's' || t === 'z') && !tplOpen()) { tplUnlock().then(o => { if (o) showTab(t, force); else if (curTab === 's' || /^#(suppliers|templates)$/.test(location.hash)) showTab('i', true); }); return; }
     if (t === 'z') { showTab('s', force); setTimeout(() => { const z = $('zSec'); if (z) z.scrollIntoView({ block: 'start' }); }, 50); return; } // القوالب في تبويب «الموردون والقوالب»
     if (!force && curTab === 'd' && t !== 'd' && deUnsaved()) { deLeave(() => { showTab(t, true); window.scrollTo(0, 0); }); return; }
     const hmPrev = curTab; curTab = t;

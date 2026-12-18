@@ -1271,7 +1271,7 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
 <dialog id="srvDlg" class="vdlg" aria-labelledby="srvT"><h2 id="srvT">⛔ كود الإقرار قديم</h2><p id="srvMsg"></p><div class="vdb"><form method="dialog"><button>حسنًا</button></form></div></dialog>
 
 <dialog id="dupDlg" class="vdlg" aria-labelledby="dupDlgT"><h2 id="dupDlgT">فاتورة مكررة</h2><div id="dupDlgB"></div><div class="vdb"><button type="button" id="dupDlgEdit">✏️ تعديل الفاتورة الجديدة</button><button type="button" id="dupDlgDel" class="del">🗑 حذف الفاتورة الجديدة</button><button type="button" id="dupDlgNo">إغلاق</button></div></dialog>
-<dialog id="tlkDlg" class="vdlg" aria-labelledby="tlkT"><h2 id="tlkT">🔒 رمز قوالب الموردين</h2><p id="tlkP">إنشاء قالب مورد أو تعديله أو حذفه يحتاج رمز القوالب. قراءة الفواتير بالقوالب الموجودة لا تحتاجه.</p><label for="tlkIn">اكتب الرمز</label><input id="tlkIn" inputmode="numeric" autocomplete="off" placeholder="الرمز"><p id="tlkE" class="bad" role="alert" hidden>الرمز غير صحيح</p><small class="note">يبقى مفتوحًا على هذا الجهاز 8 ساعات، أو حتى تضغط «🔒 قفل القوالب».</small><div class="vdb"><button type="button" id="tlkOk" class="vgo">فتح</button><button type="button" id="tlkNo">إلغاء</button></div></dialog>
+<dialog id="tlkDlg" class="vdlg" aria-labelledby="tlkT"><h2 id="tlkT">🔒 رمز قوالب الموردين</h2><p id="tlkP">الدخول إلى تبويب «🏢 الموردون والقوالب» يحتاج رمز القوالب.</p><label for="tlkIn">اكتب الرمز</label><input id="tlkIn" inputmode="numeric" autocomplete="off" placeholder="الرمز"><p id="tlkE" class="bad" role="alert" hidden>الرمز غير صحيح</p><small class="note">يبقى مفتوحًا على هذا الجهاز 8 ساعات، أو حتى تضغط «🔒 قفل الآن» في التبويب.</small><div class="vdb"><button type="button" id="tlkOk" class="vgo">فتح</button><button type="button" id="tlkNo">إلغاء</button></div></dialog>
 <dialog id="vDlg" class="vdlg" aria-labelledby="vDlgT"><h2 id="vDlgT"></h2><div id="vDlgB"></div><div class="vdb"><button type="button" id="vDlgOk"></button><button type="button" id="vDlgNo">إلغاء</button></div></dialog>
 <dialog id="prDlg" class="vdlg" aria-labelledby="prT"><h2 id="prT"></h2><button type="button" class="hlpd" data-hlp="" aria-label="مساعدة: دليل الاستخدام">❓ مساعدة</button><div id="prB"></div><div id="manQ" class="manq"></div></dialog>
 <button type="button" class="manpill" id="manPill" hidden></button>
@@ -1284,7 +1284,7 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612181634'; window.APP_VERSION = V;
+(function () { var V = '202612181638'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1297,17 +1297,17 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612181634"></script>
-<script src="parse.js?v=202612181634"></script>
-<script src="export.js?v=202612181634"></script>
-<script src="digits.js?v=202612181634"></script>
-<script src="split.js?v=202612181634"></script>
-<script src="scan.js?v=202612181634"></script>
-<script src="scan-ui.js?v=202612181634"></script>
-<script src="simple.js?v=202612181634"></script>
-<script src="closebtn.js?v=202612181634"></script>
-<script src="help.js?v=202612181634"></script>
-<script src="search-select.js?v=202612181634"></script>
+<script src="config.js?v=202612181638"></script>
+<script src="parse.js?v=202612181638"></script>
+<script src="export.js?v=202612181638"></script>
+<script src="digits.js?v=202612181638"></script>
+<script src="split.js?v=202612181638"></script>
+<script src="scan.js?v=202612181638"></script>
+<script src="scan-ui.js?v=202612181638"></script>
+<script src="simple.js?v=202612181638"></script>
+<script src="closebtn.js?v=202612181638"></script>
+<script src="help.js?v=202612181638"></script>
+<script src="search-select.js?v=202612181638"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
