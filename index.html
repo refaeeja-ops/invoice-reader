@@ -891,7 +891,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 .ipq.on #ipdQ{width:220px;padding:4px 10px;border-width:1.5px}
 .ipqb{min-width:44px;padding:0 10px}
 .ipbar .ipx{min-width:44px}
-.ipapp,#ipd.m-brw .ipapp{grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr) 420px}
+.ipapp,#ipd.m-brw .ipapp{grid-template-rows:auto auto minmax(0,1fr);grid-template-columns:minmax(0,1fr) 420px}
 @media (max-width:1100px){.ipapp,#ipd.m-brw .ipapp{grid-template-columns:minmax(0,1fr) 370px}}
 .ipctx{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 10px;padding:6px 12px;background:var(--paper);border-bottom:1px solid var(--cardline)}
 .ipctx .ipven{display:contents}
@@ -901,14 +901,23 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 .ipctx .ivi{display:flex;align-items:flex-end;gap:4px;flex:0 1 360px}.ipctx .ivi .ivf{flex:1}
 .ivar{min-width:44px;min-height:40px;padding:0;font-size:22px;font-weight:700;line-height:1}.ivar:disabled{opacity:.35}
 .ipctx #ipdSub{border:1.5px solid var(--line);background:var(--soft);color:var(--ink);min-height:40px;max-width:190px}
-.ipctx .ipmode{display:flex;flex-wrap:nowrap;gap:0;padding:0;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;margin-inline-start:auto;background:#fff}
-.ipctx .ipmode label{flex:0 0 auto;border:0;border-radius:0;background:#fff;min-height:40px;padding:2px 12px;font-size:14.5px;white-space:nowrap}
-.ipctx .ipmode input:not(:first-child)+label{border-inline-start:1px solid var(--line)}
-.ipctx .ipmode label i{display:none}
-.ipctx .ipmode input:checked+label{background:var(--blue);color:#fff}
-.ipctx .ipmode input:checked+label span{color:#dfe6ff}
-.ipctx .ipmode #ipdAll{border:0;border-inline-start:1px solid var(--line);border-radius:0;min-height:40px}
-@media (max-width:1250px){.ipml{display:none}}
+/* الأوضاع الثلاثة: سطر خاص داخل مربع واضح (طلب المستخدم 18 ديسمبر) */
+.ipmrow{grid-column:1/-1;background:var(--paper);padding:6px 12px;border-bottom:1px solid var(--cardline)}
+.ipmbox{display:flex;align-items:center;gap:12px;border:2px solid var(--blue);border-radius:12px;background:#eef2ff;padding:5px;padding-inline-start:14px}
+.ipmbox>span{font-weight:700;color:var(--blue);white-space:nowrap;font-size:15px}
+.ipmrow .ipmode{flex:1;display:flex;flex-wrap:nowrap;gap:0;padding:0;border:1.5px solid var(--blue);border-radius:9px;overflow:hidden;background:#fff}
+.ipmrow .ipmode label{flex:1 1 0;border:0;border-radius:0;background:#fff;color:var(--ink);min-height:48px;padding:2px 10px;font-size:17px;font-weight:700;white-space:nowrap}
+.ipmrow .ipmode input:not(:first-child)+label{border-inline-start:1.5px solid var(--blue)}
+.ipmrow .ipmode label i{display:none}
+.ipmrow .ipmode label span{font-size:13px;font-weight:600;color:var(--mute)}
+.ipmrow .ipmode input:checked+label{background:var(--blue);color:#fff}
+.ipmrow .ipmode input:checked+label span{color:#dfe6ff}
+.ipmrow .ipmode #ipdAll{flex:none;border:0;border-inline-start:1.5px solid var(--blue);border-radius:0;min-height:48px}
+/* زر الذكاء صغير بجانب زر القالب */
+.ipas{align-items:center}
+#ipdMf .ipas .aigo{flex:0 0 auto;min-height:38px;border-radius:19px;font-size:14px;padding:0 14px;border-width:1px;order:2}
+.ipas .twgo{order:1}
+.ipmrow .ipml{display:none}
 /* شريط أدوات الصورة: اسم الملف داخله، والأدوات متجاورة */
 #ipdV .rvtb{padding:5px 8px;gap:5px;background:var(--paper);border-bottom:1px solid var(--cardline)}
 #ipdV .rvtb #ipdFn{flex:1 1 180px;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;order:-1}
@@ -954,13 +963,13 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 .ipact{grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr)}.ipact .okb{font-size:17px;white-space:nowrap}.ipact .okb,.ipact .okb:hover{background:var(--ok);border-color:var(--ok);color:#fff}.ipact .okb:disabled{background:#5d8f72;border-color:#5d8f72}.ipact .okb.arm,.ipact .okb.warn{white-space:normal}
 .ipact .ipnav{min-height:54px;line-height:1.2;flex-direction:column;gap:0;font-weight:700}
 .ipact .ipnav small{font-weight:500;font-size:12px;color:var(--mute);max-width:100%;overflow:hidden;text-overflow:ellipsis}
-@media (max-width:900px){.ipapp,#ipd.m-brw .ipapp{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,50%) minmax(0,50%)}.ipctx .ipmode{margin-inline-start:0}}
+@media (max-width:900px){.ipapp,#ipd.m-brw .ipapp{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,50%) minmax(0,50%)}.ipctx .ipmode{margin-inline-start:0}}
 @media (max-width:640px){
   .ipbar{flex-wrap:wrap;padding-block:6px}.ipbar h2{flex:1;font-size:17px}.ipbar .seg{order:5;width:100%}.ipbar .seg button{flex:1;padding:2px 6px;font-size:14px}
   .ipdec{display:none}.ipbar .cnt{display:none}.ipq.on #ipdQ{width:140px}#ipdX{font-size:0;padding:0}#ipdX::before{content:"✕";font-size:18px}
   .ipctx{padding:6px 10px}.ipctx .ivf,.ipctx .ivi{flex:1 1 100%;max-width:none}.ipctx #ipdSub{max-width:none;flex:1 1 100%}#ipdV .rvtb #ipdFn{display:none}
-  .ipctx .ipmode{width:100%}.ipctx .ipmode label{flex:1;padding:2px 4px;font-size:13.5px}
-  #ipd.m-chk.typing .ipctx{display:none}
+  .ipmrow{padding:6px 8px}.ipmbox{padding:4px;gap:0}.ipmbox>span{display:none}.ipmrow .ipmode label{padding:2px 4px;font-size:14.5px}.ipmrow .ipmode label span{display:none}
+  #ipd.m-chk.typing .ipctx,#ipd.m-chk.typing .ipmrow{display:none}
   .ipscr{overflow:visible;flex:none}
   #ipd .ipf .f{grid-template-columns:7em minmax(0,1fr)}
   #ipd .ipbrw div{grid-template-columns:7.2em minmax(0,1fr) 12px}
@@ -1190,8 +1199,8 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     <span class="ipq" id="ipdQw"><input type="search" id="ipdQ" placeholder="بحث: رقم، مبلغ، مورد" aria-label="بحث في الفواتير"><button type="button" class="ipx ipqb" id="ipdQb" aria-label="بحث" aria-expanded="false">🔍</button></span><span class="iprd" id="ipdRd" role="status" aria-live="polite" hidden></span><button type="button" class="ipx hlpi" data-hlp="" aria-label="مساعدة: دليل الاستخدام">❓</button><button type="button" class="ipx" id="ipdX">✕ إغلاق</button></header>
   <div class="ipapp">
     <div class="ipctx"><nav class="ipven" aria-label="اختيار المورد والفاتورة" id="ipdVl"></nav>
-    <select id="ipdSub" aria-label="تصفية"></select>
-    <div class="ipmode" role="radiogroup" aria-label="وضع المراجعة"><input type="radio" name="ipm" id="ipm-brw" value="brw"><label for="ipm-brw"><i></i>👁 تصفح</label><input type="radio" name="ipm" id="ipm-chk" value="chk" checked><label for="ipm-chk"><i></i>✍️ تدقيق وإدخال<b class="ipml"> يدوي</b></label><input type="radio" name="ipm" id="ipm-fix" value="fix"><label for="ipm-fix"><i></i>⌖ تحديث القراءة<b class="ipml"> يدوي</b> <span id="ipdTcN"></span></label><button type="button" id="ipdAll" hidden>▦ كل الخانات</button></div></div>
+    <select id="ipdSub" aria-label="تصفية"></select></div>
+    <div class="ipmrow"><div class="ipmbox"><span>وضع المراجعة</span><div class="ipmode" role="radiogroup" aria-label="وضع المراجعة"><input type="radio" name="ipm" id="ipm-brw" value="brw"><label for="ipm-brw"><i></i>👁 تصفح</label><input type="radio" name="ipm" id="ipm-chk" value="chk" checked><label for="ipm-chk"><i></i>✍️ تدقيق وإدخال<b class="ipml"> يدوي</b></label><input type="radio" name="ipm" id="ipm-fix" value="fix"><label for="ipm-fix"><i></i>⌖ تحديث القراءة<b class="ipml"> يدوي</b> <span id="ipdTcN"></span></label><button type="button" id="ipdAll" hidden>▦ كل الخانات</button></div></div></div>
     <p class="iempty" id="ipdNone" hidden></p>
     <section class="ipmid" aria-label="صورة الفاتورة" id="ipdMain"><div class="ipsteps" role="status"><b>📐 وضع التصحيح</b><span>اضغط «⌖ حدّد على الصورة» تحت الخانة الخطأ، ثم ارسم حول قيمتها الصحيحة واضغط «حفظ التعديلات».</span></div><div class="iphd"><span id="ipdFn"></span><span>اضغط أي خانة لتظليل مكانها في الفاتورة</span></div><div class="ipsib" id="ipdSib" hidden></div><div class="rvh ipv" id="ipdV"></div><div class="ipkb" id="ipdKb"><button type="button" data-kb="-1">↑ السابقة</button><button type="button" data-kb="1" class="pri">التالية ↓</button><button type="button" data-kb="0">✓ تم</button></div></section>
     <section class="ipform" aria-label="بيانات الفاتورة">
@@ -1246,7 +1255,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612180754'; window.APP_VERSION = V;
+(function () { var V = '202612180911'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1259,16 +1268,16 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612180754"></script>
-<script src="parse.js?v=202612180754"></script>
-<script src="export.js?v=202612180754"></script>
-<script src="digits.js?v=202612180754"></script>
-<script src="split.js?v=202612180754"></script>
-<script src="scan.js?v=202612180754"></script>
-<script src="scan-ui.js?v=202612180754"></script>
-<script src="simple.js?v=202612180754"></script>
-<script src="help.js?v=202612180754"></script>
-<script src="search-select.js?v=202612180754"></script>
+<script src="config.js?v=202612180911"></script>
+<script src="parse.js?v=202612180911"></script>
+<script src="export.js?v=202612180911"></script>
+<script src="digits.js?v=202612180911"></script>
+<script src="split.js?v=202612180911"></script>
+<script src="scan.js?v=202612180911"></script>
+<script src="scan-ui.js?v=202612180911"></script>
+<script src="simple.js?v=202612180911"></script>
+<script src="help.js?v=202612180911"></script>
+<script src="search-select.js?v=202612180911"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
