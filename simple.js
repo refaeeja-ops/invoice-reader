@@ -1556,10 +1556,23 @@
     v('invoice_number', p.no); v('invoice_date', p.date); v('total', p.total); v('tax_amount', p.vat); v('vendor_name', p.vendor); v('vendor_tax_number', p.vatId);
     if (p.pay) x.payment_method = payNorm(p.pay) || p.pay; if (p.project) x.project = String(p.project); if (p.product) x.productId = String(p.product);
     x.note = p.note || ''; x.vNote = `↩ أُعيدت من الإقرار (كان رقمها ${p.invId})${p.why ? ': ' + p.why : ''}. راجعها ثم اعتمدها لتُرفع برقم جديد`; x.pulled = { invId: p.invId, at: new Date().toISOString() }; }
+  // مؤشر عائم ظاهر في كل الصفحات (طلب المستخدم 18 ديسمبر): تجهيز الملفات، ثم قراءتها، ثم الرفع إلى الإقرار
+  const gb = { prep: 0 };
+  function gbDraw() {
+    let el = $('gBusy'); if (!el) { el = document.createElement('div'); el.id = 'gBusy'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
+    const nLive = Object.keys(live).filter(k => !live[k].reread).length, b = upSum;
+    let t = '';
+    if (typeof up !== 'undefined' && up && up.busy) t = up.prog || '⏳ جارٍ الرفع إلى الإقرار…';
+    else if (gb.prep) t = `⏳ جارٍ تجهيز ${gb.prep} ملف للقراءة…`;
+    else if (nLive) t = b && b.added && b.read + b.failed < b.added ? `⏳ جارٍ قراءة ${Math.min(b.read + b.failed + 1, b.added)} من ${b.added}` : `⏳ جارٍ قراءة ${nLive} ملف`;
+    const dl = [...document.querySelectorAll('dialog[open]')].pop(), par = dl || document.body; if (el.parentNode !== par) par.appendChild(el);
+    if (el.hidden !== !t) el.hidden = !t; if (t && el.textContent !== t.replace(/^⏳\s*/, "")) el.innerHTML = `<i aria-hidden="true"></i>${esc(t.replace(/^⏳\s*/, ""))}`;
+  }
+  setInterval(() => { try { gbDraw(); } catch (e) { } }, 600);
   async function addFiles(files, fromCam, kind, vk, force) {
     const fs = [...(files || [])]; // نسخة فورية: بعض المصادر تُفرَّغ بعد الاستدعاء
     let idx = null;
-    if (!fromCam && !force && fs.some(f => !f.drv && isInv(f))) { const t = setTimeout(() => toast('⏳ أتحقق هل رُفعت هذه الملفات من قبل…'), 700); try { idx = await upfServer(); } finally { clearTimeout(t); } }
+    if (!fromCam && !force && fs.some(f => !f.drv && isInv(f))) { gb.prep = fs.filter(isInv).length; gbDraw(); try { idx = await upfServer(); } finally { gb.prep = 0; } }
     addFiles0(fs, fromCam, kind, vk, force, idx);
   }
   function addFiles0(files, fromCam, kind, vk, force, idx) {

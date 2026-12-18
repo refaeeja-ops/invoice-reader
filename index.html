@@ -71,6 +71,7 @@ button:disabled{opacity:.5;cursor:default}
 .lbstage img{display:block;margin:0 auto;max-width:none;background:#fff}
 #lbNone{color:#fff;padding:30px;text-align:center}
 .offbar{margin:0;padding:10px 14px;background:#fff3d6;color:#5a3a00;border-bottom:3px solid #b37400;font-size:14px;line-height:1.6}.offbar[hidden]{display:none}
+#gBusy{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:59;background:var(--ink);color:var(--paper);padding:8px 16px;border-radius:999px;font-size:15px;box-shadow:0 2px 10px rgba(0,0,0,.25);max-width:92vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:8px}#gBusy[hidden]{display:none}#gBusy i{width:14px;height:14px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:gbspin .8s linear infinite;flex:none}@keyframes gbspin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){#gBusy i{animation:none}}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%) translateY(120px);opacity:0;visibility:hidden;background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:6px;transition:transform .25s;z-index:60;max-width:92vw}
 .toast.on{transform:translateX(-50%);opacity:1;visibility:visible}
 .undo{position:fixed;top:50%;inset-inline:0;margin:auto;width:max-content;max-width:min(88vw,420px);background:var(--ink);color:var(--paper);padding:4px 4px 4px 10px;border-radius:12px;display:flex;gap:8px;align-items:center;z-index:61;font-size:14px;line-height:1.35;box-shadow:0 8px 24px rgba(0,0,0,.35);transform:translate(var(--dx,0px),calc(-50% + var(--dy,0px)));touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}.undo.drag{cursor:grabbing;opacity:.9}.undo .ux{min-height:34px;min-width:34px;padding:0;background:transparent;color:var(--paper);border:0;font-size:16px}
@@ -1120,7 +1121,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612180709'; window.APP_VERSION = V;
+(function () { var V = '202612180713'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1133,16 +1134,16 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612180709"></script>
-<script src="parse.js?v=202612180709"></script>
-<script src="export.js?v=202612180709"></script>
-<script src="digits.js?v=202612180709"></script>
-<script src="split.js?v=202612180709"></script>
-<script src="scan.js?v=202612180709"></script>
-<script src="scan-ui.js?v=202612180709"></script>
-<script src="simple.js?v=202612180709"></script>
-<script src="help.js?v=202612180709"></script>
-<script src="search-select.js?v=202612180709"></script>
+<script src="config.js?v=202612180713"></script>
+<script src="parse.js?v=202612180713"></script>
+<script src="export.js?v=202612180713"></script>
+<script src="digits.js?v=202612180713"></script>
+<script src="split.js?v=202612180713"></script>
+<script src="scan.js?v=202612180713"></script>
+<script src="scan-ui.js?v=202612180713"></script>
+<script src="simple.js?v=202612180713"></script>
+<script src="help.js?v=202612180713"></script>
+<script src="search-select.js?v=202612180713"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
