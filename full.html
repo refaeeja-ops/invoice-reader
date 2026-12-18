@@ -19,12 +19,13 @@
 --blue:light-dark(#2340c8,#8ea2ff);--stamp:light-dark(#c81d33,#ff7b8b);--ok:light-dark(#11743f,#5fd69a);--soft:light-dark(#f3f5fc,#1e2442)}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:url(logo-bg.png) center 52%/min(88vw,720px) auto no-repeat;opacity:.25}
 h1,h2,h3{font-family:"Readex Pro","IBM Plex Sans Arabic",sans-serif;line-height:1.15;margin:0;text-wrap:balance}
 .top{background:var(--band);color:#fff;padding:clamp(24px,4vw,44px) max(5vw,16px) 92px}
 .top h1{font-size:clamp(32px,5vw,44px)}
 .top p{margin:8px 0 0;max-width:62ch;opacity:.92}
 main{max-width:1200px;margin:0 auto 48px;padding:0 max(3vw,12px);display:grid;gap:22px}
-.slip{background:var(--paper);border-radius:6px;padding:clamp(16px,3vw,30px);box-shadow:0 1px 0 var(--line),0 18px 40px -24px #0b1550aa}
+.slip{background:rgba(255,255,255,.9);border-radius:6px;padding:clamp(16px,3vw,30px);box-shadow:0 1px 0 var(--line),0 18px 40px -24px #0b1550aa}
 .cap{max-width:820px;width:100%;margin-inline:auto}
 .drop{border:2px dashed var(--line);border-radius:6px;padding:26px 16px;text-align:center;transition:border-color .2s,background .2s}
 .drop.over{border-color:var(--blue);background:var(--soft)}
@@ -349,12 +350,12 @@ td.act .st{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-conten
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="parse.js?v=202612181103"></script>
-<script src="export.js?v=202612181103"></script>
-<script src="digits.js?v=202612181103"></script>
-<script src="config.js?v=202612181103"></script>
-<script src="ref.js?v=202612181103"></script>
-<script src="closebtn.js?v=202612181103"></script>
-<script src="app.js?v=202612181103"></script>
+<script src="parse.js?v=202612181414"></script>
+<script src="export.js?v=202612181414"></script>
+<script src="digits.js?v=202612181414"></script>
+<script src="config.js?v=202612181414"></script>
+<script src="ref.js?v=202612181414"></script>
+<script src="closebtn.js?v=202612181414"></script>
+<script src="app.js?v=202612181414"></script>
 </body>
 </html>

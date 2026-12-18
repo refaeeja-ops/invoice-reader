@@ -15,12 +15,14 @@
 :root{color-scheme:light;--bg:#dfe3ee;--band:#1838b8;--paper:#fff;--ink:#0f1222;--mute:#4a5068;--line:#a9b1c8;--cardline:#c3c9da;--lbl:#2f3550;--val:#0f1222;--inbg:#f3f5fa;--tplbg:#fffbd6;--blue:#1838b8;--stamp:#b3121f;--stampink:#8f0d18;--ok:#0b6a35;--soft:#f3f5fa;--warnbg:#ffe9eb;--ld1:#fff;--ld2:#111;--ld3:#ffe600}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip}
+/* شعار درة الشاطئ كخلفية باهتة خلف التطبيق (18 ديسمبر 2026): ثابتة في الوسط ولا تعيق القراءة ولا اللمس */
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:url(logo-bg.png) center 52%/min(88vw,720px) auto no-repeat;opacity:.25}
 h1,h2{font-family:"Readex Pro","IBM Plex Sans Arabic",sans-serif;line-height:1.2;margin:0}
 .top{background:var(--band);color:#fff;padding:clamp(20px,4vw,36px) max(5vw,16px) 80px}
 .top h1{font-size:clamp(28px,5vw,40px)}
 .top p{margin:6px 0 0;opacity:.92}
 main{max-width:1000px;margin:-56px auto 48px;padding:0 max(3vw,12px);display:grid;gap:18px}
-.slip{background:var(--paper);border-radius:6px;padding:clamp(16px,3vw,26px);box-shadow:0 1px 0 var(--cardline),0 18px 40px -24px #0b1550aa}
+.slip{background:rgba(255,255,255,.9);border-radius:6px;padding:clamp(16px,3vw,26px);box-shadow:0 1px 0 var(--cardline),0 18px 40px -24px #0b1550aa}
 .drop{border:2px dashed var(--line);border-radius:6px;padding:22px 14px;text-align:center}
 .drop.over{border-color:var(--blue);background:var(--soft)}
 .drop p{margin:0;color:var(--mute)}
@@ -649,7 +651,7 @@ body.dbon{padding-bottom:140px}}
 .mr-f .pkbtns{position:static;padding:0;margin:0}.mr-f .pkbtns button{min-height:40px;font-size:15px}.mr-f .pkchk{font-size:13px}
 /* لوحة المراجعة حسب المورد: الموردون | صورة الفاتورة | الخانات — مصممة للآيباد بالعرض */
 .ipdopen{background:var(--ink);border-color:var(--ink);color:var(--ld1);font-weight:700}
-.ipd{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;flex-direction:column;height:100dvh}
+.ipd{position:fixed;inset:0;z-index:40;background:linear-gradient(rgba(223,227,238,.84),rgba(223,227,238,.84)),url(logo-bg.png) center 52%/min(88vw,720px) auto no-repeat,var(--bg);display:flex;flex-direction:column;height:100dvh}
 .ipbar{background:var(--band);color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left))}
 .ipbar h2{font-size:19px}.ipbar .cnt{font-size:14px;opacity:.95;flex:1;white-space:nowrap}
 .ipbar .seg{display:flex;border:1.5px solid #fff;border-radius:8px;overflow:hidden}
@@ -1260,7 +1262,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612181103'; window.APP_VERSION = V;
+(function () { var V = '202612181414'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1273,17 +1275,17 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612181103"></script>
-<script src="parse.js?v=202612181103"></script>
-<script src="export.js?v=202612181103"></script>
-<script src="digits.js?v=202612181103"></script>
-<script src="split.js?v=202612181103"></script>
-<script src="scan.js?v=202612181103"></script>
-<script src="scan-ui.js?v=202612181103"></script>
-<script src="simple.js?v=202612181103"></script>
-<script src="closebtn.js?v=202612181103"></script>
-<script src="help.js?v=202612181103"></script>
-<script src="search-select.js?v=202612181103"></script>
+<script src="config.js?v=202612181414"></script>
+<script src="parse.js?v=202612181414"></script>
+<script src="export.js?v=202612181414"></script>
+<script src="digits.js?v=202612181414"></script>
+<script src="split.js?v=202612181414"></script>
+<script src="scan.js?v=202612181414"></script>
+<script src="scan-ui.js?v=202612181414"></script>
+<script src="simple.js?v=202612181414"></script>
+<script src="closebtn.js?v=202612181414"></script>
+<script src="help.js?v=202612181414"></script>
+<script src="search-select.js?v=202612181414"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
