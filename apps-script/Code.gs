@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261258;
+const CODE_VER = 20261259;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -95,7 +95,6 @@ function onOpen() {
     .addItem('توحيد VATID في SuppliersT (رقم صحيح)', 'normSupplierVat')
     .addItem('🔄 تحديث نسخة الموردين (بعد تعديل SuppliersT يدويًا)', 'refreshSuppliers')
     .addItem('✔ تصحيح صفوف التطبيق في InvoiceT (المراجعة TRUE و EnteredBy)', 'fixAppRows')
-    .addItem('⬇ تحديث SuppliersT و ProductsT و SupplierProductT من ExpensesT', 'refSync2Menu')
     .addSeparator()
     .addItem('القراءة السحابية: وضع مفتاح Gemini المجاني', 'setAiKey')
     .addItem('القراءة السحابية: اختبار المفتاح', 'testAiKey')
@@ -768,7 +767,7 @@ function doPost(e) { T0_ = Date.now(); FI_ST_MEMO_ = null; RV_M_ = null;
   if (!auth_(body.email, body.token)) return json_({ ok: false, error: 'هذا البريد غير مسموح له أو الرمز غير صحيح' });
   const who = normEmail_(body.email);
   if (body.action === 'ai') return json_(aiRead_(body)); // القراءة السحابية لا تحتاج قفل الإقرار
-  if (/^(setAiKey|refApply|refExpSet)$/.test(body.action || '') && !setTokOk_(body)) return json_({ ok: false, ref: 1, code: 'pw', error: 'افتح ⚙️ الإعدادات بكلمة المرور أولًا، ثم أعد المحاولة' });
+  if (/^(setAiKey|refExpSet)$/.test(body.action || '') && !setTokOk_(body)) return json_({ ok: false, ref: 1, code: 'pw', error: 'افتح ⚙️ الإعدادات بكلمة المرور أولًا، ثم أعد المحاولة' });
   if (body.action === 'setAiKey') { // وضع المفتاح من التطبيق (بديل عن نافذة القائمة التي قد لا تظهر على الآيباد والجوال)
     const k = String(body.key || '').trim();
     if (!/^[A-Za-z0-9._\-]{20,200}$/.test(k)) return json_({ ok: false, error: 'المفتاح غير صحيح' });
@@ -797,7 +796,6 @@ function doPost(e) { T0_ = Date.now(); FI_ST_MEMO_ = null; RV_M_ = null;
   if (body.action === 'tabData') return tgtRd(T => tabData_(T, body.kind, body.since, body.stamp));
   if (body.action === 'prodLists') return tgtRd(T => prodLists_(T)); // المنتجات والموردون والربط (قراءة فقط)
   if (body.action === 'refInfo') { try { return json_(refInfo_(SpreadsheetApp.getActiveSpreadsheet())); } catch (er) { return json_({ ok: false, ref: 1, error: String(er && er.message || er) }); } } // «⋯ المزيد»: ملف ExpensesT المحدد (قراءة فقط)
-  if (body.action === 'refPlan') { try { return json_(refPlan_(SpreadsheetApp.getActiveSpreadsheet())); } catch (er) { return json_({ ok: false, ref: 1, code: er && er.code || '', error: String(er && er.message || er) }); } } // معاينة التحديث من ExpensesT (قراءة فقط من الملفين)
   if (/^tr(Info|Check|Status|MapGet|List|St)$/.test(body.action || '')) { try { return json_(body.action === 'trSt' ? trSt_(SpreadsheetApp.getActiveSpreadsheet()) : body.action === 'trList' ? trList_(SpreadsheetApp.getActiveSpreadsheet()) : body.action === 'trInfo' ? trInfo_(SpreadsheetApp.getActiveSpreadsheet()) : body.action === 'trMapGet' ? trMapGet_(SpreadsheetApp.getActiveSpreadsheet()) : body.action === 'trStatus' ? { ok: true, tr: 1, job: trJobOut_(trJob_()) } : trCheck_(SpreadsheetApp.getActiveSpreadsheet(), body)); } catch (er) { return json_({ ok: false, tr: 1, code: er && er.code || '', error: String(er && er.message || er) }); } } // «📤 نقل إلى سجلات المشاريع»: قراءة فقط
   if (/^tr(Start|Stop|Clear|MapSet|Del|List)$/.test(body.action || '') && !setTokOk_(body)) return json_({ ok: false, tr: 1, code: 'pw', error: 'افتح ⚙️ الإعدادات بكلمة المرور أولًا، ثم أعد المحاولة' });
   if (body.action === 'declFile') return tgtRd(T => declFile_(T, body)); // معاينة ملف فاتورة في جدول الإقرار داخل التطبيق (قراءة فقط، الملف المرتبط بصف InvoiceT فقط)
@@ -811,7 +809,7 @@ function doPost(e) { T0_ = Date.now(); FI_ST_MEMO_ = null; RV_M_ = null;
     catch (er) { return json_({ ok: false, fi: 1, error: String(er && er.message || er) }); }
   }
   // 🔒 الإعدادات والدمج والتفريغ تحتاج كلمة مرور الإعدادات (رمز مؤقت 30 دقيقة من setPw) متى عُيّنت كلمة مرور
-  if (/^(refExpSet|refApply)$/.test(body.action || '') && !setTokOk_(body)) return json_({ ok: false, ref: 1, code: 'pw', error: 'افتح الإعدادات بكلمة المرور أولًا، ثم أعد المحاولة' });
+  if (/^(refExpSet)$/.test(body.action || '') && !setTokOk_(body)) return json_({ ok: false, ref: 1, code: 'pw', error: 'افتح الإعدادات بكلمة المرور أولًا، ثم أعد المحاولة' });
   if (body.action === 'fiSet' && !setTokOk_(body)) return json_({ ok: false, fi: 1, code: 'pw', error: 'افتح الإعدادات بكلمة المرور أولًا (⚙ في الصفحة الرئيسية)، ثم أعد المحاولة' });
   // الإقرار مشغول بطلب آخر أكثر من 30 ثانية: رسالة واضحة بدل صفحة خطأ (والتطبيق يعيد المحاولة تلقائيًا)
   const lock = LockService.getScriptLock();
@@ -857,7 +855,6 @@ function doPost(e) { T0_ = Date.now(); FI_ST_MEMO_ = null; RV_M_ = null;
     }
     if (body.action === 'invAdd') { try { return json_(invAdd_(ss, body, who)); } catch (er) { return json_({ ok: false, code: er && er.code || '', error: String(er && er.message || er) }); } } // فاتورة يدوية
     if (body.action === 'refExpSet') { try { return json_(refExpSet_(ss, body, who)); } catch (er) { return json_({ ok: false, ref: 1, error: String(er && er.message || er) }); } } // رابط ExpensesT (للقراءة منه فقط)
-    if (body.action === 'refApply') { try { return json_(refApply_(ss, body, who)); } catch (er) { return json_({ ok: false, ref: 1, code: er && er.code || '', error: String(er && er.message || er) }); } } // تطبيق التحديث في «نموذج الفواتير» فقط
     if (body.action === 'prod') { let T; try { T = tgt_(ss); } catch (er) { return json_({ ok: false, code: 'tgt', error: er.message }); } return json_(prodOp_(T, body, who)); } // إضافة منتج أو تعديله أو ربطه بمورد (في الملف النهائي)
     if (body.action === 'zones') { zonesWrite_(ss, body.put, who); const z = zonesRead_(ss); return json_({ ok: true, zones: z.zones, deleted: z.deleted }); }
     // الطريقة القديمة (إرسال بلا نوع طلب) أُوقفت: كل الحفظ يمر عبر fiApprove بعد الاعتماد
@@ -1841,15 +1838,11 @@ function setupCheck_(ss) {
   return { ok: true, items: out, ver: CODE_VER };
 }
 
-// ---------- «⋯ المزيد» ← تحديث بيانات المنتجات والموردين من ExpensesT (قاعدة المستخدم 10 ديسمبر) ----------
-// ExpensesT يُقرأ فقط ولا يُكتب فيه أبدًا. يُحدَّث في «نموذج الفواتير»: SuppliersT و ProductsT و SupplierProductT
-// بالمقارنة صفًا صفًا: تُضاف الجديدة، وتُحدَّث الخانات المختلفة، ولا يُحذف أي صف (صفوف التطبيق تبقى كما هي)
-// ولا يُكتب فوق رقم مستخدم لمورد/منتج آخر (تعارض يُعرض ولا يُنفَّذ). الخطوة 1 refPlan (قراءة فقط) ثم refApply بعد موافقة المستخدم
+// ---------- ملف سجلات المشاريع (ExpensesT): يُقرأ فقط ولا يُكتب فيه من هنا. أوراقه التي يجب أن توجد فيه ----------
 const REF2_ = [
   { name: 'SuppliersT', id: 'SupID', title: 'الموردون' },
   { name: 'ProductsT', id: 'ProductID', title: 'المنتجات' },
   { name: 'SupplierProductT', id: 'ID', title: 'ربط المنتجات بالموردين', pair: true }];
-const refAppRow_ = (r, h) => { const i = hIdx_(h, 'EnteredBy'); return i >= 0 && /application|التطبيق/i.test(str_(r[i])); };
 const refNorm_ = v => { if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm').replace(/ 00:00$/, '');
   if (v === true || v === false) return v ? 'TRUE' : 'FALSE'; if (typeof v === 'number') return isFinite(v) ? (Number.isInteger(v) ? v.toFixed(0) : String(v)) : '';
   const s = String(v == null ? '' : v).trim(); if (/^(true|false)$/i.test(s)) return s.toUpperCase(); return s.replace(/^(\d+)\.0+$/, '$1'); };
@@ -1868,100 +1861,6 @@ function refExpSet_(ss, b, who) {
   const miss = REF2_.map(t => t.name).filter(n => !sheet_(bk, n)); if (miss.length) return { ok: false, ref: 1, error: 'لا توجد في هذا الملف ورقة: ' + miss.join('، ') };
   cfgWrite_(ss, CFG_EXP, id, bk.getName(), bk.getUrl(), who); try { expUncache_(ss); } catch (e) { }
   return { ok: true, ref: 1, exp: { set: true, name: bk.getName() } };
-}
-// يبني الخطة كاملة (بدون أي كتابة). T = «نموذج الفواتير»، M = ExpensesT
-function refPlan0_(ss) {
-  const M = refExpBook_(ss), tabs = {}, out = [];
-  REF2_.forEach(t => { const ms = sheet_(M, t.name), ls = sheet_(ss, t.name), mv = values_(ms), lv = values_(ls);
-    tabs[t.name] = { t, ms, ls, mv, lv, mh: mv.length ? mv[0].map(str_) : [], lh: lv.length ? lv[0].map(str_) : [] }; });
-  const full = r => r.some(v => v !== '' && v != null);
-  const ident = (name, r, h) => { if (name === 'SuppliersT') { const v = vatShort_(r[hIdx_(h, 'VATID')]); return { vat: v, nm: nameKey_(r[hIdx_(h, 'SupfName')]) }; }
-    return { nm: prodKey_(r[hIdx_(h, 'ProductName')]) }; };
-  const map = { SuppliersT: {}, ProductsT: {} }; // رقم في ExpensesT ← رقم نفس المورد/المنتج هنا (عند اختلاف الرقم)
-  const have = { SuppliersT: new Set(), ProductsT: new Set() }, bad = { SuppliersT: new Set(), ProductsT: new Set() }; // الأرقام الموجودة هنا بعد التحديث، والمتعارضة
-  REF2_.forEach(t => { const X = tabs[t.name], res = { name: t.name, title: t.title, add: [], upd: [], clash: [], dup: [], orphan: [], kept: 0, missCols: [], noSheet: !X.ls, noSrc: !X.ms, mRows: 0, lRows: 0 };
-    out.push(res); if (!X.ms || !X.mv.length) return;
-    const mh = X.mh, lh = X.ls && X.lv.length ? X.lh : mh.slice(), lRows = X.ls ? X.lv.slice(1) : [];
-    X.lhEff = lh; res.missCols = mh.filter(n => n && hIdx_(lh, n) < 0);
-    const cols = mh.map((n, i) => ({ n, mi: i, li: hIdx_(lh, n) })).filter(c => c.n && c.li >= 0);
-    const li = n => hIdx_(lh, n), mi = n => hIdx_(mh, n);
-    res.lRows = lRows.filter(full).length; res.mRows = X.mv.slice(1).filter(full).length;
-    const lbl = (r, h) => t.pair ? '' : str_(r[hIdx_(h, t.name === 'SuppliersT' ? 'SupfName' : 'ProductName')]);
-    if (!t.pair) {
-      const lId = {}, lByVat = {}, lByNm = {};
-      lRows.forEach((r, k) => { const id = refInt_(r[li(t.id)]); if (id == null) return; lId[id] = { r, row: k + 2 }; have[t.name].add(id);
-        const d = ident(t.name, r, lh); if (d.vat != null) lByVat[d.vat] = lByVat[d.vat] != null ? lByVat[d.vat] : id; if (d.nm) lByNm[d.nm] = lByNm[d.nm] != null ? lByNm[d.nm] : id; });
-      const seen = {};
-      X.mv.slice(1).forEach(r => { if (!full(r)) return; const id = refInt_(r[mi(t.id)]); if (id == null || seen[id]) return; seen[id] = 1;
-        const d = ident(t.name, r, mh), L = lId[id];
-        if (L) { const e = ident(t.name, L.r, lh), app = refAppRow_(L.r, lh);
-          const diff = t.name === 'SuppliersT' ? (d.vat != null && e.vat != null ? d.vat !== e.vat : app && d.nm && e.nm && d.nm !== e.nm) : app && d.nm && e.nm && d.nm !== e.nm;
-          if (diff) { bad[t.name].add(id); res.clash.push({ id, here: lbl(L.r, lh) + (e.vat ? ' (' + e.vat + ')' : ''), there: lbl(r, mh) + (d.vat ? ' (' + d.vat + ')' : '') }); return; }
-          const ch = []; cols.forEach(c => { if (c.n.toLowerCase() === t.id.toLowerCase()) return; if (t.name === 'SuppliersT' && /^supfname$/i.test(c.n)) return; /* اسم المورد يُعدَّل في SuppliersT يدويًا فقط (قاعدة 10 ديسمبر) */ const a = refNorm_(L.r[c.li]), b = refNorm_(r[c.mi]); if (a !== b) ch.push({ c: c.n, li: c.li, from: a, to: b, v: r[c.mi] }); });
-          if (ch.length) res.upd.push({ id, label: lbl(r, mh), row: L.row, ch }); return; }
-        const o = t.name === 'SuppliersT' && d.vat != null && lByVat[d.vat] != null ? lByVat[d.vat] : t.name === 'ProductsT' && d.nm && lByNm[d.nm] != null ? lByNm[d.nm] : null;
-        if (o != null) { map[t.name][id] = o; res.dup.push({ id, label: lbl(r, mh), here: o }); return; }
-        res.add.push({ id, label: lbl(r, mh), vals: cols.map(c => [c.li, r[c.mi]]) }); have[t.name].add(id); });
-      res.kept = lRows.filter(r => { const id = refInt_(r[li(t.id)]); return id != null && !seen[id]; }).length;
-    } else {
-      const S = mi('SupID'), P = mi('ProductID'), LS = li('SupID'), LP = li('ProductID'), LI = li('ID'), MI = mi('ID');
-      if (S < 0 || P < 0 || LS < 0 || LP < 0) { res.error = 'ينقص عمود SupID أو ProductID'; return; }
-      const lPair = {}, lIds = new Set();
-      lRows.forEach((r, k) => { const s = refInt_(r[LS]), p = refInt_(r[LP]); if (LI >= 0) { const n = refInt_(r[LI]); if (n != null) lIds.add(n); } if (s == null || p == null) return; const key = s + '|' + p; if (!lPair[key]) lPair[key] = { r, row: k + 2 }; });
-      const taken = new Set(lIds); X.mv.slice(1).forEach(r => { if (MI >= 0) { const n = refInt_(r[MI]); if (n != null) taken.add(n); } });
-      const seen = {};
-      X.mv.slice(1).forEach(r => { if (!full(r)) return; let s = refInt_(r[S]), p = refInt_(r[P]); if (s == null || p == null) return;
-        const s0 = s, p0 = p; if (map.SuppliersT[s] != null) s = map.SuppliersT[s]; if (map.ProductsT[p] != null) p = map.ProductsT[p];
-        if (bad.SuppliersT.has(s0) || bad.ProductsT.has(p0)) { res.orphan.push({ id: s0 + '|' + p0, label: 'مورد ' + s0 + ' ↔ منتج ' + p0 + ' — رقم ' + (bad.SuppliersT.has(s0) ? 'المورد' : 'المنتج') + ' لشيء آخر هنا (متعارض)' }); return; }
-        const key = s + '|' + p; if (seen[key]) return; seen[key] = 1;
-        const L = lPair[key], label = 'مورد ' + s + ' ↔ منتج ' + p + (s !== s0 || p !== p0 ? ' (في ExpensesT: ' + s0 + ' ↔ ' + p0 + ')' : '');
-        if (L) { const ch = []; cols.forEach(c => { if (/^(id|supid|productid)$/i.test(c.n)) return; const a = refNorm_(L.r[c.li]), b = refNorm_(r[c.mi]); if (a !== b) ch.push({ c: c.n, li: c.li, from: a, to: b, v: r[c.mi] }); });
-          if (ch.length) res.upd.push({ id: key, label, row: L.row, ch }); return; }
-        if (!have.SuppliersT.has(s) || !have.ProductsT.has(p)) { res.orphan.push({ id: key, label: label + (!have.SuppliersT.has(s) ? ' — المورد غير موجود' : ' — المنتج غير موجود') }); return; }
-        let nid = MI >= 0 ? refInt_(r[MI]) : null, note = '';
-        if (LI >= 0) { if (nid == null || lIds.has(nid)) { const was = nid; nid = uidNew_(taken); note = was != null ? 'رقم الربط ' + was + ' مستخدم هنا، فأخذ ' + nid : ''; } lIds.add(nid); taken.add(nid); }
-        res.add.push({ id: key, label: label + (note ? ' — ' + note : ''), vals: cols.map(c => [c.li, /^supid$/i.test(c.n) ? idOut_(s) : /^productid$/i.test(c.n) ? idOut_(p) : /^id$/i.test(c.n) ? idOut_(nid) : r[c.mi]]) }); });
-      res.kept = Object.keys(lPair).filter(k => !seen[k]).length;
-    }
-  });
-  const sig = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(out.map(o => [o.name, o.add.map(a => [a.id, a.vals.map(v => refNorm_(v[1]))]), o.upd.map(u => [u.id, u.ch.map(c => [c.c, c.to])])])), Utilities.Charset.UTF_8));
-  return { M, tabs, out, sig };
-}
-const refShort_ = out => out.map(o => ({ name: o.name, title: o.title, error: o.error || (o.noSrc ? 'غير موجودة في ExpensesT' : ''), noSheet: o.noSheet, mRows: o.mRows, lRows: o.lRows, kept: o.kept, missCols: o.missCols,
-  add: o.add.length, upd: o.upd.length, clash: o.clash, dup: o.dup.slice(0, 50), nDup: o.dup.length, orphan: o.orphan.slice(0, 50), nOrphan: o.orphan.length,
-  addL: o.add.slice(0, 60).map(a => ({ id: a.id, label: a.label })), updL: o.upd.slice(0, 60).map(u => ({ id: u.id, label: u.label, ch: u.ch.map(c => ({ c: c.c, from: c.from, to: c.to })) })) }));
-function refPlan_(ss) { const P = refPlan0_(ss); return { ok: true, ref: 1, from: P.M.getName(), sig: P.sig, sheets: refShort_(P.out) }; }
-function refApply_(ss, b, who) {
-  const P = refPlan0_(ss); if (b.sig && b.sig !== P.sig) return { ok: false, ref: 1, code: 'changed', error: 'تغيّرت البيانات منذ المعاينة. راجع الملخص الجديد ثم وافق مرة أخرى', from: P.M.getName(), sig: P.sig, sheets: refShort_(P.out) };
-  const done = [];
-  P.out.forEach(o => { const X = P.tabs[o.name]; const r = { name: o.name, title: o.title, add: 0, upd: 0, cells: 0, skipF: [] };
-    done.push(r); if (o.error || !X.ms || (!o.add.length && !o.upd.length)) return;
-    let sh = X.ls; if (!sh) { sh = ss.insertSheet(o.name); sh.getRange(1, 1, 1, X.mh.length).setValues([X.mh]); X.lv = [X.mh]; }
-    const W = Math.max(sh.getLastColumn(), X.lhEff.length), n = sh.getLastRow();
-    const fr = n > 1 ? sh.getRange(2, 1, n - 1, W).getFormulas() : [], fCol = new Set(); fr.forEach(row => row.forEach((f, i) => { if (f) fCol.add(i); }));
-    if (o.upd.length && n > 1) { // تُكتب الخانات المتغيرة وحدها (لا أعمدة كاملة)، والنص الذي يبدأ بصفر يبقى نصًا
-      const idc = X.t.pair ? -1 : hIdx_(X.lhEff, X.t.id || '');
-      o.upd.forEach(u => { if (idc >= 0 && refInt_(sh.getRange(u.row, idc + 1).getValue()) !== refInt_(u.id)) return; // الصف تغيّر مكانه منذ المعاينة: لا نكتب فيه
-        u.ch.forEach(c => { if (fCol.has(c.li)) { if (r.skipF.indexOf(c.c) < 0) r.skipF.push(c.c); return; }
-          const rg = sh.getRange(u.row, c.li + 1); if (typeof c.v === 'string' && /^0\d/.test(c.v)) rg.setNumberFormat('@'); rg.setValue(c.v); r.cells++; }); r.upd++; }); }
-    if (o.add.length) { const rows = o.add.map(a => { const x = new Array(W).fill(''); a.vals.forEach(([i, v]) => { if (!fCol.has(i)) x[i] = v; }); return x; });
-      const at = sh.getLastRow() + 1; sh.getRange(at, 1, rows.length, W).setValues(rows);
-      if (n > 1) { const last = sh.getRange(n, 1, 1, W).getFormulasR1C1()[0]; last.forEach((f, i) => { if (f) sh.getRange(at, i + 1, rows.length, 1).setFormulaR1C1(f); }); }
-      const vc = hIdx_(X.lhEff, 'VATID'); if (vc >= 0) sh.getRange(at, vc + 1, rows.length, 1).setNumberFormat('0');
-      r.add = rows.length; }
-  });
-  try { supUncache_(ss); } catch (e) { }
-  try { log_(ss, [['تحديث المنتجات والموردين من ExpensesT', done.map(d => d.name + ': +' + d.add + ' جديد، ' + d.upd + ' مُحدَّث').join(' | ') + ' — ' + who]], 0, 0); } catch (e) { }
-  const after = REF2_.map(t => ({ name: t.name, rows: values_(sheet_(ss, t.name)).slice(1).filter(x => x.some(v => v !== '' && v != null)).length }));
-  return { ok: true, ref: 1, applied: 1, from: P.M.getName(), done, after, sheets: refShort_(P.out), at: new Date().toISOString() };
-}
-function refSync2Menu() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet(), ui = SpreadsheetApp.getUi();
-  let p; try { p = refPlan_(ss); } catch (e) { ui.alert(String(e.message || e)); return; }
-  const txt = p.sheets.map(s => s.title + ' (' + s.name + '): ' + (s.error || ('+' + s.add + ' جديد، ' + s.upd + ' تتغير، ' + s.clash.length + ' متعارض لن يُغيَّر، ' + s.nDup + ' مكرر لن يُضاف'))).join('\n');
-  if (ui.alert('تحديث المنتجات والموردين من ' + p.from + ' (قراءة فقط منه)', txt + '\n\nتطبيق التحديث على «نموذج الفواتير»؟', ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
-  const lock = LockService.getScriptLock(); if (!lock.tryLock(30000)) { ui.alert('الإقرار مشغول الآن، أعد المحاولة بعد لحظات'); return; }
-  try { const r = refApply_(ss, { sig: p.sig }, Session.getActiveUser().getEmail() || 'القائمة'); ui.alert(r.ok ? '✓ تم: ' + r.done.map(d => d.title + ' +' + d.add + ' / ' + d.upd + ' مُحدَّث').join('، ') : r.error); } finally { lock.releaseLock(); }
 }
 // ---------- «⋯ المزيد» ← تصدير الإقرار إلى Excel: كل أعمدة InvoiceT، المنتج باسمه، المورد برقمه واسمه ورقمه الضريبي، المشروع برقمه (قراءة فقط) ----------
 function declXls_(ss, headOnly) { // headOnly: أسماء الأعمدة فقط (لنافذة ترتيب أعمدة ملف Excel)
