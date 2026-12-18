@@ -966,6 +966,39 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
   #ipd .ipbrw div{grid-template-columns:7.2em minmax(0,1fr) 12px}
   .ipact .ipnav small{display:none}
 }
+
+/* ترتيب تبويب الإقرار (نموذج وافق عليه المستخدم 18 ديسمبر) */
+#dSec .dhd{justify-content:flex-start;flex-wrap:wrap}#dSec .dhd h2{display:flex;align-items:center;gap:8px;font-size:22px}
+.dcnt{background:var(--blue,#1838b8);color:#fff;border-radius:99px;font-size:15px;padding:0 10px;line-height:26px}.dcnt:empty{display:none}
+.dq{flex:1 1 260px;max-width:520px;display:flex;align-items:center;gap:6px;background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;min-height:44px}
+.dq input{border:0;outline:0;flex:1;min-height:40px;font:inherit;font-size:16px;background:none;padding:0}
+#dSec .dhd .tact{margin-inline-start:auto;flex-wrap:nowrap}#dSec .dic{min-width:48px;min-height:44px;font-size:20px;padding:2px 10px;background:#fff;border:1.5px solid var(--blue,#1838b8);border-radius:10px}
+#dFlt{background:#fff;border:1px solid #cfd5e4;border-radius:12px;padding:8px 10px;margin:10px 0 8px}#dFlt .dfr{align-items:end}
+.dftg{display:none}
+#dFlt .dfsum{background:#f3f5fa;color:var(--ink);padding:6px 12px}
+.dkp{display:flex;flex-wrap:wrap;align-items:stretch;background:#fff;border:1px solid #cfd5e4;border-radius:12px;margin:0 0 8px}
+.dkp .dtot{margin:0;gap:0;flex-wrap:nowrap}.dkp .dtc{border:0;border-inline-end:1px solid #e1e5ef;border-radius:0;background:none;padding:6px 16px;min-width:0}.dkp .dtc.rv{background:none}.dkp .dtc b{font-size:21px}
+.dkp .dtn{flex-basis:auto;align-self:center;padding:0 10px;color:var(--mute)}
+.dkp #dNote{margin:0;margin-inline-start:auto;padding:6px 12px;align-self:center;max-width:55%}.dkp #dNote:empty{display:none}
+.dkp .dstc{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+#dBv .dbv{margin:0 0 8px;padding:4px 12px;border-width:1.5px;border-radius:10px}#dBv .dbv summary{display:flex;gap:8px;align-items:center;min-height:36px}.dbvi{font-style:normal;margin-inline-start:auto;font-weight:600;font-size:14px;text-decoration:underline;flex:none}
+.dtw{background:#fff;border:1px solid #cfd5e4;border-radius:12px}
+.dtw .drep{margin:0;gap:2px;background:#e6eaf3;padding:4px 4px 0;border-radius:12px 12px 0 0;flex-wrap:nowrap;overflow-x:auto}
+.dtw .drep button{flex:none;border:0;border-radius:8px 8px 0 0;background:none;color:var(--mute);font-weight:600;min-height:42px}
+.dtw .drep button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:inset 0 3px 0 var(--blue,#1838b8)}
+.dtw .dsortw{padding:6px 8px 0;margin:0}.dtw .debar{margin:6px}.dtw .twrap{border:0;border-radius:0 0 12px 12px}
+@media (min-width:601px){.tt.dt .c-sup>span:first-child{display:block;-webkit-line-clamp:unset;white-space:nowrap;text-overflow:ellipsis;max-width:240px}.tt.dt tr.dmiss td:first-child{box-shadow:inset -4px 0 0 #e7a1a7}}
+.tt.dt .deb{min-height:30px;padding:1px 8px}
+#dBulk.dbulk{position:fixed;top:auto;bottom:12px;left:50%;transform:translateX(-50%);width:min(1100px,calc(100% - 24px));margin:0;z-index:25;background:#0f1222;border-radius:14px;box-shadow:0 10px 30px -10px #000a}
+@media (max-width:600px){
+ #dSec .dhd h2{font-size:20px}.dq{flex-basis:100%;max-width:none;order:3}#dSec .dhd .tact{order:4;flex-basis:100%;display:grid;grid-template-columns:minmax(0,1fr) auto auto;margin:0}
+ .dftg{display:flex;width:100%;justify-content:space-between;align-items:center;border:0;background:none;min-height:40px;font:inherit;font-weight:700;padding:0 4px;cursor:pointer}
+ #dFlt:not(.open) .dfr,#dFlt:not(.open) .dfadv{display:none}#dFlt .dfr{flex-direction:column;align-items:stretch}#dFlt label.f select,#dFlt .seg{width:100%}
+ .dkp .dtot{flex-basis:100%}.dkp .dtc{flex:1 1 33%;padding:6px 8px;border:0}.dkp .dtc b{font-size:16px}.dkp .dtn{display:none}
+ .dkp #dNote{flex-basis:100%;max-width:none;border-top:1px solid #e1e5ef;padding:6px 8px}
+ .tt.dt tr.dmiss{box-shadow:inset -4px 0 0 #e7a1a7}
+ #dBulk.dbulk{bottom:0;left:0;right:0;transform:none;width:auto;border-radius:14px 14px 0 0}
+}
 </style>
 </head>
 <body>
@@ -1051,15 +1084,14 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
     <p class="tnote">الفاتورة تُنقل إلى الإقرار (InvoiceT) تلقائيًا عند اعتمادها، وتفاصيلها الأخرى إلى ورقة «تفاصيل الفواتير». اضغط أي صف لفتحها في لوحة المراجعة.</p><div class="twrap" id="uT"></div>
   </section>
   <section class="slip tsec" id="dSec" aria-label="الإقرار">
-    <div class="thd"><h2>الإقرار <small>(InvoiceT)</small> <span id="dN"></span></h2><span class="tact"><input type="search" id="dQ" placeholder="بحث في الإقرار" aria-label="بحث"><button type="button" id="dMan" class="primary">＋ إدخال يدوي</button><button type="button" id="dRe">🔄 تحديث</button><button type="button" id="dXl" class="primary">⬇ تنزيل Excel</button></span></div>
-    <div class="dflt" id="dFlt">
+    <div class="thd dhd"><h2>الإقرار <span id="dN" class="dcnt"></span> <small>(InvoiceT)</small></h2><label class="dq"><span aria-hidden="true">🔍</span><input type="search" id="dQ" placeholder="بحث: رقم، مورد، مبلغ…" aria-label="بحث في الإقرار"></label><span class="tact"><button type="button" id="dMan" class="primary">＋ إدخال يدوي</button><button type="button" id="dRe" class="dic" title="تحديث الإقرار" aria-label="تحديث الإقرار">🔄</button><button type="button" id="dXl" class="dic" title="تنزيل Excel" aria-label="تنزيل Excel">📥</button></span></div>
+    <div class="dflt" id="dFlt"><button type="button" class="dftg" id="dfTg" aria-expanded="false" aria-controls="dFlt"><span>🎚 الفترة والفلاتر <b id="dfTgN"></b></span><span aria-hidden="true">▾</span></button>
       <div class="dfr"><div><small>الفترة</small><div class="seg" id="dfM"><button type="button" data-dfm="" aria-pressed="true">الكل</button><button type="button" data-dfm="q" aria-pressed="false">ربع سنة</button><button type="button" data-dfm="r" aria-pressed="false">بين تاريخين</button></div></div>
         <label class="f" id="dfQW" hidden><span>ربع السنة</span><select id="dfQ"></select></label>
         <label class="f dfRW" hidden><span>من تاريخ</span><input type="date" id="dfD1"></label><label class="f dfRW" hidden><span>إلى تاريخ</span><input type="date" id="dfD2"></label>
         <label class="f"><span>المورد (اكتب للبحث)</span><select id="dfS" data-ssq><option value="">كل الموردين</option></select></label>
         <label class="f"><span>المنتج (اكتب للبحث)</span><select id="dfPr" data-ssq><option value="">كل المنتجات</option></select></label>
         <button type="button" id="dfAdvB" aria-expanded="false">🔎 بحث متقدم ▾</button></div>
-      <div class="drep" id="dRep" role="group" aria-label="نوع العرض"><button type="button" data-drep="t" aria-pressed="true">📋 الفواتير</button><button type="button" data-drep="s" aria-pressed="false">🏢 ملخص حسب المورد</button><button type="button" data-drep="q" aria-pressed="false">📅 ملخص حسب ربع السنة والمشروع</button><button type="button" data-drep="p" aria-pressed="false">📦 ملخص حسب المنتج</button></div>
       <div class="dfadv" id="dfAdv" hidden>
         <label class="f"><span>رقم الفاتورة</span><input id="dfNo" dir="ltr" autocomplete="off"></label>
         <label class="f"><span>InvID</span><input id="dfId" dir="ltr" inputmode="numeric" autocomplete="off"></label>
@@ -1071,7 +1103,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
         <label class="f"><span>الناقص</span><select id="dfMiss"><option value="">لا يهم</option><option value="pj">بلا مشروع</option><option value="pr">بلا منتج</option><option value="tre">⛔ لم تُرحَّل بسبب خطأ</option><option value="st-up">✓ مرفوعة مسبقًا</option><option value="st-dx">♻ مكررة في ExpensesT</option><option value="st-no">! لم تُرفع وغير مكررة</option></select></label>
       </div>
       <div class="dfchips" id="dfCh"></div><div class="dfsum" id="dfSum"></div></div>
-    <p class="tnote" id="dNote"></p><div class="dtot" id="dTot"></div><div class="dsortw" id="dSortW"></div><div class="dbulk" id="dBulk" hidden><b id="dBulkN"></b><span class="dbwho" id="dBulkW"></span><button type="button" class="lnkb" id="dBulkAll"></button><span class="dbsp"></span><button type="button" data-bk="pd">📦 المنتج</button><button type="button" data-bk="pj">🏗 المشروع</button><button type="button" data-bk="pm">💳 طريقة الدفع</button><button type="button" class="dbx" id="dBulkClr">✕ إلغاء التحديد</button></div><div class="debar" id="deBar" hidden><b id="deBarT"></b><span><button type="button" id="deSaveAll" class="vgo">💾 حفظ التعديلات</button><button type="button" id="deUndoAll">تراجع عن التعديلات</button></span></div><div class="twrap" id="dT"></div>
+    <div class="dkp"><div class="dtot" id="dTot"></div><p class="tnote" id="dNote"></p></div><div id="dBv"></div><div class="dtw"><div class="drep" id="dRep" role="group" aria-label="نوع العرض"><button type="button" data-drep="t" aria-pressed="true">📋 الفواتير</button><button type="button" data-drep="s" aria-pressed="false">🏢 ملخص حسب المورد</button><button type="button" data-drep="q" aria-pressed="false">📅 ملخص حسب ربع السنة والمشروع</button><button type="button" data-drep="p" aria-pressed="false">📦 ملخص حسب المنتج</button></div><div class="dsortw" id="dSortW"></div><div class="dbulk" id="dBulk" hidden><b id="dBulkN"></b><span class="dbwho" id="dBulkW"></span><button type="button" class="lnkb" id="dBulkAll"></button><span class="dbsp"></span><button type="button" data-bk="pd">📦 المنتج</button><button type="button" data-bk="pj">🏗 المشروع</button><button type="button" data-bk="pm">💳 طريقة الدفع</button><button type="button" class="dbx" id="dBulkClr">✕ إلغاء التحديد</button></div><div class="debar" id="deBar" hidden><b id="deBarT"></b><span><button type="button" id="deSaveAll" class="vgo">💾 حفظ التعديلات</button><button type="button" id="deUndoAll">تراجع عن التعديلات</button></span></div><div class="twrap" id="dT"></div></div>
   </section>
   <section class="slip tsec" id="sSec" aria-label="قائمة الموردين">
     <div class="thd"><h2>قائمة الموردين <small>(SuppliersT)</small> <span id="sN"></span></h2><span class="tact"><input type="search" id="sQ" placeholder="بحث: اسم أو رقم ضريبي" aria-label="بحث"><button type="button" id="sSupNew">＋ مورد جديد</button><button type="button" id="sPrNew">＋ منتج جديد</button><button type="button" id="sPrEd">✏ تعديل منتج</button><button type="button" id="sRe">🔄 تحديث</button><button type="button" id="sSync" title="يستبدل SuppliersT و ProductsT و SupplierProductT في «نموذج الفواتير» بنسختها في ExpensesT">⬇ تحديث الموردين والمنتجات من ExpensesT</button></span></div>
@@ -1214,7 +1246,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612180740'; window.APP_VERSION = V;
+(function () { var V = '202612180741'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1227,16 +1259,16 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612180740"></script>
-<script src="parse.js?v=202612180740"></script>
-<script src="export.js?v=202612180740"></script>
-<script src="digits.js?v=202612180740"></script>
-<script src="split.js?v=202612180740"></script>
-<script src="scan.js?v=202612180740"></script>
-<script src="scan-ui.js?v=202612180740"></script>
-<script src="simple.js?v=202612180740"></script>
-<script src="help.js?v=202612180740"></script>
-<script src="search-select.js?v=202612180740"></script>
+<script src="config.js?v=202612180741"></script>
+<script src="parse.js?v=202612180741"></script>
+<script src="export.js?v=202612180741"></script>
+<script src="digits.js?v=202612180741"></script>
+<script src="split.js?v=202612180741"></script>
+<script src="scan.js?v=202612180741"></script>
+<script src="scan-ui.js?v=202612180741"></script>
+<script src="simple.js?v=202612180741"></script>
+<script src="help.js?v=202612180741"></script>
+<script src="search-select.js?v=202612180741"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
