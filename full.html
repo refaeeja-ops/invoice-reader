@@ -21,7 +21,8 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip}
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:url(logo-bg.png) center 52%/min(88vw,720px) auto no-repeat;opacity:.25}
 h1,h2,h3{font-family:"Readex Pro","IBM Plex Sans Arabic",sans-serif;line-height:1.15;margin:0;text-wrap:balance}
-.top{background:var(--band);color:#fff;padding:clamp(24px,4vw,44px) max(5vw,16px) 92px}
+.top{background:url(logo-top.png) no-repeat left max(3vw,12px) top 12px/auto 108px,var(--band);color:#fff;padding:clamp(24px,4vw,44px) max(5vw,16px) 92px}
+@media(max-width:600px){.top{background-position:left 8px top 6px;background-size:auto 64px}.top h1,.top p{position:relative}.top p{padding-top:0}}
 .top h1{font-size:clamp(32px,5vw,44px)}
 .top p{margin:8px 0 0;max-width:62ch;opacity:.92}
 main{max-width:1200px;margin:0 auto 48px;padding:0 max(3vw,12px);display:grid;gap:22px}
@@ -350,12 +351,12 @@ td.act .st{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-conten
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="parse.js?v=202612181414"></script>
-<script src="export.js?v=202612181414"></script>
-<script src="digits.js?v=202612181414"></script>
-<script src="config.js?v=202612181414"></script>
-<script src="ref.js?v=202612181414"></script>
-<script src="closebtn.js?v=202612181414"></script>
-<script src="app.js?v=202612181414"></script>
+<script src="parse.js?v=202612181434"></script>
+<script src="export.js?v=202612181434"></script>
+<script src="digits.js?v=202612181434"></script>
+<script src="config.js?v=202612181434"></script>
+<script src="ref.js?v=202612181434"></script>
+<script src="closebtn.js?v=202612181434"></script>
+<script src="app.js?v=202612181434"></script>
 </body>
 </html>
