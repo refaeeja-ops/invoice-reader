@@ -4962,8 +4962,8 @@
     const flt = q || R.length !== j.rows.length, old = j.older && !tabD.all;
     w.innerHTML = `<div class="dtc"><span>إجمالي الفواتير</span><b dir="ltr">${money(am)}</b></div>${E.vt >= 0 ? `<div class="dtc rv"><span>إجمالي الاسترداد (الضريبة)</span><b dir="ltr">${money(vt)}</b></div>` : ''}<div class="dtc nb"><span>عدد الفواتير</span><b>${n}</b></div>`
       + `<small class="dtn">${flt ? 'حسب البحث والفلاتر الحالية' : 'كل الفواتير المعروضة'}${old ? ' — لا يشمل الفواتير الأقدم غير المحمّلة' : ''}</small>`
-      // قاعدة المستخدم 18 ديسمبر: تنبيه في الملخص عن كل مورد رقمه الضريبي مخالف للقواعد (فواتيره لا يُفحص تكرارها ولا تُرحَّل)
-      + (j.badVat && j.badVat.length ? `<details class="dbv" role="alert"><summary>⚠ ${j.badVat.length} مورد رقمه الضريبي مخالف للقواعد: لا يُفحص تكرار فواتيره ولا تُرحَّل حتى يُصحَّح في سجلات المشاريع (AppSheet)</summary><ul>${j.badVat.map(o => `<li><b>${esc(o.name || '')}</b> (SupID ${esc(o.id)}): الرقم <span dir="ltr">${esc(o.vat || '—')}</span>، ${esc(o.why)}${o.n ? ` · ${o.n} فاتورة في الإقرار` : ''}</li>`).join('')}</ul></details>` : ''); }
+      // قاعدة المستخدم 18 ديسمبر: تنبيه في الملخص عن كل مورد رقمه الضريبي مخالف للقواعد (يُفحص تكرارها بالرقم المسجّل، ولا تُرحَّل)
+      + (j.badVat && j.badVat.length ? `<details class="dbv" role="alert"><summary>⚠ ${j.badVat.length} مورد رقمه الضريبي مخالف للقواعد: يُفحص تكرار فواتيره بالرقم المسجّل كما هو، لكنها لا تُرحَّل حتى يُصحَّح في سجلات المشاريع (AppSheet)</summary><ul>${j.badVat.map(o => `<li><b>${esc(o.name || '')}</b> (SupID ${esc(o.id)}): الرقم <span dir="ltr">${esc(o.vat || '—')}</span>، ${esc(o.why)}${o.n ? ` · ${o.n} فاتورة في الإقرار` : ''}</li>`).join('')}</ul></details>` : ''); }
   const DCOL = { id: ['رقم', 8], no: ['الفاتورة', 18], dt: ['التاريخ', 12], am: ['مبلغ الفاتورة', 14], vt: ['الضريبة', 12], sup: ['المورد', 32], pd: ['المنتج', 22], pj: ['المشروع', 18], pm: ['طريقة الدفع', 14], up: ['وقت الرفع', 16], nt: ['ملاحظات', 40] };
   const DORD0 = Object.keys(DCOL), DOK = 'invoice-decl-cols-v1';
   function dOrd() { let a; try { a = JSON.parse(localStorage.getItem(DOK)); } catch { } if (!Array.isArray(a)) return DORD0.slice();

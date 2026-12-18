@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261254;
+const CODE_VER = 20261255;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -91,6 +91,11 @@ const vatDigits_ = v => typeof v === 'number' && isFinite(v) ? v.toFixed(0) : St
 // الرقم المختصر = أول 10 خانات كرقم صحيح (integer). الرقم الضريبي السعودي يبدأ بـ 3، فغير ذلك يُعد غير صالح ويرجع null
 // أرقام لا تُقبل أبدًا كرقم للمورد (رقمنا كمشترٍ المطبوع على الفواتير)
 const BLOCKED_VAT_ = [3112734016];
+// قاعدة المستخدم 18 ديسمبر: المورد برقم ضريبي مخالف (مثل 9 خانات) يُفحص تكرار فواتيره بالرقم المسجّل كما هو:
+// يطابق الرقم نفسه، أو رقمًا ضريبيًا في الفاتورة يبدأ به (الرقم المسجّل ناقص من آخره)
+const vatRaw_ = v => { if (vatShort_(v) !== null) return null; const d = vatDigits_(v); return d.length >= 5 && BLOCKED_VAT_.indexOf(Number(d.slice(0, 10))) < 0 ? d : null; };
+const vatRawHit_ = (raw, inv) => { const f = vatDigits_(inv); return !!raw && !!f && (f === raw || f.indexOf(raw) === 0 || raw.indexOf(f) === 0); };
+const vatKey_ = v => { const s = vatShort_(v); if (s !== null) return String(s); const r = vatRaw_(v); return r ? 'r' + r : null; };
 // سبب مخالفة رقم ضريبي لمورد (فارغ = سليم): يُحفظ في السجلات مختصرًا 10 خانات أو كاملًا 15 خانة
 const vatBad_ = v => { const d = vatDigits_(v); if (!d) return 'فارغ'; if (d.length !== 10 && d.length !== 15) return 'طوله ' + d.length + (d.length > 2 && d.length < 11 ? ' خانات' : ' خانة') + ' (المطلوب 10 أو 15)';
   if (d[0] !== '3') return 'لا يبدأ بالرقم 3'; if (d.length === 15 && d[14] !== '3') return 'لا ينتهي بالرقم 3'; if (BLOCKED_VAT_.indexOf(Number(d.slice(0, 10))) >= 0) return 'رقمنا كمشترٍ وليس رقم المورد'; return ''; };
@@ -1313,18 +1318,18 @@ function expInvKeys_(ss, pre) {
   if (pre && pre.exk) return pre.exk; if (EXK_M_) return EXK_M_;
   let R; if (!(cfgRead_(ss)[CFG_EXP] || {}).id) R = { off: 1, m: {} };
   else try { const X = refExpBook_(ss), E = trTab_(X, 'InvoiceT'), S = trTab_(X, 'SuppliersT'), m = {}, sv = {}, sn = {};
-    const a = trC_(S, 'SupID'), vi = trC_(S, 'VATID'), ni = trC_(S, 'SupfName'); if (a >= 0) S.v.slice(1).forEach(r => { const k = str_(r[a]); if (k && sv[k] === undefined) { sv[k] = vi >= 0 ? vatShort_(r[vi]) : null; sn[k] = ni >= 0 ? str_(r[ni]) : ''; } });
+    const a = trC_(S, 'SupID'), vi = trC_(S, 'VATID'), ni = trC_(S, 'SupfName'); if (a >= 0) S.v.slice(1).forEach(r => { const k = str_(r[a]); if (k && sv[k] === undefined) { sv[k] = vi >= 0 ? vatKey_(r[vi]) : null; sn[k] = ni >= 0 ? str_(r[ni]) : ''; } });
     const ci = trC_(E, 'InvID'), cn = trC_(E, 'InvoiceNo'), cs = trC_(E, 'SupID'), cv = trC_(E, 'VATID'), cd = trC_(E, 'InvDate'), ca = trC_(E, 'Invamount'), tz = Session.getScriptTimeZone();
-    if (ci >= 0 && cn >= 0) E.v.slice(1).forEach(r => { const no = invKey_(r[cn]); if (!no) return; const s = cs >= 0 ? str_(r[cs]) : ''; let v = cv >= 0 ? vatShort_(r[cv]) : null; if (v == null && s) v = sv[s] != null ? sv[s] : null; if (v == null) return;
-      const d = cd >= 0 ? r[cd] : ''; (m['v' + v + '|' + no] = m['v' + v + '|' + no] || []).push({ invId: idS_(r[ci]), no: str_(r[cn]), date: d instanceof Date ? Utilities.formatDate(d, tz, 'yyyy-MM-dd') : str_(d), total: ca >= 0 ? r[ca] : '', vendor: sn[s] || '', vatNo: String(v), src: 'x' }); });
+    if (ci >= 0 && cn >= 0) E.v.slice(1).forEach(r => { const no = invKey_(r[cn]); if (!no) return; const s = cs >= 0 ? str_(r[cs]) : ''; let v = cv >= 0 ? vatKey_(r[cv]) : null; if (v == null && s) v = sv[s] != null ? sv[s] : null; if (v == null) return;
+      const d = cd >= 0 ? r[cd] : ''; (m['v' + v + '|' + no] = m['v' + v + '|' + no] || []).push({ invId: idS_(r[ci]), no: str_(r[cn]), date: d instanceof Date ? Utilities.formatDate(d, tz, 'yyyy-MM-dd') : str_(d), total: ca >= 0 ? r[ca] : '', vendor: sn[s] || '', vatNo: String(v).replace(/^r/, ''), src: 'x' }); });
     R = { m }; } catch (e) { R = { err: String(e && e.message || e), m: {} }; }
   EXK_M_ = R; if (pre) pre.exk = R; return R;
 }
 function fiDups_(book, vat, no, invV, skip, supV) {
-  const out = [], k = invKey_(no), short = vatShort_(vat); if (!k || short === null) return out;
+  const out = [], k = invKey_(no), short = vatShort_(vat); if (!k || (short === null && !vatRaw_(vat))) return out;
   const sup = supV ? true : sheet_(book, 'SuppliersT'), inv = invV ? true : sheet_(book, 'InvoiceT'); if (!sup || !inv) return out;
   const sv = supV || refVals_(book, 'SuppliersT'); if (!sv.length) return out; const sh = sv[0].map(str_), cs = hIdx_(sh, 'SupID'), cv = hIdx_(sh, 'VATID'), ids = {};
-  if (cs >= 0 && cv >= 0) sv.slice(1).forEach(r => { if (vatShort_(r[cv]) === short) ids[str_(r[cs])] = 1; });
+  if (cs >= 0 && cv >= 0) sv.slice(1).forEach(r => { if ((short !== null && vatShort_(r[cv]) === short) || vatRawHit_(vatRaw_(r[cv]), vat)) ids[str_(r[cs])] = 1; });
   const iv = invV || values_(inv); if (!iv.length) return out; const ih = iv[0].map(str_), ci = hIdx_(ih, 'InvID'), cn = hIdx_(ih, 'InvoiceNo'), cp = hIdx_(ih, 'SupID');
   if (ci >= 0 && cn >= 0 && cp >= 0) iv.slice(1).forEach(r => { if (ids[str_(r[cp])] && invKey_(r[cn]) === k && !idEq_(r[ci], skip)) out.push(str_(r[ci])); });
   return out.filter((v, i, a) => v && a.indexOf(v) === i);
@@ -1335,13 +1340,14 @@ function invCheck_(ss, b) {
   let bk; try { bk = tgt_(ss); } catch (e) { return { ok: false, code: 'tgt', error: e.message }; } // InvoiceT في الملف النهائي
   const sv = supFor_(bk, items.map(it => it.vat)), iv = values_(sheet_(bk, 'InvoiceT'));
   if (!iv.length) return { ok: false, error: 'لم أجد ورقة InvoiceT' };
-  const sup = {}; if (sv.length) { const sh = sv[0].map(str_), cs = hIdx_(sh, 'SupID'), cv = hIdx_(sh, 'VATID'); if (cs >= 0 && cv >= 0) sv.slice(1).forEach(r => { const v = vatShort_(r[cv]); if (v !== null) sup[str_(r[cs])] = v; }); }
+  const sup = {}, raws = []; if (sv.length) { const sh = sv[0].map(str_), cs = hIdx_(sh, 'SupID'), cv = hIdx_(sh, 'VATID'); if (cs >= 0 && cv >= 0) sv.slice(1).forEach(r => { const v = vatShort_(r[cv]); if (v !== null) sup[str_(r[cs])] = v; else { const w = vatRaw_(r[cv]); if (w) { sup[str_(r[cs])] = 'r' + w; raws.push(w); } } }); }
   const ih = iv[0].map(str_), ci = hIdx_(ih, 'InvID'), cn = hIdx_(ih, 'InvoiceNo'), cp = hIdx_(ih, 'SupID'), cu = hIdx_(ih, INV_URL_COL), cu2 = hIdx_(ih, 'InvFileUrl'), have = {}, url = {};
   iv.slice(1).forEach(r => { const v = sup[str_(r[cp])], k = invKey_(r[cn]), n = str_(r[ci]); if (v != null && k) (have[v + '|' + k] = have[v + '|' + k] || []).push(n); [cu, cu2].forEach(c => { if (c >= 0 && !url[n] && /^https?:/.test(str_(r[c]))) url[n] = str_(r[c]); }); });
   // الفواتير التي دُمجت في ExpensesT ثم حُذفت من الإقرار عند «بدء دورة جديدة»: من «سجل الدمج» (مع الأرقام التي تغيّرت بسبب تعارض)
   const gone = {}, ren = {}, gk = {}; // قرار المستخدم 10 ديسمبر: ExpensesT وسجل الدمج القديم لا يُستعملان في التحقق؛ المقارنة مع InvoiceT في «نموذج الفواتير» فقط
   const found = {}, missing = [], files = {}, merged = {}, mergedKey = {};
-  items.forEach(it => { const v = vatShort_(vatDigits_(it.vat)), k = invKey_(it.no), hit = v !== null && k ? have[v + '|' + k] : null, n = str_(it.inv);
+  items.forEach(it => { const v = vatShort_(vatDigits_(it.vat)), k = invKey_(it.no), n = str_(it.inv); let hit = v !== null && k ? have[v + '|' + k] : null;
+    if (k) raws.forEach(w => { if (vatRawHit_(w, it.vat) && have['r' + w + '|' + k]) hit = (hit || []).concat(have['r' + w + '|' + k]); }); // مورد برقم ضريبي مخالف
     if (hit) { found[str_(it.id)] = hit; const u = hit.map(n => url[n]).find(Boolean); if (u) files[str_(it.id)] = u; }
     else if (n && (gone[n] || (ren[n] && gone[ren[n]]))) merged[str_(it.id)] = ren[n] && gone[ren[n]] ? ren[n] : n; // ليست مفقودة: دُمجت في ExpensesT
     else { missing.push(str_(it.id)); if (v !== null && k && gk[v + '|' + k]) mergedKey[str_(it.id)] = gk[v + '|' + k]; } }); // mergedKey: نفس المورد والرقم دُمج سابقًا في ExpensesT (تنبيه فقط)
@@ -1443,7 +1449,8 @@ function fiApprove_(ss, b, who, pre) {
   if (dups.length) return { ok: false, fi: 1, code: 'dup', dupOf: dups, orig: dups.slice(0, 3).map(n => origInfo_(ss, S.bk, invV, n, supV)), error: 'مكررة: نفس المورد ونفس رقم الفاتورة موجودة في الملف النهائي برقم ' + dups.map(idTxt_).join('، ') };
   if (!(edit && !edit.changed)) { const K = expInvKeys_(ss, pre), sk = vatShort_(vat), nk = invKey_(inv.InvoiceNo);
     if (K.err) return { ok: false, fi: 1, code: 'expx', error: 'تعذّر الوصول إلى سجلات المشاريع (ExpensesT) للتحقق من التكرار، فلم تُرفع الفاتورة. أعد المحاولة لاحقًا. ' + K.err };
-    const hit = sk !== null && nk ? (K.m['v' + sk + '|' + nk] || []) : [];
+    let hit = sk !== null && nk ? (K.m['v' + sk + '|' + nk] || []) : [];
+    if (nk) Object.keys(K.m).forEach(key => { const m = /^vr(\d+)\|(.*)$/.exec(key); if (m && m[2] === nk && vatRawHit_(m[1], vat)) hit = hit.concat(K.m[key]); }); // مورد برقم ضريبي مخالف: بالرقم المسجّل
     if (hit.length) return { ok: false, fi: 1, code: 'dup', dupX: 1, dupOf: hit.map(o => o.invId), orig: hit.slice(0, 3), error: 'مكررة: نفس المورد ونفس رقم الفاتورة موجودة في سجلات المشاريع (ExpensesT) برقم ' + hit.map(o => idTxt_(o.invId)).join('، ') }; }
   // فاتورة جديدة تاريخها في ربع رُحِّل: لا تُحفظ حتى يختار المستخدم (مع ربعها أو الربع القادم). التعديل وإعادة الاعتماد لا يُسألان
   let lateTo = '';
@@ -2361,9 +2368,9 @@ function trPlan_(ss, X, q) {
   const DI = D.InvoiceT, EI = E.InvoiceT, c = n => trC_(DI, n), ce = n => trC_(EI, n);
   if (c('InvID') < 0 || ce('InvID') < 0) throw new Error('ينقص عمود InvID في InvoiceT');
   const vm = T => { const m = {}, t = T.SuppliersT, si = trC_(t, 'SupID'), vi = trC_(t, 'VATID'), ni = trC_(t, 'SupfName'); if (si < 0) return m;
-    t.v.slice(1).forEach(r => { const id = refInt_(r[si]); if (id != null && !m[id]) m[id] = { v: vi < 0 ? null : vatShort_(r[vi]), n: ni < 0 ? '' : str_(r[ni]) }; }); return m; };
+    t.v.slice(1).forEach(r => { const id = refInt_(r[si]); if (id != null && !m[id]) m[id] = { v: vi < 0 ? null : vatShort_(r[vi]), k: vi < 0 ? null : vatKey_(r[vi]), n: ni < 0 ? '' : str_(r[ni]) }; }); return m; };
   const dV = vm(D), eV = vm(E);
-  const key = (T, r, m) => { const s = refInt_(r[trC_(T, 'SupID')]), vc = trC_(T, 'VATID'); let v = vc >= 0 ? vatShort_(r[vc]) : null; if (v == null && s != null && m[s]) v = m[s].v;
+  const key = (T, r, m) => { const s = refInt_(r[trC_(T, 'SupID')]), vc = trC_(T, 'VATID'); let v = vc >= 0 ? vatKey_(r[vc]) : null; if (v == null && s != null && m[s]) v = m[s].k;
     const no = invKey_(r[trC_(T, 'InvoiceNo')]); if (!no) return ''; return v != null ? 'v' + v + '|' + no : s != null ? 's' + s + '|' + no : ''; };
   const eKey = {}, eIds = {}; EI.v.slice(1).forEach(r => { const id = idS_(r[ce('InvID')]); if (!idOk_(id)) return; const U = id.toUpperCase(); if (!eIds[U]) eIds[U] = r; const k = key(EI, r, eV); if (k && !eKey[k]) eKey[k] = id; });
   const seenK = {}, ct = c(TR_COL), pc = c(trProdCol_(DI));
@@ -2577,11 +2584,11 @@ function trDelRows_(ss, X) {
   if (ci < 0) throw new Error('لا يوجد عمود InvID في InvoiceT بالإقرار');
   const have = {}; if (ce >= 0) E.v.slice(1).forEach(r => { const id = idS_(r[ce]); if (idOk_(id) && !have[id.toUpperCase()]) have[id.toUpperCase()] = r; });
   const cs = trC_(D, 'SupID'), cn = trC_(D, 'InvoiceNo'), cd = trC_(D, 'InvDate'), ca = trC_(D, 'Invamount'), tz = Session.getScriptTimeZone();
-  const names = {}, vats = {}; try { const v = refVals_(ss, 'SuppliersT'), h = v.length ? v[0].map(str_) : [], a = h.indexOf('SupID'), n = h.indexOf('SupfName'), vi = hIdx_(h, 'VATID'); if (a >= 0 && n >= 0) v.slice(1).forEach(r => { const k = str_(r[a]); if (names[k] === undefined) { names[k] = str_(r[n]); vats[k] = vi >= 0 ? vatShort_(r[vi]) : null; } }); } catch (e) { }
+  const names = {}, vats = {}; try { const v = refVals_(ss, 'SuppliersT'), h = v.length ? v[0].map(str_) : [], a = h.indexOf('SupID'), n = h.indexOf('SupfName'), vi = hIdx_(h, 'VATID'); if (a >= 0 && n >= 0) v.slice(1).forEach(r => { const k = str_(r[a]); if (names[k] === undefined) { names[k] = str_(r[n]); vats[k] = vi >= 0 ? vatKey_(r[vi]) : null; } }); } catch (e) { }
   // التكرار (طلب المستخدم 12 ديسمبر): نفس الرقم الضريبي القصير للمورد + نفس رقم الفاتورة، في ExpensesT برقم InvID آخر، أو مكررة داخل الإقرار
-  const eSup = {}; try { const t = trTab_(X, 'SuppliersT'), a = trC_(t, 'SupID'), vi = trC_(t, 'VATID'); if (a >= 0 && vi >= 0) t.v.slice(1).forEach(r => { const k = str_(r[a]); if (k && eSup[k] === undefined) eSup[k] = vatShort_(r[vi]); }); } catch (e) { }
+  const eSup = {}; try { const t = trTab_(X, 'SuppliersT'), a = trC_(t, 'SupID'), vi = trC_(t, 'VATID'); if (a >= 0 && vi >= 0) t.v.slice(1).forEach(r => { const k = str_(r[a]); if (k && eSup[k] === undefined) eSup[k] = vatKey_(r[vi]); }); } catch (e) { }
   const key = (T, r, vm) => { const vc = trC_(T, 'VATID'), sc = trC_(T, 'SupID'), nc = trC_(T, 'InvoiceNo'); if (nc < 0) return ''; const no = invKey_(r[nc]); if (!no) return '';
-    let v = vc >= 0 ? vatShort_(r[vc]) : null; const s = sc >= 0 ? str_(r[sc]) : ''; if (v == null && s) v = vm[s] != null ? vm[s] : null; return v != null ? 'v' + v + '|' + no : s ? 's' + s + '|' + no : ''; };
+    let v = vc >= 0 ? vatKey_(r[vc]) : null; const s = sc >= 0 ? str_(r[sc]) : ''; if (v == null && s) v = vm[s] != null ? vm[s] : null; return v != null ? 'v' + v + '|' + no : s ? 's' + s + '|' + no : ''; };
   const eKey = {}; if (ce >= 0) E.v.slice(1).forEach(r => { const id = idS_(r[ce]), k = key(E, r, eSup); if (k && idOk_(id)) (eKey[k] = eKey[k] || []).push(id); });
   const out = [], dKey = {}; D.v.slice(1).forEach((r, k) => { const id = idS_(r[ci]); if (!id && !r.some(x => x !== '' && x != null)) return;
     const moved = ct >= 0 && !!str_(r[ct]), eRow = idOk_(id) && have[id.toUpperCase()], dif = moved && eRow ? trDiff_(D, r, E, eRow) : [], inX = !!eRow && !dif.length, dv = cd >= 0 ? r[cd] : '', kk = key(D, r, Object.assign({}, eSup, vats));
