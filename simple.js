@@ -6505,6 +6505,18 @@
   const hashTab = Object.keys(TABS).find(k => TABS[k][1] && TABS[k][1] === location.hash); if (!hashTab) nvCur = 'rev'; showTab(hashTab || 'i'); hmDevSync(true);
   // صفحة الدخول = خيارات الإضافة الأربعة (طلب المستخدم 2026-12-16): لا يُفتح نموذج الإدخال اليدوي تلقائيًا
   // قوائم «⋯» (details.more): تُغلق عند الضغط خارجها أو بعد اختيار بند منها
+  // القائمة تُعرض فوق كل شيء (position:fixed) فلا تقصّها حواف البطاقة أو المجموعة، وتُفتح للأعلى إن لم يتسع ما تحتها (iPad 18 ديسمبر)
+  const morePos = d => { const p = d.querySelector(':scope>.pop'), s = d.querySelector(':scope>summary'); if (!p || !s || !d.open) return;
+    p.style.position = 'fixed'; p.style.insetInlineEnd = 'auto'; p.style.insetInlineStart = 'auto'; p.style.top = '0px'; p.style.left = '0px'; p.style.maxHeight = '';
+    const r = s.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight, w = p.offsetWidth, h = p.offsetHeight, rtl = getComputedStyle(d).direction === 'rtl';
+    let x = d.closest('.upm') ? (rtl ? r.right - w : r.left) : (rtl ? r.left : r.right - w); x = Math.max(6, Math.min(x, vw - w - 6));
+    const below = vh - r.bottom - 8, above = r.top - 8; let y;
+    if (h <= below || below >= above) { y = r.bottom + 4; if (h > below) p.style.maxHeight = Math.max(120, below) + 'px'; }
+    else { y = Math.max(6, r.top - 4 - h); if (h > above) p.style.maxHeight = Math.max(120, above) + 'px'; }
+    p.style.left = x + 'px'; p.style.top = y + 'px'; p.style.overflowY = 'auto'; };
+  document.addEventListener('toggle', e => { const d = e.target; if (d && d.matches && d.matches('details.more') && d.open) morePos(d); }, true);
+  const moreAll = () => document.querySelectorAll('details.more[open]').forEach(morePos);
+  window.addEventListener('scroll', moreAll, { passive: true, capture: true }); window.addEventListener('resize', moreAll);
   document.addEventListener('click', e => { document.querySelectorAll('details.more[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.pop button, .pop label')) setTimeout(() => { d.open = false; }, 250); }); });
 
   // العمل دون اتصال: sw.js يحفظ نسخة من التطبيق ومكتباته. الصفحة تُجلب من الشبكة أولًا، فالتحديثات تصل كالمعتاد.
