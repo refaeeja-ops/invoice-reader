@@ -984,6 +984,7 @@
     const fs = [...files]; let d = $('fvDlg'); kind = kind || 'dir';
     if (!d) { d = document.createElement('dialog'); d.id = 'fvDlg'; d.className = 'spkdlg'; d.setAttribute('aria-labelledby', 'fvT'); document.body.appendChild(d); }
     const n = fs.filter(isInv).length;
+    if (n && fs.some(f => !f.drv && isInv(f))) upfServer().catch(() => { }); // جلب مسبق لأسماء الملفات المرفوعة أثناء قراءة النافذة
     d.innerHTML = `<div class="spkh"><h3 id="fvT">📂 تأكيد رفع ${n} ملف للقراءة</h3><button type="button" class="spkx" data-fvx aria-label="إلغاء">✕</button></div>
         <p><b>هل تريد إضافة ${n} ملف إلى التطبيق وقراءتها الآن؟</b>${fs.length > n ? ` <small>(${fs.length - n} ملف ليس صورة ولا PDF يُتجاهل)</small>` : ''}</p>
         <div class="twnav"><button type="button" data-fvx>✕ إلغاء</button><span></span><button type="button" class="pri" data-fvgo>✓ نعم، ارفع ${n} ملف</button></div>`;
@@ -1530,8 +1531,11 @@
   }
   const upfSrv = { at: 0, idx: null };
   const flBase = n => String(n || '').trim().toLowerCase().replace(/\.[a-z0-9]{2,5}$/i, '');
-  async function upfServer() { // أسماء الملفات من «سجل الملفات» (قراءة فقط، تُحفظ دقيقتين)
-    if (!srvOn() || !navigator.onLine) return null; if (upfSrv.idx && Date.now() - upfSrv.at < 120000) return upfSrv.idx;
+  function upfServer() { // طلب واحد في نفس الوقت: الجلب المسبق من نافذة التأكيد يُنتظر بدل طلب جديد (18 ديسمبر)
+    if (!srvOn() || !navigator.onLine) return Promise.resolve(null); if (upfSrv.idx && Date.now() - upfSrv.at < 120000) return Promise.resolve(upfSrv.idx);
+    if (!upfSrv.p) upfSrv.p = upfServer0().finally(() => { upfSrv.p = null; }); return upfSrv.p;
+  }
+  async function upfServer0() { // أسماء الملفات من «سجل الملفات» (قراءة فقط، تُحفظ دقيقتين)
     try { const j = await gsPost({ action: 'flogList' }, { ms: 20000, noRetry: true }); if (!j || !j.ok || !Array.isArray(j.rows)) return null;
       const me = String((flDev() || {}).id || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 16), idx = {};
       j.rows.forEach(r => { const st = r.Status, other = String(r.DeviceID || '') !== me;
