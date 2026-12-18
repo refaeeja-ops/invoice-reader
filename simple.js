@@ -4654,6 +4654,7 @@
     if (t === 'z') { showTab('s', force); setTimeout(() => { const z = $('zSec'); if (z) z.scrollIntoView({ block: 'start' }); }, 50); return; } // القوالب في تبويب «الموردون والقوالب»
     if (!force && curTab === 'd' && t !== 'd' && deUnsaved()) { deLeave(() => { showTab(t, true); window.scrollTo(0, 0); }); return; }
     const hmPrev = curTab; curTab = t;
+    if (t === 'd' && hmPrev !== 'd') try { dRep = 't'; $('dRep').querySelectorAll('[data-drep]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.drep === 't'))); } catch (e) { } // عند الدخول إلى الإقرار يكون العرض الافتراضي «الفواتير» (طلب المستخدم 18 ديسمبر)
     if (t !== 'h') { const us = $('upSec'), ls = $('lT') && $('lT').closest('section'); if (us && ls && us.parentNode !== ls.parentNode) ls.parentNode.insertBefore(us, ls); }
     Object.keys(TABS).forEach(k => { if (k !== 'i') document.body.classList.toggle('tab-' + k, t === k); $(TABS[k][0]).setAttribute('aria-selected', t === k); });
     const hs = TABS[t][1]; if (location.hash !== hs) { const u = hs || location.pathname + location.search; if (hmPrev === 'h' && t !== 'h' && !popNav) history.pushState(null, '', u); else history.replaceState(null, '', u); } // من الخطوات إلى غيرها: زر الرجوع في المتصفح يعيد إلى الخطوات
