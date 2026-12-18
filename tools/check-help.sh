@@ -17,7 +17,7 @@ for img in set(re.findall(r"F\('([\w-]+)'",s)):
 sys.exit(bad)
 P
 # تذكير: تغيّر التطبيق ولم يتغير الدليل
-if git diff --quiet HEAD -- help/index.html && ! git diff --quiet HEAD -- simple.js index.html app.js scan-ui.js split.js; then
+if git diff --quiet HEAD -- help/index.html && ! git diff --quiet HEAD -- simple.js index.html scan-ui.js split.js; then
   echo "⚠ تغيّر التطبيق ولم يتغير دليل المساعدة (help/index.html). حدّث الدليل إن تغيّر شيء يراه المستخدم."
 fi
 echo "✓ دليل المساعدة سليم"

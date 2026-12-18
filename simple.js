@@ -3073,11 +3073,7 @@
   function zMark(k) { if (!k) return; zpend[k] = 1; try { localStorage.setItem(ZPK, JSON.stringify(zpend)); } catch { } clearTimeout(zTimer); if (gs) zTimer = setTimeout(zSync, 8000); drawSync(); }
   async function gsCall(cfg, body) {
     const bad = 'رد غير متوقع من الإقرار. تأكد أن Apps Script حُدّث بالنسخة الجديدة';
-    let j = await gsPost(body || { action: 'zonesGet' }, { cfg, bad });
-    if (!body && j && j.ok && !j.zones) { // الإقرار القديم لا يعرف zonesGet: نقرأ القوالب بالطريقة السابقة
-      const r = await fetch(GURL + (GURL.includes('?') ? '&' : '?') + 'action=zones&email=' + encodeURIComponent(cfg.email) + '&token=' + encodeURIComponent(cfg.token), { redirect: 'follow' });
-      try { j = await r.json(); } catch { throw new Error(bad); }
-    }
+    const j = await gsPost(body || { action: 'zonesGet' }, { cfg, bad });
     if (!j.ok) throw new Error(j.error || 'تعذّر الاتصال بالإقرار');
     if (!j.zones) throw new Error('الإقرار لا يدعم القوالب بعد: حدّث كود Apps Script وانشر نسخة جديدة');
     return j;
@@ -5643,21 +5639,6 @@
   $('deOk').onclick = deSave; $('deNo').onclick = () => $('deDlg').close();
   $('dQ').addEventListener('input', () => drawTab('d')); $('sQ').addEventListener('input', () => drawTab('s'));
   $('dRe').onclick = () => deIn.size ? toast('⏳ انتظر انتهاء الحفظ في الخلفية ثم حدّث') : deUnsaved() ? deLeave(() => loadTab('d', true)) : loadTab('d', true); $('sRe').onclick = () => loadTab('s', true);
-  // تحديث SuppliersT و ProductsT و SupplierProductT في «نموذج الفواتير» من ExpensesT (ضغطتان للتأكيد)
-  $('sSync').onclick = async () => {
-    const b = $('sSync'); if (b.disabled) return;
-    if (!GURL || !gs) { toast('اربط التطبيق بالإقرار أولًا'); return; }
-    if (!b.dataset.arm) { b.dataset.arm = '1'; b.classList.add('arm'); b.textContent = '⚠ اضغط مرة أخرى: ستُستبدل الأوراق الثلاث بنسخة ExpensesT'; setTimeout(() => { if (b.dataset.arm) { delete b.dataset.arm; b.classList.remove('arm'); b.textContent = '⬇ تحديث الموردين والمنتجات من ExpensesT'; } }, 6000); return; }
-    delete b.dataset.arm; b.classList.remove('arm'); b.disabled = true; b.textContent = '⏳ جارٍ التحديث من ExpensesT…';
-    try {
-      const j = await gsPost({ action: 'refSync' }, { ms: 300000 });
-      if (!j || !j.sync) throw new Error(j && j.error && !/غير معروف/.test(j.error) ? j.error : PR_OLD);
-      toast(j.ok ? '✓ حُدّثت الموردين والمنتجات من ' + (j.from || 'ExpensesT') : '⚠ ' + (j.error || 'لم تُحدَّث كل الأوراق'));
-      supVats = null; try { localStorage.removeItem(SUPK); } catch (e) { } supSync(); PR = null;
-      await loadTab('s'); const n = $('sNote'); if (n && j.msg) { n.className = 'tnote'; n.textContent = 'آخر تحديث من ExpensesT:\n' + j.msg; n.style.whiteSpace = 'pre-line'; }
-    } catch (e) { toast('⚠ تعذّر التحديث: ' + e.message); }
-    finally { b.disabled = false; b.textContent = '⬇ تحديث الموردين والمنتجات من ExpensesT'; }
-  };
   // ---------- 🏠 الواجهة الرئيسية: خطوات العمل بالترتيب (من الإضافة حتى الدمج والتفريغ) ----------
   // كل خطوة: شرح قصير، أعدادها، والزر المطلوب. التبويبات القديمة تحت «الواجهة التفصيلية»
   var hm = { open: -1, ask: '', devs: [], last: null, devAt: 0, devSig: '', devBusy: false, built: false, hideL: -1, cur: null, qi: null, qiBusy: false };

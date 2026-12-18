@@ -12,21 +12,10 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261257;
+const CODE_VER = 20261258;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
-const REF_SHEETS = ['SuppliersT', 'ProjectsT', 'ProductsT', 'SupplierProductT'];
-// ورقة بصمات الملفات (تُنشأ تلقائيًا): تمنع إرسال نفس ملف الفاتورة مرتين من أي جهاز أو مستخدم
-const HASH_SHEET = 'FileHashes', HASH_HEAD = ['FileHash', 'InvID', 'FilePath', 'EnteredBy', 'EnteredAt'];
-function hashSheet_(ss) {
-  let sh = sheet_(ss, HASH_SHEET);
-  if (!sh) { sh = ss.insertSheet(HASH_SHEET); sh.getRange(1, 1, 1, HASH_HEAD.length).setValues([HASH_HEAD]); }
-  return sh;
-}
-function hashes_(ss) { // {hash: InvID}
-  const out = {}; values_(sheet_(ss, HASH_SHEET)).slice(1).forEach(r => { const h = str_(r[0]).toLowerCase(); if (h) out[h] = r[1]; }); return out;
-}
 
 // ورقة قوالب الموردين (تُنشأ تلقائيًا ولا تمس أي ورقة أخرى): صف لكل خانة في قالب كل مورد
 const TPL_SHEET = 'VendorTemplates', TPL_HEAD = ['Key', 'VendorName', 'VATID', 'NameKey', 'Field', 'Page', 'X', 'Y', 'W', 'H', 'UpdatedAt', 'UpdatedBy', 'Deleted', 'Anchor', 'Source'];
@@ -70,19 +59,12 @@ function zonesWrite_(ss, put, who) {
 
 // ورقة فواتير الواجهة المبسطة (تُنشأ تلقائيًا ولا تمس InvoiceT أو VatReport)
 const APP_SHEET = 'فواتير التطبيق';
-const APP_HEAD = ['معرّف التطبيق', 'رقم الفاتورة', 'تاريخ الفاتورة', 'المبلغ الإجمالي', 'مبلغ الضريبة', 'اسم المورد', 'الرقم الضريبي', 'طريقة الدفع', 'المشروع', 'ملاحظات', 'الملف', 'الحالة', 'أُرسلت بواسطة', 'آخر تحديث'];
-function appSheet_(ss) {
-  let sh = sheet_(ss, APP_SHEET);
-  if (!sh) { sh = ss.insertSheet(APP_SHEET); sh.getRange(1, 1, 1, APP_HEAD.length).setValues([APP_HEAD]).setFontWeight('bold'); sh.setFrozenRows(1); sh.setRightToLeft(true); }
-  return sh;
-}
 // نص يبدأ بـ = أو + أو - أو @ قد يُفسَّر معادلة: نضيف قبله علامة '
 const safe_ = v => { const t = String(v == null ? '' : v); return /^[=+\-@]/.test(t) && !/^-?\d+(\.\d+)?$/.test(t) ? "'" + t : t; };
 const num_ = v => v === '' || v == null || isNaN(Number(v)) ? safe_(v) : Number(v);
 // قاعدة التكرار الموحدة (نفسها في التطبيق): المورد = الرقم الضريبي المختصر (أول 10 خانات) وإلا الاسم بعد التوحيد، ورقم الفاتورة بعد التوحيد
 const normD_ = v => String(v == null ? '' : v).replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 1776));
 const nameKey_ = s => normD_(str_(s)).toLowerCase().replace(/[إأآا]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[^\p{L}\p{N}]+/gu, '');
-const vendKey_ = (vat, name) => { const n = vatShort_(normD_(vat)); return n !== null ? 'v' + n : 'n' + nameKey_(name); };
 // عمود «الرقم الضريبي المختصر» = أول 10 خانات من اليسار من الرقم الضريبي. يُضاف في نهاية الترويسة إن لم يوجد، ويُعبّأ لكل الصفوف
 const APP_SHORT_COL = 'الرقم الضريبي المختصر';
 // الرقم المختصر يُكتب رقمًا صحيحًا (integer) لا نصًا
@@ -100,30 +82,7 @@ const vatKey_ = v => { const s = vatShort_(v); if (s !== null) return String(s);
 const vatBad_ = v => { const d = vatDigits_(v); if (!d) return 'فارغ'; if (d.length !== 10 && d.length !== 15) return 'طوله ' + d.length + (d.length > 2 && d.length < 11 ? ' خانات' : ' خانة') + ' (المطلوب 10 أو 15)';
   if (d[0] !== '3') return 'لا يبدأ بالرقم 3'; if (d.length === 15 && d[14] !== '3') return 'لا ينتهي بالرقم 3'; if (BLOCKED_VAT_.indexOf(Number(d.slice(0, 10))) >= 0) return 'رقمنا كمشترٍ وليس رقم المورد'; return ''; };
 const vatShort_ = v => { const d = vatDigits_(v).slice(0, 10); return /^3\d{9}$/.test(d) && BLOCKED_VAT_.indexOf(Number(d)) < 0 ? Number(d) : null; };
-// rows: أرقام الصفوف التي تغيّرت فقط (أسرع عند اعتماد فاتورة واحدة)؛ بدونها يُعبّأ العمود كله
-function fillAppShort_(sh, rows) {
-  if (rows && rows.length && rows.length <= 5) {
-    const lc = sh.getLastColumn(), h = sh.getRange(1, 1, 1, lc).getValues()[0].map(str_); let c = h.indexOf(APP_SHORT_COL);
-    if (c < 0) { c = lc; sh.getRange(1, c + 1).setValue(APP_SHORT_COL); }
-    rows.forEach(rn => { const raw = sh.getRange(rn, 7).getValue(), n = vatShort_(raw), d = vatDigits_(raw);
-      const rg = sh.getRange(rn, c + 1); rg.setNumberFormat('0'); rg.setValue(n !== null ? n : d ? 'غير صالح: ' + d : ''); });
-    return;
-  }
-  const v = values_(sh); if (!v.length) return;
-  const h = v[0].map(str_); let c = h.indexOf(APP_SHORT_COL);
-  if (c < 0) { c = h.length; sh.getRange(1, c + 1).setValue(APP_SHORT_COL); }
-  if (v.length < 2) return;
-  const col = v.slice(1).map(r => { const n = vatShort_(r[6]), d = vatDigits_(r[6]); return [n !== null ? n : d ? 'غير صالح: ' + d : '']; });
-  const rg = sh.getRange(2, c + 1, col.length, 1); rg.setNumberFormat('0'); rg.setValues(col);
-}
-// عمود «التدقيق»: مدقق / غير مدقق. يُضاف في نهاية الترويسة إن لم يوجد
-const VER_COL = 'التدقيق', INV_VER_COL = 'Verified';
-const verTxt_ = v => v === true || v === 'مدقق' ? 'مدقق' : 'غير مدقق';
-function colOf_(sh, name) {
-  const h = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0].map(str_);
-  let c = h.indexOf(name); if (c < 0) { c = h.filter(Boolean).length ? sh.getLastColumn() : 0; sh.getRange(1, c + 1).setValue(name); }
-  return c;
-}
+const INV_VER_COL = 'Verified'; // عمود التدقيق في «تفاصيل الفواتير»
 // (أُلغيت appInvoices_: الكتابة في «فواتير التطبيق» توقفت، والحفظ صار مباشرة عبر commit_)
 
 function onOpen() {
@@ -143,7 +102,6 @@ function onOpen() {
     .addItem('القراءة السحابية: إيقاف', 'removeAiKey')
     .addSeparator()
     .addItem('رفع جديد: عرض المجلدات والرقم التالي', 'showFolders')
-    .addItem('🧹 حذف فواتير «نموذج الفواتير» القديمة (بعد نسخة احتياطية)', 'clearOldInvoices')
     .addItem('ترتيب مجلد الوجهة حسب الأرباع (QN-YYYY)', 'organizeFolders')
     .addItem('🔒 كلمة مرور إعدادات التطبيق', 'setSettingsPw')
     .addItem('⏱ تفعيل الرفع في الخلفية (مرة واحدة)', 'enableBgUpload')
@@ -297,13 +255,6 @@ function expSupFind_(ss, sk, memo) {
   const r = memo.v.find((x, i) => i > 0 && vatShort_(x[cv]) === sk); if (!r || refInt_(r[ci]) == null) return null;
   return { id: refInt_(r[ci]), name: hIdx_(memo.h, 'SupfName') >= 0 ? str_(r[hIdx_(memo.h, 'SupfName')]) : '', r, h: memo.h };
 }
-// صف SuppliersT في الإقرار من صف ExpensesT: الأعمدة بنفس الاسم، والرقم الضريبي القصير
-function expSupRow_(ex, dh, sk, by) {
-  const row = dh.map(n => { if (!n || /^mergebatch$/i.test(n)) return ''; const i = hIdx_(ex.h, n); return i < 0 ? '' : ex.r[i]; });
-  const put = (n, v, keep) => { const i = hIdx_(dh, n); if (i >= 0 && !(keep && row[i] !== '' && row[i] != null)) row[i] = v; };
-  put('SupID', ex.id); put('VATID', sk); put('Active', true, 1); put('EnteredBy', by, 1);
-  return row;
-}
 function commit_(ss, list, who, opt) {
   opt = opt || {};
   // opt.book: الملف النهائي (ExpensesT أو نسخته) الذي يكتب فيه التطبيق مباشرة (قرار المستخدم 9 ديسمبر). لا تُضاف فيه أعمدة جديدة أبدًا
@@ -439,122 +390,10 @@ function commit_(ss, list, who, opt) {
   if (supLines.length) supUncache_(bk);
   return out;
 }
-// ملخص للتطبيق
-function commitMsg_(out) {
-  const n = f => out.filter(f).length, a = n(o => o.invId && !o.updated && !o.removed && !o.kept && !o.held && !o.dup && !o.gone), u = n(o => o.updated), del = n(o => o.deleted), w = n(o => o.wait), h = n(o => o.held);
-  const sk = out.filter(o => o.skipped && !o.wait), kept = out.filter(o => o.kept);
-  return ['نُقلت إلى InvoiceT: ' + a + ' جديدة' + (u ? '، وحُدّثت ' + u : '') + (del ? '، وحُذفت ' + del : '') + '.',
-    h ? 'أُلغي اعتمادها فصارت «' + HELD_TXT_ + '» في InvoiceT: ' + h : '',
-    w ? 'بانتظار الاعتماد (لم تُنقل): ' + w : '', sk.length ? 'لم تُنقل: ' + sk.length + ' (السبب ظاهر على كل فاتورة)' : '',
-    kept.map(o => o.note).join('\n')].filter(Boolean).join('\n');
-}
 
-// (أرشيف) ينسخ ما تبقّى في ورقة «فواتير التطبيق» إلى InvoiceT. كل فاتورة تُنسخ مرة واحدة فقط:
-// يُكتب رقمها في InvoiceT في عمود «InvID في InvoiceT» بورقة التطبيق. المورد يُطابق برقمه الضريبي المختصر في SuppliersT،
-// وإن لم يوجد يُضاف مورد جديد برقم Max(SupID)+10.
+// (أرشيف) رقم InvoiceT المكتوب في ورقة «فواتير التطبيق» القديمة: يقرؤه ترتيب المجلدات فقط
 const APP_COPY_COL = 'InvID في InvoiceT';
 const hIdx_ = (head, name) => head.findIndex(h => h.toLowerCase().replace(/\s/g, '') === name.toLowerCase().replace(/\s/g, ''));
-function copyAppToInvoiceT() {
-  const ui = SpreadsheetApp.getUi(), lock = LockService.getScriptLock(); lock.waitLock(20000);
-  try { const r = copyApp_(SpreadsheetApp.getActiveSpreadsheet()); ui.alert('نسخ فواتير التطبيق إلى InvoiceT', r.msg, ui.ButtonSet.OK); }
-  catch (e) { ui.alert('تعذّر النسخ: ' + (e && e.message || e)); }
-  finally { lock.releaseLock(); }
-}
-function copyApp_(ss) {
-  if (tgtSelf_(ss)) return { ok: false, msg: SELF_MSG_, error: SELF_MSG_ };
-  const app = sheet_(ss, APP_SHEET), invSh = sheet_(ss, 'InvoiceT'), supSh = sheet_(ss, 'SuppliersT');
-  if (!app) return { msg: 'لا توجد ورقة «' + APP_SHEET + '» بعد. أرسل الفواتير من التطبيق أولًا.' };
-  if (!invSh || !supSh) throw new Error('لم أجد ورقة InvoiceT أو SuppliersT');
-  fillAppShort_(app);
-  // ورقة التطبيق: عمود لتسجيل InvID بعد النسخ
-  const av = values_(app), ah = av[0].map(str_);
-  const shc = ah.indexOf(APP_SHORT_COL); // عمود الرقم الضريبي المختصر: هو المستخدم للمطابقة
-  let ac = ah.indexOf(APP_COPY_COL); if (ac < 0) { ac = ah.length; app.getRange(1, ac + 1).setValue(APP_COPY_COL); }
-  // الموردون
-  const sv = values_(supSh), sh = sv[0].map(str_);
-  ['SupID', 'SupfName', 'VATID', 'Active', 'EnteredBy'].forEach(n => { if (hIdx_(sh, n) < 0) ensureCol_(supSh, sh, n); });
-  const S = n => hIdx_(sh, n);
-  // المقارنة دائمًا بين رقمين صحيحين: يُحوَّل VATID في SuppliersT (نصًا كان أو رقمًا) ورقم الفاتورة بنفس الدالة vatShort_
-  const supByVat = {}, warn = [], badSup = [], dupSup = {}; let supTaken = null, asText = 0;
-  sv.slice(1).forEach((r, k) => {
-    const raw = r[S('VATID')]; if (raw === '' || raw == null) return;
-    const n = vatShort_(raw);
-    if (n === null) { badSup.push('SupID ' + str_(r[S('SupID')]) + ' (' + str_(r[S('SupfName')]) + '): «' + str_(raw) + '»'); return; }
-    if (typeof raw !== 'number') asText++;
-    if (supByVat[n] !== undefined) { (dupSup[n] = dupSup[n] || [supByVat[n]]).push(r[S('SupID')]); return; }
-    supByVat[n] = r[S('SupID')];
-  });
-  if (asText) warn.push('في SuppliersT ' + asText + ' رقمًا ضريبيًا مخزنًا كنص، حُوّل إلى رقم صحيح للمقارنة فقط (لتوحيدها في الشيت: القائمة ← «توحيد VATID في SuppliersT»).');
-  if (badSup.length) warn.push('أرقام ضريبية غير صالحة في SuppliersT (ليست 10 خانات تبدأ بـ 3) فلا تُطابق: ' + badSup.join('، '));
-  Object.keys(dupSup).forEach(n => warn.push('نفس الرقم المختصر ' + n + ' مسجل لأكثر من مورد في SuppliersT: SupID ' + dupSup[n].join('، ') + ' (استُخدم الأول).'));
-  // الفواتير
-  const iv = values_(invSh), ih = iv[0].map(str_);
-  ['InvID', 'InvoiceNo', 'SupID', 'InvDate', 'Invamount', 'InvVat', 'Paymethod', 'EnteredBy', 'InvNote', 'RevDate', 'VATID', 'ProjectID'].forEach(n => { if (hIdx_(ih, n) < 0) ensureCol_(invSh, ih, n); });
-  if (hIdx_(ih, INV_VER_COL) < 0) ensureCol_(invSh, ih, INV_VER_COL);
-  const I = n => hIdx_(ih, n);
-  const avc = ah.indexOf(VER_COL), invRowById = {};
-  let maxInv = 0; const existing = {}, usedId = {};
-  iv.slice(1).forEach((r, k) => { const id = Number(r[I('InvID')]); if (id > maxInv) maxInv = id; if (id > 0) usedId[id] = 1; if (str_(r[I('InvID')])) invRowById[str_(r[I('InvID')])] = k + 2; if (str_(r[I('InvoiceNo')])) existing[str_(r[I('SupID')]) + '|' + invKey_(r[I('InvoiceNo')])] = r[I('InvID')]; });
-  // فواتير «رفع جديد»: InvID = رقمها التسلسلي (نفس الرقم في اسم ملفها). نحجز هذه الأرقام حتى لا تأخذها فاتورة أخرى
-  const scol = ah.indexOf(FI_COLS.ser), reserved = {};
-  if (scol >= 0) av.slice(1).forEach(r => { const n = Number(str_(r[scol])); if (n > 0 && !str_(r[ac]) && !/^محذوفة/.test(str_(r[11]))) reserved[n] = 1; });
-  const nextId_ = () => { do { ++maxInv; } while (usedId[maxInv] || reserved[maxInv]); return maxInv; };
-  const newSup = [], newInv = [], marks = [], verUpd = [], now = new Date(), ids = [];
-  let copied = 0, dup = 0, skippedDel = 0, skippedNo = 0, skippedVat = 0, already = 0;
-  const supLines = [], invLines = [], skipLines = [];
-  av.slice(1).forEach((r, k) => {
-    const rowNo = k + 2;
-    if (str_(r[ac])) { already++; // نُسخت سابقًا: نحدّث حالة التدقيق فقط في InvoiceT
-      const ir = invRowById[str_(r[ac])]; if (avc >= 0 && ir && str_(r[avc])) { const v = verTxt_(str_(r[avc])); if (str_(iv[ir - 1][I(INV_VER_COL)]) !== v) { verUpd.push([ir, v]); } } return; }
-    if (/^محذوفة/.test(str_(r[11]))) { skippedDel++; skipLines.push('صف ' + rowNo + ' (' + str_(r[5]) + ' ' + str_(r[1]) + '): محذوفة في التطبيق'); return; }
-    const no = str_(r[1]); if (!no) { skippedNo++; skipLines.push('صف ' + rowNo + ' (' + str_(r[5]) + '): بلا رقم فاتورة'); return; }
-    const vat = vatDigits_(r[6]), name = str_(r[5]) || 'مورد بدون اسم', who = str_(r[12]);
-    const fromCol = shc >= 0 ? vatShort_(r[shc]) : null, fromVat = vatShort_(vat), sk = fromCol !== null ? fromCol : fromVat;
-    if (fromCol !== null && fromVat !== null && fromCol !== fromVat) warn.push('صف ' + rowNo + ': الرقم المختصر في العمود (' + fromCol + ') لا يطابق أول 10 خانات من الرقم الضريبي (' + fromVat + '). استُخدم العمود.');
-    if (sk === null) { skippedVat++; const bl = BLOCKED_VAT_.indexOf(Number(vat.slice(0, 10))) >= 0;
-      skipLines.push('صف ' + rowNo + ' (' + name + ' ' + no + '): ' + (bl ? 'الرقم الضريبي «' + vat + '» مرفوض لأنه ليس رقم المورد (رقمنا كمشترٍ)' : 'رقم ضريبي غير صالح «' + (vat || 'فارغ') + '»') + '. صحّحه في التطبيق وأعد الإرسال (لم يُنشأ مورد).'); return; }
-    let sup = supByVat[sk];
-    if (sup === undefined || sup === '') {
-      if (!supTaken) supTaken = uidTaken_(ss, 'SuppliersT', 'SupID');
-      sup = uidNew_(supTaken);
-      const row = sh.map(() => '');
-      row[S('SupID')] = sup; row[S('SupfName')] = name; row[S('VATID')] = sk; row[S('Active')] = true; row[S('EnteredBy')] = appBy_(who);
-      newSup.push(row); supByVat[sk] = sup;
-      supLines.push('SupID ' + sup + ': ' + name + ' | الرقم المختصر ' + sk + ' (لم يوجد مطابق في SuppliersT) | ' + row[S('EnteredBy')]);
-    }
-    const key = str_(sup) + '|' + invKey_(no);
-    if (existing[key]) { dup++; marks.push([rowNo, existing[key]]); skipLines.push('صف ' + rowNo + ' (' + name + ' ' + no + '): موجودة مسبقًا في InvoiceT برقم InvID ' + existing[key]); return; }
-    const ser = scol >= 0 ? Number(str_(r[scol])) : 0;
-    let id;
-    if (ser > 0 && !usedId[ser]) { id = ser; if (id > maxInv) maxInv = id; }
-    else { id = nextId_(); if (ser > 0) warn.push('صف ' + rowNo + ' (' + name + ' ' + no + '): الرقم التسلسلي ' + ser + ' مستخدم مسبقًا كـ InvID في InvoiceT، فأُعطيت الفاتورة InvID ' + id + '.'); }
-    usedId[id] = 1; ids.push(id);
-    const row = ih.map(() => '');
-    row[I('InvID')] = id; row[I('InvoiceNo')] = no; row[I('SupID')] = sup; row[I('InvDate')] = r[2]; row[I('Invamount')] = r[3]; row[I('InvVat')] = r[4];
-    row[I('Paymethod')] = r[7]; row[I('EnteredBy')] = 'application'; row[I('InvNote')] = [str_(r[10]), str_(r[0])].filter(Boolean).join(' | ');
-    row[I('RevDate')] = r[13] || now; row[I('VATID')] = vat; row[I(INV_VER_COL)] = verTxt_(avc >= 0 ? str_(r[avc]) : '');
-    const pj = str_(r[8]); row[I('ProjectID')] = /^\d+$/.test(pj) ? Number(pj) : pj;
-    newInv.push(row); existing[key] = id; marks.push([rowNo, id]); copied++;
-    invLines.push('InvID ' + id + ': فاتورة ' + no + ' | ' + name + ' | SupID ' + sup);
-  });
-  if (newSup.length) { const r0 = supSh.getLastRow() + 1; supSh.getRange(r0, S('VATID') + 1, newSup.length, 1).setNumberFormat('0'); supSh.getRange(r0, 1, newSup.length, sh.length).setValues(newSup); }
-  if (newInv.length) { const r0 = invSh.getLastRow() + 1; invSh.getRange(r0, I('InvoiceNo') + 1, newInv.length, 1).setNumberFormat('@'); invSh.getRange(r0, I('VATID') + 1, newInv.length, 1).setNumberFormat('@'); invSh.getRange(r0, 1, newInv.length, ih.length).setValues(newInv); }
-  if (marks.length) { // عمود «InvID في InvoiceT» يُكتب مرة واحدة بدل خلية خلية
-    const col = av.slice(1).map(r => [ac < r.length ? r[ac] : '']); marks.forEach(([rn, id]) => { col[rn - 2][0] = id; });
-    app.getRange(2, ac + 1, col.length, 1).setValues(col);
-  }
-  verUpd.forEach(([ir, v]) => invSh.getRange(ir, I(INV_VER_COL) + 1).setValue(v));
-  const lim = (a, n) => a.length > n ? a.slice(0, n).concat(['... و' + (a.length - n) + ' أخرى (التفاصيل كاملة في ورقة «سجل النسخ»)']) : a;
-  const msg = 'نُسخت ' + copied + ' فاتورة إلى InvoiceT' + (copied ? ' (InvID من ' + Math.min.apply(null, ids) + ' إلى ' + Math.max.apply(null, ids) + ')' : '') + '.' +
-    '\n\nموردون جدد أُضيفوا إلى SuppliersT: ' + newSup.length + (supLines.length ? '\n' + lim(supLines, 15).join('\n') : ' (كل الموردين موجودون مسبقًا)') +
-    (invLines.length ? '\n\nالفواتير المنسوخة:\n' + lim(invLines, 15).join('\n') : '') +
-    (already ? '\n\nنُسخت في مرة سابقة فلم تُكرر: ' + already : '') +
-    (verUpd.length ? '\n\nحُدّثت حالة التدقيق في الإقرار لـ ' + verUpd.length + ' فاتورة.' : '') +
-    (skipLines.length ? '\n\nلم تُنسخ:\n' + lim(skipLines, 15).join('\n') : '') +
-    (warn.length ? '\n\n⚠ تحذيرات:\n' + lim(warn, 10).join('\n') : '');
-  log_(ss, [supLines.map(l => ['مورد جديد', l]), invLines.map(l => ['فاتورة منسوخة', l]), skipLines.map(l => ['لم تُنسخ', l]), warn.map(l => ['تحذير', l])].flat(), copied, newSup.length);
-  return { copied, dup, newSup: newSup.length, msg };
-}
 // سجل دائم لكل عملية نسخ في ورقة «سجل النسخ»
 function log_(ss, lines, copied, nSup) {
   let sh = sheet_(ss, 'سجل النسخ');
@@ -742,28 +581,7 @@ function invIdCol_(invSh) { const h = invSh.getRange(1, 1, 1, Math.max(invSh.get
 const invKey_ = s => normD_(str_(s)).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '').replace(/^0+(?=.)/, '');
 const dKey_ = v => { if (v instanceof Date) return Utilities.formatDate(v, (typeof Session !== 'undefined' && Session.getScriptTimeZone()) || 'GMT', 'yyyy-MM-dd');
   const t = str_(v), m = /^(\d{4})[\/.\-](\d{1,2})[\/.\-](\d{1,2})/.exec(t); return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : t.slice(0, 10); }; // تاريخ نصي مثل 2026/10/20 يُقرأ أيضًا
-// مفتاح التكرار: المورّد + رقم الفاتورة. للمورد غير المسجل (SupID فارغ) نضيف التاريخ حتى لا تتصادم فواتير موردين مختلفين
-const dupKey_ = (sup, no, date) => str_(sup) === '' ? '|' + invKey_(no) + '|' + dKey_(date) : str_(sup) + '|' + invKey_(no);
 
-// التطبيق يطلب البيانات المرجعية: GET ?email=...&token=...&action=ref
-function doGet(e) {
-  const p = (e && e.parameter) || {};
-  if (!auth_(p.email, p.token)) return json_({ ok: false, error: 'هذا البريد غير مسموح له أو الرمز غير صحيح' });
-  const ss = SpreadsheetApp.getActiveSpreadsheet(), T = tgtTry_(ss) || ss; // البيانات المرجعية من الملف النهائي
-  if (p.action === 'hashes') return json_({ ok: true, hashes: hashes_(ss) });
-  if (p.action === 'sup') return json_(supVats_(T));
-  if (p.action === 'zones') { const z = zonesRead_(ss); return json_({ ok: true, title: ss.getName(), zones: z.zones, deleted: z.deleted, ai: !!aiKey_() }); }
-  const out = { ok: true, title: ss.getName(), sheets: {}, hashes: hashes_(ss) };
-  REF_SHEETS.forEach(n => { out.sheets[n] = values_(sheet_(T, n)).map(r => r.map(v => v instanceof Date ? Utilities.formatDate(v, 'GMT', 'yyyy-MM-dd') : v)); });
-  const inv = values_(sheet_(T, 'InvoiceT'));
-  if (inv.length) {
-    const h = inv[0].map(str_), iId = h.indexOf('InvID'), iNo = h.indexOf('InvoiceNo'), iSup = h.indexOf('SupID');
-    out.sheets.InvoiceT = [['InvID', 'InvoiceNo', 'SupID']].concat(inv.slice(1).filter(r => r[iNo] !== '').map(r => [r[iId], r[iNo], r[iSup]]));
-  }
-  const vr = values_(sheet_(T, 'VatReport'));
-  out.sheets.VatReport = vr.length ? [vr[0]] : [];
-  return json_(out);
-}
 
 // تبويبات التطبيق (قراءة فقط): kind = 'decl' (InvoiceT، الأحدث أولًا، حتى 500 صف) أو 'sup' (SuppliersT)
 function tabData_(ss, kind, since, stamp) {
@@ -940,6 +758,9 @@ function ensureCol_(sh, head, name) {
   head.push(name); sh.getRange(1, head.length).setValue(name);
 }
 
+// كل الطلبات POST من التطبيق. طلبات GET (الصفحة القديمة) أُلغيت 18 ديسمبر
+function doGet() { return json_({ ok: false, error: 'حدّث التطبيق (أعد تحميل الصفحة)' }); }
+
 function doPost(e) { T0_ = Date.now(); FI_ST_MEMO_ = null; RV_M_ = null;
   let body;
   try { body = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: 'بيانات غير صالحة' }); }
@@ -998,8 +819,8 @@ function doPost(e) { T0_ = Date.now(); FI_ST_MEMO_ = null; RV_M_ = null;
     return json_({ ok: false, busy: true, fi: /^fi/.test(body.action || '') ? 1 : undefined, error: 'الإقرار مشغول بطلب آخر الآن. أعد المحاولة بعد لحظات' }); }
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    if (/^fi(Set|Approve|Reject|Done|Undo|Organize|Queue)$/.test(body.action || '')) {
-      try { const f = { fiSet: fiSet_, fiApprove: fiApprove_, fiReject: fiReject_, fiDone: fiDone_, fiUndo: fiUndo_, fiOrganize: fiOrganize_, fiQueue: fiQueue_ }[body.action], r = f(ss, body, who);
+    if (/^fi(Set|Approve|Reject|Done|Undo|Queue)$/.test(body.action || '')) {
+      try { const f = { fiSet: fiSet_, fiApprove: fiApprove_, fiReject: fiReject_, fiDone: fiDone_, fiUndo: fiUndo_, fiQueue: fiQueue_ }[body.action], r = f(ss, body, who);
         if (body.action === 'fiUndo' && r && r.ok && body.keep && !body.restore) flMark_(ss, [{ id: body.id, invId: r.invId, st: 'deleted', note: body.why || 'حُذفت من الإقرار' }]); // 🗂 سجل الملفات
         return json_(r); }
       catch (er) { return json_({ ok: false, fi: 1, error: String(er && er.message || er) }); }
@@ -1037,10 +858,7 @@ function doPost(e) { T0_ = Date.now(); FI_ST_MEMO_ = null; RV_M_ = null;
     if (body.action === 'invAdd') { try { return json_(invAdd_(ss, body, who)); } catch (er) { return json_({ ok: false, code: er && er.code || '', error: String(er && er.message || er) }); } } // فاتورة يدوية
     if (body.action === 'refExpSet') { try { return json_(refExpSet_(ss, body, who)); } catch (er) { return json_({ ok: false, ref: 1, error: String(er && er.message || er) }); } } // رابط ExpensesT (للقراءة منه فقط)
     if (body.action === 'refApply') { try { return json_(refApply_(ss, body, who)); } catch (er) { return json_({ ok: false, ref: 1, code: er && er.code || '', error: String(er && er.message || er) }); } } // تطبيق التحديث في «نموذج الفواتير» فقط
-    if (body.action === 'refSync') { try { return json_(refSync_(ss)); } catch (er) { return json_({ ok: false, error: String(er && er.message || er) }); } } // تحديث الموردين والمنتجات من ExpensesT
     if (body.action === 'prod') { let T; try { T = tgt_(ss); } catch (er) { return json_({ ok: false, code: 'tgt', error: er.message }); } return json_(prodOp_(T, body, who)); } // إضافة منتج أو تعديله أو ربطه بمورد (في الملف النهائي)
-    // appInvoices (الكتابة المباشرة في InvoiceT بلا اعتماد) حُذف 12 ديسمبر: الفاتورة تصل الإقرار فقط عبر fiApprove بعد الاعتماد
-    if (body.action === 'copyToInvoiceT') return json_({ ok: true, direct: true, results: [], copy: { msg: 'لا توجد فواتير معتمدة بانتظار النقل.' } });
     if (body.action === 'zones') { zonesWrite_(ss, body.put, who); const z = zonesRead_(ss); return json_({ ok: true, zones: z.zones, deleted: z.deleted }); }
     // الطريقة القديمة (إرسال بلا نوع طلب) أُوقفت: كل الحفظ يمر عبر fiApprove بعد الاعتماد
     return json_({ ok: false, error: 'طلب غير معروف. حدّث التطبيق (أعد تحميل الصفحة)' });
@@ -1171,14 +989,10 @@ const CFG_SRC = 'مجلد الفواتير الجديدة', CFG_DST = 'مجلد 
 const CFG_TGT = 'الملف النهائي (يكتب فيه التطبيق)';
 const TGT_NEED_ = { InvoiceT: ['InvID', 'InvoiceNo', 'SupID', 'InvDate', 'Invamount', 'InvVat'], SuppliersT: ['SupID', 'SupfName', 'VATID'], ProductsT: ['ProductID', 'ProductName'], SupplierProductT: ['SupID', 'ProductID'], ProjectsT: ['ProjectID', 'ProjectName'] };
 let TGT_MEMO_ = null;
-function tgtErr_(m) { return Object.assign(new Error(m), { code: 'tgt' }); }
 // يفتح الملف النهائي أو يرمي خطأ واضحًا (code: 'tgt'): لا كتابة ولا قراءة قبل تحديده
 function tgt_(ss) { // قرار المستخدم 10 ديسمبر: لا حاجة لـ ExpensesT. كل البيانات تُحفظ في أوراق «نموذج الفواتير» نفسه (InvoiceT و SuppliersT و ProductsT و SupplierProductT و ProjectsT)
   return (TGT_MEMO_ = ss);
 }
-// الملف النهائي هو «نموذج الفواتير» نفسه؟ عندها تُمنع العمليات التي كانت تعامل أوراقه كنسخة مرجعية أو كفواتير قديمة (الدمج، التحديث من ExpensesT، حذف الفواتير القديمة، النسخ القديم)
-const tgtSelf_ = ss => true; // الإقرار هو «نموذج الفواتير» دائمًا
-const SELF_MSG_ = 'هذه العملية متوقفة: لم يعد التطبيق يستخدم ExpensesT، وكل البيانات في «نموذج الفواتير» (الإقرار). تنفيذها كان سيغيّر فواتيره أو موردينه أو منتجاته';
 function tgtTry_(ss) { try { return tgt_(ss); } catch (e) { return null; } }
 // فحص الملف النهائي: الأوراق والأعمدة المطلوبة
 function tgtCheck_(b) {
@@ -1299,13 +1113,6 @@ function fiFile_(ss, b) {
   const f = srcFile_(b.id, S.sf); if (!f || f.isTrashed()) return { ok: false, fi: 1, error: 'الملف لم يعد في مجلد المصدر' };
   if (f.getSize() > 25e6) return { ok: false, fi: 1, error: 'الملف أكبر من 25 ميجابايت: ارفعه من «اختيار ملفات»' };
   return { ok: true, fi: 1, name: f.getName(), mime: f.getMimeType(), b64: Utilities.base64Encode(f.getBlob().getBytes()) };
-}
-function serialMax_(book, v) {
-  if (!v) { const sh = sheet_(book, 'InvoiceT'); if (!sh) throw new Error('لم أجد ورقة InvoiceT في الملف «' + book.getName() + '»'); v = values_(sh); }
-  if (!v.length) return 0;
-  const c = v[0].map(x => str_(x).toLowerCase()).indexOf('invid'); if (c < 0) throw new Error('لم أجد عمود InvID في ورقة InvoiceT');
-  let max = 0; v.slice(1).forEach(r => { const n = Number(str_(r[c])); if (isFinite(n) && n > max) max = n; });
-  return max;
 }
 // أكبر InvID في InvoiceT في ExpensesT (قراءة فقط، عمود InvID وحده). يُحفظ دقيقتين في الذاكرة المؤقتة فلا يُفتح الملف مع كل فاتورة في دفعة الرفع.
 // إن تعذّرت القراءة يتوقف الرفع (قاعدة المستخدم 8 ديسمبر): الرقم يُستخدم في اسم الملف في مجلد الوجهة فيجب ألا يتكرر
@@ -1523,43 +1330,6 @@ function lockedCh_(invV, n, inv, vat, supV) {
   if (rv !== null && rv !== vatShort_(vat)) out.push('المورد');
   if (c('InvDate') >= 0 && day(r[c('InvDate')]) && day(r[c('InvDate')]) !== str_(inv.Date)) out.push('تاريخ الفاتورة');
   return out;
-}
-// ---------- تحديث SuppliersT و ProductsT و SupplierProductT من ExpensesT (قاعدة البيانات الرئيسية) ----------
-// تُستبدل الأوراق الثلاث في «نموذج الفواتير» بنسخة ExpensesT. الصفوف الموجودة هنا فقط (أضافها التطبيق ولم تصل للأم بعد) تبقى في آخر الورقة ونُخبر بها
-const REF_SYNC_ = [['SuppliersT', ['SupID']], ['ProductsT', ['ProductID']], ['SupplierProductT', ['SupID', 'ProductID']]];
-function refSync_(ss) {
-  if (tgtSelf_(ss)) return { ok: false, msg: SELF_MSG_, error: SELF_MSG_ };
-  const cf = cfgRead_(ss), t = (cf['نسخة الدمج من ExpensesT'] || {}).id, x = (cf[CFG_EXP] || {}).id, bk = (t && bookOk_(t)) || (x ? bookOk_(x) : null); // نسخة الدمج إن وُجدت (فيها الموردون المدموجون)، وإلا الأصلي — قراءة فقط
-  if (!bk) return { ok: false, error: 'لم يُحدد ملف ExpensesT أو لا يمكن فتحه. الصق رابطه في ⚙ إعدادات «رفع جديد»' };
-  if (bk.getId() === ss.getId()) return { ok: false, error: 'ملف ExpensesT المحدد هو «نموذج الفواتير» نفسه' };
-  const out = [];
-  REF_SYNC_.forEach(([name, keys]) => {
-    const mv = values_(sheet_(bk, name)); if (!mv.length) { out.push({ name, error: 'غير موجودة في ExpensesT' }); return; }
-    const dst = sheet_(ss, name) || ss.insertSheet(name), cv = values_(dst);
-    const mh = mv[0].map(str_), ch = cv.length ? cv[0].map(str_) : [], extra = ch.filter(n => n && hIdx_(mh, n) < 0), heads = mh.concat(extra);
-    const full = r => r.some(v => v !== '' && v != null), key = (r, h) => keys.map(k => { const i = hIdx_(h, k); return i < 0 ? '' : str_(r[i]); }).join('|');
-    const mine = {}; cv.slice(1).forEach(r => { const k = key(r, ch); if (k.replace(/\|/g, '')) mine[k] = r; });
-    const pick = (r, h, n) => { const i = hIdx_(h, n); return i < 0 ? '' : r[i]; };
-    const same = (r, o) => { const a = hIdx_(mh, 'VATID'), b = hIdx_(ch, 'VATID'); return a < 0 || b < 0 || vatShort_(r[a]) === vatShort_(o[b]); }; // صف بنفس الرقم لمورد آخر: لا تُنقل إليه أعمدته من هنا
-    const mk = {}, rows = mv.slice(1).filter(full).map(r => { const k = key(r, mh); mk[k] = 1; const o = mine[k] && same(r, mine[k]) ? mine[k] : null; return heads.map((n, i) => i < mh.length ? r[i] : o ? pick(o, ch, n) : ''); });
-    const kept = cv.slice(1).filter(r => full(r) && !mk[key(r, ch)] && key(r, ch).replace(/\|/g, ''));
-    let clash = [];
-    if (name === 'SuppliersT') { const cvat = hIdx_(ch, 'VATID'), mvat = hIdx_(mh, 'VATID'), cs = hIdx_(ch, 'SupID'), ms = hIdx_(mh, 'SupID');
-      if (cvat >= 0 && mvat >= 0 && cs >= 0 && ms >= 0) { const mByS = {}; mv.slice(1).forEach(r => { mByS[str_(r[ms])] = vatShort_(r[mvat]); });
-        clash = cv.slice(1).filter(r => { const a = mByS[str_(r[cs])], b = vatShort_(r[cvat]); return a !== undefined && a !== null && b !== null && a !== b; }).map(r => 'SupID ' + str_(r[cs])); } }
-    const all = [heads].concat(rows, kept.map(r => heads.map(n => pick(r, ch, n))));
-    dst.clearContents(); dst.getRange(1, 1, all.length, heads.length).setValues(all);
-    const vc = hIdx_(heads, 'VATID'); if (vc >= 0 && all.length > 1) dst.getRange(2, vc + 1, all.length - 1, 1).setNumberFormat('0');
-    out.push({ name, rows: rows.length, kept: kept.length, keptIds: kept.slice(0, 10).map(r => key(r, ch)), clash });
-  });
-  supUncache_(ss);
-  const msg = out.map(o => o.error ? o.name + ': ' + o.error : o.name + ': ' + o.rows + ' صفًا من ExpensesT' + (o.kept ? '، وبقي ' + o.kept + ' صفًا موجودًا هنا فقط (' + o.keptIds.join('، ') + (o.kept > 10 ? '…' : '') + ')' : '') + (o.clash.length ? '. ⚠ نفس الرقم لمورد آخر في ExpensesT: ' + o.clash.join('، ') : '')).join('\n');
-  return { ok: out.every(o => !o.error), sync: out, msg, at: new Date().toISOString(), from: bk.getName() };
-}
-function refSyncMenu() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet(), ui = SpreadsheetApp.getUi(), lock = LockService.getScriptLock();
-  if (!lock.tryLock(30000)) { ui.alert('الإقرار مشغول الآن، أعد المحاولة بعد لحظات'); return; }
-  try { const r = refSync_(ss); ui.alert('تحديث الموردين والمنتجات من ExpensesT', r.msg || r.error, ui.ButtonSet.OK); } finally { lock.releaseLock(); }
 }
 // مجلد الربع داخل مجلد الوجهة حسب تاريخ الفاتورة: Q1-2026 … Q4-2026 (يُنشأ عند الحاجة)
 const NODATE_FOLDER = 'NoDates';
@@ -2068,27 +1838,7 @@ function setupCheck_(ss) {
   else if (wait && !has) add(false, 'في طابور الرفع ' + wait + ' فاتورة ولا يوجد مؤقت يرفعها', 'من قائمة «قارئ الفواتير» ← «⏱ تفعيل الرفع في الخلفية»، ثم أعد الرفع من التطبيق');
   else if (wait && oldest && Date.now() - oldest > 15 * 60000) add(false, 'في طابور الرفع ' + wait + ' فاتورة تنتظر منذ أكثر من 15 دقيقة', 'افتح Apps Script ← Executions وتحقق من أخطاء fiQueueRun');
   else add(true, wait ? 'الرفع في الخلفية يعمل: ' + wait + ' فاتورة في الطابور' : 'الرفع في الخلفية مسموح، والطابور فارغ');
-  const old = tgtSelf_(ss) ? 0 : values_(sheet_(ss, 'InvoiceT')).length - 1; // نفس الملف: فواتير InvoiceT هنا هي فواتير الإقرار لا فواتير قديمة
-  if (old > 0) add(false, 'في «نموذج الفواتير» ' + old + ' فاتورة قديمة من الطريقة السابقة', 'من قائمة «قارئ الفواتير» ← «🧹 حذف فواتير «نموذج الفواتير» القديمة»');
   return { ok: true, items: out, ver: CODE_VER };
-}
-// قرار المستخدم (البند 10): حذف فواتير «نموذج الفواتير» القديمة بعد نسخة احتياطية كاملة من الملف. لا يمس الملف النهائي
-function clearOldInvoices() {
-  const ui = SpreadsheetApp.getUi(), ss = SpreadsheetApp.getActiveSpreadsheet(), sh = sheet_(ss, 'InvoiceT');
-  const n = sh ? Math.max(sh.getLastRow() - 1, 0) : 0;
-  if (tgtSelf_(ss)) { ui.alert(SELF_MSG_); return; }
-  if (!n) { ui.alert('لا توجد فواتير في InvoiceT في «نموذج الفواتير».'); return; }
-  if (ui.alert('حذف الفواتير القديمة', 'ستُحذف ' + n + ' فاتورة من InvoiceT في «نموذج الفواتير»، وتُفرَّغ ورقة «تفاصيل الفواتير». قبل ذلك تُحفظ نسخة كاملة من الملف في Drive. لا يُمس الملف النهائي ولا ملفات الفواتير في مجلد الوجهة. متابعة؟', ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
-  const lock = LockService.getScriptLock(); if (!lock.tryLock(30000)) { ui.alert('الإقرار مشغول الآن، أعد المحاولة بعد لحظات'); return; }
-  try {
-    const f = DriveApp.getFileById(ss.getId()), p = parentOf_(f), name = ss.getName() + ' - نسخة قبل حذف الفواتير القديمة ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HHmm');
-    const cp = p ? f.makeCopy(name, p) : f.makeCopy(name); const ck = sheet_(SpreadsheetApp.openById(cp.getId()), 'InvoiceT');
-    if (!ck || ck.getLastRow() - 1 !== n) { ui.alert('تعذّر التحقق من النسخة الاحتياطية، فلم يُحذف شيء.'); return; }
-    sh.deleteRows(2, n);
-    const det = sheet_(ss, DET_SHEET); if (det && det.getLastRow() > 1) det.deleteRows(2, det.getLastRow() - 1);
-    log_(ss, [['حذف الفواتير القديمة', n + ' فاتورة. النسخة الاحتياطية: ' + name]], 0, 0);
-    ui.alert('✓ حُذفت ' + n + ' فاتورة. النسخة الاحتياطية: «' + name + '» (' + cp.getUrl() + ')');
-  } finally { lock.releaseLock(); }
 }
 
 // ---------- «⋯ المزيد» ← تحديث بيانات المنتجات والموردين من ExpensesT (قاعدة المستخدم 10 ديسمبر) ----------
