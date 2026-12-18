@@ -1017,6 +1017,37 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
  #dBulk.dbulk{bottom:0;left:0;right:0;transform:none;width:auto;border-radius:14px 14px 0 0}
 }
 
+/* ضغط أعلى تبويب الإقرار: زر تصفية واحد + شريط رفيع + إخفاء التنبيه (نموذج وافق عليه المستخدم 18 ديسمبر مساءً) */
+#dSec .dhd{flex-wrap:nowrap;gap:8px;margin-bottom:0}
+.dftg{display:flex!important;align-items:center;gap:6px;width:auto!important;flex:none;min-height:44px;padding:0 14px;border:1.5px solid #b8bed2!important;background:#fff!important;border-radius:10px;font:inherit;font-weight:700;cursor:pointer;color:var(--ink)}
+.dftg[aria-expanded=true]{border-color:var(--blue,#1838b8)!important;background:#eef2ff!important}
+#dfTgN{background:var(--blue,#1838b8);color:#fff;border-radius:99px;padding:0 8px;font-size:13px;line-height:22px}#dfTgN:empty{display:none}
+#dFlt{position:relative;background:none;border:0;padding:0;margin:6px 0 0}
+#dFlt .dfpop{display:none}
+#dFlt.open .dfpop{display:grid;gap:10px;position:absolute;top:-2px;inset-inline-end:0;z-index:40;width:min(720px,100%);background:#fff;border:2px solid var(--blue,#1838b8);border-radius:14px;box-shadow:0 14px 34px -8px #0005;padding:12px 14px}
+#dFlt .dfpop .dfr{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:0}#dFlt .dfpop .dfadv{margin:0}
+.dfpf{display:flex;justify-content:space-between;align-items:center;gap:10px}.dfpf .primary{min-width:90px}
+#dFlt .dfchips{display:flex;flex-wrap:wrap;gap:6px;margin:0}#dFlt .dfchips:empty{display:none}
+#dFlt .dfsum{margin:6px 0 0;padding:4px 12px;font-size:14px}#dFlt .dfsum:empty{display:none}
+.dkp{margin:6px 0 6px;align-items:center}
+.dkp .dtot{align-items:center}.dkp .dtc{display:flex;flex-direction:row;align-items:baseline;gap:8px;padding:4px 14px}.dkp .dtc span{font-size:13px}.dkp .dtc b{font-size:18px}
+#dSec .dq{max-width:none}.dkp #dNote{max-width:none;flex:1 1 300px}
+#dFlt{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}#dFlt .dfsum{margin:0;flex:1 1 auto}#dFlt:has(.dfchips:empty){margin:0}
+.dkp #dNote{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:center}
+.dkp .dtn{display:none}
+.dkp #dNote{font-size:13px;padding:4px 12px}.dkp .dstc{margin:0}.dkp .dstc .lnkb{min-height:30px}
+.dbvp{font:inherit;font-weight:700;font-size:13px;border:1.5px solid #b3121f;color:#b3121f;background:#fff5f5;border-radius:99px;padding:0 12px;min-height:30px;margin:4px 10px;cursor:pointer;align-self:center}
+.dbvh{font:inherit;font-weight:700;font-size:13px;border:1.5px solid #b3121f;color:#b3121f;background:#fff;border-radius:8px;padding:0 10px;min-height:32px;cursor:pointer;flex:none}
+#dBv .dbv{margin:0 0 6px}#dBv .dbv summary{min-height:32px;font-size:14px}
+.dtw .drep button{min-height:36px;font-size:14px;padding:0 14px}
+@media (max-width:600px){
+ #dSec .dhd{flex-wrap:wrap}#dSec .dhd .tact{order:2;flex-basis:auto;display:flex;margin-inline-start:auto;gap:6px}#dSec .dhd .tact #dMan{padding:0 12px}
+ .dftg{order:2}.dq{order:5}#dSec .dhd h2 small{display:none}
+ #dFlt.open .dfpop{position:fixed;inset:auto 0 0 0;top:auto;width:auto;max-height:85vh;overflow:auto;border-radius:16px 16px 0 0;border-width:2px 0 0}
+ #dFlt.open .dfpop .dfr{flex-direction:column;align-items:stretch}
+ .dkp .dtc{flex-direction:column;gap:0;align-items:flex-start}
+}
+
 /* مصدر البيانات في نافذة ✏️ تعديل الفاتورة (طلب المستخدم 18 ديسمبر) */
 .srcsum{--c:#3d4458;display:flex;gap:10px;align-items:center;border:1.5px solid var(--c);background:#f6f7fb;border-radius:12px;padding:8px 12px;margin:0 0 12px}
 .srcsum .ic{font-size:20px;width:38px;height:38px;border-radius:50%;border:2px solid var(--c);display:grid;place-items:center;background:#fff;flex:none}
@@ -1113,8 +1144,8 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
     <p class="tnote">الفاتورة تُنقل إلى الإقرار (InvoiceT) تلقائيًا عند اعتمادها، وتفاصيلها الأخرى إلى ورقة «تفاصيل الفواتير». اضغط أي صف لفتحها في لوحة المراجعة.</p><div class="twrap" id="uT"></div>
   </section>
   <section class="slip tsec" id="dSec" aria-label="الإقرار">
-    <div class="thd dhd"><h2>الإقرار <span id="dN" class="dcnt"></span> <small>(InvoiceT)</small></h2><label class="dq"><span aria-hidden="true">🔍</span><input type="search" id="dQ" placeholder="بحث: رقم، مورد، مبلغ…" aria-label="بحث في الإقرار"></label><span class="tact"><button type="button" id="dMan" class="primary">＋ إدخال يدوي</button><button type="button" id="dRe" class="dic" title="تحديث الإقرار" aria-label="تحديث الإقرار">🔄</button><button type="button" id="dXl" class="dic" title="تنزيل Excel" aria-label="تنزيل Excel">📥</button></span></div>
-    <div class="dflt" id="dFlt"><button type="button" class="dftg" id="dfTg" aria-expanded="false" aria-controls="dFlt"><span>🎚 الفترة والفلاتر <b id="dfTgN"></b></span><span aria-hidden="true">▾</span></button>
+    <div class="thd dhd"><h2>الإقرار <span id="dN" class="dcnt"></span> <small>(InvoiceT)</small></h2><label class="dq"><span aria-hidden="true">🔍</span><input type="search" id="dQ" placeholder="بحث: رقم، مورد، مبلغ…" aria-label="بحث في الإقرار"></label><button type="button" class="dftg" id="dfTg" aria-expanded="false" aria-controls="dfPop">🎚 تصفية <b id="dfTgN"></b></button><span class="tact"><button type="button" id="dMan" class="primary">＋ إدخال يدوي</button><button type="button" id="dRe" class="dic" title="تحديث الإقرار" aria-label="تحديث الإقرار">🔄</button><button type="button" id="dXl" class="dic" title="تنزيل Excel" aria-label="تنزيل Excel">📥</button></span></div>
+    <div class="dflt" id="dFlt"><div class="dfpop" id="dfPop" role="dialog" aria-label="التصفية: الفترة والمورد والمنتج والبحث المتقدم">
       <div class="dfr"><div><small>الفترة</small><div class="seg" id="dfM"><button type="button" data-dfm="" aria-pressed="true">الكل</button><button type="button" data-dfm="q" aria-pressed="false">ربع سنة</button><button type="button" data-dfm="r" aria-pressed="false">بين تاريخين</button></div></div>
         <label class="f" id="dfQW" hidden><span>ربع السنة</span><select id="dfQ"></select></label>
         <label class="f dfRW" hidden><span>من تاريخ</span><input type="date" id="dfD1"></label><label class="f dfRW" hidden><span>إلى تاريخ</span><input type="date" id="dfD2"></label>
@@ -1131,6 +1162,7 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
         <label class="f"><span>مصدر الصف</span><select id="dfSrc"><option value="">الكل</option><option value="app">التطبيق</option><option value="as">AppSheet</option></select></label>
         <label class="f"><span>الناقص</span><select id="dfMiss"><option value="">لا يهم</option><option value="pj">بلا مشروع</option><option value="pr">بلا منتج</option><option value="tre">⛔ لم تُرحَّل بسبب خطأ</option><option value="st-up">✓ مرفوعة مسبقًا</option><option value="st-dx">♻ مكررة في ExpensesT</option><option value="st-no">! لم تُرفع وغير مكررة</option></select></label>
       </div>
+      <div class="dfpf"><button type="button" class="lnkb" data-dfx="all">مسح كل الفلاتر</button><button type="button" class="primary" id="dfDone">تم</button></div></div>
       <div class="dfchips" id="dfCh"></div><div class="dfsum" id="dfSum"></div></div>
     <div class="dkp"><div class="dtot" id="dTot"></div><p class="tnote" id="dNote"></p></div><div id="dBv"></div><div class="dtw"><div class="drep" id="dRep" role="group" aria-label="نوع العرض"><button type="button" data-drep="t" aria-pressed="true">📋 الفواتير</button><button type="button" data-drep="s" aria-pressed="false">🏢 ملخص حسب المورد</button><button type="button" data-drep="q" aria-pressed="false">📅 ملخص حسب ربع السنة والمشروع</button><button type="button" data-drep="p" aria-pressed="false">📦 ملخص حسب المنتج</button></div><div class="dsortw" id="dSortW"></div><div class="dbulk" id="dBulk" hidden><b id="dBulkN"></b><span class="dbwho" id="dBulkW"></span><button type="button" class="lnkb" id="dBulkAll"></button><span class="dbsp"></span><button type="button" data-bk="pd">📦 المنتج</button><button type="button" data-bk="pj">🏗 المشروع</button><button type="button" data-bk="pm">💳 طريقة الدفع</button><button type="button" class="dbx" id="dBulkClr">✕ إلغاء التحديد</button></div><div class="debar" id="deBar" hidden><b id="deBarT"></b><span><button type="button" id="deSaveAll" class="vgo">💾 حفظ التعديلات</button><button type="button" id="deUndoAll">تراجع عن التعديلات</button></span></div><div class="twrap" id="dT"></div></div>
   </section>
@@ -1276,7 +1308,7 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612181741'; window.APP_VERSION = V;
+(function () { var V = '202612182017'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1289,17 +1321,17 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612181741"></script>
-<script src="parse.js?v=202612181741"></script>
-<script src="export.js?v=202612181741"></script>
-<script src="digits.js?v=202612181741"></script>
-<script src="split.js?v=202612181741"></script>
-<script src="scan.js?v=202612181741"></script>
-<script src="scan-ui.js?v=202612181741"></script>
-<script src="simple.js?v=202612181741"></script>
-<script src="closebtn.js?v=202612181741"></script>
-<script src="help.js?v=202612181741"></script>
-<script src="search-select.js?v=202612181741"></script>
+<script src="config.js?v=202612182017"></script>
+<script src="parse.js?v=202612182017"></script>
+<script src="export.js?v=202612182017"></script>
+<script src="digits.js?v=202612182017"></script>
+<script src="split.js?v=202612182017"></script>
+<script src="scan.js?v=202612182017"></script>
+<script src="scan-ui.js?v=202612182017"></script>
+<script src="simple.js?v=202612182017"></script>
+<script src="closebtn.js?v=202612182017"></script>
+<script src="help.js?v=202612182017"></script>
+<script src="search-select.js?v=202612182017"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

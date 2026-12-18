@@ -4813,13 +4813,18 @@
     if (dfV('dfA1') || dfV('dfA2')) L('amt', `المبلغ ${dfV('dfA1') || 0} – ${dfV('dfA2') || '∞'}`); if (dfV('dfP')) L('dfP', 'المشروع: ' + opt('dfP')); if (dfV('dfPr')) L('dfPr', 'المنتج: ' + opt('dfPr'));
     if (dfV('dfPm')) L('dfPm', 'الدفع: ' + dfV('dfPm')); if (dfV('dfSrc')) L('dfSrc', dfV('dfSrc') === 'as' ? 'من AppSheet' : 'من التطبيق'); if (dfV('dfMiss')) L('dfMiss', dfV('dfMiss') === 'pj' ? 'بلا مشروع' : dfV('dfMiss') === 'tre' ? 'لم تُرحَّل بسبب خطأ' : /^st-/.test(dfV('dfMiss')) ? opt('dfMiss') : 'بلا منتج');
     if (tq($('dQ').value).trim()) L('dQ', 'بحث: ' + $('dQ').value.trim());
-    if ($('dfTgN')) $('dfTgN').textContent = ch.length ? `(${ch.length})` : ''; $('dfCh').innerHTML = ch.map(([k, t]) => `<span class="dfch">${esc(t)}<button type="button" data-dfx="${k}" aria-label="إزالة الفلتر">✕</button></span>`).join('') + (ch.length > 1 ? '<button type="button" data-dfx="all">مسح كل الفلاتر</button>' : '');
+    if ($('dfTgN')) $('dfTgN').textContent = ch.length ? String(ch.length) : ''; $('dfCh').innerHTML = ch.map(([k, t]) => `<span class="dfch">${esc(t)}<button type="button" data-dfx="${k}" aria-label="إزالة الفلتر">✕</button></span>`).join('') + (ch.length > 1 ? '<button type="button" data-dfx="all">مسح كل الفلاتر</button>' : '');
     if (!ch.length) { $('dfSum').innerHTML = ''; return; }
     const A = rows.reduce((s, r) => s + (dfNum(r[E.am]) || 0), 0), T = rows.reduce((s, r) => s + (dfNum(r[E.vt]) || 0), 0), ds = rows.map(r => String(r[E.dt] || '').slice(0, 10)).filter(Boolean).sort();
     $('dfSum').innerHTML = `<span>الظاهر: <b>${rows.length}</b> من ${j.rows.length}</span><span>مجموع المبالغ <b>${money(A)}</b></span><span>مجموع الضريبة <b>${money(T)}</b></span>${ds.length ? `<span>من <b>${ds[0]}</b> إلى <b>${ds[ds.length - 1]}</b></span>` : ''}`;
   }
   $('dfM').addEventListener('click', e => { const b = e.target.closest('[data-dfm]'); if (!b) return; dfMode = b.dataset.dfm; dfSave(); drawTab('d'); });
-  $('dfTg').onclick = () => { const on = $('dFlt').classList.toggle('open'); $('dfTg').setAttribute('aria-expanded', String(on)); };
+  // زر «🎚 تصفية» يفتح نافذة الفلاتر (الفترة، المورد، المنتج، البحث المتقدم) فوق الجدول — نموذج وافق عليه المستخدم 18 ديسمبر
+  const dfOpen = on => { $('dFlt').classList.toggle('open', on); $('dfTg').setAttribute('aria-expanded', String(on)); if (on) { const f = $('dfPop').querySelector('button,select,input'); if (f) f.focus(); } };
+  $('dfTg').onclick = () => dfOpen(!$('dFlt').classList.contains('open'));
+  $('dfDone').onclick = () => { dfOpen(false); $('dfTg').focus(); };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('dFlt').classList.contains('open') && !document.querySelector('dialog[open]')) { dfOpen(false); $('dfTg').focus(); } });
+  document.addEventListener('pointerdown', e => { if (!$('dFlt').classList.contains('open')) return; const t = e.target; if (t.closest('#dfPop,#dfTg,.ssp,dialog,[role=listbox]')) return; if (!t.isConnected) return; dfOpen(false); });
   $('dfAdvB').onclick = () => { const h = !$('dfAdv').hidden; $('dfAdv').hidden = h; $('dfAdvB').setAttribute('aria-expanded', String(!h)); };
   $('dFlt').addEventListener('input', e => { if (e.target.id === 'dfQ' && e.target.value === '__old') { dLoadAll(); return; } if (e.target.closest('#dfAdv,.dfr')) { dfSave(); drawTab('d'); } });
   $('dFlt').addEventListener('click', e => { const b = e.target.closest('[data-dfx]'); if (!b) return; const k = b.dataset.dfx, clr = id => { $(id).value = ''; };
@@ -4992,13 +4997,20 @@
   // ---------- تعديل مشروع/منتج فاتورة في الإقرار (يُحفظ الرقم في InvoiceT) ----------
   // ترتيب أعمدة تبويب «الإقرار» (والتصدير إلى Excel بنفس الترتيب)، محفوظ على هذا الجهاز
   // إجمالي الفواتير وإجمالي الاسترداد (الضريبة) للصفوف المعروضة حسب البحث والفلاتر (طلب المستخدم 17 ديسمبر)
+  const BVK = 'invoice-decl-bvhide-v1';
+  document.addEventListener('click', e => { const h = e.target.closest('[data-bvhide],[data-bvshow]'); if (!h) return; e.preventDefault(); e.stopPropagation();
+    try { if (h.dataset.bvhide != null) localStorage.setItem(BVK, h.dataset.bvhide); else localStorage.removeItem(BVK); } catch { } drawTab('d');
+    const f = document.querySelector(h.dataset.bvhide != null ? '[data-bvshow]' : '[data-bvhide]'); if (f) f.focus(); }, true);
   function dTotals(j, E, R, q) { const w = $('dTot'); if (!w) return; if (!E || E.am < 0) { w.innerHTML = ''; if ($('dBv')) $('dBv').innerHTML = ''; return; }
     let am = 0, vt = 0, n = 0; R.forEach(r => { const a = n2(r[E.am]), v = E.vt >= 0 ? n2(r[E.vt]) : null; if (typeof a === 'number') am += a; if (typeof v === 'number') vt += v; n++; });
     const flt = q || R.length !== j.rows.length, old = j.older && !tabD.all;
     w.innerHTML = `<div class="dtc"><span>إجمالي الفواتير</span><b dir="ltr">${money(am)}</b></div>${E.vt >= 0 ? `<div class="dtc rv"><span>إجمالي الاسترداد (الضريبة)</span><b dir="ltr">${money(vt)}</b></div>` : ''}<div class="dtc nb"><span>عدد الفواتير</span><b>${n}</b></div>`
       + `<small class="dtn">${flt ? 'حسب البحث والفلاتر الحالية' : 'كل الفواتير المعروضة'}${old ? ' — لا يشمل الفواتير الأقدم غير المحمّلة' : ''}</small>`
       // قاعدة المستخدم 18 ديسمبر: تنبيه في الملخص عن كل مورد رقمه الضريبي مخالف للقواعد (يُفحص تكرارها بالرقم المسجّل، ولا تُرحَّل)
-      ; const bv = $('dBv'); if (bv) bv.innerHTML = (j.badVat && j.badVat.length ? `<details class="dbv" role="alert"><summary>⚠ ${j.badVat.length} مورد رقمه الضريبي مخالف للقواعد: يُفحص تكرار فواتيره بالرقم المسجّل كما هو، لكنها لا تُرحَّل حتى يُصحَّح في سجلات المشاريع (AppSheet)<i class="dbvi">التفاصيل</i></summary><ul>${j.badVat.map(o => `<li><b>${esc(o.name || '')}</b> (SupID ${esc(o.id)}): الرقم <span dir="ltr">${esc(o.vat || '—')}</span>، ${esc(o.why)}${o.n ? ` · ${o.n} فاتورة في الإقرار` : ''}</li>`).join('')}</ul></details>` : ''); }
+      // التنبيه يمكن إخفاؤه (طلب المستخدم 18 ديسمبر): يبقى زر «⚠ n» في الشريط يعيده، ويعود وحده إن ظهر مورد مخالف جديد
+      ; const bvL = j.badVat || [], bvSig = bvL.map(o => String(o.id)).sort().join('|'); let bvHid = false; try { bvHid = !!bvSig && localStorage.getItem(BVK) === bvSig; } catch { }
+      if (bvL.length && bvHid) w.insertAdjacentHTML('beforeend', `<button type="button" class="dbvp" data-bvshow title="إظهار تنبيه الموردين المخالفين">⚠ ${bvL.length}</button>`);
+      const bv = $('dBv'); if (bv) bv.innerHTML = (bvL.length && !bvHid ? `<details class="dbv" role="alert"><summary>⚠ ${j.badVat.length} مورد رقمه الضريبي مخالف للقواعد: يُفحص تكرار فواتيره بالرقم المسجّل كما هو، لكنها لا تُرحَّل حتى يُصحَّح في سجلات المشاريع (AppSheet)<i class="dbvi">التفاصيل</i><button type="button" class="dbvh" data-bvhide="${esc(bvSig)}" aria-label="إخفاء التنبيه">إخفاء ✕</button></summary><ul>${j.badVat.map(o => `<li><b>${esc(o.name || '')}</b> (SupID ${esc(o.id)}): الرقم <span dir="ltr">${esc(o.vat || '—')}</span>، ${esc(o.why)}${o.n ? ` · ${o.n} فاتورة في الإقرار` : ''}</li>`).join('')}</ul></details>` : ''); }
   const DCOL = { id: ['رقم', 8], no: ['الفاتورة', 18], dt: ['التاريخ', 12], am: ['مبلغ الفاتورة', 14], vt: ['الضريبة', 12], sup: ['المورد', 32], pd: ['المنتج', 22], pj: ['المشروع', 18], pm: ['طريقة الدفع', 14], up: ['وقت الرفع', 16], nt: ['ملاحظات', 40] };
   const DORD0 = Object.keys(DCOL), DOK = 'invoice-decl-cols-v1';
   function dOrd() { let a; try { a = JSON.parse(localStorage.getItem(DOK)); } catch { } if (!Array.isArray(a)) return DORD0.slice();
