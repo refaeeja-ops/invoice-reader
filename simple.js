@@ -4844,7 +4844,7 @@
     let cols = j.head.map((_, i) => i);
     // الأعمدة المطلوبة فقط وبهذا الترتيب: رقم، الفاتورة، التاريخ، مبلغ الفاتورة، الضريبة، المورد، المنتج، المشروع، ملاحظات
     const DL = { [E && E.id]: 'رقم', [E && E.no]: 'الفاتورة', [E && E.dt]: 'التاريخ', [E && E.am]: 'مبلغ الفاتورة', [E && E.vt]: 'الضريبة', [E && E.sup]: 'المورد', [E && E.pd]: 'المنتج', [E && E.pj]: 'المشروع', [E && E.pm]: 'طريقة الدفع', [E && E.up]: 'وقت الرفع', [E && E.nt]: 'ملاحظات' };
-    if (E) cols = dOrd().map(k => E[k]).filter(i => i >= 0); // بالترتيب الذي اختاره المستخدم (يُحفظ على هذا الجهاز)
+    if (E) { cols = dOrd().map(k => E[k]).filter(i => i >= 0); if (E.up >= 0 && cols.includes(E.up)) cols = cols.filter(i => i !== E.up).concat(E.up); } // «وقت الرفع» آخر عمود في الجدول دائمًا (طلب المستخدم 18 ديسمبر، العرض فقط: Excel بترتيبه) // بالترتيب الذي اختاره المستخدم (يُحفظ على هذا الجهاز)
     const val = (r, i) => { const p = E && deP[r[E.id]]; return p && i === E.pj && 'pj' in p ? p.pj : p && i === E.pd && 'pd' in p ? p.pd : p && i === E.pm && 'pm' in p ? p.pm : r[i]; };
     const CK = E ? { [E.id]: 'c-id', [E.no]: 'c-no', [E.dt]: 'c-dt', [E.am]: 'c-am', [E.vt]: 'c-vt', [E.sup]: 'c-sup', [E.pd]: 'c-pd', [E.pj]: 'c-pj', [E.pm]: 'c-pm', [E.up]: 'c-up', [E.nt]: 'c-nt' } : {};
     const cell = (r, i) => { const v = val(r, i);
