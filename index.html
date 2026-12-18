@@ -574,9 +574,9 @@ body.dbon{padding-bottom:140px}}
 .tt.dt .c-up small{display:block;white-space:normal;width:5.6em;font-size:11px;line-height:1.2;color:var(--mute)}
 .tt.dt td.c-nt{max-width:170px}.tt.dt .ntb{max-width:170px;font-size:12px}
 .tt.dt tbody tr:nth-child(odd){background:#fff}
-:where(.tt.dt) td.ck,:where(.tt.dt.idf) td.c-id{position:sticky;background:inherit;z-index:1}:where(.tt.dt) td.ck,.tt.dt th.ck{right:0}
-.tt.dt th.ck,.tt.dt.idf thead th:nth-child(2){position:sticky;z-index:3}.tt.dt.idf thead th:nth-child(2){right:34px}:where(.tt.dt.idf) td.c-id{right:34px}
-.tt.dt.idf td.c-id,.tt.dt.idf thead th:nth-child(2){box-shadow:-6px 0 6px -6px rgba(0,0,0,.3)}}
+/* إلغاء تثبيت عمودي التحديد ورقم الفاتورة عند التمرير الأفقي (طلب المستخدم 18 ديسمبر) */
+
+}
 /* جدول الإقرار على الجوال: بطاقة أقصر — الرقم والتعديل والتحديد في سطر، المورد بعرض كامل */
 @media (max-width:600px){.tt.dt tr{gap:2px 10px;padding:8px 10px}.tt.dt td{padding:1px 2px}
 .tt.dt td.c-id{order:-1;flex-direction:row;align-items:center;gap:4px;white-space:nowrap}.tt.dt .idb{white-space:nowrap}.tt.dt td.c-id::before{display:none}.tt.dt .ieb{min-width:40px;min-height:40px}
@@ -1246,7 +1246,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612180741'; window.APP_VERSION = V;
+(function () { var V = '202612180748'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1259,16 +1259,16 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612180741"></script>
-<script src="parse.js?v=202612180741"></script>
-<script src="export.js?v=202612180741"></script>
-<script src="digits.js?v=202612180741"></script>
-<script src="split.js?v=202612180741"></script>
-<script src="scan.js?v=202612180741"></script>
-<script src="scan-ui.js?v=202612180741"></script>
-<script src="simple.js?v=202612180741"></script>
-<script src="help.js?v=202612180741"></script>
-<script src="search-select.js?v=202612180741"></script>
+<script src="config.js?v=202612180748"></script>
+<script src="parse.js?v=202612180748"></script>
+<script src="export.js?v=202612180748"></script>
+<script src="digits.js?v=202612180748"></script>
+<script src="split.js?v=202612180748"></script>
+<script src="scan.js?v=202612180748"></script>
+<script src="scan-ui.js?v=202612180748"></script>
+<script src="simple.js?v=202612180748"></script>
+<script src="help.js?v=202612180748"></script>
+<script src="search-select.js?v=202612180748"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
