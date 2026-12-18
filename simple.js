@@ -5974,7 +5974,7 @@
   const flT = s => { const t = new Date(s); return isNaN(t) ? '' : t.getFullYear() + '/' + flPad(t.getMonth() + 1) + '/' + flPad(t.getDate()) + ' ' + flPad(t.getHours()) + ':' + flPad(t.getMinutes()); };
   const flAgo = s => { const h = Math.round((Date.now() - Date.parse(s)) / 36e5); return !(h >= 0) ? '' : h < 1 ? 'الآن' : h < 24 ? 'منذ ' + h + ' ساعة' : 'منذ ' + Math.floor(h / 24) + ' يوم'; };
   const flMoney = v => v === '' || v == null || isNaN(+v) ? '' : (+v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const flStuck = r => (r.Status === 'review' || r.Status === 'approved') && Date.now() - Date.parse(r.AddedAt) > 2 * 864e5;
+  const flStuck = r => (r.Status === 'review' || r.Status === 'approved') && Date.now() - Date.parse(r.AddedAt) > 7 * 864e5;
   const flChip = r => { const s = FLST[r.Status] || [r.Status, '']; return `<span class="flc ${s[1]}">${esc(s[0])}</span>${r.stuck ? `<span class="flc flc-st">⚠ عالقة ${esc(flAgo(r.AddedAt).replace('منذ ', ''))}</span>` : ''}`; };
   const flDevName = r => { const d = fl.devs.find(z => z.id === r.DeviceID); return (d && d.name) || r.DeviceName || 'جهاز'; };
   async function flOpen() {
@@ -6017,13 +6017,13 @@
           <small>${esc(flDevName(r))} · ${esc(flT(r.AddedAt))} · ${esc(r.FileName)}</small></button>`).join('')}</div>`;
     flB().innerHTML = `<p class="tnote">كل ملف أُضيف من أي جهاز منذ تفعيل السجل، وحالته الآن بالنسبة للإقرار. قراءة فقط، والسطر يبقى بعد مسح الفاتورة من الجهاز. <button type="button" class="linkb" data-fl="re">↻ تحديث</button></p>
       ${fl.err ? `<p class="refwarn">⚠ ${esc(fl.err)}</p>` : ''}
-      ${stuck.length ? `<div class="flal" role="status"><span><b>⚠ ${stuck.length} ${stuck.length === 1 ? 'ملف عالق' : 'ملفات عالقة'} أكثر من يومين:</b> ${Object.keys(byDev).map(k => esc(k) + ' (' + byDev[k] + ')').join('، ')}. افتح التطبيق على ذلك الجهاز لإكمالها.</span><button type="button" data-flk="stuck">اعرضها</button></div>` : ''}
+      ${stuck.length ? `<div class="flal" role="status"><span><b>⚠ ${stuck.length} ${stuck.length === 1 ? 'ملف عالق' : 'ملفات عالقة'} أكثر من 7 أيام:</b> ${Object.keys(byDev).map(k => esc(k) + ' (' + byDev[k] + ')').join('، ')}. افتح التطبيق على ذلك الجهاز لإكمالها.</span><button type="button" data-flk="stuck">اعرضها</button></div>` : ''}
       <div class="flkp" role="group" aria-label="تصفية حسب الحالة">${kp.map(([k, t, n]) => `<button type="button" data-flk="${k}" aria-pressed="${F.st === k}"${k === 'stuck' && n ? ' class="bad"' : ''}><b>${n}</b><span>${esc(t)}</span></button>`).join('')}</div>
       ${devIds.length ? `<div class="fldv" role="group" aria-label="الأجهزة">${devIds.map(id => { const mine = R.filter(r => r.DeviceID === id), st = mine.filter(r => r.stuck).length, on = mine.filter(r => r.Status === 'review' || r.Status === 'approved' || r.Status === 'dup').length, d = fl.devs.find(z => z.id === id || z.flid === id), me = (flDev() || {}).id === id;
         return `<button type="button" data-fld="${esc(id)}" aria-pressed="${F.dev === id}"${st ? ' class="bad"' : ''}><b>${esc(flDevName(mine[0]))}${me ? ' (هذا الجهاز)' : ''}</b><small>${d && d.at ? 'آخر اتصال ' + esc(flAgo(d.at)) : esc(mine[0].AddedBy || '')}${d && d.inv ? ' · آخر جرد ' + esc(flAgo(d.inv)) : ' · لم يُجرد بعد'}</small><span>${mine.length} ملف · على الجهاز ${on}${st ? ` · <b>⚠ ${st} عالقة</b>` : ''}</span></button>`; }).join('')}</div>` : ''}
       <div class="flf"><input type="search" id="flQ" value="${esc(F.q)}" placeholder="🔎 بحث: InvID، رقم الفاتورة، المورد، الرقم الضريبي، اسم الملف" aria-label="بحث">
         <select id="flDev" aria-label="الجهاز">${opt('', 'كل الأجهزة', F.dev)}${devIds.map(id => opt(id, flDevName(R.find(r => r.DeviceID === id)), F.dev)).join('')}</select>
-        <select id="flSt" aria-label="الحالة">${opt('', 'كل الحالات', F.st)}${opt('stuck', '⚠ عالقة أكثر من يومين', F.st)}${Object.keys(FLST).map(k => opt(k, FLST[k][0], F.st)).join('')}</select>
+        <select id="flSt" aria-label="الحالة">${opt('', 'كل الحالات', F.st)}${opt('stuck', '⚠ عالقة أكثر من 7 أيام', F.st)}${Object.keys(FLST).map(k => opt(k, FLST[k][0], F.st)).join('')}</select>
         <select id="flVen" aria-label="المورد">${opt('', 'كل الموردين', F.ven)}${vens.map(v => opt(v, v, F.ven)).join('')}</select>
         <select id="flQt" aria-label="الربع">${opt('', 'كل الأرباع', F.qt)}${qs.map(q => opt(q, q, F.qt)).join('')}</select></div>
       <p class="flcn"><span>${L.length} من ${R.length} ملف · مجموع المبالغ (دون المحذوفة والمكررة): <b class="num">${flMoney(sum) || '0.00'}</b></span>${Object.values(F).some(Boolean) ? '<button type="button" data-fl="clr">✕ مسح الفلاتر</button>' : ''}</p>
