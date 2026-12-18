@@ -3708,9 +3708,14 @@
     if (j.state) { fi.st = j.state.lite ? null : j.state; const t = j.state.tgt; if (t && !j.state.lite) { tgtInfo = { ok: t.ok, name: t.name, url: '', error: t.set ? '' : 'لم يُحدد' }; try { nvSync(); } catch { } } }
     return j;
   }
+  // مصدر بيانات الفاتورة يُرسل مع الرفع ويُحفظ في «تفاصيل الفواتير» (طلب المستخدم 18 ديسمبر): «1» ثم حرف لكل خانة
+  // (المورد، رقم الفاتورة، التاريخ، المبلغ، الضريبة): q باركود · t قالب المورد · a قراءة تلقائية · m يدوي · - فارغة
+  const SRC_F = [['vendor_tax_number', 'vendor_name'], ['invoice_number'], ['invoice_date'], ['total'], ['tax_amount']];
+  const srcCode = x => { try { const ed = x.edited || {}, z = x.zsrc || {};
+    return '1' + SRC_F.map(ks => { const k = ks[0]; if (blank(x[k])) return '-'; if (ks.some(q => ed[q])) return 'm'; if (x.qr_raw && k !== 'invoice_number') return 'q'; if (z[k]) return 't'; return 'a'; }).join(''); } catch (e) { return ''; } };
   const invOf = x => { const n2s = v => { const t = n2(v); return typeof t === 'number' ? t : (t || ''); };
     return { InvoiceNo: String(x.invoice_number || ''), Date: x.invoice_date || '', Total: n2s(x.total), Vat: n2s(x.tax_amount), Vendor: x.vendor_name || '',
-      VATID: x.vendor_tax_number || '', Payment: x.payment_method || '', Project: x.project || '', Product: x.productId ?? '', Note: noteOf(x), File: x.file || '', InvName: (() => { try { return invNameDiff(x) || (nameDiff(x) ? String(x.vendor_name) : ''); } catch (e) { return ''; } })() }; };
+      VATID: x.vendor_tax_number || '', Payment: x.payment_method || '', Project: x.project || '', Product: x.productId ?? '', Note: noteOf(x), File: x.file || '', Src: srcCode(x), InvName: (() => { try { return invNameDiff(x) || (nameDiff(x) ? String(x.vendor_name) : ''); } catch (e) { return ''; } })() }; };
   // آخر قيم نُقلت للإقرار في الحقول التي يمكن تعديلها هناك أيضًا: ما لم يتغير منها هنا لا يستبدل تعديل الإقرار
   const sentValsOf = x => { const o = invOf(x); return { Payment: o.Payment, Project: o.Project, Product: o.Product, Note: o.Note }; };
   // الاعتماد الموحّد لكل الفواتير (ملفات، كاميرا، لصق، مجلد Drive، مجلد الكمبيوتر): الإقرار يعطي الرقم، ويحفظ الملف في مجلد الوجهة في Drive
@@ -5083,7 +5088,7 @@
     $('dbDlg').close(); drawTab('d'); toast(`طُبّق على ${n} ${n === 1 ? 'فاتورة' : 'فواتير'}. اضغط «💾 حفظ التعديلات» للحفظ في الإقرار`);
   };
   const hI = (j, n) => j.head.findIndex(h => String(h).toLowerCase() === n.toLowerCase());
-  function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); const dt = hI(j, 'InvDate') >= 0 ? hI(j, 'InvDate') : hI(j, 'Date'); return id < 0 ? null : { id, pj, pd, dt, am: hI(j, 'Invamount'), vt: hI(j, 'invVat'), nt: hI(j, 'InvNote'), sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد'), wn: hI(j, 'الاسم في الفاتورة'), vid: hI(j, 'الرقم الضريبي للمورد') >= 0 ? hI(j, 'الرقم الضريبي للمورد') : hI(j, 'VATID'), pm: hI(j, 'Paymethod'), up: hI(j, 'InvEnteryDate') >= 0 ? hI(j, 'InvEnteryDate') : hI(j, 'UploadedAt') >= 0 ? hI(j, 'UploadedAt') : hI(j, 'RevDate'), fu: hI(j, 'InvFileDoc') >= 0 ? hI(j, 'InvFileDoc') : hI(j, 'InvFileUrl'), ff: hI(j, 'InvFile'), tn: hI(j, 'TransferNote') }; }
+  function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); const dt = hI(j, 'InvDate') >= 0 ? hI(j, 'InvDate') : hI(j, 'Date'); return id < 0 ? null : { id, pj, pd, dt, am: hI(j, 'Invamount'), vt: hI(j, 'invVat'), nt: hI(j, 'InvNote'), sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد'), wn: hI(j, 'الاسم في الفاتورة'), vid: hI(j, 'الرقم الضريبي للمورد') >= 0 ? hI(j, 'الرقم الضريبي للمورد') : hI(j, 'VATID'), pm: hI(j, 'Paymethod'), up: hI(j, 'InvEnteryDate') >= 0 ? hI(j, 'InvEnteryDate') : hI(j, 'UploadedAt') >= 0 ? hI(j, 'UploadedAt') : hI(j, 'RevDate'), fu: hI(j, 'InvFileDoc') >= 0 ? hI(j, 'InvFileDoc') : hI(j, 'InvFileUrl'), ff: hI(j, 'InvFile'), tn: hI(j, 'TransferNote'), src: hI(j, 'مصدر البيانات') }; }
   function deName(j, isPj, v) { if (blank(v)) return ''; const a = isPj ? j.lists.projects : j.lists.products, x = a.find(p => String(p.id) === String(v)); return x ? x.name : String(v); }
   function deOpen(invId, k) {
     if (deIn.has(String(invId))) { toast('⏳ هذه الفاتورة قيد الحفظ في الإقرار، انتظر حتى ينتهي'); return; }
@@ -5342,6 +5347,24 @@
     return { set, clear: () => set(null, true) };
   }
   // نموذج الفاتورة: إدخال جديد (يُحفظ في الخلفية) أو تعديل فاتورة موجودة في الإقرار (o.edit)
+  // مصدر كل خانة في نافذة «✏️ تعديل بيانات الفاتورة» (نموذج وافق عليه المستخدم 18 ديسمبر): ملخص أعلى النافذة وشارة بجانب كل خانة.
+  // الذكاء الاصطناعي وقراءة النص معًا «قراءة تلقائية» (قرار المستخدم). الخانة التي تغيّرها الآن تصير «✍️ يدوي» وتُسجَّل عند الحفظ (في الخادم)
+  const SRC_L = { q: ['🔳', 'الباركود'], t: ['📐', 'القالب'], a: ['📄', 'قراءة تلقائية'], m: ['✍️', 'يدوي'], '?': ['—', 'غير مسجّل'], '-': ['', ''] };
+  function srcUi(ed) {
+    const code = /^1[qtam\-?]{5}$/.test(ed.Src || '') ? ed.Src : '', F = [['miS', 'miSB'], ['miNo'], ['miD'], ['miT'], ['miV']], NM = ['المورد', 'رقم الفاتورة', 'التاريخ', 'المبلغ', 'الضريبة'];
+    const lab = i => { const el = $(F[i][1] || F[i][0]); return el && el.closest('label'); }, val = i => { const e = $(F[i][0]); return e ? String(e.value ?? '') : ''; };
+    const orig = F.map((_, i) => val(i));
+    const sum = document.createElement('div'); sum.className = 'srcsum'; sum.setAttribute('aria-live', 'polite'); const tn = $('prB').querySelector('.tnote'); (tn || $('prB').firstChild).after(sum);
+    const draw = () => { const now = F.map((_, i) => val(i) !== orig[i]), c = F.map((_, i) => now[i] ? 'm' : code ? code[i + 1] : '?');
+      F.forEach((_, i) => { const l = lab(i); if (!l) return; const sp = l.querySelector('span'); let b = sp.querySelector('.srcx'); if (!b) { b = document.createElement('em'); b.className = 'srcx'; sp.appendChild(b); }
+        const k = c[i], L = SRC_L[k] || SRC_L['?']; b.className = 'srcx s-' + (k === '?' ? 'u' : k === '-' ? 'n' : k) + (now[i] ? ' now' : ''); b.textContent = L[0] ? `${L[0]} ${L[1]}${now[i] ? ' (الآن)' : ''}` : '';
+        l.classList.toggle('srcm', k === 'm'); l.classList.toggle('srcr', 'qta'.includes(k) && k !== ''); l.classList.toggle('srcu', k === '?'); /* ما قُرئ تلقائيًا أخضر خفيف (طلب المستخدم 18 ديسمبر) */ let w = l.querySelector('.srcw'); if (now[i] && i) { if (!w) { w = document.createElement('small'); w.className = 'srcw'; l.appendChild(w); } w.textContent = 'كانت: ' + (orig[i] || '—'); } else if (w) w.remove(); });
+      const man = F.map((_, i) => i).filter(i => c[i] === 'm'), known = !!code || man.length, kind = !known ? 'u' : man.length ? 'm' : c.includes('q') ? 'q' : c.includes('t') ? 't' : 'a';
+      const msg = { m: (man.length === 5 ? 'إدخال يدوي' : 'معدّلة يدويًا: ' + man.map(i => NM[i]).join('، ')), q: 'من الباركود، ولم يُعدَّل شيء يدويًا', t: 'من قالب المورد، ولم يُعدَّل شيء يدويًا', a: 'قراءة تلقائية، ولم يُعدَّل شيء يدويًا', u: 'المصدر غير مسجّل' }[kind];
+      const sub = kind === 'u' ? 'رُفعت قبل تسجيل مصدر القراءة، أو أُدخلت من AppSheet.' : kind === 'm' ? `${man.length} من 5 خانات كُتبت أو عُدّلت باليد.` + (man.some(i => now[i]) ? ' تُسجَّل عند «💾 حفظ التعديل».' : '') : 'كل الخانات كما قرأها التطبيق.';
+      sum.className = 'srcsum s-' + kind; sum.innerHTML = `<span class="ic">${{ m: '✍️', q: '🔳', t: '📐', a: '📄', u: '—' }[kind]}</span><span><b>${esc(msg)}</b><small>${esc(sub)}</small></span>`; };
+    draw(); $('prB').addEventListener('input', draw); $('prB').addEventListener('change', draw);
+  }
   function manInv(B, o) {
     const ed = o.edit || null, L = PR.lists || {}, pjs = (L.projects || []).filter(p => (p.active && +p.id >= 0 && +p.id <= 99) || (ed && String(p.id) === String(ed.Project))), sups = PR.sups.slice().sort((a, b) => a.name.localeCompare(b.name, 'ar'));
     const pays = ed && ed.Payment && !PAYS.includes(ed.Payment) ? [ed.Payment, ...PAYS] : PAYS;
@@ -5370,6 +5393,7 @@
     $('miV').oninput = () => { vatMan = $('miV').value.trim() !== ''; vChk(); }; $('miT').addEventListener('input', vChk);
     $('miNo').oninput = () => { if (!ed) manLive('inv'); };
     if (ed) { $('miNo').value = ed.InvoiceNo || ''; $('miD').value = ed.Date || ''; $('miT').value = ed.Total ?? ''; $('miV').value = ed.Vat ?? ''; $('miJ').value = ed.Project || ''; $('miM').value = ed.Payment || ''; $('miN').value = ed.Note || ''; fillP(ed.Product || ''); vChk(); }
+    if (ed) try { srcUi(ed); } catch (e) { console.warn(e); }
     else fillP();
     setTimeout(() => (ed ? $('miNo') : o.sup ? $('miNo') : $('miQ')).focus(), 30);
     const read = () => ({ SupID: $('miS').value, InvoiceNo: P.normDigits($('miNo').value || '').trim(), Date: $('miD').value, Total: num($('miT').value), Vat: num($('miV').value), Product: PD.value, Project: $('miJ').value, Payment: $('miM').value, Note: $('miN').value.trim() });
@@ -5426,7 +5450,7 @@
     const j = tabD.data, E = j && j.lists && deCols(j), id = b.dataset.iedit, r = E && j.rows.find(x => String(x[E.id]) === id); if (!r) return;
     if (deP[r[E.id]] || deIn.has(String(r[E.id]))) { toast('لهذه الفاتورة تعديلات لم تُحفظ بعد: احفظها أولًا'); return; }
     const g = i => i >= 0 ? (r[i] ?? '') : '';
-    prOpen('inv', { edit: { invId: r[E.id], InvoiceNo: String(g(E.no)), SupID: String(g(E.sup)), Date: String(g(E.dt)).slice(0, 10), Total: g(E.am), Vat: g(E.vt), Product: String(g(E.pd)), Project: String(g(E.pj)), Payment: String(g(E.pm)), Note: String(g(E.nt)) } }); });
+    prOpen('inv', { edit: { invId: r[E.id], InvoiceNo: String(g(E.no)), SupID: String(g(E.sup)), Date: String(g(E.dt)).slice(0, 10), Total: g(E.am), Vat: g(E.vt), Product: String(g(E.pd)), Project: String(g(E.pj)), Payment: String(g(E.pm)), Note: String(g(E.nt)), Src: String(g(E.src)) } }); });
   // ↩ التراجع عن رفع فاتورة (طلب المستخدم 17 ديسمبر): يُحذف سطرها من الإقرار ويُنقل ملفها إلى سلة Drive،
   // ثم إما تعود «تحت المراجعة» في هذا الجهاز بملفها وبياناتها (وتُرفع من جديد برقم جديد) أو تُحذف نهائيًا
   const UN_RSN = ['مكررة', 'ليست فاتورة'];
