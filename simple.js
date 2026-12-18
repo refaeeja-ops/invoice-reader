@@ -1180,7 +1180,9 @@
     const prev = { verified: !!x.verified, vNote: x.vNote || '' }; if (prev.verified === v) return;
     x.verified = v; x.vNote = ''; delete x.upErr; if (v && !upl(x)) { x.verAt = new Date().toISOString(); upKeep(); } save(); draw();
     const w = v ? issues(x) : [];
-    undoBar(v ? (w.length ? '⚠ اعتُمدت وفيها ملاحظات: ' + w[0] : upl(x) ? 'اعتُمدت الفاتورة' : 'اعتُمدت الفاتورة · بانتظار الرفع إلى الإقرار من تبويب «المعتمدة»') : 'أُلغي اعتماد الفاتورة' + (x.drvCopy ? '. نسختها في مجلد الوجهة باقية' : ''), () => { Object.assign(x, prev); save(); draw(); });
+    // قرار المستخدم 18 ديسمبر: لا زر «تراجع» بعد الاعتماد (الرفع إلى الإقرار يبدأ فورًا). التراجع بعد الرفع من تبويب «📊 الإقرار» ← «↩ التراجع عن الرفع»
+    if (v) toast(w.length ? '⚠ اعتُمدت وفيها ملاحظات: ' + w[0] : 'اعتُمدت الفاتورة · تُرفع إلى الإقرار الآن');
+    else undoBar('أُلغي اعتماد الفاتورة' + (x.drvCopy ? '. نسختها في مجلد الوجهة باقية' : ''), () => { Object.assign(x, prev); save(); draw(); });
     const n = document.querySelector(`[data-ver="${CSS.escape(x.id)}"]`); if (n) n.focus({ preventScroll: true });
   }
   // تحذير المكررة داخل التطبيق: لا تُعتمد ولا تُصدَّر، والمتاح تعديل رقمها أو حذفها فقط
@@ -3453,9 +3455,8 @@
     toast('تمت معالجة كل الفواتير ✓'); return true;
   }
   function ipdVerify(xs, msg, fresh) {
-    const prev = xs.map(x => [x, !!x.verified, x.vNote || '']);
     xs.forEach(x => { try { accRec(x); } catch (e) { } x.verified = true; x.vNote = ''; drvSent(x); }); save();
-    undoBar(msg, () => { prev.forEach(([x, v, n]) => { x.verified = v; x.vNote = n; }); (fresh || []).forEach(drvUndo); save(); draw(); if (ipd.open) ipdDraw(); }, null, ipd.open);
+    toast(msg); // قرار المستخدم 18 ديسمبر: لا زر «تراجع» بعد الاعتماد. التراجع بعد الرفع من «📊 الإقرار» ← «↩ التراجع عن الرفع»
   }
   $('ipdOpen').onclick = ipdOpen;
   $('ipdX').onclick = ipdClose;
