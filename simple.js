@@ -4958,13 +4958,13 @@
     const kv = [['رقم الملف', idT(g(E.id))], ['رقم الفاتورة', g(E.no), 1], ['المورد', nm, 0], ['الرقم الضريبي', E.vid >= 0 ? g(E.vid) : '', 0], ['التاريخ', g(E.dt), 2], ['الإجمالي', blank(g(E.am)) ? '' : money(g(E.am)), 3], ['الضريبة', blank(g(E.vt)) ? '' : money(g(E.vt)), 4], ['وقت الرفع', g(E.up)]].filter(([, v]) => v !== '');
     // مصدر البيانات في لوحة الملف أيضًا: نفس سطر الملخص وشارات الخانات وألوان نافذة التعديل (طلب المستخدم 18 ديسمبر)
     const sc = E.src >= 0 && /^1[qtam\-?]{5}$/.test(String(g(E.src))) ? String(g(E.src)) : '', sk = i => sc ? sc[i + 1] : '?';
-    const chip = i => { if (i == null) return ''; const k = sk(i), L = SRC_L[k] || SRC_L['?']; return L[0] ? `<em class="srcx s-${k === '?' ? 'u' : k}">${L[0]} ${L[1]}</em>` : ''; };
-    const ddc = i => { if (i == null) return ''; const k = sk(i); return k === 'm' ? ' class="srcm"' : 'qta'.includes(k) ? ' class="srcr"' : k === '?' ? ' class="srcu"' : ''; };
+    const chip = i => { if (i == null) return ''; const k = sk(i), L = SRC_L[k] || SRC_L['?']; return L[0] && k !== '?' ? `<em class="srcx s-${k}">${L[0]} ${L[1]}</em>` : ''; };
+    const ddc = i => { if (i == null) return ''; const k = sk(i); return k === 'm' ? ' class="srcm"' : 'qta'.includes(k) ? ' class="srcr"' : ''; };
     const SNM = ['المورد', 'رقم الفاتورة', 'التاريخ', 'المبلغ', 'الضريبة'], man = [0, 1, 2, 3, 4].filter(i => sk(i) === 'm'), cs = [0, 1, 2, 3, 4].map(sk);
-    const kind = !sc ? 'u' : man.length ? 'm' : cs.includes('q') ? 'q' : cs.includes('t') ? 't' : 'a';
+    const kind = !sc || cs.every(k => k === '?' || k === '-') ? 'u' : man.length ? 'm' : cs.includes('q') ? 'q' : cs.includes('t') ? 't' : 'a';
     const smsg = { m: man.length === 5 ? 'إدخال يدوي' : 'معدّلة يدويًا: ' + man.map(i => SNM[i]).join('، '), q: 'من الباركود، ولم يُعدَّل شيء يدويًا', t: 'من قالب المورد، ولم يُعدَّل شيء يدويًا', a: 'قراءة تلقائية، ولم يُعدَّل شيء يدويًا', u: 'المصدر غير مسجّل' }[kind];
     const ssub = kind === 'u' ? 'رُفعت قبل تسجيل مصدر القراءة، أو أُدخلت من خارج التطبيق.' : kind === 'm' ? `${man.length} من 5 خانات كُتبت أو عُدّلت باليد.` : 'كل الخانات كما قرأها التطبيق.';
-    const ssum = `<div class="srcsum dfsrc s-${kind}"><span class="ic">${{ m: '✍️', q: '🔳', t: '📐', a: '📄', u: '—' }[kind]}</span><span><b>${esc(smsg)}</b><small>${esc(ssub)}</small></span></div>`;
+    const ssum = kind === 'u' ? '' : `<div class="srcsum dfsrc s-${kind}"><span class="ic">${{ m: '✍️', q: '🔳', t: '📐', a: '📄', u: '—' }[kind]}</span><span><b>${esc(smsg)}</b><small>${esc(ssub)}</small></span></div>`;
     const nav = `<div class="dfnav"><button type="button" data-dfnav="-1">→ الأحدث</button><button type="button" data-dfnav="1">الأقدم ←</button></div>`;
     const side = `<div class="dfside">${ssum}<dl class="dfkv">${kv.map(([k, v, i]) => `<dt>${k}</dt><dd${ddc(i)}><bdi>${esc(v)}</bdi>${chip(i)}</dd>`).join('')}</dl>${nav}<button type="button" class="del dfun" data-iundo="${esc(String(r[E.id]))}">↩ التراجع عن رفع هذه الفاتورة…</button><p class="note">قارن هذه القيم بما في صورة الفاتورة. الملف يُجلب من الإقرار ويُعرض هنا، ولا يحتاج تسجيل الدخول في Google.</p></div>`;
     const body = fid ? `<div><div class="dfbar"><b>📄 ملف الفاتورة</b>${g(E.ff) ? `<code dir="ltr">${esc(g(E.ff))}</code>` : ''}<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">↗ فتح في Drive</a><button type="button" data-dfx>✕ إغلاق</button></div>
@@ -5362,12 +5362,13 @@
   function srcUi(ed) {
     const code = /^1[qtam\-?]{5}$/.test(ed.Src || '') ? ed.Src : '', F = [['miS', 'miSB'], ['miNo'], ['miD'], ['miT'], ['miV']], NM = ['المورد', 'رقم الفاتورة', 'التاريخ', 'المبلغ', 'الضريبة'];
     const lab = i => { const el = $(F[i][1] || F[i][0]); return el && el.closest('label'); }, val = i => { const e = $(F[i][0]); return e ? String(e.value ?? '') : ''; };
+    if (!code || /^1[?\-]{5}$/.test(code)) return; // المصدر غير مسجّل: لا يُعرض شيء (قاعدة المستخدم 18 ديسمبر)
     const orig = F.map((_, i) => val(i));
     const sum = document.createElement('div'); sum.className = 'srcsum'; sum.setAttribute('aria-live', 'polite'); const tn = $('prB').querySelector('.tnote'); (tn || $('prB').firstChild).after(sum);
     const draw = () => { const now = F.map((_, i) => val(i) !== orig[i]), c = F.map((_, i) => now[i] ? 'm' : code ? code[i + 1] : '?');
       F.forEach((_, i) => { const l = lab(i); if (!l) return; const sp = l.querySelector('span'); let b = sp.querySelector('.srcx'); if (!b) { b = document.createElement('em'); b.className = 'srcx'; sp.appendChild(b); }
-        const k = c[i], L = SRC_L[k] || SRC_L['?']; b.className = 'srcx s-' + (k === '?' ? 'u' : k === '-' ? 'n' : k) + (now[i] ? ' now' : ''); b.textContent = L[0] ? `${L[0]} ${L[1]}${now[i] ? ' (الآن)' : ''}` : '';
-        l.classList.toggle('srcm', k === 'm'); l.classList.toggle('srcr', 'qta'.includes(k) && k !== ''); l.classList.toggle('srcu', k === '?'); /* ما قُرئ تلقائيًا أخضر خفيف (طلب المستخدم 18 ديسمبر) */ let w = l.querySelector('.srcw'); if (now[i] && i) { if (!w) { w = document.createElement('small'); w.className = 'srcw'; l.appendChild(w); } w.textContent = 'كانت: ' + (orig[i] || '—'); } else if (w) w.remove(); });
+        const k = c[i], L = k === '?' ? ['', ''] : SRC_L[k] || ['', '']; b.className = 'srcx s-' + (k === '?' ? 'u' : k === '-' ? 'n' : k) + (now[i] ? ' now' : ''); b.textContent = L[0] ? `${L[0]} ${L[1]}${now[i] ? ' (الآن)' : ''}` : '';
+        l.classList.toggle('srcm', k === 'm'); l.classList.toggle('srcr', 'qta'.includes(k) && k !== ''); l.classList.toggle('srcu', false); /* ما قُرئ تلقائيًا أخضر خفيف (طلب المستخدم 18 ديسمبر) */ let w = l.querySelector('.srcw'); if (now[i] && i) { if (!w) { w = document.createElement('small'); w.className = 'srcw'; l.appendChild(w); } w.textContent = 'كانت: ' + (orig[i] || '—'); } else if (w) w.remove(); });
       const man = F.map((_, i) => i).filter(i => c[i] === 'm'), known = !!code || man.length, kind = !known ? 'u' : man.length ? 'm' : c.includes('q') ? 'q' : c.includes('t') ? 't' : 'a';
       const msg = { m: (man.length === 5 ? 'إدخال يدوي' : 'معدّلة يدويًا: ' + man.map(i => NM[i]).join('، ')), q: 'من الباركود، ولم يُعدَّل شيء يدويًا', t: 'من قالب المورد، ولم يُعدَّل شيء يدويًا', a: 'قراءة تلقائية، ولم يُعدَّل شيء يدويًا', u: 'المصدر غير مسجّل' }[kind];
       const sub = kind === 'u' ? 'رُفعت قبل تسجيل مصدر القراءة، أو أُدخلت من AppSheet.' : kind === 'm' ? `${man.length} من 5 خانات كُتبت أو عُدّلت باليد.` + (man.some(i => now[i]) ? ' تُسجَّل عند «💾 حفظ التعديل».' : '') : 'كل الخانات كما قرأها التطبيق.';
