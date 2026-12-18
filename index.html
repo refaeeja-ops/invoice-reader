@@ -856,7 +856,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 
 /* 2026-12-16: زر المراجعة في الشريط العلوي، شريط القراءة، لوحة إكمال الخانات، ما أضفته من هذا الجهاز */
 .topnav .nvipd{background:var(--blue);color:#fff}.topnav .nvipd .nvb{background:#fff;color:var(--blue)}.topnav .nvipd .nvb:empty{display:none}
-.iprd{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.15);border-radius:10px;padding:4px 8px;font-size:14px}.iprd[hidden]{display:none}
+.iprd{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.15);border-radius:10px;padding:4px 8px;font-size:14px}.iprd[hidden]{display:none}.spwb{min-height:40px;border:2px solid #7a5a00;border-radius:10px;background:#ffe600;color:#1d1d1d;font:inherit;font-size:14px;font-weight:700;padding:4px 12px;cursor:pointer}.spwb[hidden]{display:none}
 .iprd .pr{width:90px;height:7px;background:rgba(255,255,255,.3);border-radius:4px;overflow:hidden}.iprd .pr i{display:block;height:100%;background:#ffe600}
 .iprd button{min-height:38px;border:0;border-radius:8px;background:#fff;color:var(--blue);font:inherit;font-weight:700;padding:2px 12px;cursor:pointer}
 #ipdMf:empty{display:none}#ipdMf{padding:6px 0;display:grid;gap:8px}.aigo{width:100%;min-height:50px;border:0;border-radius:10px;background:#5b2bb0;color:#fff;font:inherit;font-weight:700;font-size:16px;cursor:pointer}.aigo:disabled{opacity:.75;cursor:default}.aimode{display:grid;gap:8px;margin:8px 0}.aimode label{display:flex;gap:10px;align-items:flex-start;border:2px solid var(--cardline);border-radius:10px;padding:10px 12px;cursor:pointer;line-height:1.55}.aimode label:has(input:checked){border-color:var(--blue);background:var(--soft)}.aimode input{width:22px;height:22px;min-height:0;margin:2px 0 0;flex:none;accent-color:var(--blue)}.aimode small{display:block;color:var(--mute)}.twai{border:1.5px solid #c9b6ef;background:#f7f3ff;border-radius:10px;padding:10px 12px;margin:10px 0;display:grid;gap:8px}.twai p{margin:0;font-size:14px;color:#3b2a66}.twai .aigo{min-height:46px}.twai label{display:flex;gap:8px;align-items:flex-start;background:#fff;border:1.5px solid var(--cardline);border-radius:8px;padding:7px 10px;cursor:pointer;font-size:14px;line-height:1.5}.twai label:has(input:checked){border-color:#5b2bb0}.twai label input{width:20px;height:20px;min-height:0;margin:2px 0 0;flex:none;accent-color:#5b2bb0}.twai label small{display:block;color:var(--mute)}.mfgo{width:100%;min-height:50px;border:0;border-radius:10px;background:var(--blue);color:#fff;font:inherit;font-weight:700;font-size:16px;cursor:pointer}
@@ -1204,7 +1204,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <section class="ipd" id="ipd" hidden role="dialog" aria-modal="true" aria-labelledby="ipdH">
   <header class="ipbar"><h2 id="ipdH">مراجعة الفواتير</h2>
     <div class="seg" role="tablist" aria-label="الفواتير"><button type="button" role="tab" data-ipt="rev" aria-pressed="true">📝 تحت المراجعة <span id="ipdRn"></span></button><button type="button" role="tab" data-ipt="ver" aria-pressed="false">✓ المعتمدة <span id="ipdVn"></span></button></div><button type="button" class="ipdec" id="ipdDec" title="الفواتير التي وصلت إلى الإقرار (صفحة أخرى)">📊 في الإقرار ↗</button><span class="cnt" id="ipdCnt"></span>
-    <span class="ipq" id="ipdQw"><input type="search" id="ipdQ" placeholder="بحث: رقم، مبلغ، مورد" aria-label="بحث في الفواتير"><button type="button" class="ipx ipqb" id="ipdQb" aria-label="بحث" aria-expanded="false">🔍</button></span><span class="iprd" id="ipdRd" role="status" aria-live="polite" hidden></span><button type="button" class="ipx hlpi" data-hlp="" aria-label="مساعدة: دليل الاستخدام">❓</button><button type="button" class="ipx" id="ipdX">✕ إغلاق</button></header>
+    <span class="ipq" id="ipdQw"><input type="search" id="ipdQ" placeholder="بحث: رقم، مبلغ، مورد" aria-label="بحث في الفواتير"><button type="button" class="ipx ipqb" id="ipdQb" aria-label="بحث" aria-expanded="false">🔍</button></span><span class="iprd" id="ipdRd" role="status" aria-live="polite" hidden></span><button type="button" class="spwb" id="spwBar" hidden></button><button type="button" class="ipx hlpi" data-hlp="" aria-label="مساعدة: دليل الاستخدام">❓</button><button type="button" class="ipx" id="ipdX">✕ إغلاق</button></header>
   <div class="ipapp">
     <div class="ipctx"><nav class="ipven" aria-label="اختيار المورد والفاتورة" id="ipdVl"></nav>
     <select id="ipdSub" aria-label="تصفية"></select></div>
@@ -1264,7 +1264,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612181516'; window.APP_VERSION = V;
+(function () { var V = '202612181418'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1277,17 +1277,17 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612181516"></script>
-<script src="parse.js?v=202612181516"></script>
-<script src="export.js?v=202612181516"></script>
-<script src="digits.js?v=202612181516"></script>
-<script src="split.js?v=202612181516"></script>
-<script src="scan.js?v=202612181516"></script>
-<script src="scan-ui.js?v=202612181516"></script>
-<script src="simple.js?v=202612181516"></script>
-<script src="closebtn.js?v=202612181516"></script>
-<script src="help.js?v=202612181516"></script>
-<script src="search-select.js?v=202612181516"></script>
+<script src="config.js?v=202612181418"></script>
+<script src="parse.js?v=202612181418"></script>
+<script src="export.js?v=202612181418"></script>
+<script src="digits.js?v=202612181418"></script>
+<script src="split.js?v=202612181418"></script>
+<script src="scan.js?v=202612181418"></script>
+<script src="scan-ui.js?v=202612181418"></script>
+<script src="simple.js?v=202612181418"></script>
+<script src="closebtn.js?v=202612181418"></script>
+<script src="help.js?v=202612181418"></script>
+<script src="search-select.js?v=202612181418"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

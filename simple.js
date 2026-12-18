@@ -1335,8 +1335,8 @@
       $('lTn').textContent = V ? 'الفواتير المعتمدة' : 'الفواتير تحت المراجعة'; $('tRevN').textContent = nr ? `(${nr})` : ''; $('tVerN').textContent = nv ? `(${nv})` : ''; try { nvSync(); } catch (e) { } }
     const nIss = isVerTab() ? 0 : partList().filter(x => issues(x).length).length;
     $('sum').textContent = isVerTab() || !partList().length ? '' : nIss ? `${nIss} فاتورة فيها ملاحظات أو بيانات ناقصة` : 'كل الفواتير تحت المراجعة مكتملة البيانات';
-    const pb = v => v.status === 'split' || v.cancel || v.status === 'working' ? '' : `<span class="pbtn">${v.status === 'working' ? '' : `<button type="button" data-skip="${esc(v.id)}" data-how="del">✕ حذف</button>`}</span>`;
-    if (curTab === 'i' || curTab === 'v') $('list').innerHTML = pend.map(v => `<article class="inv pend"><b>📄 ${esc(v.file)}</b> <span>${v.status === 'working' ? (v.cancel ? 'سيُنقل أو يُحذف بعد انتهاء قراءته' : 'جارٍ القراءة…') : v.status === 'split' ? 'بانتظار اختيار طريقة قراءة الملف' : v.later ? 'مؤجل إلى الآخر' : 'بالانتظار'}</span>${pb(v)}</article>`).join('')
+    const pb = v => v.status === 'split' || v.status === 'spwait' || v.cancel || v.status === 'working' ? '' : `<span class="pbtn">${v.status === 'working' ? '' : `<button type="button" data-skip="${esc(v.id)}" data-how="del">✕ حذف</button>`}</span>`;
+    if (curTab === 'i' || curTab === 'v') $('list').innerHTML = pend.map(v => `<article class="inv pend"><b>📄 ${esc(v.file)}</b> <span>${v.status === 'working' ? (v.cancel ? 'سيُنقل أو يُحذف بعد انتهاء قراءته' : 'جارٍ القراءة…') : v.status === 'split' ? 'بانتظار اختيار طريقة قراءة الملف' : v.status === 'spwait' ? 'ملف متعدد الصفحات: ينتظر اختيار التقسيم (الشريط الأصفر في صفحة المراجعة)' : v.later ? 'مؤجل إلى الآخر' : 'بالانتظار'}</span>${pb(v)}</article>`).join('')
       + (listHtml() || (pend.length ? '' : '<p class="empty">لا توجد فواتير بعد. ارفع فاتورة أو صوّرها للبدء.</p>'));
     upDraw(); { const cb = $('chkBar'); if (cb) cb.hidden = !isVerTab() || !srvOn() || !list.some(x => x.verified && upl(x)); const cx = $('clrBox'); if (cx && !isVerTab() && clr) { clr = null; cx.hidden = true; } }
     drawBar(); drawDups(); drawZones(); drawTrash(); rvAllLabel(); mountViewers(); hmDraw(); if (typeof drawU === 'function') try { drawU(); } catch (e) { }
@@ -1509,6 +1509,13 @@
   function rdDraw() { const el = $('ipdRd'); if (!el) return; if (!busy || !rd.n) { el.hidden = true; return; } el.hidden = false;
     const pct = Math.round(Math.min(1, rd.done / rd.n) * 100);
     el.innerHTML = (rd.pause ? `⏸ القراءة متوقفة مؤقتًا (${rd.done} من ${rd.n})` : `⏳ جارٍ قراءة ${Math.min(rd.done + 1, rd.n)} من ${rd.n}`) + `<span class="pr" aria-hidden="true"><i style="width:${pct}%"></i></span><button type="button" id="rdTog">${rd.pause ? '▶ متابعة القراءة' : '⏸ إيقاف مؤقت'}</button>`; }
+  // ملفات متعددة الصفحات أُجّل سؤال تقسيمها لأن صفحة المراجعة كانت مفتوحة. الضغط على الشريط (أو إغلاق المراجعة) يعيدها إلى أول القائمة،
+  // ويُسأل عن كل ملف وحده كالمعتاد (لا «تطبيق على الكل»)
+  const spWait = [];
+  function spwDraw() { const b = $('spwBar'); if (!b) return; const n = spWait.length; b.hidden = !n; if (n) b.textContent = `📄 ${n === 1 ? 'ملف متعدد الصفحات ينتظر' : n === 2 ? 'ملفان متعددا الصفحات ينتظران' : n + ' ملفات متعددة الصفحات تنتظر'} اختيار التقسيم`; }
+  function spwGo(quiet) { if (!spWait.length) return; const js = spWait.splice(0); js.forEach(j => { j.spGo = true; if (live[j.id]) live[j.id].status = 'queued'; }); queue.unshift(...js); spwDraw(); drawBg();
+    if (!quiet) toast(busy && curJob && !js.includes(curJob) ? '⏳ يظهر سؤال التقسيم بعد انتهاء قراءة الملف الحالي' : '📄 سؤال التقسيم لكل ملف على حدة'); if (!busy) pump(); }
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#spwBar')) spwGo(); });
   function rdToggle() { rd.pause = !rd.pause; if (!rd.pause && rd.wake) { const w = rd.wake; rd.wake = null; w(); } rdDraw();
     toast(rd.pause ? '⏸ تتوقف القراءة بعد الملف الحالي. اضغط «▶ متابعة القراءة» متى شئت' : '▶ تُستأنف القراءة'); }
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#rdTog')) rdToggle(); });
@@ -1758,6 +1765,8 @@
       }
       // ملف PDF بأكثر من صفحة: نسأل المستخدم هل هو فاتورة واحدة أو كل صفحة فاتورة أو يحدد بنفسه
       if (!job.split && job.pages === 1) job.split = true; // عدد صفحاته معروف من ترتيب القائمة: ملف بصفحة واحدة لا يحتاج فتحه مرة أخرى لسؤال التقسيم
+      // صفحة المراجعة مفتوحة (طلب المستخدم 18 ديسمبر): لا تظهر نافذة التقسيم فتقطع الكتابة. يؤجَّل الملف وتكمل قراءة الباقي، والشريط في أعلى المراجعة يبيّن العدد
+      if (!job.split && !job.spGo && ipd.open && window.InvoiceSplit && InvoiceSplit.isPdf(job.file)) { spWait.push(job); live[job.id].status = 'spwait'; drawBg(); spwDraw(); continue; }
       if (!job.split && window.InvoiceSplit && InvoiceSplit.isPdf(job.file)) {
         job.split = true; live[job.id].status = 'split'; drawBg(); say('جارٍ فحص صفحات الملف…');
         const more = queue.filter(j => !j.reread && !j.split && InvoiceSplit.isPdf(j.file)).length;
@@ -3500,7 +3509,7 @@
   function ipdTapK(k) { if (ipd.mode === 'chk') { const el = $('ipf-' + k); if (el) el.focus(); } else if (ipd.mode === 'fix') { const b = $('ipdF').querySelector(`[data-pick][data-pk="${k}"]`); if (b) b.click(); } }
   function ipdPickUi() { $('ipd').classList.toggle('pick', !!ipd.pick); const b = $('ipdTpl'); if (b) b.setAttribute('aria-pressed', !!ipd.pick); ipdMarks(); }
   function ipdOpen() { if (!ipd.open) { ipd.seen = new Set(list.map(y => y.id)); ipd.tab = isVerTab() ? 'ver' : 'rev'; ipd.filt = ''; ipd.pane = 'd'; } ipd.open = true; ipdMode('brw', true); $('ipd').hidden = false; document.body.style.overflow = 'hidden'; if (location.hash !== '#review') history.replaceState(null, '', '#review'); ipdDraw(); }
-  function ipdClose() { ipd.open = false; $('ipd').hidden = true; if (undoBar.s) { undoBar.s = false; undoBar.t = setTimeout(() => { $('undo').hidden = true; if (undoBar.c) { undoBar.c(); undoBar.c = null; } }, 10000); } /* إشعار الاعتماد الثابت: بعد إغلاق صفحة المراجعة يختفي بعد 7 ثوانٍ */ document.body.style.overflow = ''; if (ipd.v) { ipd.v.ro.disconnect(); ipd.v = null; } ipd.vid = null;
+  function ipdClose() { ipd.open = false; $('ipd').hidden = true; if (spWait.length) setTimeout(() => spwGo(true), 300); // بعد إغلاق المراجعة: يُسأل عن الملفات المؤجلة if (undoBar.s) { undoBar.s = false; undoBar.t = setTimeout(() => { $('undo').hidden = true; if (undoBar.c) { undoBar.c(); undoBar.c = null; } }, 10000); } /* إشعار الاعتماد الثابت: بعد إغلاق صفحة المراجعة يختفي بعد 7 ثوانٍ */ document.body.style.overflow = ''; if (ipd.v) { ipd.v.ro.disconnect(); ipd.v = null; } ipd.vid = null;
     if (location.hash === '#review') history.replaceState(null, '', location.pathname + location.search); const id = ipd.cur; draw();
     return id; }
   function ipdSel(id) { const x = list.find(y => y.id === id); if (x && !ipdShown(x)) { if (!ipdTab(x)) ipd.tab = x.verified ? 'ver' : 'rev'; ipd.filt = ''; } ipd.cur = id; ipd.k = ''; ipdDraw(); ipdMode('brw', true); $('ipdBody').scrollTop = 0; } // الانتقال إلى فاتورة أخرى يعيد وضع «تصفح» والصفحة كاملة
@@ -5602,7 +5611,7 @@
   const hmPl = (n, one, many) => n === 1 ? one : n + ' ' + many;
   const hmBlocking = x => !upl(x) || x.upErr || edA[x.id] || syncPending(x) || (ipd.pend && ipd.pend.has(x.id));
   function hmData() {
-    const lv = Object.entries(live).map(([id, v]) => ({ ...v, id })), split = lv.filter(v => v.status === 'split'), reading = lv.filter(v => v.status !== 'split');
+    const lv = Object.entries(live).map(([id, v]) => ({ ...v, id })), split = lv.filter(v => v.status === 'split' || v.status === 'spwait'), reading = lv.filter(v => v.status !== 'split' && v.status !== 'spwait');
     const rev = list.filter(x => !x.verified);
     const dup = rev.filter(x => must(x).includes(DUP_M) || dupLive(x)), miss = rev.filter(x => must(x).length && !dup.includes(x));
     const note = rev.filter(x => !must(x).length && !dupLive(x) && (issues(x).length || upWarnLive(x)));
@@ -5667,7 +5676,7 @@
     : must(x).includes(DUP_M) || dupLive(x) ? chip('⛔ مكررة', 'bad') : must(x).length ? chip('⛔ ناقصة', 'bad') : issues(x).length || upWarnLive(x) ? chip('⚠ ملاحظات', 'w') : chip('✓ سليمة', 'n');
   function hmList(i, D) {
     if (i === 0) { const xs = D.split.concat(D.reading); if (!xs.length) return '';
-      return `<div class="hml2"><div class="hmlh"><b>ملفات هذه الخطوة (${xs.length})</b></div>${xs.map(v => `<div class="hmli"><span>📄 ${esc(v.file || 'ملف')}</span>${v.status === 'split' ? chip('📑 ينتظر اختيار التقسيم', 'w') : chip('⏳ قيد القراءة', 'n')}</div>`).join('')}<small class="hmln">بعد القراءة تنتقل كل فاتورة إلى «المراجعة والتصحيح» أو «الاعتماد».</small></div>`; }
+      return `<div class="hml2"><div class="hmlh"><b>ملفات هذه الخطوة (${xs.length})</b></div>${xs.map(v => `<div class="hmli"><span>📄 ${esc(v.file || 'ملف')}</span>${v.status === 'split' || v.status === 'spwait' ? chip('📑 ينتظر اختيار التقسيم', 'w') : chip('⏳ قيد القراءة', 'n')}</div>`).join('')}<small class="hmln">بعد القراءة تنتقل كل فاتورة إلى «المراجعة والتصحيح» أو «الاعتماد».</small></div>`; }
     const xs = hmInv(i, D); if (!xs.length) return '';
     const MAX = 60, ys = xs.slice(0, MAX);
     return `<div class="hml2"><div class="hmlh"><b>فواتير هذه الخطوة (${xs.length})</b><button type="button" data-hminv="${i}">📋 مراجعتها كلها</button></div>${ys.map(x => `<button type="button" class="hmli" data-hmx="${esc(x.id)}"><span><b>${esc(vLabel(x))}</b> · رقم <bdi>${esc(x.invoice_number || '—')}</bdi> · ${esc(dOf(x) || 'بلا تاريخ')} · ${esc(money(x.total))}</span>${hmChip(x)}</button>`).join('')}${xs.length > MAX ? `<small class="hmln">و${xs.length - MAX} أخرى: افتح «مراجعتها كلها».</small>` : ''}</div>`;
