@@ -979,23 +979,18 @@
   // ② «كل ملفات هذا المجلد من المورد…»: سؤال اختياري بعد اختيار المجلد وقبل القراءة
   const tplOfVat = v => Object.keys(zones).find(k => zones[k].vat && vatShort(zones[k].vat) === v) || '';
   // تأكيد قبل قراءة مجموعة ملفات (مجلد، أو عدة ملفات، أو مجلد Drive/الكمبيوتر، أو سحب مجلد) — طلب المستخدم 17 ديسمبر: تجنّب الرفع بالخطأ. الزر الافتراضي «إلغاء»
+  // تأكيد رفع مجموعة ملفات للقراءة (18 ديسمبر: أُزيل اختيار المورد بطلب المستخدم؛ كل ملف يُتعرّف على مورده تلقائيًا)
   function fvAsk(files, kind, after) {
     const fs = [...files]; let d = $('fvDlg'); kind = kind || 'dir';
     if (!d) { d = document.createElement('dialog'); d.id = 'fvDlg'; d.className = 'spkdlg'; d.setAttribute('aria-labelledby', 'fvT'); document.body.appendChild(d); }
-    const st = { mode: 'auto', vk: null };
-    const draw = () => { const n = fs.filter(isInv).length, t = st.vk && st.vk.k && zones[st.vk.k];
-      d.innerHTML = `<div class="spkh"><h3 id="fvT">📂 تأكيد رفع ${n} ملف للقراءة</h3><button type="button" class="spkx" data-fvx aria-label="إلغاء">✕</button></div>
-        <label class="twck"><input type="radio" name="fvm" value="auto"${st.mode === 'auto' ? ' checked' : ''}> <span><b>تعرّف على مورد كل ملف تلقائيًا</b><br><small>من رمز QR، وإن لم يوجد فمن بصمة المورد في قالبه</small></span></label>
-        <label class="twck"><input type="radio" name="fvm" value="one"${st.mode === 'one' ? ' checked' : ''}> <span><b>كل ملفات هذا المجلد من المورد…</b><br><small>${st.vk ? `${esc(st.vk.n)} ${t ? '· له قالب ✓ يُطبَّق على كل الملفات' : '· ليس له قالب بعد: يُكتب اسمه ورقمه فقط'}` : 'اختر المورد'}</small></span></label>
-        ${st.mode === 'one' ? `<button type="button" class="fvpick" data-fvpick>🏷 ${st.vk ? 'غيّر المورد' : 'اختر المورد'}</button>` : ''}
-        <p class="spkn">الملف الذي فيه رمز QR لمورد آخر يُؤخذ مورده من الرمز ويُنبَّه عليه.</p>
+    const n = fs.filter(isInv).length;
+    d.innerHTML = `<div class="spkh"><h3 id="fvT">📂 تأكيد رفع ${n} ملف للقراءة</h3><button type="button" class="spkx" data-fvx aria-label="إلغاء">✕</button></div>
         <p><b>هل تريد إضافة ${n} ملف إلى التطبيق وقراءتها الآن؟</b>${fs.length > n ? ` <small>(${fs.length - n} ملف ليس صورة ولا PDF يُتجاهل)</small>` : ''}</p>
-        <div class="twnav"><button type="button" data-fvx>✕ إلغاء</button><span></span><button type="button" class="pri" data-fvgo${st.mode === 'one' && !st.vk ? ' disabled' : ''}>✓ نعم، ارفع ${n} ملف</button></div>`; };
+        <div class="twnav"><button type="button" data-fvx>✕ إلغاء</button><span></span><button type="button" class="pri" data-fvgo>✓ نعم، ارفع ${n} ملف</button></div>`;
     d.onclick = e => { const b = e.target.closest('button'); if (e.target === d || (b && b.hasAttribute('data-fvx'))) { d.close(); return; } if (!b) return;
-      if (b.hasAttribute('data-fvpick')) { d.close(); spkOpen(null, s0 => { st.vk = { v: s0.v, n: s0.n, k: tplOfVat(s0.v) }; draw(); d.showModal(); }); return; }
-      if (b.hasAttribute('data-fvgo')) { d.close(); addFiles(fs, false, kind, st.mode === 'one' ? st.vk : null); if (after) after(); } };
-    d.onchange = e => { if (e.target.name === 'fvm') { st.mode = e.target.value; draw(); } };
-    draw(); d.showModal(); const c = d.querySelector('.twnav [data-fvx]'); if (c) c.focus();
+      if (b.hasAttribute('data-fvgo')) { d.close(); addFiles(fs, false, kind); if (after) after(); } };
+    d.onchange = null;
+    d.showModal(); const c = d.querySelector('.twnav [data-fvx]'); if (c) c.focus();
   }
   // ضريبة مقترحة 15% من الإجمالي (الإجمالي ÷ 115 × 15): زر «استخدمها» فقط، لا تُكتب تلقائيًا
   const taxSug = x => { if (!blank(x.tax_amount) && String(x.tax_amount).trim() !== '' && !vatOff(x.total, x.tax_amount) && !(+n2(x.tax_amount) >= +n2(x.total))) return ''; const t = +n2(x.total); return t > 0 ? (Math.round(t * 15 / 115 * 100) / 100).toFixed(2) : ''; };
