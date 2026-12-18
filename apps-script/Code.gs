@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261255;
+const CODE_VER = 20261256;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -1754,12 +1754,14 @@ function flHave_(ss, b, sentIds) {
   const sh = flSheet_(ss, false); let n = 0;
   if (sh) {
     const v = values_(sh), miss = [];
+    // InvID مربوط بسطر آخر في السجل («في الإقرار» أو «مُرحَّلة»): هذا السطر نسخة مكررة حُذفت، لا يُحسب «في الإقرار» مرة ثانية (إصلاح 18 ديسمبر)
+    const taken = {}; v.slice(1).forEach(r => { const st = str_(r[FL_.Status]), n = idS_(r[FL_.InvID]).toUpperCase(); if (n && (st === 'saved' || st === 'moved')) taken[n] = 1; });
     v.slice(1).forEach(r => { const id = str_(r[FL_.FileLogID]), st = str_(r[FL_.Status]); if (id && str_(r[FL_.DeviceID]) === dev && /^(review|approved|dup)$/.test(st) && !have[id]) miss.push(r); });
     if (miss.length) {
       let found = {}; try { const c = invCheck_(ss, { items: miss.map(r => ({ id: str_(r[FL_.FileLogID]), vat: str_(r[FL_.VendorVAT]), no: str_(r[FL_.InvoiceNo]) })) }); if (c && c.ok && c.found) found = c.found; } catch (e) { console.warn('flog have check', e); }
-      flApply_(ss, miss.map(r => { const id = str_(r[FL_.FileLogID]), hit = found[id];
-        return hit && hit.length ? { id, set: { Status: 'saved', InvID: idS_(hit[0]), StatusNote: 'وُجدت في الإقرار بعد مسحها من الجهاز' } }
-          : { id, set: { Status: 'deleted', StatusNote: 'لم تعد على الجهاز (حُذفت نهائيًا أو مُسحت من التطبيق)' } }; }));
+      flApply_(ss, miss.map(r => { const id = str_(r[FL_.FileLogID]), hit = found[id], n = hit && hit.length ? idS_(hit[0]) : '';
+        if (n && !taken[n.toUpperCase()]) { taken[n.toUpperCase()] = 1; return { id, set: { Status: 'saved', InvID: n, StatusNote: 'وُجدت في الإقرار بعد مسحها من الجهاز' } }; }
+        return { id, set: { Status: 'deleted', StatusNote: n ? 'نسخة مكررة للفاتورة ' + n + ' في الإقرار، حُذفت من الجهاز' : 'لم تعد على الجهاز (حُذفت نهائيًا أو مُسحت من التطبيق)' } }; }));
       n = miss.length;
     }
   }
