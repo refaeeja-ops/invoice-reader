@@ -824,6 +824,9 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 .refok{background:#dcf3e4;border:1.5px solid #5fb383;border-radius:8px;padding:8px 12px}.refwarn{background:#fff4e0;border:1.5px solid #e3b25a;border-radius:8px;padding:8px 12px}
 .spdt{border-collapse:collapse;width:100%;font-size:14px}.spdt th,.spdt td{border:1px solid #c9cdd6;padding:5px 8px;text-align:start}.spdt th{background:#eef1f6}
 .topnav .hlpb{border-color:#b08800;background:#fff7d1;color:#5a4500}
+.topnav .clsb{border-color:#a12a2a;color:#a12a2a}
+@media(max-width:700px){.topnav .clsb{flex:0 0 auto}.topnav .clsb span{display:none}}
+.clsdlg{max-width:min(520px,94vw);border:0;border-radius:14px;padding:18px 20px;box-shadow:0 10px 40px rgba(0,0,0,.35)}.clsdlg h2{margin:0 0 8px;font-size:19px;color:var(--blue)}.clsdlg ul{margin:8px 0 12px;padding-inline-start:22px;line-height:1.8}.clsdlg .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-start}.clsdlg button{min-height:46px;padding:6px 14px;border-radius:10px;font:inherit;font-weight:700;cursor:pointer;border:2px solid var(--blue);background:#fff;color:var(--blue)}.clsdlg #clsW{background:#fff1f1;border-radius:10px;padding:10px 12px;margin-bottom:10px}.clsdlg #clsW[hidden]{display:none}.clsdlg #clsW h2{color:#7a1d1d}#clsOk{color:#1d6b2f;font-weight:700}#clsOk[hidden]{display:none}
 .ipx.hlpi{background:#fff7d1;color:#5a4500;border-color:#b08800;min-width:44px;padding-inline:10px}
 .hlpd{position:absolute;top:14px;inset-inline-end:14px;min-height:36px;padding:2px 12px;font-size:14px;border-radius:18px;border:2px solid #b08800;background:#fff7d1;color:#5a4500;font-weight:700}
 #xpDlg>h2,#wpDlg>h2,#prDlg>h2{padding-inline-end:120px}
@@ -1030,6 +1033,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
       <button type="button" role="menuitem" data-mr="set"><b>⚙️ الإعدادات</b><small>المجلدات، الربط، القوالب، ذاكرة الجهاز</small></button>
     </span></span>
   <button type="button" class="hlpb" data-hlp="" aria-label="مساعدة: دليل الاستخدام" title="دليل الاستخدام لهذه الصفحة">❓<span> مساعدة</span></button>
+  <button type="button" class="clsb" id="appClose" aria-label="إغلاق التطبيق" title="طريقة إغلاق التطبيق، مع تنبيه إن وُجدت بيانات لم تُحفظ">⏻<span> إغلاق</span></button>
   <span class="nvmem" id="nvMem" role="button" tabindex="0" title="ما يحفظه التطبيق على هذا الجهاز: اضغط لعرض هذه الفواتير"></span>
   <span class="nvf" id="nvFile" title="الإقرار الذي يكتب فيه التطبيق"></span>
 </nav>
@@ -1237,6 +1241,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <dialog id="wpDlg" class="vdlg refdlg" aria-labelledby="wpT"><h2 id="wpT">🧹 مسح سجلات من الإقرار</h2><button type="button" class="hlpd" data-hlp="" aria-label="مساعدة: دليل الاستخدام">❓ مساعدة</button><div id="wpB" aria-live="polite"></div></dialog>
 <div class="xpfl" id="xpFl" role="status" aria-live="polite" hidden></div>
 <dialog id="refDlg" class="vdlg refdlg" aria-labelledby="refT"><h2 id="refT">🔄 تحديث بيانات المنتجات والموردين</h2><div id="refB" aria-live="polite"></div></dialog>
+<dialog id="clsDlg" class="clsdlg" aria-labelledby="clsT"><div id="clsW" hidden><h2>⚠️ توجد بيانات لم تُحفظ بعد</h2><p>إن أغلقت التطبيق الآن فقد يضيع ما يلي:</p><ul id="clsL"></ul><p><b>انتظر حتى ينتهي أو احفظ تعديلاتك، ثم أغلق.</b></p></div><h2 id="clsT">⏻ طريقة إغلاق التطبيق</h2><p>المتصفح لا يسمح للصفحة بإغلاق نفسها، فأغلقها هكذا:</p><ul><li><b>تطبيق من الشاشة الرئيسية (iPhone / iPad):</b> اسحب من أسفل الشاشة إلى الأعلى ببطء، ثم اسحب بطاقة التطبيق إلى الأعلى.</li><li><b>في Chrome أو Safari:</b> اضغط زر التبويبات ثم ✕ على هذا التبويب.</li></ul><p id="clsOk">✓ لا توجد بيانات غير محفوظة: يمكنك الإغلاق الآن، وكل شيء محفوظ على هذا الجهاز.</p><div class="row"><button type="button" id="clsBack">حسنًا</button></div></dialog>
 <dialog id="hlpDlg" class="hlpdlg" aria-labelledby="hlpT"><div class="hlpbar"><h2 id="hlpT">❓ دليل الاستخدام</h2><button type="button" id="hlpX">✕ إغلاق</button></div><iframe id="hlpFr" title="دليل الاستخدام"></iframe></dialog>
 <dialog id="setDlg" class="vdlg" aria-labelledby="setT"><h2 id="setT">⚙️ الإعدادات</h2><div id="setB"></div></dialog>
 <dialog id="memDlg" class="vdlg" aria-labelledby="memT"><h2 id="memT">الفواتير الباقية على هذا الجهاز</h2><div id="memB"></div><p class="tnote">«احذف من الجهاز» يخص فقط الفواتير الموجودة في الإقرار (نفس المورد والرقم والتاريخ والإجمالي)، ولا يمس الإقرار.</p><div class="vdb"><button type="button" class="del" id="memDel" hidden></button><button type="button" id="memShow">عرضها في القائمة</button><form method="dialog"><button>إغلاق</button></form></div></dialog>
@@ -1255,7 +1260,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612181039'; window.APP_VERSION = V;
+(function () { var V = '202612181046'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1268,16 +1273,16 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612181039"></script>
-<script src="parse.js?v=202612181039"></script>
-<script src="export.js?v=202612181039"></script>
-<script src="digits.js?v=202612181039"></script>
-<script src="split.js?v=202612181039"></script>
-<script src="scan.js?v=202612181039"></script>
-<script src="scan-ui.js?v=202612181039"></script>
-<script src="simple.js?v=202612181039"></script>
-<script src="help.js?v=202612181039"></script>
-<script src="search-select.js?v=202612181039"></script>
+<script src="config.js?v=202612181046"></script>
+<script src="parse.js?v=202612181046"></script>
+<script src="export.js?v=202612181046"></script>
+<script src="digits.js?v=202612181046"></script>
+<script src="split.js?v=202612181046"></script>
+<script src="scan.js?v=202612181046"></script>
+<script src="scan-ui.js?v=202612181046"></script>
+<script src="simple.js?v=202612181046"></script>
+<script src="help.js?v=202612181046"></script>
+<script src="search-select.js?v=202612181046"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

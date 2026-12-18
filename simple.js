@@ -5555,6 +5555,20 @@
   };
   $('deUndoAll').onclick = () => { Object.keys(deP).forEach(k => { if (!deIn.has(k)) delete deP[k]; }); drawTab('d'); toast('أُلغيت التعديلات غير المحفوظة'); };
   addEventListener('beforeunload', e => { if (deCount()) { e.preventDefault(); e.returnValue = ''; } });
+  // زر «⏻ إغلاق» (18 ديسمبر): المتصفح لا يسمح بإغلاق صفحة فتحها المستخدم (iPad/iPhone وتطبيق الشاشة الرئيسية)،
+  // فالزر (اختيار المستخدم): نافذة تشرح طريقة الإغلاق، وتنبّه أولًا إن كان شيء لم يُحفظ بعد
+  function clsPend() { const a = [], nq = queue.length + (busy ? 1 : 0);
+    if (saveBad) a.push('آخر تغيير لم يُحفظ على هذا الجهاز (ذاكرة المتصفح ممتلئة)');
+    if (ipd.pend.size) a.push(`${ipd.pend.size} ${ipd.pend.size === 1 ? 'فاتورة' : 'فواتير'} قيد الحفظ في الإقرار`);
+    if (up.busy) a.push('الرفع إلى الإقرار ما زال جاريًا');
+    if (deCount()) a.push(`${deCount()} ${deCount() === 1 ? 'تعديل' : 'تعديلات'} في جدول الإقرار لم تُحفظ (زر «حفظ التعديلات»)`);
+    if (nq) a.push('ملفات ما زالت تُقرأ ولم تنتهِ قراءتها');
+    if (fi.busy) a.push('جلب الملفات من المجلد ما زال جاريًا');
+    if (refSt.busy) a.push('تحديث بيانات الموردين والمنتجات ما زال جاريًا');
+    return a; }
+  $('appClose').onclick = () => { try { flushSave(); } catch { } const a = clsPend();
+    $('clsL').innerHTML = a.map(t => `<li>${esc(t)}</li>`).join(''); $('clsW').hidden = !a.length; $('clsOk').hidden = !!a.length; $('clsDlg').showModal(); $('clsBack').focus(); };
+  $('clsBack').onclick = () => $('clsDlg').close();
   $('dT').addEventListener('click', e => { const n = e.target.closest('[data-nt]'); if (n) { n.classList.toggle('open'); return; } const h = e.target.closest('[data-sk]'); if (h) { dSetSort(h.dataset.sk); const x = document.querySelector(`#dT [data-sk="${h.dataset.sk}"]`); if (x) x.focus(); return; } const b = e.target.closest('[data-de]'); if (b) deOpen(b.dataset.de, b.dataset.dk); });
   $('deOk').onclick = deSave; $('deNo').onclick = () => $('deDlg').close();
   $('dQ').addEventListener('input', () => drawTab('d')); $('sQ').addEventListener('input', () => drawTab('s'));
