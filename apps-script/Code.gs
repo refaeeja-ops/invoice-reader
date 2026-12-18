@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261252;
+const CODE_VER = 20261253;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -91,6 +91,9 @@ const vatDigits_ = v => typeof v === 'number' && isFinite(v) ? v.toFixed(0) : St
 // الرقم المختصر = أول 10 خانات كرقم صحيح (integer). الرقم الضريبي السعودي يبدأ بـ 3، فغير ذلك يُعد غير صالح ويرجع null
 // أرقام لا تُقبل أبدًا كرقم للمورد (رقمنا كمشترٍ المطبوع على الفواتير)
 const BLOCKED_VAT_ = [3112734016];
+// سبب مخالفة رقم ضريبي لمورد (فارغ = سليم): يُحفظ في السجلات مختصرًا 10 خانات أو كاملًا 15 خانة
+const vatBad_ = v => { const d = vatDigits_(v); if (!d) return 'فارغ'; if (d.length !== 10 && d.length !== 15) return 'طوله ' + d.length + (d.length > 2 && d.length < 11 ? ' خانات' : ' خانة') + ' (المطلوب 10 أو 15)';
+  if (d[0] !== '3') return 'لا يبدأ بالرقم 3'; if (d.length === 15 && d[14] !== '3') return 'لا ينتهي بالرقم 3'; if (BLOCKED_VAT_.indexOf(Number(d.slice(0, 10))) >= 0) return 'رقمنا كمشترٍ وليس رقم المورد'; return ''; };
 const vatShort_ = v => { const d = vatDigits_(v).slice(0, 10); return /^3\d{9}$/.test(d) && BLOCKED_VAT_.indexOf(Number(d)) < 0 ? Number(d) : null; };
 // rows: أرقام الصفوف التي تغيّرت فقط (أسرع عند اعتماد فاتورة واحدة)؛ بدونها يُعبّأ العمود كله
 function fillAppShort_(sh, rows) {
@@ -771,7 +774,12 @@ function tabData0_(ss, kind, since) {
   if (ii >= 0) rows.sort((x, y) => idNum_(y[ii]) - idNum_(x[ii]) || (idS_(y[ii]) > idS_(x[ii]) ? 1 : idS_(y[ii]) < idS_(x[ii]) ? -1 : 0)); // الأحدث أولًا (الرقم في أول InvID)
   const invNm = {}; { const det = sheet_(ss, DET_SHEET), dv = det ? values_(det) : []; dv.slice(1).forEach(r => { const k = idS_(r[DC.inv]); if (k && r.length > DC.nm && !/^محذوفة/.test(str_(r[DC.st]))) invNm[k] = str_(r[DC.nm]); }); } // آخر صف لكل InvID
   rows = rows.slice(0, 8000).map(r => { const o = r.map(fmt); if (si >= 0) { const nm = str_(names[str_(r[si])]), w = ii >= 0 ? invNm[idS_(r[ii])] || '' : ''; o.push(nm, w && nameKey_(w) !== nameKey_(nm) ? w : '', vats[str_(r[si])] || ''); } return o; });
-  return { ok: true, tab: 1, title: ss.getName(), head: si >= 0 ? h.concat(['اسم المورد', 'الاسم في الفاتورة', 'الرقم الضريبي للمورد']) : h, rows, total, older, since: older ? since : '', lists: declLists_(ss) };
+  // قاعدة المستخدم 18 ديسمبر: مورد برقم ضريبي مخالف للقواعد (فارغ، طوله ليس 10 أو 15، لا يبدأ بـ3، أو 15 خانة لا تنتهي بـ3، أو رقمنا كمشترٍ) → تنبيه في ملخص الإقرار
+  const badVat = []; { const cnt = {}; if (si >= 0) t.slice(1).forEach(r => { const k = str_(r[si]); if (k) cnt[k] = (cnt[k] || 0) + 1; });
+    if (s.length) { const sh = s[0].map(str_), a = sh.indexOf('SupID'), n = sh.indexOf('SupfName'), v = hIdx_(sh, 'VATID'), seen = {}; if (a >= 0 && v >= 0) s.slice(1).filter(nonEmpty).forEach(r => { const id = str_(r[a]); if (!id || seen[id]) return; seen[id] = 1;
+      const why = vatBad_(r[v]); if (why) badVat.push({ id, name: n >= 0 ? str_(r[n]) : '', vat: str_(r[v]), why, n: cnt[id] || 0 }); }); }
+    badVat.sort((x, y) => y.n - x.n); }
+  return { ok: true, tab: 1, title: ss.getName(), head: si >= 0 ? h.concat(['اسم المورد', 'الاسم في الفاتورة', 'الرقم الضريبي للمورد']) : h, rows, total, older, since: older ? since : '', lists: declLists_(ss), badVat: badVat.slice(0, 100) };
 }
 // قوائم المشاريع والمنتجات ومنتجات كل مورد (لتعديل المشروع والمنتج من تبويب «الإقرار»)
 function declLists_(ss) {
@@ -2361,6 +2369,25 @@ function trPlanOut_(P, X) {
 function trCheck_(ss, b) { const q = str_(b.q); if (!/^Q[1-4]-\d{4}$/.test(q)) return { ok: false, tr: 1, error: 'اختر ربع السنة' };
   const X = trExp_(ss), P = trPlan_(ss, X, q); return trPlanOut_(P, X); }
 
+// ---------- مراجعة 18 ديسمبر: سلامة سجل المصاريف قبل الترحيل، ومطابقة الحقول بعد الكتابة وقبل المسح ----------
+// الأعمدة التي لا بد منها في ExpensesT (قرار المستخدم 18 ديسمبر: «صلاحية الملفات» = سلامة سجل المصاريف قبل النقل)
+const TR_NEED_ = { InvoiceT: ['InvID', 'InvoiceNo', 'SupID', 'InvDate', 'Invamount', 'InvVat'], SuppliersT: ['SupID', 'SupfName', 'VATID'], ProductsT: ['ProductID', 'ProductName'], SupplierProductT: ['SupID', 'ProductID'] };
+function trExpOk_(X) {
+  const bad = [];
+  Object.keys(TR_NEED_).forEach(n => { const T = trTab_(X, n); if (!T.sh) { bad.push('لا توجد ورقة ' + n); return; } if (!T.v.length || !T.h.some(Boolean)) { bad.push('ورقة ' + n + ' بلا صف عناوين'); return; }
+    const miss = TR_NEED_[n].filter(c => trC_(T, c) < 0); if (miss.length) bad.push(n + ': ينقص عمود ' + miss.join('، '));
+    const seen = {}, dupH = T.h.filter(h => { const k = h.toLowerCase().replace(/\s/g, ''); if (!k) return false; if (seen[k]) return true; seen[k] = 1; return false; }); if (dupH.length) bad.push(n + ': عمود مكرر ' + dupH.join('، ')); });
+  if (bad.length) { const e = new Error('سجل المصاريف «' + X.getName() + '» غير سليم، فلم يُنقل شيء: ' + bad.join(' | ') + '. أصلحه ثم أعد المحاولة'); e.code = 'expbad'; throw e; }
+}
+// الحقول الأساسية لفاتورة في الإقرار (صف d) ومثيلتها في ExpensesT (صف e) بعد الكتابة: ما الذي يختلف؟ (فارغ = مطابقة)
+const TR_CMP_ = [['InvoiceNo', 'رقم الفاتورة', 'no'], ['SupID', 'المورد', 'id'], ['InvDate', 'التاريخ', 'd'], ['Invamount', 'المبلغ', 'n'], ['InvVat', 'الضريبة', 'n']];
+function trSrcCol_(D, E, n) { const M = trMap_().InvoiceT || {}, own = Object.keys(M).find(x => x.toLowerCase() === n.toLowerCase()), lk = (TR_LOCK_.InvoiceT || []).some(l => l.toLowerCase() === n.toLowerCase());
+  return trC_(D, own == null || lk ? n : M[own] || n); }
+function trDiff_(D, d, E, e) {
+  const nv = v => { if (v === '' || v == null) return null; const x = Number(String(v).replace(/,/g, '')); return isFinite(x) ? Math.round(x * 100) : String(v).trim(); };
+  const eq = (k, a, b) => k === 'no' ? invKey_(a) === invKey_(b) : k === 'd' ? dKey_(a) === dKey_(b) : k === 'n' ? nv(a) === nv(b) : refInt_(a) === refInt_(b) || (refInt_(a) == null && refInt_(b) == null);
+  const out = []; TR_CMP_.forEach(([n, lbl, k]) => { const ci = trSrcCol_(D, E, n), ce = trC_(E, n); if (ci < 0 || ce < 0) return; if (!eq(k, d[ci], e[ce])) out.push(lbl); }); return out;
+}
 // إضافة صفوف إلى ورقة في ExpensesT بأسماء الأعمدة (الأعمدة المشتركة فقط). أعمدة المعادلات في آخر صف لا تُكتب، وتُنسخ معادلتها
 function trAppend_(T, src, rows, tab) {
   if (!rows.length) return 0;
@@ -2372,11 +2399,19 @@ function trAppend_(T, src, rows, tab) {
   const dc = /^invoicet$/i.test(T.name) ? trC_(T, 'InvDate') : -1, asDate = v => { if (v instanceof Date || !/^\d{4}[\/.\-]\d{1,2}[\/.\-]\d{1,2}$/.test(str_(v))) return v; const k = dKey_(v); return new Date(k + 'T00:00:00'); }; // التاريخ النصي يُكتب تاريخًا في ExpensesT
   const out = rows.map(r => T.h.concat(new Array(Math.max(0, lc - T.h.length)).fill('')).map((n, i) => fCols[i] || map[i] < 0 ? '' : i === dc ? asDate(r[map[i]]) : r[map[i]]));
   const r0 = lr + 1, idc = trC_(T, 'InvID');
+  // مراجعة 18 ديسمبر: إن أضاف أحد (AppSheet) صفًا منذ قراءة آخر صف، نتوقف بدل أن نكتب فوقه
+  SpreadsheetApp.flush(); if (sh.getLastRow() !== lr) { const e = new Error('أُضيف صف جديد في ' + T.name + ' بسجل المصاريف أثناء الترحيل (من AppSheet غالبًا)، فتوقفت الكتابة حتى لا يُكتب فوقه. أعد تشغيل الترحيل: يكمل من حيث توقف'); e.code = 'race'; throw e; }
   if (idc >= 0) sh.getRange(r0, idc + 1, out.length, 1).setNumberFormat('@'); // InvID نص دائمًا
   let i = 0; while (i < lc) { if (fCols[i]) { i++; continue; } let j = i; while (j + 1 < lc && !fCols[j + 1]) j++;
     sh.getRange(r0, i + 1, out.length, j - i + 1).setValues(out.map(r => r.slice(i, j + 1))); i = j + 1; }
   if (lr >= 2) Object.keys(fCols).forEach(cc => { const s = sh.getRange(lr, +cc + 1); if (s.getFormula()) s.copyTo(sh.getRange(r0, +cc + 1, out.length, 1), SpreadsheetApp.CopyPasteType.PASTE_FORMULA, false); });
   const vc = trC_(T, 'VATID'); if (vc >= 0 && T.name === 'SuppliersT') sh.getRange(r0, vc + 1, out.length, 1).setNumberFormat('0');
+  // مراجعة 18 ديسمبر: نقرأ ما كُتب خانةً خانة ونقارنه بما أردنا كتابته (أعمدة المعادلات لا تُقارن)
+  SpreadsheetApp.flush();
+  const back = sh.getRange(r0, 1, out.length, lc).getValues(), same = (a, b) => { if ((a === '' || a == null) && (b === '' || b == null)) return true;
+    if (a instanceof Date || b instanceof Date) return dKey_(a) === dKey_(b); const x = Number(a), y = Number(b); if (str_(a) !== '' && str_(b) !== '' && isFinite(x) && isFinite(y)) return Math.abs(x - y) < 0.005; return str_(a).trim().toLowerCase() === str_(b).trim().toLowerCase(); };
+  const bad = []; out.forEach((r, i) => r.forEach((v, j) => { if (fCols[j] || bad.length > 5) return; if (!same(v, back[i][j])) bad.push('صف ' + (r0 + i) + ' عمود ' + (T.h[j] || j + 1)); }));
+  if (bad.length) { const e = new Error('ما كُتب في ' + T.name + ' بسجل المصاريف لا يطابق الإقرار (' + bad.join('، ') + '). توقف الترحيل'); e.code = 'verify'; throw e; }
   return out.length;
 }
 function trLogSheet_(ss) { let sh = sheet_(ss, TR_LOG); if (!sh) { sh = ss.insertSheet(TR_LOG); sh.getRange(1, 1, 1, TR_LOG_HEAD.length).setValues([TR_LOG_HEAD]).setFontWeight('bold'); if (sh.setFrozenRows) sh.setFrozenRows(1); if (sh.setRightToLeft) sh.setRightToLeft(true); } return sh; }
@@ -2412,15 +2447,17 @@ function trStart_(ss, b, who) {
   const q = str_(b.q); if (!/^Q[1-4]-\d{4}$/.test(q)) return { ok: false, tr: 1, error: 'اختر ربع السنة' };
   if (trQOpen_(q)) return { ok: false, tr: 1, code: 'open', error: 'لا يُقفل ' + q + ' قبل انتهائه: يبقى متاحًا للمراجعة والتعديل حتى آخر يوم فيه' };
   const J0 = trJob_(); if (J0 && J0.st === 'run') return { ok: false, tr: 1, code: 'running', error: 'يوجد نقل جارٍ الآن (' + J0.q + '). انتظر حتى ينتهي', job: trJobOut_(J0) };
-  const X = trExp_(ss), P = trPlan_(ss, X, q);
+  const X = trExp_(ss); trExpOk_(X); const P = trPlan_(ss, X, q);
   const nRef = P.sup.add.length + P.prod.add.length + P.link.add.length;
   if (!P.inv.length && !P.already.length && !nRef && !P.blk.length && !P.sup.rm.length && !P.prod.rm.length) return Object.assign(trPlanOut_(P, X), { ok: false, code: 'nothing', error: 'لا يوجد ما يُنقل في ' + q });
   const sh = P.D.InvoiceT.sh; ensureCol_(sh, P.D.InvoiceT.h, TR_COL); ensureCol_(sh, P.D.InvoiceT.h, TR_NOTE); sh.getRange(2, trC_(P.D.InvoiceT, TR_COL) + 1, Math.max(1, sh.getMaxRows() - 1), 1).setNumberFormat('yyyy-mm-dd hh:mm:ss');
-  const stamp = trStamp_(), bk = trBackup_(X, X.getName() + ' - نسخة قبل النقل ' + stamp, trFolder_(ss, X, who));
-  const J = { id: stamp, q, by: who, at: new Date().toISOString(), exp: { id: X.getId(), name: X.getName() }, bk, st: 'run', total: P.inv.length + P.already.length, done: 0, cur: '', refs: null,
+  const stamp = trStamp_(), fold = trFolder_(ss, X, who), bk = trBackup_(X, X.getName() + ' - نسخة قبل النقل ' + stamp, fold);
+  // مراجعة 18 ديسمبر: الترحيل يغيّر الإقرار أيضًا (أرقام الموردين/المنتجات، الموقوفة، وقت الترحيل)، فنُسخته قبل أي كتابة
+  let bkD; try { bkD = trBackup_(ss, ss.getName() + ' - نسخة قبل النقل ' + stamp, fold); } catch (e) { try { DriveApp.getFileById(bk.id).setTrashed(true); } catch (e2) { } throw e; }
+  const J = { id: stamp, q, by: who, at: new Date().toISOString(), exp: { id: X.getId(), name: X.getName() }, bk, bkD, st: 'run', total: P.inv.length + P.already.length, done: 0, cur: '', refs: null,
     nDup: P.dup.length, nIdClash: P.idClash.length, dup: trLim_(P.dup, 40), idClash: trLim_(P.idClash, 40), nBlk: P.blk.length, blk: trLim_(P.blk, 60), rm: [], warn: [], clash: [] };
   trJobSave_(J);
-  trLog_(ss, J, [['بدء النقل', '', 'إلى «' + X.getName() + '». النسخة الاحتياطية: «' + bk.name + '» ' + bk.url + ' (' + bk.sheets + ' أوراق، InvoiceT ' + bk.rows + ' صفًا)']]);
+  trLog_(ss, J, [['بدء النقل', '', 'إلى «' + X.getName() + '». النسخة الاحتياطية: «' + bk.name + '» ' + bk.url + ' (' + bk.sheets + ' أوراق، InvoiceT ' + bk.rows + ' صفًا) | نسخة الإقرار: «' + bkD.name + '» ' + bkD.url + ' (InvoiceT ' + bkD.rows + ' صفًا)']]);
   try { trTrig_(true); } catch (e) { J.noTrig = 1; trJobSave_(J); }
   return { ok: true, tr: 1, started: 1, job: trJobOut_(J) };
 }
@@ -2459,6 +2496,10 @@ function trStep_(ss, ms) {
       trAppend_(E.InvoiceT, D.InvoiceT, chunk.map(i => D.InvoiceT.v[i.row - 1])); SpreadsheetApp.flush();
       const lr = E.InvoiceT.sh.getLastRow(), got = {}; E.InvoiceT.sh.getRange(Math.max(2, lr - chunk.length - 50), ic, Math.min(lr - 1, chunk.length + 51), 1).getValues().forEach(r => { got[idS_(r[0]).toUpperCase()] = 1; });
       const miss = chunk.filter(i => !got[i.id.toUpperCase()]); if (miss.length) throw new Error('لم أجد بعد الكتابة في ExpensesT: ' + miss.map(i => i.id).join('، '));
+      { const lr2 = E.InvoiceT.sh.getLastRow(), lc2 = Math.max(E.InvoiceT.sh.getLastColumn(), 1), r1 = Math.max(2, lr2 - chunk.length - 50), ev = E.InvoiceT.sh.getRange(r1, 1, lr2 - r1 + 1, lc2).getValues(), by = {};
+        ev.forEach(r => { by[idS_(r[ic - 1]).toUpperCase()] = r; });
+        const dif = chunk.map(i => [i, trDiff_(D.InvoiceT, D.InvoiceT.v[i.row - 1], E.InvoiceT, by[i.id.toUpperCase()] || [])]).filter(x => x[1].length);
+        if (dif.length) throw new Error('بعد الكتابة في ExpensesT لا تطابق الإقرار: ' + dif.slice(0, 5).map(([i, f]) => i.id + ' (' + f.join('، ') + ')').join('، ') + '. توقف الترحيل ولم تُعلَّم منقولة'); }
       mark(chunk); SpreadsheetApp.flush(); J.done += chunk.length; J.cur = chunk[chunk.length - 1].id; J.beat = Date.now(); trJobSave_(J);
     }
     if (!P.inv.length) { J.st = 'done'; J.end = new Date().toISOString(); J.cur = '';
@@ -2483,10 +2524,12 @@ function trClear_(ss, b, who) {
   const J = trJob_(); if (J && J.st === 'run') return { ok: false, tr: 1, error: 'يوجد نقل جارٍ الآن. انتظر حتى ينتهي' };
   const X = trExp_(ss), D = trTab_(ss, 'InvoiceT'), E = trTab_(X, 'InvoiceT'), ct = trC_(D, TR_COL), ci = trC_(D, 'InvID'), ce = trC_(E, 'InvID');
   if (ct < 0) return { ok: true, tr: 1, cleared: 0, kept: 0, msg: 'لا توجد فواتير منقولة' };
-  const have = {}; E.v.slice(1).forEach(r => { const id = idS_(r[ce]); if (idOk_(id)) have[id.toUpperCase()] = 1; });
-  const rows = [], kept = []; D.v.slice(1).forEach((r, k) => { if (!str_(r[ct])) return; const id = idS_(r[ci]); if (idOk_(id) && have[id.toUpperCase()]) rows.push(k + 2); else kept.push(id); });
-  if (b.dry) return { ok: true, tr: 1, dry: 1, n: rows.length, kept };
-  if (!rows.length) return { ok: true, tr: 1, cleared: 0, kept };
+  const have = {}; E.v.slice(1).forEach(r => { const id = idS_(r[ce]); if (idOk_(id) && !have[id.toUpperCase()]) have[id.toUpperCase()] = r; });
+  // مراجعة 18 ديسمبر: لا تُمسح فاتورة إلا إن طابقت حقولها الأساسية (رقم الفاتورة، المورد، التاريخ، المبلغ، الضريبة) صفها في ExpensesT
+  const rows = [], kept = [], diff = []; D.v.slice(1).forEach((r, k) => { if (!str_(r[ct])) return; const id = idS_(r[ci]), e = idOk_(id) && have[id.toUpperCase()];
+    if (!e) { kept.push(id); return; } const f = trDiff_(D, r, E, e); if (f.length) { diff.push({ id, f }); return; } rows.push(k + 2); });
+  if (b.dry) return { ok: true, tr: 1, dry: 1, n: rows.length, kept, diff };
+  if (!rows.length) return { ok: true, tr: 1, cleared: 0, kept, diff };
   if (b.n != null && +b.n !== rows.length) return { ok: false, tr: 1, code: 'changed', error: 'تغيّر العدد منذ فتح النافذة (' + rows.length + ' الآن). أعد المحاولة', n: rows.length };
   const bk = trBackup_(ss, ss.getName() + ' - قبل مسح المنقولة ' + trStamp_(), trFolder_(ss, X, who)); // نسخة من الإقرار قبل المسح
   const delRows = (sh, rs) => { rs.sort((a, b) => a - b); for (let i = rs.length - 1; i >= 0;) { let j = i; while (j > 0 && rs[j - 1] === rs[j] - 1) j--; sh.deleteRows(rs[j], rs[i] - rs[j] + 1); i = j - 1; } };
@@ -2500,14 +2543,15 @@ function trClear_(ss, b, who) {
     if (old.length) { delRows(sh, old); refDel[n] = old.length; } }); refXUncache_(); supUncache_(ss); } catch (e) { refDel.err = String(e && e.message || e); }
   const refTxt = Object.keys(refDel).filter(k => k !== 'err').map(k => k + ' ' + refDel[k]).join('، ');
   trLog_(ss, { q: '', by: who }, [['مسح المنقولة من الإقرار', rows.length, (refTxt ? 'وحُذف من الأوراق المرجعية ما صار في سجلات المشاريع: ' + refTxt + ' | ' : '') + 'نسخة الإقرار قبل المسح: «' + bk.name + '» ' + bk.url + (kept.length ? ' | بقيت ' + kept.length + ' لم أجدها في ExpensesT: ' + kept.slice(0, 30).join('، ') : '')]]);
-  return { ok: true, tr: 1, cleared: rows.length, kept, refDel, bk: { name: bk.name, url: bk.url } };
+  if (diff.length) try { trLog_(ss, { q: '', by: who }, [['لم تُمسح: لا تطابق ExpensesT', diff.length, diff.slice(0, 40).map(o => o.id + ' (' + o.f.join('، ') + ')').join('، ')]]); } catch (e) { }
+  return { ok: true, tr: 1, cleared: rows.length, kept, diff, refDel, bk: { name: bk.name, url: bk.url } };
 }
 // ---------- 🧹 مسح سجلات من الإقرار (قرار المستخدم 12 ديسمبر): قائمة كل الفواتير مع حالة ترحيلها الآن في ExpensesT، والمستخدم يختار ما يُمسح ----------
 // st: ok = عليها وقت ترحيل وموجودة الآن في ExpensesT؛ mid = عليها وقت ترحيل لكنها غير موجودة في ExpensesT (تُعامل كغير مُرحَّلة)؛ no = لم تُرحَّل
 function trDelRows_(ss, X) {
   const D = trTab_(ss, 'InvoiceT'), E = trTab_(X, 'InvoiceT'), ct = trC_(D, TR_COL), ci = trC_(D, 'InvID'), ce = trC_(E, 'InvID');
   if (ci < 0) throw new Error('لا يوجد عمود InvID في InvoiceT بالإقرار');
-  const have = {}; if (ce >= 0) E.v.slice(1).forEach(r => { const id = idS_(r[ce]); if (idOk_(id)) have[id.toUpperCase()] = 1; });
+  const have = {}; if (ce >= 0) E.v.slice(1).forEach(r => { const id = idS_(r[ce]); if (idOk_(id) && !have[id.toUpperCase()]) have[id.toUpperCase()] = r; });
   const cs = trC_(D, 'SupID'), cn = trC_(D, 'InvoiceNo'), cd = trC_(D, 'InvDate'), ca = trC_(D, 'Invamount'), tz = Session.getScriptTimeZone();
   const names = {}, vats = {}; try { const v = refVals_(ss, 'SuppliersT'), h = v.length ? v[0].map(str_) : [], a = h.indexOf('SupID'), n = h.indexOf('SupfName'), vi = hIdx_(h, 'VATID'); if (a >= 0 && n >= 0) v.slice(1).forEach(r => { const k = str_(r[a]); if (names[k] === undefined) { names[k] = str_(r[n]); vats[k] = vi >= 0 ? vatShort_(r[vi]) : null; } }); } catch (e) { }
   // التكرار (طلب المستخدم 12 ديسمبر): نفس الرقم الضريبي القصير للمورد + نفس رقم الفاتورة، في ExpensesT برقم InvID آخر، أو مكررة داخل الإقرار
@@ -2516,9 +2560,9 @@ function trDelRows_(ss, X) {
     let v = vc >= 0 ? vatShort_(r[vc]) : null; const s = sc >= 0 ? str_(r[sc]) : ''; if (v == null && s) v = vm[s] != null ? vm[s] : null; return v != null ? 'v' + v + '|' + no : s ? 's' + s + '|' + no : ''; };
   const eKey = {}; if (ce >= 0) E.v.slice(1).forEach(r => { const id = idS_(r[ce]), k = key(E, r, eSup); if (k && idOk_(id)) (eKey[k] = eKey[k] || []).push(id); });
   const out = [], dKey = {}; D.v.slice(1).forEach((r, k) => { const id = idS_(r[ci]); if (!id && !r.some(x => x !== '' && x != null)) return;
-    const moved = ct >= 0 && !!str_(r[ct]), inX = idOk_(id) && !!have[id.toUpperCase()], dv = cd >= 0 ? r[cd] : '', kk = key(D, r, Object.assign({}, eSup, vats));
+    const moved = ct >= 0 && !!str_(r[ct]), eRow = idOk_(id) && have[id.toUpperCase()], dif = moved && eRow ? trDiff_(D, r, E, eRow) : [], inX = !!eRow && !dif.length, dv = cd >= 0 ? r[cd] : '', kk = key(D, r, Object.assign({}, eSup, vats));
     const dupX = kk && eKey[kk] ? eKey[kk].filter(x => x.toUpperCase() !== id.toUpperCase()) : [];
-    const o = { row: k + 2, id, sup: cs >= 0 ? (names[str_(r[cs])] || str_(r[cs])) : '', no: cn >= 0 ? str_(r[cn]) : '', date: dv instanceof Date ? Utilities.formatDate(dv, tz, 'yyyy-MM-dd') : str_(dv), amt: ca >= 0 ? str_(r[ca]) : '', st: moved && inX ? 'ok' : moved ? 'mid' : 'no', dupX: dupX.slice(0, 5), twin: [] };
+    const o = { row: k + 2, id, sup: cs >= 0 ? (names[str_(r[cs])] || str_(r[cs])) : '', no: cn >= 0 ? str_(r[cn]) : '', date: dv instanceof Date ? Utilities.formatDate(dv, tz, 'yyyy-MM-dd') : str_(dv), amt: ca >= 0 ? str_(r[ca]) : '', st: moved && inX ? 'ok' : moved ? 'mid' : 'no', diff: dif, dupX: dupX.slice(0, 5), twin: [] };
     if (kk) { (dKey[kk] = dKey[kk] || []).push(o); } out.push(o); });
   Object.keys(dKey).forEach(k => { const g = dKey[k]; if (g.length > 1) g.forEach(o => { o.twin = g.filter(x => x !== o).map(x => x.id).slice(0, 5); }); });
   return { D, rows: out };
@@ -2528,7 +2572,7 @@ const trK_ = o => o.st === 'ok' ? 'up' : o.dupX.length ? 'dx' : 'no';
 function trSt_(ss) { const X = trExp_(ss), R = trDelRows_(ss, X), st = {}; R.rows.forEach(o => { if (o.id) st[o.id] = trK_(o); }); return { ok: true, tr: 1, st, at: new Date().toISOString() }; }
 function trList_(ss) {
   const X = trExp_(ss), R = trDelRows_(ss, X);
-  return { ok: true, tr: 1, list: 1, exp: X.getName(), rows: R.rows.map(o => ({ id: o.id, sup: o.sup, no: o.no, date: o.date, amt: o.amt, st: o.st, dupX: o.dupX, twin: o.twin })) };
+  return { ok: true, tr: 1, list: 1, exp: X.getName(), rows: R.rows.map(o => ({ id: o.id, sup: o.sup, no: o.no, date: o.date, amt: o.amt, st: o.st, diff: o.diff, dupX: o.dupX, twin: o.twin })) };
 }
 function trDel_(ss, b, who) {
   if (!bdOk_(b.code)) return { ok: false, tr: 1, code: 'code', error: 'رمز المسح غير صحيح' };

@@ -4881,7 +4881,9 @@
     let am = 0, vt = 0, n = 0; R.forEach(r => { const a = n2(r[E.am]), v = E.vt >= 0 ? n2(r[E.vt]) : null; if (typeof a === 'number') am += a; if (typeof v === 'number') vt += v; n++; });
     const flt = q || R.length !== j.rows.length, old = j.older && !tabD.all;
     w.innerHTML = `<div class="dtc"><span>إجمالي الفواتير</span><b dir="ltr">${money(am)}</b></div>${E.vt >= 0 ? `<div class="dtc rv"><span>إجمالي الاسترداد (الضريبة)</span><b dir="ltr">${money(vt)}</b></div>` : ''}<div class="dtc nb"><span>عدد الفواتير</span><b>${n}</b></div>`
-      + `<small class="dtn">${flt ? 'حسب البحث والفلاتر الحالية' : 'كل الفواتير المعروضة'}${old ? ' — لا يشمل الفواتير الأقدم غير المحمّلة' : ''}</small>`; }
+      + `<small class="dtn">${flt ? 'حسب البحث والفلاتر الحالية' : 'كل الفواتير المعروضة'}${old ? ' — لا يشمل الفواتير الأقدم غير المحمّلة' : ''}</small>`
+      // قاعدة المستخدم 18 ديسمبر: تنبيه في الملخص عن كل مورد رقمه الضريبي مخالف للقواعد (فواتيره لا يُفحص تكرارها ولا تُرحَّل)
+      + (j.badVat && j.badVat.length ? `<details class="dbv" role="alert"><summary>⚠ ${j.badVat.length} مورد رقمه الضريبي مخالف للقواعد: لا يُفحص تكرار فواتيره ولا تُرحَّل حتى يُصحَّح في سجلات المشاريع (AppSheet)</summary><ul>${j.badVat.map(o => `<li><b>${esc(o.name || '')}</b> (SupID ${esc(o.id)}): الرقم <span dir="ltr">${esc(o.vat || '—')}</span>، ${esc(o.why)}${o.n ? ` · ${o.n} فاتورة في الإقرار` : ''}</li>`).join('')}</ul></details>` : ''); }
   const DCOL = { id: ['رقم', 8], no: ['الفاتورة', 18], dt: ['التاريخ', 12], am: ['مبلغ الفاتورة', 14], vt: ['الضريبة', 12], sup: ['المورد', 32], pd: ['المنتج', 22], pj: ['المشروع', 18], pm: ['طريقة الدفع', 14], up: ['وقت الرفع', 16], nt: ['ملاحظات', 40] };
   const DORD0 = Object.keys(DCOL), DOK = 'invoice-decl-cols-v1';
   function dOrd() { let a; try { a = JSON.parse(localStorage.getItem(DOK)); } catch { } if (!Array.isArray(a)) return DORD0.slice();
@@ -6082,6 +6084,8 @@
   const xpList = (t, arr, total, f, cls) => total ? `<details class="refd ${cls || ''}"${cls ? ' open' : ''}><summary>${esc(t)} (${total})</summary><ul>${arr.map(f).join('')}${total > arr.length ? `<li>… و${total - arr.length} أخرى (كلها في ورقة «سجل النقل» بالإقرار)</li>` : ''}</ul></details>` : '';
   const xpClashL = c => `<li><b>${esc(c.k || '')} ${xpId(c.id)}</b>: في الإقرار «${esc(c.here)}»، وفي ExpensesT «${esc(c.there)}»</li>`;
   const xpDupL = d => `<li>${xpId(d.id)} ${esc(d.sup)} ${xpId(d.vat)} رقم الفاتورة ${xpId(d.no)} — ${d.twin ? 'مكررة داخل الإقرار مع ' : 'في ExpensesT برقم '}${xpId(d.orig)}</li>`;
+  // مراجعة 18 ديسمبر: المُرحَّلة التي لا تطابق حقولها صفها في سجلات المشاريع لا تُمسح من الإقرار
+  const xpDiffH = j => j && j.diff && j.diff.length ? `<p class="refwarn">⚠ ${j.diff.length} فاتورة مُرحَّلة لا تطابق صفها في سجلات المشاريع، فلن تُمسح من الإقرار حتى تُصحَّح: ${j.diff.slice(0, 30).map(o => xpId(o.id) + ' (' + esc(o.f.join('، ')) + ')').join('، ')}</p>` : '';
   const xpIdL = d => `<li>${xpId(d.id)} ${esc(d.sup)} رقم الفاتورة ${xpId(d.no)} — هذا الرقم في ExpensesT لفاتورة أخرى${d.orig ? ' (' + esc(d.orig) + ')' : ''}</li>`;
   const xpBlkL = b => `<li>${xpId(b.id)} ${esc(b.sup)} رقم الفاتورة ${xpId(b.no)}: ${esc(b.why)}</li>`;
   const xpRmL = a => `<li>${esc(a.k || '')} «${esc(a.label)}»: ${xpId(a.id)} في الإقرار ← ${xpId(a.to)} في ExpensesT</li>`;
@@ -6276,7 +6280,7 @@
       + xpList('فواتير رُحِّلت برقم مورد أو منتج متعارض (صحّحها في ExpensesT)', J.warn, J.warn.length, xpWarnL, J.warn.length ? 'bad' : '')
       + xpList('مكررة لم تُرحَّل (بقيت في الإقرار)', J.dup, J.nDup, xpDupL)
       + xpList('InvID مستخدم في ExpensesT لفاتورة أخرى: لم تُرحَّل', J.idClash, J.nIdClash, xpIdL)
-      + (C && C.kept && C.kept.length ? `<p class="tnote">بقيت ${C.kept.length} فاتورة عليها وقت ترحيل لكنها غير موجودة في ExpensesT، فلم تُحذف: ${C.kept.slice(0, 30).map(xpId).join('، ')}</p>` : '')
+      + xpDiffH(C) + (C && C.kept && C.kept.length ? `<p class="tnote">بقيت ${C.kept.length} فاتورة عليها وقت ترحيل لكنها غير موجودة في ExpensesT، فلم تُحذف: ${C.kept.slice(0, 30).map(xpId).join('، ')}</p>` : '')
       + (A && A.xlsR && !busy ? `<p class="xpbks"><b>📄 نسخة Excel:</b> «<bdi dir="ltr">${esc(A.xlsR.name)}</bdi>» (${A.xlsR.rows} فاتورة) ${IS_IOS ? 'في تطبيق «الملفات» ← التنزيلات.' : 'في مجلد التنزيلات.'} <span><button type="button" id="xpXlsDl">⬇ تنزيل مرة أخرى</button>${navigator.canShare ? ' <button type="button" id="xpXlsSh">حفظ / مشاركة</button>' : ''}</span></p>` : '')
       + `<div class="vdb">${J.st !== 'run' && !(A && A.st === 'clr') ? `<button type="button" id="xpBack">📅 ترحيل ربع آخر</button>` : ''}<button type="button" id="xpX">${J.st === 'run' || (A && A.st === 'clr') ? 'إغلاق النافذة (يكمل في الخلفية)' : 'إغلاق'}</button></div>`;
   }
@@ -6317,7 +6321,7 @@
       xp.clrN = j.n;
       xpB().innerHTML = j.n ? `<h3 class="reft">🗑️ حذف ${j.n} فاتورة مُرحَّلة من الإقرار</h3>
         <p>يحذف من ورقة InvoiceT في الإقرار فقط الفواتير التي لها وقت في TransferredAt <b>وتأكد التطبيق الآن أنها موجودة في ExpensesT</b>. لا يمس الموردين ولا المنتجات ولا ملفات الفواتير في Drive، ولا يغيّر شيئًا في ExpensesT. تُؤخذ نسخة من الإقرار قبل الحذف. لا يمكن التراجع من التطبيق.</p>
-        ${j.kept.length ? `<p class="refwarn">${j.kept.length} فاتورة عليها وقت ترحيل لكني لم أجدها في ExpensesT، فلن تُحذف: ${j.kept.slice(0, 30).map(xpId).join('، ')}</p>` : ''}
+        ${xpDiffH(j)}${j.kept.length ? `<p class="refwarn">${j.kept.length} فاتورة عليها وقت ترحيل لكني لم أجدها في ExpensesT، فلن تُحذف: ${j.kept.slice(0, 30).map(xpId).join('، ')}</p>` : ''}
         <label class="f"><span>اكتب رمز التأكيد</span><input id="xpCode" inputmode="numeric" autocomplete="off" placeholder="الرمز"></label>
         <div class="vdb"><button type="button" class="danger" id="xpClrGo" disabled>حذف ${j.n} فاتورة</button><button type="button" id="xpX">إلغاء</button></div>`
         : `<p>لا توجد فواتير مُرحَّلة ومؤكدة في ExpensesT لمسحها.${j.kept.length ? ` (${j.kept.length} عليها وقت ترحيل ولم أجدها في ExpensesT، فلا تُحذف)` : ''}</p><div class="vdb"><button type="button" id="xpX">إغلاق</button></div>`;
@@ -6330,7 +6334,7 @@
     try { const j = await gsPost({ action: 'trClear', code, n: xp.clrN }, { ms: 300000, noRetry: true });
       if (j && j.code === 'pw') { $('xpDlg').close(); toast('🔒 ' + j.error); return; }
       if (!j || !j.tr) throw new Error(refOld(j && j.error) || PR_OLD); if (!j.ok) throw new Error(j.error);
-      xpB().innerHTML = `<p class="refok">✅ حُذفت ${j.cleared} فاتورة مُرحَّلة من الإقرار.${j.bk ? ` نسخة الإقرار قبل الحذف: «${esc(j.bk.name)}».` : ''}</p>${j.kept && j.kept.length ? `<p class="tnote">بقيت ${j.kept.length} عليها وقت ترحيل ولم أجدها في ExpensesT.</p>` : ''}<div class="vdb"><button type="button" id="xpX">تم</button></div>`;
+      xpB().innerHTML = `<p class="refok">✅ حُذفت ${j.cleared} فاتورة مُرحَّلة من الإقرار.${j.bk ? ` نسخة الإقرار قبل الحذف: «${esc(j.bk.name)}».` : ''}</p>${xpDiffH(j)}${j.kept && j.kept.length ? `<p class="tnote">بقيت ${j.kept.length} عليها وقت ترحيل ولم أجدها في ExpensesT.</p>` : ''}<div class="vdb"><button type="button" id="xpX">تم</button></div>`;
       tabD.data = null; if (curTab === 'd') loadTab('d', true); xpMenuAt = 0; toast('✅ حُذفت ' + j.cleared + ' فاتورة مُرحَّلة من الإقرار');
     } catch (e) { xpErr(e.message); }
   }

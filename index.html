@@ -547,7 +547,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 .tt.dt th .ar{opacity:.4;font-size:12px}.tt.dt th.sorted{background:#0d1a4f}.tt.dt th.sorted .ar{opacity:1;color:#ffe600;font-size:14px}
 .tt.dt th.ck,.tt.dt td.ck{width:1%;text-align:center;padding:0 6px}.dck{width:24px;height:24px;accent-color:#1b2a6b;cursor:pointer;margin:0;vertical-align:middle}.dck:disabled{cursor:not-allowed}
 .tt.dt tr.dsel td{background:#dfe7ff}.tt.dt tr.doff td{opacity:.38}
-.dtot{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:0 0 10px}.dtot:empty{display:none}.dtc{display:flex;flex-direction:column;gap:2px;padding:8px 14px;border:1px solid #9aa5b1;border-radius:10px;background:#fff;min-width:140px}.dtc span{font-size:13px;color:#333}.dtc b{font-size:19px;color:#000;text-align:start}.dtc.rv{border-color:#0a6b2e;background:#eefaf1}.dtc.rv b{color:#0a5a26}.dtc.nb{min-width:90px}.dtn{flex-basis:100%;font-size:12px;color:#444}
+.dtot{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:0 0 10px}.dtot:empty{display:none}.dbv{flex-basis:100%;border:2px solid #b42318;border-radius:8px;background:#fff5f5;color:#7a1a12;padding:6px 10px}.dbv summary{cursor:pointer;font-weight:700}.dbv ul{margin:6px 0 0;padding-inline-start:20px}.dtc{display:flex;flex-direction:column;gap:2px;padding:8px 14px;border:1px solid #9aa5b1;border-radius:10px;background:#fff;min-width:140px}.dtc span{font-size:13px;color:#333}.dtc b{font-size:19px;color:#000;text-align:start}.dtc.rv{border-color:#0a6b2e;background:#eefaf1}.dtc.rv b{color:#0a5a26}.dtc.nb{min-width:90px}.dtn{flex-basis:100%;font-size:12px;color:#444}
 .dsortw{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px}.dsortw:empty{display:none}
 .sortchip{display:inline-flex;align-items:center;gap:6px;background:#e7edff;border:1.5px solid var(--blue,#1d3aa8);color:var(--blue,#1d3aa8);border-radius:999px;padding:2px 4px 2px 12px;font-weight:700;font-size:14px}.sortchip button{min-height:30px;padding:0 10px;border-radius:999px;border:0;background:var(--blue,#1d3aa8);color:#fff}
 .dsortm{display:none;gap:6px;align-items:center;width:100%}.dsortm select{flex:1;min-height:44px;font:inherit}
@@ -1118,7 +1118,7 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612180619'; window.APP_VERSION = V;
+(function () { var V = '202612180622'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1131,16 +1131,16 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612180619"></script>
-<script src="parse.js?v=202612180619"></script>
-<script src="export.js?v=202612180619"></script>
-<script src="digits.js?v=202612180619"></script>
-<script src="split.js?v=202612180619"></script>
-<script src="scan.js?v=202612180619"></script>
-<script src="scan-ui.js?v=202612180619"></script>
-<script src="simple.js?v=202612180619"></script>
-<script src="help.js?v=202612180619"></script>
-<script src="search-select.js?v=202612180619"></script>
+<script src="config.js?v=202612180622"></script>
+<script src="parse.js?v=202612180622"></script>
+<script src="export.js?v=202612180622"></script>
+<script src="digits.js?v=202612180622"></script>
+<script src="split.js?v=202612180622"></script>
+<script src="scan.js?v=202612180622"></script>
+<script src="scan-ui.js?v=202612180622"></script>
+<script src="simple.js?v=202612180622"></script>
+<script src="help.js?v=202612180622"></script>
+<script src="search-select.js?v=202612180622"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
