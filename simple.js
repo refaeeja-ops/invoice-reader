@@ -671,7 +671,7 @@
     if (type === 'date') input = `<input type="date" ${attrs} value="${esc(/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '')}">`;
     else if (type === 'pay') input = `<select ${attrs}><option value="">${blank(v) ? 'اختر طريقة الدفع' : '✕ إلغاء الاختيار'}</option>${(blank(v) || PAYS.includes(v) ? PAYS : [v, ...PAYS]).map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
     else input = `<input ${attrs} value="${esc(type === 'num' && !blank(v) && isFinite(+v) ? money(v) : v)}"${type !== 'text' ? ' inputmode="decimal" class="num"' : ''} placeholder="${miss ? 'لم يُقرأ — أدخله' : ''}">`;
-    return `<div class="f f-${k}${miss ? ' miss' : ''}${x.mis && x.mis[k] ? ' mis' : ''}${k === 'tax_amount' && vatOff(x.total, x.tax_amount) ? ' vbad' : ''}${(k === 'vendor_tax_number' || k === 'vendor_name') && noSup(x) ? ' nosup' : ''}${k === 'payment_method' && blank(v) ? ' nopay' : ''}${rv.cur[x.id] === k && isOpen(x.id) ? ' cur' : ''}"><span class="fh"><label for="f-${esc(x.id)}-${k}">${label}${locked(x, k) ? ' 🔒' : ''}</label></span>${input}${misHtml(x, k)}</div>`;
+    return `<div class="f f-${k}${miss ? ' miss' : ''}${x.mis && x.mis[k] ? ' mis' : ''}${k === 'tax_amount' && vatOff(x.total, x.tax_amount) ? ' vbad' : ''}${(k === 'vendor_tax_number' || k === 'vendor_name') && noSup(x) ? ' nosup' : ''}${rv.cur[x.id] === k && isOpen(x.id) ? ' cur' : ''}"><span class="fh"><label for="f-${esc(x.id)}-${k}">${label}${locked(x, k) ? ' 🔒' : ''}</label></span>${input}${misHtml(x, k)}</div>`;
   };
   // الموردون المسجلون في SuppliersT (أرقامهم المختصرة) من Google Sheet، لتنبيه المورد غير المسجل
   const SUPK = 'invoice-simple-sup-v1';
@@ -1392,7 +1392,7 @@
     const ns = noSup(x), nb = c.querySelector('.nosupbox'); if (nb) nb.innerHTML = noSupHtml(x);
     F.forEach(([k]) => { const el = $(`f-${x.id}-${k}`); if (!el) return; const f = el.closest('.f'), m = blank(x[k]) && k !== 'payment_method';
       if (k === 'vendor_tax_number' || k === 'vendor_name') f.classList.toggle('nosup', ns);
-      f.classList.toggle('miss', m); if (k === 'tax_amount') f.classList.toggle('vbad', vatOff(x.total, x.tax_amount)); if (k === 'payment_method') f.classList.toggle('nopay', blank(x[k])); const pb = f.querySelector('.pkb'); if (pb) pb.classList.toggle('need', m);
+      f.classList.toggle('miss', m); if (k === 'tax_amount') f.classList.toggle('vbad', vatOff(x.total, x.tax_amount)); const pb = f.querySelector('.pkb'); if (pb) pb.classList.toggle('need', m);
       if (!(x.zsrc && x.zsrc[k])) { const zb = f.querySelector('.zb'); if (zb) zb.remove(); } });
     const nIss = list.filter(y => issues(y).length).length;
     $('sum').textContent = nIss ? `${nIss} فاتورة فيها ملاحظات أو بيانات ناقصة` : 'كل الفواتير مكتملة';
@@ -3361,7 +3361,7 @@
   }
   // ---------- ✍️ أكمل الخانات الناقصة: لوحة ثابتة خانةً خانة، مكان الخانة مكبّرًا فوقها، ولا تتأثر بالقراءة في الخلفية ----------
   const MFK = 'invoice-mf-draft-v1';
-  function mfKeys(x) { const bad = ipdBad(x); return F.filter(([k]) => !locked(x, k) && (bad.has(k) || (k === 'payment_method' && blank(x[k])))).map(([k]) => k); }
+  function mfKeys(x) { const bad = ipdBad(x); return F.filter(([k]) => k !== 'payment_method' && !locked(x, k) && bad.has(k)).map(([k]) => k); } // طريقة الدفع ليست خانة أساسية (طلب المستخدم 18 ديسمبر)
   const mfX = () => list.find(y => y.id === mf.id);
   function mfOpen(id) {
     const x = list.find(y => y.id === id); if (!x) return; const ks = mfKeys(x); if (!ks.length) { toast('✓ لا توجد خانات ناقصة في هذه الفاتورة'); return; }
