@@ -4950,7 +4950,7 @@
   }
   function dfPanel(j, E, r, n) {
     const g = i => i >= 0 && !blank(r[i]) ? r[i] : '', url = g(E.fu), fid = driveIdOf(url), nm = E.nm >= 0 ? r[E.nm] || g(E.sup) : g(E.sup);
-    const kv = [['رقم الإقرار', idT(g(E.id))], ['رقم الفاتورة', g(E.no)], ['المورد', nm], ['الرقم الضريبي', E.vid >= 0 ? g(E.vid) : ''], ['التاريخ', g(E.dt)], ['الإجمالي', blank(g(E.am)) ? '' : money(g(E.am))], ['الضريبة', blank(g(E.vt)) ? '' : money(g(E.vt))], ['وقت الرفع', g(E.up)]].filter(([, v]) => v !== '');
+    const kv = [['رقم الملف', idT(g(E.id))], ['رقم الفاتورة', g(E.no)], ['المورد', nm], ['الرقم الضريبي', E.vid >= 0 ? g(E.vid) : ''], ['التاريخ', g(E.dt)], ['الإجمالي', blank(g(E.am)) ? '' : money(g(E.am))], ['الضريبة', blank(g(E.vt)) ? '' : money(g(E.vt))], ['وقت الرفع', g(E.up)]].filter(([, v]) => v !== '');
     const nav = `<div class="dfnav"><button type="button" data-dfnav="-1">→ الأحدث</button><button type="button" data-dfnav="1">الأقدم ←</button></div>`;
     const side = `<div class="dfside"><dl class="dfkv">${kv.map(([k, v]) => `<dt>${k}</dt><dd><bdi>${esc(v)}</bdi></dd>`).join('')}</dl>${nav}<button type="button" class="del dfun" data-iundo="${esc(String(r[E.id]))}">↩ التراجع عن رفع هذه الفاتورة…</button><p class="note">قارن هذه القيم بما في صورة الفاتورة. الملف يُجلب من الإقرار ويُعرض هنا، ولا يحتاج تسجيل الدخول في Google.</p></div>`;
     const body = fid ? `<div><div class="dfbar"><b>📄 ملف الفاتورة</b>${g(E.ff) ? `<code dir="ltr">${esc(g(E.ff))}</code>` : ''}<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">↗ فتح في Drive</a><button type="button" data-dfx>✕ إغلاق</button></div>
