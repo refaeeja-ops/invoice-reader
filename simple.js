@@ -4850,7 +4850,7 @@
         if (sp.textContent) { n.appendChild(sp); const b = document.createElement('button'); b.type = 'button'; b.className = 'lnkb'; b.textContent = '🔄 قراءة الآن';
           b.onclick = async () => { b.disabled = true; b.textContent = '⏳ أقرأ سجلات المشاريع…'; try { const k = await gsPost({ action: 'refxNow' }, { ms: 120000 }); if (k && !k.ok) toast('⚠ ' + (k.error || 'تعذّر الوصول إلى سجلات المشاريع')); } catch (e) { toast('⚠ ' + e.message); } loadTab(t, true); };
           n.appendChild(b); } } }
-    if (t === 'd') { dStLoad(); if (dSt.st) { const c = { up: 0, dx: 0, no: 0 }, E1 = j.lists ? deCols(j) : null; if (E1) j.rows.forEach(r => { const k = dSt.st[String(r[E1.id])]; if (c[k] != null) c[k]++; });
+    if (t === 'd') { flQuiet(); dStLoad(); if (dSt.st) { const c = { up: 0, dx: 0, no: 0 }, E1 = j.lists ? deCols(j) : null; if (E1) j.rows.forEach(r => { const k = dSt.st[String(r[E1.id])]; if (c[k] != null) c[k]++; });
         const sp = document.createElement('span'); sp.className = 'dstc'; sp.innerHTML = ['up', 'dx', 'no'].map(k => `<button type="button" class="lnkb" data-dstf="${k}">${stIc(k)} ${ST_IC[k][1].split(':')[0].replace(/ \(.*/, '')}: <b>${c[k]}</b></button>`).join(' '); $(o.note).appendChild(sp); }
       else if (dSt.busy) { const sp = document.createElement('span'); sp.className = 'dstc'; sp.textContent = '⏳ أقرأ حالة الفواتير في سجلات المشاريع…'; $(o.note).appendChild(sp); }
       else if (dSt.err) { const sp = document.createElement('span'); sp.className = 'dstc'; sp.innerHTML = `⚠ تعذّرت قراءة حالة الفواتير (مرفوعة / مكررة) من سجلات المشاريع، فالعدّادات وفلتر الحالة لا يعملان الآن: ${esc(dSt.err)} <button type="button" class="lnkb" data-dstre="1">↻ أعد المحاولة</button>`; $(o.note).appendChild(sp); } }
@@ -4858,10 +4858,10 @@
     // ترتيب الأعمدة: الرقم، رقم الفاتورة، المورد (الاسم)، المشروع، المنتج، ثم الباقي — حتى تظهر على الجوال
     let cols = j.head.map((_, i) => i);
     // الأعمدة المطلوبة فقط وبهذا الترتيب: رقم، الفاتورة، التاريخ، مبلغ الفاتورة، الضريبة، المورد، المنتج، المشروع، ملاحظات
-    const DL = { [E && E.id]: 'رقم', [E && E.no]: 'الفاتورة', [E && E.dt]: 'التاريخ', [E && E.am]: 'مبلغ الفاتورة', [E && E.vt]: 'الضريبة', [E && E.sup]: 'المورد', [E && E.pd]: 'المنتج', [E && E.pj]: 'المشروع', [E && E.pm]: 'طريقة الدفع', [E && E.ff]: 'اسم الملف', [E && E.up]: 'وقت الرفع', [E && E.nt]: 'ملاحظات' };
+    const DL = { [E && E.id]: 'رقم', [E && E.no]: 'الفاتورة', [E && E.dt]: 'التاريخ', [E && E.am]: 'مبلغ الفاتورة', [E && E.vt]: 'الضريبة', [E && E.sup]: 'المورد', [E && E.pd]: 'المنتج', [E && E.pj]: 'المشروع', [E && E.pm]: 'طريقة الدفع', [E && E.ff]: 'اسم الملف', [E && E.sf]: 'الملف المصدر', [E && E.up]: 'وقت الرفع', [E && E.nt]: 'ملاحظات' };
     if (E) { cols = dOrd().map(k => E[k]).filter(i => i >= 0); if (E.up >= 0 && cols.includes(E.up)) cols = cols.filter(i => i !== E.up).concat(E.up); } // «وقت الرفع» آخر عمود في الجدول دائمًا (طلب المستخدم 18 ديسمبر، العرض فقط: Excel بترتيبه) // بالترتيب الذي اختاره المستخدم (يُحفظ على هذا الجهاز)
-    const val = (r, i) => { const p = E && deP[r[E.id]]; return p && i === E.pj && 'pj' in p ? p.pj : p && i === E.pd && 'pd' in p ? p.pd : p && i === E.pm && 'pm' in p ? p.pm : r[i]; };
-    const CK = E ? { [E.id]: 'c-id', [E.no]: 'c-no', [E.dt]: 'c-dt', [E.am]: 'c-am', [E.vt]: 'c-vt', [E.sup]: 'c-sup', [E.pd]: 'c-pd', [E.pj]: 'c-pj', [E.pm]: 'c-pm', [E.ff]: 'c-ff', [E.up]: 'c-up', [E.nt]: 'c-nt' } : {};
+    const val = (r, i) => { if (E && i === E.sf) return srcName(r[E.id]); const p = E && deP[r[E.id]]; return p && i === E.pj && 'pj' in p ? p.pj : p && i === E.pd && 'pd' in p ? p.pd : p && i === E.pm && 'pm' in p ? p.pm : r[i]; };
+    const CK = E ? { [E.id]: 'c-id', [E.no]: 'c-no', [E.dt]: 'c-dt', [E.am]: 'c-am', [E.vt]: 'c-vt', [E.sup]: 'c-sup', [E.pd]: 'c-pd', [E.pj]: 'c-pj', [E.pm]: 'c-pm', [E.ff]: 'c-ff', [E.sf]: 'c-ff', [E.up]: 'c-up', [E.nt]: 'c-nt' } : {};
     const cell = (r, i) => { const v = val(r, i);
       if (E && i === E.id && !blank(v)) { const on = String(tabD.fo) === String(v); return `<td class="c-id" data-l="رقم"><button type="button" class="idb" data-dfid="${esc(v)}" aria-expanded="${on}" title="عرض ملف الفاتورة">${esc(idT(v))} <span aria-hidden="true">${on ? '▴' : '📄'}</span></button><button type="button" class="ieb" data-iedit="${esc(v)}" title="تعديل بيانات الفاتورة" aria-label="تعديل بيانات الفاتورة ${esc(idT(v))}">✏️</button></td>`; }
       if (E && i === E.sup) { const n = E.nm >= 0 ? r[E.nm] || v : v, w = E.wn >= 0 && !blank(r[E.wn]) ? String(r[E.wn]) : ''; // الاسم في الفاتورة يختلف عن المسجل: أحمر، والاسم يظهر عند المرور أو اللمس
@@ -4869,6 +4869,7 @@
         if (w) return `<td class="sup c-sup" data-l="المورد"><button type="button" class="supw" data-supw="${esc(w)}" title="الاسم في الفاتورة: ${esc(w)}">${esc(n)} <span aria-hidden="true">⚠</span></button>${vt}</td>`;
         return `<td class="sup c-sup" data-l="المورد" title="${esc(n)} · SupID ${esc(v)}"><span>${esc(n)}</span>${vt}</td>`; }
       if (E && i === E.ff) { const f = blank(v) ? '' : String(v), b = f.split('/').pop(); return `<td class="c-ff" data-l="اسم الملف">${b ? `<small dir="ltr" title="${esc(f)}">${esc(b)}</small>` : ''}</td>`; } // اسم الملف من InvFile (المجلد/الاسم): يظهر الاسم فقط والمسار الكامل عند المرور
+      if (E && i === E.sf) return `<td class="c-ff" data-l="الملف المصدر">${blank(v) ? '' : `<small dir="ltr">${esc(String(v))}</small>`}</td>`;
       if (E && i === E.up) return `<td class="c-up" data-l="وقت الرفع"><small dir="ltr">${esc(blank(v) ? '' : String(v))}</small></td>`;
       if (E && (i === E.am || i === E.vt)) { const bad = i === E.vt && vatOff(r[E.am], v); return `<td class="n ${CK[i]}${bad ? ' vbad' : ''}" data-l="${DL[i]}"${bad ? ` title="نسبة الضريبة ${vatPct(r[E.am], v)} وليست 15%"` : ''}>${esc(blank(v) ? '' : money(v))}</td>`; }
       if (E && i === E.nt) return `<td class="nt c-nt" data-l="ملاحظات">${blank(v) ? '' : `<button type="button" class="ntb" data-nt title="${esc(v)}">${esc(v)}</button>`}</td>`;
@@ -4971,7 +4972,7 @@
   }
   function dfPanel(j, E, r, n) {
     const g = i => i >= 0 && !blank(r[i]) ? r[i] : '', url = g(E.fu), fid = driveIdOf(url), nm = E.nm >= 0 ? r[E.nm] || g(E.sup) : g(E.sup);
-    const kv = [['رقم الملف', idT(g(E.id))], ['رقم الفاتورة', g(E.no), 1], ['المورد', nm, 0], ['الرقم الضريبي', E.vid >= 0 ? g(E.vid) : '', 0], ['التاريخ', g(E.dt), 2], ['الإجمالي', blank(g(E.am)) ? '' : money(g(E.am)), 3], ['الضريبة', blank(g(E.vt)) ? '' : money(g(E.vt)), 4], ['اسم الملف', blank(g(E.ff)) ? '' : String(g(E.ff)).split('/').pop()], ['وقت الرفع', g(E.up)]].filter(([, v]) => v !== '');
+    const kv = [['رقم الملف', idT(g(E.id))], ['رقم الفاتورة', g(E.no), 1], ['المورد', nm, 0], ['الرقم الضريبي', E.vid >= 0 ? g(E.vid) : '', 0], ['التاريخ', g(E.dt), 2], ['الإجمالي', blank(g(E.am)) ? '' : money(g(E.am)), 3], ['الضريبة', blank(g(E.vt)) ? '' : money(g(E.vt)), 4], ['اسم الملف', blank(g(E.ff)) ? '' : String(g(E.ff)).split('/').pop()], ['الملف المصدر', srcName(g(E.id))], ['وقت الرفع', g(E.up)]].filter(([, v]) => v !== '');
     // مصدر البيانات في لوحة الملف أيضًا: نفس سطر الملخص وشارات الخانات وألوان نافذة التعديل (طلب المستخدم 18 ديسمبر)
     const sc = E.src >= 0 && /^1[qtam\-?]{5}$/.test(String(g(E.src))) ? String(g(E.src)) : '', sk = i => sc ? sc[i + 1] : '?';
     const chip = i => { if (i == null) return ''; const k = sk(i), L = SRC_L[k] || SRC_L['?']; return L[0] && k !== '?' ? `<em class="srcx s-${k}">${L[0]} ${L[1]}</em>` : ''; };
@@ -5012,7 +5013,7 @@
       ; const bvL = j.badVat || [], bvSig = bvL.map(o => String(o.id)).sort().join('|'); let bvHid = false; try { bvHid = !!bvSig && localStorage.getItem(BVK) === bvSig; } catch { }
       if (bvL.length && bvHid) w.insertAdjacentHTML('beforeend', `<button type="button" class="dbvp" data-bvshow title="إظهار تنبيه الموردين المخالفين">⚠ ${bvL.length}</button>`);
       const bv = $('dBv'); if (bv) bv.innerHTML = (bvL.length && !bvHid ? `<details class="dbv" role="alert"><summary>⚠ ${j.badVat.length} مورد رقمه الضريبي مخالف للقواعد: يُفحص تكرار فواتيره بالرقم المسجّل كما هو، لكنها لا تُرحَّل حتى يُصحَّح في سجلات المشاريع (AppSheet)<i class="dbvi">التفاصيل</i><button type="button" class="dbvh" data-bvhide="${esc(bvSig)}" aria-label="إخفاء التنبيه">إخفاء ✕</button></summary><ul>${j.badVat.map(o => `<li><b>${esc(o.name || '')}</b> (SupID ${esc(o.id)}): الرقم <span dir="ltr">${esc(o.vat || '—')}</span>، ${esc(o.why)}${o.n ? ` · ${o.n} فاتورة في الإقرار` : ''}</li>`).join('')}</ul></details>` : ''); }
-  const DCOL = { id: ['رقم', 8], no: ['الفاتورة', 18], dt: ['التاريخ', 12], am: ['مبلغ الفاتورة', 14], vt: ['الضريبة', 12], sup: ['المورد', 32], pd: ['المنتج', 22], pj: ['المشروع', 18], pm: ['طريقة الدفع', 14], ff: ['اسم الملف', 26], up: ['وقت الرفع', 16], nt: ['ملاحظات', 40] };
+  const DCOL = { id: ['رقم', 8], no: ['الفاتورة', 18], dt: ['التاريخ', 12], am: ['مبلغ الفاتورة', 14], vt: ['الضريبة', 12], sup: ['المورد', 32], pd: ['المنتج', 22], pj: ['المشروع', 18], pm: ['طريقة الدفع', 14], ff: ['اسم الملف', 26], sf: ['الملف المصدر', 30], up: ['وقت الرفع', 16], nt: ['ملاحظات', 40] };
   const DORD0 = Object.keys(DCOL), DOK = 'invoice-decl-cols-v1';
   function dOrd() { let a; try { a = JSON.parse(localStorage.getItem(DOK)); } catch { } if (!Array.isArray(a)) return DORD0.slice();
     a = a.filter(k => DCOL[k]); DORD0.forEach(k => { if (!a.includes(k)) a.push(k); }); return [...new Set(a)]; }
@@ -5120,7 +5121,10 @@
     $('dbDlg').close(); drawTab('d'); toast(`طُبّق على ${n} ${n === 1 ? 'فاتورة' : 'فواتير'}. اضغط «💾 حفظ التعديلات» للحفظ في الإقرار`);
   };
   const hI = (j, n) => j.head.findIndex(h => String(h).toLowerCase() === n.toLowerCase());
-  function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); const dt = hI(j, 'InvDate') >= 0 ? hI(j, 'InvDate') : hI(j, 'Date'); return id < 0 ? null : { id, pj, pd, dt, am: hI(j, 'Invamount'), vt: hI(j, 'invVat'), nt: hI(j, 'InvNote'), sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد'), wn: hI(j, 'الاسم في الفاتورة'), vid: hI(j, 'الرقم الضريبي للمورد') >= 0 ? hI(j, 'الرقم الضريبي للمورد') : hI(j, 'VATID'), pm: hI(j, 'Paymethod'), up: hI(j, 'InvEnteryDate') >= 0 ? hI(j, 'InvEnteryDate') : hI(j, 'UploadedAt') >= 0 ? hI(j, 'UploadedAt') : hI(j, 'RevDate'), fu: hI(j, 'InvFileDoc') >= 0 ? hI(j, 'InvFileDoc') : hI(j, 'InvFileUrl'), ff: hI(j, 'InvFile'), tn: hI(j, 'TransferNote'), src: hI(j, 'مصدر البيانات') }; }
+  function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); const dt = hI(j, 'InvDate') >= 0 ? hI(j, 'InvDate') : hI(j, 'Date'); return id < 0 ? null : { id, pj, pd, dt, am: hI(j, 'Invamount'), vt: hI(j, 'invVat'), nt: hI(j, 'InvNote'), sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد'), wn: hI(j, 'الاسم في الفاتورة'), vid: hI(j, 'الرقم الضريبي للمورد') >= 0 ? hI(j, 'الرقم الضريبي للمورد') : hI(j, 'VATID'), pm: hI(j, 'Paymethod'), up: hI(j, 'InvEnteryDate') >= 0 ? hI(j, 'InvEnteryDate') : hI(j, 'UploadedAt') >= 0 ? hI(j, 'UploadedAt') : hI(j, 'RevDate'), fu: hI(j, 'InvFileDoc') >= 0 ? hI(j, 'InvFileDoc') : hI(j, 'InvFileUrl'), ff: hI(j, 'InvFile'), tn: hI(j, 'TransferNote'), src: hI(j, 'مصدر البيانات'), sf: j.head.length }; } // sf = «الملف المصدر»: عمود افتراضي من سجل الملفات (FileName) بحسب InvID
+  // اسم الملف المصدر الذي رُفع (من سجل الملفات): يُقرأ مرة واحدة في الخلفية (قراءة فقط) ثم يُعاد رسم الجدول
+  function srcName(id) { if (!fl.rows || blank(id)) return ''; const k = String(id).toUpperCase(); let b = null; fl.rows.forEach(r => { if (String(r.InvID || '').toUpperCase() === k && r.FileName && (!b || String(r.AddedAt) > String(b.AddedAt))) b = r; }); return b ? String(b.FileName) : ''; }
+  function flQuiet() { if (fl.rows || fl.qb || !GURL || !gs) return; fl.qb = 1; gsPost({ action: 'flogList' }, { ms: 90000, noRetry: true }).then(j => { if (j && j.flog && j.ok) { fl.rows = j.rows.map(r => Object.assign(r, { stuck: flStuck(r) })); fl.devs = j.devs || []; fl.at = Date.now(); fl.old = false; } fl.qb = 0; if (fl.rows && curTab === 'd' && tabD.data) drawTab('d'); }).catch(() => { fl.qb = 0; }); }
   function deName(j, isPj, v) { if (blank(v)) return ''; const a = isPj ? j.lists.projects : j.lists.products, x = a.find(p => String(p.id) === String(v)); return x ? x.name : String(v); }
   function deOpen(invId, k) {
     if (deIn.has(String(invId))) { toast('⏳ هذه الفاتورة قيد الحفظ في الإقرار، انتظر حتى ينتهي'); return; }
@@ -5614,6 +5618,7 @@
         if (i === E.id) { const n = num(v); return typeof n === 'number' ? { n, s: 0 } : n; }
         if (i === E.am || i === E.vt) return num(v);
         if (i === E.ff) return String(v ?? '').split('/').pop();
+        if (i === E.sf) return srcName(r[E.id]);
         return v ?? ''; };
       head = C.map(c => c[1]); body = dSortRows(j, E, rows).map(r => C.map(c => cv(r, c[0]))); widths = C.map(c => c[2]);
     } else { head = j.head; body = rows.map(r => r.map(v => v ?? '')); widths = head.map(() => 16); }
