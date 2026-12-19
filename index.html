@@ -548,7 +548,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 .tt.dt td::before{content:attr(data-l);font-size:11px;color:var(--mute);font-weight:500}
 .tt.dt .c-id{order:1}.tt.dt .c-no{order:2;direction:rtl}.tt.dt .c-am{order:3;font-size:16px}.tt.dt .c-vt{order:4}
 .tt.dt .c-sup{order:5}.tt.dt .c-sup span{max-width:none;white-space:normal}.tt.dt .c-dt{order:6}
-.tt.dt .c-pd{order:7}.tt.dt .c-pj{order:8}.tt.dt .c-pm{order:9}.tt.dt .c-up{order:9}.tt.dt .c-nt{order:10;grid-column:1/-1;max-width:none}
+.tt.dt .c-pd{order:7}.tt.dt .c-pj{order:8}.tt.dt .c-pm{order:9}.tt.dt .c-ff{order:9}.tt.dt .c-up{order:9}.tt.dt .c-nt{order:10;grid-column:1/-1;max-width:none}
 .tt.dt .c-dt::after{content:''}.tt.dt td.n{text-align:start}.tt.dt .deb{width:100%;max-width:none;text-align:start}}
 /* جدول الإقرار: الترتيب بالعناوين والتحديد للتعديل الجماعي */
 .tt.dt th.srt{padding:0}.tt.dt th .hb{all:unset;cursor:pointer;display:flex;align-items:center;gap:4px;padding:10px 9px;width:100%;box-sizing:border-box}.tt.dt th .hb:hover{background:#2a3d8f}.tt.dt th .hb:focus-visible{outline:3px solid #ffbf00;outline-offset:-3px}
@@ -576,6 +576,7 @@ body.dbon{padding-bottom:140px}}
 .tt.dt .c-no{white-space:nowrap}.tt.dt .c-dt{font-size:12.5px}
 .tt.dt td.c-sup{white-space:normal;min-width:140px;max-width:220px}.tt.dt .supw{white-space:normal;line-height:1.3}.tt.dt .c-sup>span:first-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;max-width:none;line-height:1.3}
 .tt.dt td.de{padding:2px 4px}.tt.dt .deb{display:inline-block;vertical-align:middle;min-height:0;line-height:22px;padding:1px 8px;font-size:12px;max-width:130px;white-space:nowrap}
+.tt.dt .c-ff small{display:block;white-space:normal;word-break:break-all;max-width:11em;font-size:11px;line-height:1.2;color:var(--mute)}
 .tt.dt .c-up small{display:block;white-space:normal;width:5.6em;font-size:11px;line-height:1.2;color:var(--mute)}
 .tt.dt td.c-nt{max-width:170px}.tt.dt .ntb{max-width:170px;font-size:12px}
 .tt.dt tbody tr:nth-child(odd){background:#fff}
@@ -1308,7 +1309,7 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612182027'; window.APP_VERSION = V;
+(function () { var V = '202612191638'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1321,17 +1322,17 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612182027"></script>
-<script src="parse.js?v=202612182027"></script>
-<script src="export.js?v=202612182027"></script>
-<script src="digits.js?v=202612182027"></script>
-<script src="split.js?v=202612182027"></script>
-<script src="scan.js?v=202612182027"></script>
-<script src="scan-ui.js?v=202612182027"></script>
-<script src="simple.js?v=202612182027"></script>
-<script src="closebtn.js?v=202612182027"></script>
-<script src="help.js?v=202612182027"></script>
-<script src="search-select.js?v=202612182027"></script>
+<script src="config.js?v=202612191638"></script>
+<script src="parse.js?v=202612191638"></script>
+<script src="export.js?v=202612191638"></script>
+<script src="digits.js?v=202612191638"></script>
+<script src="split.js?v=202612191638"></script>
+<script src="scan.js?v=202612191638"></script>
+<script src="scan-ui.js?v=202612191638"></script>
+<script src="simple.js?v=202612191638"></script>
+<script src="closebtn.js?v=202612191638"></script>
+<script src="help.js?v=202612191638"></script>
+<script src="search-select.js?v=202612191638"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

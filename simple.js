@@ -4858,16 +4858,17 @@
     // ترتيب الأعمدة: الرقم، رقم الفاتورة، المورد (الاسم)، المشروع، المنتج، ثم الباقي — حتى تظهر على الجوال
     let cols = j.head.map((_, i) => i);
     // الأعمدة المطلوبة فقط وبهذا الترتيب: رقم، الفاتورة، التاريخ، مبلغ الفاتورة، الضريبة، المورد، المنتج، المشروع، ملاحظات
-    const DL = { [E && E.id]: 'رقم', [E && E.no]: 'الفاتورة', [E && E.dt]: 'التاريخ', [E && E.am]: 'مبلغ الفاتورة', [E && E.vt]: 'الضريبة', [E && E.sup]: 'المورد', [E && E.pd]: 'المنتج', [E && E.pj]: 'المشروع', [E && E.pm]: 'طريقة الدفع', [E && E.up]: 'وقت الرفع', [E && E.nt]: 'ملاحظات' };
+    const DL = { [E && E.id]: 'رقم', [E && E.no]: 'الفاتورة', [E && E.dt]: 'التاريخ', [E && E.am]: 'مبلغ الفاتورة', [E && E.vt]: 'الضريبة', [E && E.sup]: 'المورد', [E && E.pd]: 'المنتج', [E && E.pj]: 'المشروع', [E && E.pm]: 'طريقة الدفع', [E && E.ff]: 'اسم الملف', [E && E.up]: 'وقت الرفع', [E && E.nt]: 'ملاحظات' };
     if (E) { cols = dOrd().map(k => E[k]).filter(i => i >= 0); if (E.up >= 0 && cols.includes(E.up)) cols = cols.filter(i => i !== E.up).concat(E.up); } // «وقت الرفع» آخر عمود في الجدول دائمًا (طلب المستخدم 18 ديسمبر، العرض فقط: Excel بترتيبه) // بالترتيب الذي اختاره المستخدم (يُحفظ على هذا الجهاز)
     const val = (r, i) => { const p = E && deP[r[E.id]]; return p && i === E.pj && 'pj' in p ? p.pj : p && i === E.pd && 'pd' in p ? p.pd : p && i === E.pm && 'pm' in p ? p.pm : r[i]; };
-    const CK = E ? { [E.id]: 'c-id', [E.no]: 'c-no', [E.dt]: 'c-dt', [E.am]: 'c-am', [E.vt]: 'c-vt', [E.sup]: 'c-sup', [E.pd]: 'c-pd', [E.pj]: 'c-pj', [E.pm]: 'c-pm', [E.up]: 'c-up', [E.nt]: 'c-nt' } : {};
+    const CK = E ? { [E.id]: 'c-id', [E.no]: 'c-no', [E.dt]: 'c-dt', [E.am]: 'c-am', [E.vt]: 'c-vt', [E.sup]: 'c-sup', [E.pd]: 'c-pd', [E.pj]: 'c-pj', [E.pm]: 'c-pm', [E.ff]: 'c-ff', [E.up]: 'c-up', [E.nt]: 'c-nt' } : {};
     const cell = (r, i) => { const v = val(r, i);
       if (E && i === E.id && !blank(v)) { const on = String(tabD.fo) === String(v); return `<td class="c-id" data-l="رقم"><button type="button" class="idb" data-dfid="${esc(v)}" aria-expanded="${on}" title="عرض ملف الفاتورة">${esc(idT(v))} <span aria-hidden="true">${on ? '▴' : '📄'}</span></button><button type="button" class="ieb" data-iedit="${esc(v)}" title="تعديل بيانات الفاتورة" aria-label="تعديل بيانات الفاتورة ${esc(idT(v))}">✏️</button></td>`; }
       if (E && i === E.sup) { const n = E.nm >= 0 ? r[E.nm] || v : v, w = E.wn >= 0 && !blank(r[E.wn]) ? String(r[E.wn]) : ''; // الاسم في الفاتورة يختلف عن المسجل: أحمر، والاسم يظهر عند المرور أو اللمس
         const vt = E.vid >= 0 && !blank(r[E.vid]) ? `<small class="supvat" dir="ltr" title="الرقم الضريبي للمورد">${esc(String(r[E.vid]))}</small>` : '';
         if (w) return `<td class="sup c-sup" data-l="المورد"><button type="button" class="supw" data-supw="${esc(w)}" title="الاسم في الفاتورة: ${esc(w)}">${esc(n)} <span aria-hidden="true">⚠</span></button>${vt}</td>`;
         return `<td class="sup c-sup" data-l="المورد" title="${esc(n)} · SupID ${esc(v)}"><span>${esc(n)}</span>${vt}</td>`; }
+      if (E && i === E.ff) { const f = blank(v) ? '' : String(v), b = f.split('/').pop(); return `<td class="c-ff" data-l="اسم الملف">${b ? `<small dir="ltr" title="${esc(f)}">${esc(b)}</small>` : ''}</td>`; } // اسم الملف من InvFile (المجلد/الاسم): يظهر الاسم فقط والمسار الكامل عند المرور
       if (E && i === E.up) return `<td class="c-up" data-l="وقت الرفع"><small dir="ltr">${esc(blank(v) ? '' : String(v))}</small></td>`;
       if (E && (i === E.am || i === E.vt)) { const bad = i === E.vt && vatOff(r[E.am], v); return `<td class="n ${CK[i]}${bad ? ' vbad' : ''}" data-l="${DL[i]}"${bad ? ` title="نسبة الضريبة ${vatPct(r[E.am], v)} وليست 15%"` : ''}>${esc(blank(v) ? '' : money(v))}</td>`; }
       if (E && i === E.nt) return `<td class="nt c-nt" data-l="ملاحظات">${blank(v) ? '' : `<button type="button" class="ntb" data-nt title="${esc(v)}">${esc(v)}</button>`}</td>`;
@@ -5011,7 +5012,7 @@
       ; const bvL = j.badVat || [], bvSig = bvL.map(o => String(o.id)).sort().join('|'); let bvHid = false; try { bvHid = !!bvSig && localStorage.getItem(BVK) === bvSig; } catch { }
       if (bvL.length && bvHid) w.insertAdjacentHTML('beforeend', `<button type="button" class="dbvp" data-bvshow title="إظهار تنبيه الموردين المخالفين">⚠ ${bvL.length}</button>`);
       const bv = $('dBv'); if (bv) bv.innerHTML = (bvL.length && !bvHid ? `<details class="dbv" role="alert"><summary>⚠ ${j.badVat.length} مورد رقمه الضريبي مخالف للقواعد: يُفحص تكرار فواتيره بالرقم المسجّل كما هو، لكنها لا تُرحَّل حتى يُصحَّح في سجلات المشاريع (AppSheet)<i class="dbvi">التفاصيل</i><button type="button" class="dbvh" data-bvhide="${esc(bvSig)}" aria-label="إخفاء التنبيه">إخفاء ✕</button></summary><ul>${j.badVat.map(o => `<li><b>${esc(o.name || '')}</b> (SupID ${esc(o.id)}): الرقم <span dir="ltr">${esc(o.vat || '—')}</span>، ${esc(o.why)}${o.n ? ` · ${o.n} فاتورة في الإقرار` : ''}</li>`).join('')}</ul></details>` : ''); }
-  const DCOL = { id: ['رقم', 8], no: ['الفاتورة', 18], dt: ['التاريخ', 12], am: ['مبلغ الفاتورة', 14], vt: ['الضريبة', 12], sup: ['المورد', 32], pd: ['المنتج', 22], pj: ['المشروع', 18], pm: ['طريقة الدفع', 14], up: ['وقت الرفع', 16], nt: ['ملاحظات', 40] };
+  const DCOL = { id: ['رقم', 8], no: ['الفاتورة', 18], dt: ['التاريخ', 12], am: ['مبلغ الفاتورة', 14], vt: ['الضريبة', 12], sup: ['المورد', 32], pd: ['المنتج', 22], pj: ['المشروع', 18], pm: ['طريقة الدفع', 14], ff: ['اسم الملف', 26], up: ['وقت الرفع', 16], nt: ['ملاحظات', 40] };
   const DORD0 = Object.keys(DCOL), DOK = 'invoice-decl-cols-v1';
   function dOrd() { let a; try { a = JSON.parse(localStorage.getItem(DOK)); } catch { } if (!Array.isArray(a)) return DORD0.slice();
     a = a.filter(k => DCOL[k]); DORD0.forEach(k => { if (!a.includes(k)) a.push(k); }); return [...new Set(a)]; }
@@ -5612,6 +5613,7 @@
         if (i === E.pj || i === E.pd) return deName(j, i === E.pj, v);
         if (i === E.id) { const n = num(v); return typeof n === 'number' ? { n, s: 0 } : n; }
         if (i === E.am || i === E.vt) return num(v);
+        if (i === E.ff) return String(v ?? '').split('/').pop();
         return v ?? ''; };
       head = C.map(c => c[1]); body = dSortRows(j, E, rows).map(r => C.map(c => cv(r, c[0]))); widths = C.map(c => c[2]);
     } else { head = j.head; body = rows.map(r => r.map(v => v ?? '')); widths = head.map(() => 16); }
