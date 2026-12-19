@@ -4971,7 +4971,7 @@
   }
   function dfPanel(j, E, r, n) {
     const g = i => i >= 0 && !blank(r[i]) ? r[i] : '', url = g(E.fu), fid = driveIdOf(url), nm = E.nm >= 0 ? r[E.nm] || g(E.sup) : g(E.sup);
-    const kv = [['رقم الملف', idT(g(E.id))], ['رقم الفاتورة', g(E.no), 1], ['المورد', nm, 0], ['الرقم الضريبي', E.vid >= 0 ? g(E.vid) : '', 0], ['التاريخ', g(E.dt), 2], ['الإجمالي', blank(g(E.am)) ? '' : money(g(E.am)), 3], ['الضريبة', blank(g(E.vt)) ? '' : money(g(E.vt)), 4], ['وقت الرفع', g(E.up)]].filter(([, v]) => v !== '');
+    const kv = [['رقم الملف', idT(g(E.id))], ['رقم الفاتورة', g(E.no), 1], ['المورد', nm, 0], ['الرقم الضريبي', E.vid >= 0 ? g(E.vid) : '', 0], ['التاريخ', g(E.dt), 2], ['الإجمالي', blank(g(E.am)) ? '' : money(g(E.am)), 3], ['الضريبة', blank(g(E.vt)) ? '' : money(g(E.vt)), 4], ['اسم الملف', blank(g(E.ff)) ? '' : String(g(E.ff)).split('/').pop()], ['وقت الرفع', g(E.up)]].filter(([, v]) => v !== '');
     // مصدر البيانات في لوحة الملف أيضًا: نفس سطر الملخص وشارات الخانات وألوان نافذة التعديل (طلب المستخدم 18 ديسمبر)
     const sc = E.src >= 0 && /^1[qtam\-?]{5}$/.test(String(g(E.src))) ? String(g(E.src)) : '', sk = i => sc ? sc[i + 1] : '?';
     const chip = i => { if (i == null) return ''; const k = sk(i), L = SRC_L[k] || SRC_L['?']; return L[0] && k !== '?' ? `<em class="srcx s-${k}">${L[0]} ${L[1]}</em>` : ''; };
@@ -4983,7 +4983,7 @@
     const ssum = kind === 'u' ? '' : `<div class="srcsum dfsrc s-${kind}"><span class="ic">${{ m: '✍️', q: '🔳', t: '📐', a: '📄', u: '—' }[kind]}</span><span><b>${esc(smsg)}</b><small>${esc(ssub)}</small></span></div>`;
     const nav = `<div class="dfnav"><button type="button" data-dfnav="-1">→ الأحدث</button><button type="button" data-dfnav="1">الأقدم ←</button></div>`;
     const side = `<div class="dfside">${ssum}<dl class="dfkv">${kv.map(([k, v, i]) => `<dt>${k}</dt><dd${ddc(i)}><bdi>${esc(v)}</bdi>${chip(i)}</dd>`).join('')}</dl>${nav}<button type="button" class="del dfun" data-iundo="${esc(String(r[E.id]))}">↩ التراجع عن رفع هذه الفاتورة…</button><p class="note">قارن هذه القيم بما في صورة الفاتورة. الملف يُجلب من الإقرار ويُعرض هنا، ولا يحتاج تسجيل الدخول في Google.</p></div>`;
-    const body = fid ? `<div><div class="dfbar"><b>📄 ملف الفاتورة</b>${g(E.ff) ? `<code dir="ltr">${esc(g(E.ff))}</code>` : ''}<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">↗ فتح في Drive</a><button type="button" data-dfx>✕ إغلاق</button></div>
+    const body = fid ? `<div><div class="dfbar"><b>📄 ملف الفاتورة</b>${g(E.ff) ? `<code dir="ltr">${esc(String(g(E.ff)).split('/').pop())}</code>` : ''}<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">↗ فتح في Drive</a><button type="button" data-dfx>✕ إغلاق</button></div>
         <div class="dfv" data-dfload="${esc(String(r[E.id]))}" role="region" aria-label="ملف الفاتورة ${esc(idT(g(E.id)))}"><p class="dfmsg">⏳ جارٍ جلب ملف الفاتورة…</p></div></div>`
       : `<div class="dfnf"><b>⚠ لا يوجد ملف مرتبط بهذه الفاتورة في الإقرار</b><small>${url ? 'الرابط في InvFileDoc ليس رابط ملف Drive: ' + esc(url) : 'عمود InvFileDoc فارغ لهذا السجل.'}</small><button type="button" data-dfx>✕ إغلاق</button></div>`;
     return `<tr class="dfrow"><td colspan="${n}"><div class="dfp">${body}${side}</div></td></tr>`;
