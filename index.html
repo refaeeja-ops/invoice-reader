@@ -495,7 +495,7 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 .tabs{flex-wrap:wrap}.tabs button{flex:1 1 auto;font-size:15px;padding:8px 10px}
 .thd{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}.thd h2{margin:0;font-size:19px}.thd small{font-weight:400;color:var(--mute);font-size:13px}
 .tact{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.tact input{font:inherit;border:1px solid var(--line);border-radius:6px;padding:7px 10px;min-height:42px;min-width:200px}.tact button{min-height:42px;width:auto}
-.tnote{color:var(--mute);font-size:13px;margin:8px 0}.tnote.bad{color:var(--stamp);font-weight:700}
+.tnote{color:var(--mute);font-size:13px;margin:8px 0}.tnote.bad{color:var(--stamp);font-weight:700}.tload{display:grid;justify-items:center;gap:8px;padding:48px 16px;text-align:center}.tload i{width:36px;height:36px;border:4px solid #cfd5e4;border-top-color:var(--ink);border-radius:50%;animation:tlsp 1s linear infinite}.tload small{color:var(--mute)}@keyframes tlsp{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){.tload i{animation-duration:4s}}
 /* المنتجات: إضافة وتعديل وربط بمورد */
 .prm{margin:-4px 0 12px}.prm>button{min-height:42px;width:auto}
 .prmenu{border:2px solid #111;border-radius:10px;background:#fff;padding:6px;margin-top:6px;display:flex;flex-direction:column;gap:6px}.prmenu button{text-align:start;min-height:42px;width:100%}
@@ -1309,7 +1309,7 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612191738'; window.APP_VERSION = V;
+(function () { var V = '202612221939'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1322,17 +1322,17 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612191738"></script>
-<script src="parse.js?v=202612191738"></script>
-<script src="export.js?v=202612191738"></script>
-<script src="digits.js?v=202612191738"></script>
-<script src="split.js?v=202612191738"></script>
-<script src="scan.js?v=202612191738"></script>
-<script src="scan-ui.js?v=202612191738"></script>
-<script src="simple.js?v=202612191738"></script>
-<script src="closebtn.js?v=202612191738"></script>
-<script src="help.js?v=202612191738"></script>
-<script src="search-select.js?v=202612191738"></script>
+<script src="config.js?v=202612221939"></script>
+<script src="parse.js?v=202612221939"></script>
+<script src="export.js?v=202612221939"></script>
+<script src="digits.js?v=202612221939"></script>
+<script src="split.js?v=202612221939"></script>
+<script src="scan.js?v=202612221939"></script>
+<script src="scan-ui.js?v=202612221939"></script>
+<script src="simple.js?v=202612221939"></script>
+<script src="closebtn.js?v=202612221939"></script>
+<script src="help.js?v=202612221939"></script>
+<script src="search-select.js?v=202612221939"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

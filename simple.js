@@ -4749,15 +4749,15 @@
   async function loadTab(t, force) {
     const o = t === 'd' ? tabD : tabS;
     if (!GURL || !gs) { $(o.note).textContent = 'اربط التطبيق بالإقرار أولًا (البريد والرمز) لعرض هذا التبويب.'; $(o.note).className = 'tnote bad'; return; }
-    let stamp = '';
+    let stamp = '', chk = null;
     if (!o.data && !force) { const c = await TC.get(tcKey(t)); // أول فتح: النسخة المحلية فورًا
       if (c && c.j && c.j.ok) { o.data = c.j; stamp = c.stamp || ''; if (t === 'd' && c.j.lists) { if (c.j.lists.pays) setPays(c.j.lists.pays); setDeclProjects(c.j.lists.projects); } drawTab(t); } }
-    if (!stamp) { $(o.note).className = 'tnote'; $(o.note).textContent = 'جارٍ التحميل من الإقرار…'; if (!o.data) $(o.T).innerHTML = ''; }
-    else { const n = $(o.note); n.className = 'tnote'; n.insertAdjacentText('afterbegin', '⚡ من النسخة المحلية، وجارٍ التحقق من التحديثات… '); }
+    if (!stamp) { $(o.note).className = 'tnote'; $(o.note).textContent = o.data ? 'جارٍ التحميل من الإقرار…' : ''; if (!o.data) $(o.T).innerHTML = `<div class="tload" role="status"><i aria-hidden="true"></i><b>جارٍ التحميل من الإقرار…</b><small>أول فتح على هذا الجهاز قد يأخذ وقتًا أطول</small></div>`; }
+    else { const n = $(o.note); n.className = 'tnote'; chk = document.createElement('span'); chk.textContent = '⚡ من النسخة المحلية، وجارٍ التحقق من التحديثات… '; n.prepend(chk); }
     try {
       const k0 = tcKey(t);
       let j = await gsPost(Object.assign({ action: 'tabData', kind: o.kind }, t === 'd' && !tabD.all ? { since: dSince() } : {}, stamp ? { stamp } : {}), { noRetry: false });
-      if (j && j.same && o.data) { drawTab(t); return; } // لم يتغير شيء: تبقى النسخة المحلية
+      if (j && j.same && o.data) { if (chk) chk.remove(); return; } // لم يتغير شيء: تبقى النسخة المحلية
       if (j && j.ok && j.tab && j.stamp && !j.old) TC.put(k0, { j, stamp: j.stamp, at: Date.now() });
       if (!j || !j.tab) { // كود الإقرار القديم: نقرأ الجداول المرجعية بالطريقة السابقة
         const r = await fetch(GURL + (GURL.includes('?') ? '&' : '?') + 'email=' + encodeURIComponent(gs.email) + '&token=' + encodeURIComponent(gs.token), { redirect: 'follow' });
@@ -4767,7 +4767,7 @@
       }
       if (!j.ok) throw new Error(j.error || 'تعذّر القراءة');
       o.data = j; if (t === 'd' && j.lists) { if (j.lists.pays) setPays(j.lists.pays); setDeclProjects(j.lists.projects); } drawTab(t);
-    } catch (e) { $(o.note).className = 'tnote bad'; $(o.note).textContent = '⚠ ' + ((e && e.message) || 'تعذّر الاتصال بالإقرار'); }
+    } catch (e) { if (!o.data) $(o.T).innerHTML = ''; $(o.note).className = 'tnote bad'; $(o.note).textContent = '⚠ ' + ((e && e.message) || 'تعذّر الاتصال بالإقرار'); }
   }
   // ---------- فلاتر الإقرار: الفترة (ربع سنة أو بين تاريخين) والبحث المتقدم (قرار المستخدم 9 ديسمبر) ----------
   const DFK = 'invoice-simple-dflt-v1', DF_IDS = ['dfQ', 'dfD1', 'dfD2', 'dfS', 'dfNo', 'dfId', 'dfA1', 'dfA2', 'dfP', 'dfPr', 'dfPm', 'dfSrc', 'dfMiss'];
@@ -4832,9 +4832,15 @@
     dfSave(); drawTab('d'); });
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-supw]'); if (b) toast('الاسم في الفاتورة: «' + b.dataset.supw + '» ويختلف عن الاسم المسجل'); });
   // حالة كل فاتورة في سجلات المشاريع (ExpensesT) لرمز InvID في تبويب الإقرار: تُقرأ في الخلفية (قراءة فقط) وتُحدَّث كل 10 دقائق أو بعد ترحيل/مسح
-  const dSt = { at: 0, st: null, busy: false, err: '' };
-  async function dStLoad(force) { if (dSt.busy || !GURL || !gs) return; if (!force && dSt.st && Date.now() - dSt.at < 600000) return; dSt.busy = true; dSt.err = '';
-    try { const j = await gsPost({ action: 'trSt' }, { ms: 180000, noRetry: true }); if (j && j.tr && j.ok && j.st) { dSt.st = j.st; dSt.at = Date.now(); } else dSt.err = (j && j.error) || 'رد غير متوقع'; } catch (e) { dSt.err = e.message || String(e); } finally { dSt.busy = false; if (curTab === 'd' && tabD.data) drawTab('d'); } }
+  const dSt = { at: 0, st: null, busy: false, err: '', errAt: 0 };
+  // القراءات الخلفية (حالة الفواتير، سجل الملفات) تعيد رسم الجدول مرة واحدة معًا: ننتظر الأخرى حتى 15 ثانية (22 ديسمبر)
+  let dBgT = 0;
+  function dBgDraw() { const go = () => { clearTimeout(dBgT); dBgT = 0; if (curTab === 'd' && tabD.data) drawTab('d'); }; if (dSt.busy || fl.qb) { if (!dBgT) dBgT = setTimeout(go, 15000); } else go(); }
+  // بعد فشل القراءة لا نعيدها إلا بعد دقيقتين (أو «↻ أعد المحاولة» أو عودة الإنترنت): كان الفشل يعيد الرسم والطلب بلا توقف فيتجمد التبويب (22 ديسمبر)
+  const BG_WAIT = 120000;
+  addEventListener('online', () => { dSt.errAt = 0; fl.qErrAt = 0; if (curTab === 'd' && tabD.data) { dStLoad(); flQuiet(); } });
+  async function dStLoad(force) { if (dSt.busy || !GURL || !gs) return; if (!force && dSt.st && Date.now() - dSt.at < 600000) return; if (!force && dSt.errAt && Date.now() - dSt.errAt < BG_WAIT) return; dSt.busy = true; dSt.err = ''; const st0 = dSt.st;
+    try { const j = await gsPost({ action: 'trSt' }, { ms: 180000, noRetry: true }); if (j && j.tr && j.ok && j.st) { dSt.st = j.st; dSt.at = Date.now(); } else dSt.err = (j && j.error) || 'رد غير متوقع'; } catch (e) { dSt.err = e.message || String(e); } finally { dSt.busy = false; dSt.errAt = dSt.err ? Date.now() : 0; if (force || dSt.err || !st0 || JSON.stringify(st0) !== JSON.stringify(dSt.st)) dBgDraw(); else if (dBgT) dBgDraw(); } }
   document.addEventListener('click', e => { if (e.target.closest('[data-dstre]')) { dStLoad(true); if (curTab === 'd' && tabD.data) setTimeout(() => drawTab('d'), 50); return; } const b = e.target.closest('[data-dstf]'); if (!b) return; const m = $('dfMiss'); if (!m) return; m.value = m.value === 'st-' + b.dataset.dstf ? '' : 'st-' + b.dataset.dstf; m.dispatchEvent(new Event('change', { bubbles: true })); m.dispatchEvent(new Event('input', { bubbles: true })); });
   function drawTab(t) {
     const o = t === 'd' ? tabD : tabS, j = o.data; if (!j) return;
@@ -5124,7 +5130,7 @@
   function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); const dt = hI(j, 'InvDate') >= 0 ? hI(j, 'InvDate') : hI(j, 'Date'); return id < 0 ? null : { id, pj, pd, dt, am: hI(j, 'Invamount'), vt: hI(j, 'invVat'), nt: hI(j, 'InvNote'), sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد'), wn: hI(j, 'الاسم في الفاتورة'), vid: hI(j, 'الرقم الضريبي للمورد') >= 0 ? hI(j, 'الرقم الضريبي للمورد') : hI(j, 'VATID'), pm: hI(j, 'Paymethod'), up: hI(j, 'InvEnteryDate') >= 0 ? hI(j, 'InvEnteryDate') : hI(j, 'UploadedAt') >= 0 ? hI(j, 'UploadedAt') : hI(j, 'RevDate'), fu: hI(j, 'InvFileDoc') >= 0 ? hI(j, 'InvFileDoc') : hI(j, 'InvFileUrl'), ff: hI(j, 'InvFile'), tn: hI(j, 'TransferNote'), src: hI(j, 'مصدر البيانات'), sf: j.head.length }; } // sf = «الملف المصدر»: عمود افتراضي من سجل الملفات (FileName) بحسب InvID
   // اسم الملف المصدر الذي رُفع (من سجل الملفات): يُقرأ مرة واحدة في الخلفية (قراءة فقط) ثم يُعاد رسم الجدول
   function srcName(id) { if (!fl.rows || blank(id)) return ''; const k = String(id).toUpperCase(); let b = null; fl.rows.forEach(r => { if (String(r.InvID || '').toUpperCase() === k && r.FileName && (!b || String(r.AddedAt) > String(b.AddedAt))) b = r; }); return b ? String(b.FileName) : ''; }
-  function flQuiet() { if (fl.rows || fl.qb || !GURL || !gs) return; fl.qb = 1; gsPost({ action: 'flogList' }, { ms: 90000, noRetry: true }).then(j => { if (j && j.flog && j.ok) { fl.rows = j.rows.map(r => Object.assign(r, { stuck: flStuck(r) })); fl.devs = j.devs || []; fl.at = Date.now(); fl.old = false; } fl.qb = 0; if (fl.rows && curTab === 'd' && tabD.data) drawTab('d'); }).catch(() => { fl.qb = 0; }); }
+  function flQuiet() { if (fl.rows || fl.qb || !GURL || !gs || fl.qErrAt && Date.now() - fl.qErrAt < BG_WAIT) return; fl.qb = 1; gsPost({ action: 'flogList' }, { ms: 90000, noRetry: true }).then(j => { if (j && j.flog && j.ok) { fl.rows = j.rows.map(r => Object.assign(r, { stuck: flStuck(r) })); fl.devs = j.devs || []; fl.at = Date.now(); fl.old = false; } fl.qb = 0; fl.qErrAt = fl.rows ? 0 : Date.now(); if (fl.rows || dBgT) dBgDraw(); }).catch(() => { fl.qb = 0; fl.qErrAt = Date.now(); if (dBgT) dBgDraw(); }); }
   function deName(j, isPj, v) { if (blank(v)) return ''; const a = isPj ? j.lists.projects : j.lists.products, x = a.find(p => String(p.id) === String(v)); return x ? x.name : String(v); }
   function deOpen(invId, k) {
     if (deIn.has(String(invId))) { toast('⏳ هذه الفاتورة قيد الحفظ في الإقرار، انتظر حتى ينتهي'); return; }
@@ -6157,7 +6163,7 @@
     A.st = 'clr'; redraw();
     // التنزيل بعد المسح: على الآيفون قد يقطع حفظُ الملف طلبَ المسح الجاري
     const fin = c => { A.clr = c; A.st = 'end'; if (A.xlsR && !A.xlsDl) { A.xlsDl = 1; try { download(A.xlsR.blob, A.xlsR.name); } catch { } } if (c.ok) A.log.push(`✓ مسح المُرحَّلة: حُذفت ${c.cleared} فاتورة من الإقرار${c.bk ? ' (نسخة الإقرار قبل المسح: «' + c.bk.name + '»)' : ''}`);
-      dSt.at = 0; tabD.data = null; if (curTab === 'd') loadTab('d', true); xpMenuAt = 0; if ($('xpDlg').open && $('xpB').dataset.live === J.id) xpDrawDone(J); if (c.ok) toast('✅ حُذفت ' + c.cleared + ' فاتورة مُرحَّلة من الإقرار'); };
+      dSt.at = dSt.errAt = 0; tabD.data = null; if (curTab === 'd') loadTab('d', true); xpMenuAt = 0; if ($('xpDlg').open && $('xpB').dataset.live === J.id) xpDrawDone(J); if (c.ok) toast('✅ حُذفت ' + c.cleared + ' فاتورة مُرحَّلة من الإقرار'); };
     // انقطاع الاتصال: تُعاد المحاولة حتى 3 مرات، وفي كل مرة يُعاد العدّ أولًا (إن كان المسح تم فعلًا لا يُمسح شيء مرتين)
     let last = null;
     for (let t = 0; t < 3; t++) { if (t) await xpWait(5000 * t);
@@ -6250,7 +6256,7 @@
     const was = xp.job; xp.job = J || null; xpFl();
     if (J && J.st === 'run') { xpPump(); if (!xp.poll) xp.poll = setTimeout(xpPoll, 3000); }
     if (J && was && was.id === J.id && was.st === 'run' && J.st !== 'run' && xp.auto && xp.auto.job === J.id) { if (J.st === 'done') { xp.auto.log.push(`✓ الترحيل: ${J.done} فاتورة`); xpAutoClear(J); } else xp.auto.st = 'end'; }
-    if (J && was && was.id === J.id && was.st === 'run' && J.st !== 'run') { dSt.at = 0; tabD.data = null; if (curTab === 'd') loadTab('d', true); if ($('xpDlg').open) xpDrawDone(J); toast(J.st === 'done' ? '✅ اكتمل الترحيل إلى سجلات المشاريع: ' + J.done + ' فاتورة' : '⚠ توقف الترحيل إلى سجلات المشاريع'); }
+    if (J && was && was.id === J.id && was.st === 'run' && J.st !== 'run') { dSt.at = dSt.errAt = 0; tabD.data = null; if (curTab === 'd') loadTab('d', true); if ($('xpDlg').open) xpDrawDone(J); toast(J.st === 'done' ? '✅ اكتمل الترحيل إلى سجلات المشاريع: ' + J.done + ' فاتورة' : '⚠ توقف الترحيل إلى سجلات المشاريع'); }
     else if (J && $('xpDlg').open && $('xpB').dataset.live === J.id) xpDrawDone(J);
   }
   // ما دام التطبيق مفتوحًا يدفع الترحيل خطوة بعد خطوة (المؤقت على الخادم يكمله إن أُغلق)، ويقرأ التقدم كل 3 ثوانٍ
@@ -6326,7 +6332,7 @@
       if (j && j.code === 'ack') { wpOpen('⚠ تغيّرت حالة بعض الفواتير منذ فتح النافذة: ' + j.error + '. راجع القائمة.'); return; }
       if (!j || !j.tr) throw new Error(refOld(j && j.error) || PR_OLD); if (!j.ok) throw new Error(j.error);
       wp.code = ''; wpB().innerHTML = `<p class="refok">✅ مُسحت ${j.cleared} فاتورة من الإقرار${j.notMoved ? ` (منها ${j.notMoved} لم تُرحَّل، بتأكيدك)` : ''}.</p>${j.bk ? `<p class="xpbks"><b>💾 النسخة الاحتياطية:</b>${xpBkA('نسخة الإقرار قبل المسح', j.bk)}</p><p class="tnote">في مجلد «نسخ ExpensesT الاحتياطية». التفاصيل في ورقة «سجل النقل».</p>` : ''}<div class="vdb"><button type="button" id="wpX">تم</button></div>`;
-      dSt.at = 0; tabD.data = null; if (curTab === 'd') loadTab('d', true); xpMenuAt = 0; toast('✅ مُسحت ' + j.cleared + ' فاتورة من الإقرار');
+      dSt.at = dSt.errAt = 0; tabD.data = null; if (curTab === 'd') loadTab('d', true); xpMenuAt = 0; toast('✅ مُسحت ' + j.cleared + ' فاتورة من الإقرار');
     } catch (e) { wpB().innerHTML = `<p class="refwarn">⚠ ${esc(e.message)}</p><div class="vdb"><button type="button" id="wpAgain">رجوع إلى القائمة</button><button type="button" id="wpX">إغلاق</button></div>`; }
   }
   $('wpDlg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
