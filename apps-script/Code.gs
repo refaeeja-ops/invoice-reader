@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261260;
+const CODE_VER = 20261261;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -1718,18 +1718,31 @@ function bkXlsx_(ss) {
   }
   throw new Error('تعذّر تصدير الإقرار إلى Excel: ' + err);
 }
-function bkSend_(ss) {
+// بصمة بيانات الإقرار: لا تُرسل نسخة جديدة إن لم تتغير البيانات منذ آخر نسخة وصلت (قاعدة المستخدم 22 ديسمبر).
+// تشمل كل الأوراق إلا سجلات التشغيل التي تتغير بلا تغيّر في الفواتير. خلية المعادلة تُقارن بنصها لا بناتجها، حتى لا تُحسب معادلة وقت أو قراءة خارجية تغييرًا
+const BK_SKIP = () => [UQ_SHEET, FL_SHEET, 'سجل النسخ'];
+function bkSig_(ss) {
+  const skip = BK_SKIP(), hex = t => Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, t, Utilities.Charset.UTF_8));
+  return hex(ss.getSheets().filter(sh => skip.indexOf(sh.getName().trim()) < 0).map(sh => {
+    const rg = sh.getDataRange(), v = rg.getValues(), f = rg.getFormulas();
+    return JSON.stringify(sh.getName()) + hex(JSON.stringify(v.map((row, i) => row.map((c, j) => f[i][j] || c))));
+  }).join('|'));
+}
+// force: من القائمة (تُرسل دائمًا). المؤقت يرسل فقط إن تغيّرت البيانات
+function bkSend_(ss, force) {
   const P = PropertiesService.getScriptProperties(), to = bkOwner_(ss), now = Date.now(), day = bkFmt_(now, 'yyyy-MM-dd');
   try {
     // القفل حتى لا تُؤخذ النسخة في منتصف كتابة فاتورة. إن طال انتظاره تُؤخذ النسخة بدونه
-    const lock = LockService.getScriptLock(), got = lock.tryLock(60000); let x, n;
-    try { SpreadsheetApp.flush(); const v = values_(sheet_(ss, 'InvoiceT')), ci = (v[0] || []).map(str_).indexOf('InvID'); n = v.slice(1).filter(r => str_(r[ci])).length; x = bkXlsx_(ss); } finally { if (got) lock.releaseLock(); }
+    const lock = LockService.getScriptLock(), got = lock.tryLock(60000); let x, n, sig;
+    try { SpreadsheetApp.flush(); sig = bkSig_(ss); const l = bkLast_(P);
+      if (!force && l.sig && l.sig === sig) { P.setProperty(BK_LAST, JSON.stringify({ at: l.at, ok: 1, sig, same: now })); return { to, same: true }; }
+      const v = values_(sheet_(ss, 'InvoiceT')), ci = (v[0] || []).map(str_).indexOf('InvID'); n = v.slice(1).filter(r => str_(r[ci])).length; x = bkXlsx_(ss); } finally { if (got) lock.releaseLock(); }
     const mb = (x.size / 1048576).toFixed(1);
-    MailApp.sendEmail(to, 'نسخة الإقرار اليومية ' + day, 'مرفق نسخة Excel كاملة من الإقرار «' + ss.getName() + '».\n\nالتاريخ: ' + bkFmt_(now, 'yyyy-MM-dd HH:mm') + ' (توقيت الرياض)\nعدد الفواتير: ' + n + '\nحجم الملف: ' + mb + ' ميجابايت\n\nالنسخة فيها بيانات الفواتير وروابط ملفاتها، وليست فيها ملفات الفواتير نفسها.\nلإيقاف الإرسال: افتح الإقرار ← قائمة «قارئ الفواتير» ← «📧 نسخة يومية من الإقرار بالبريد: إيقاف».',
+    MailApp.sendEmail(to, 'نسخة الإقرار اليومية ' + day, 'مرفق نسخة Excel كاملة من الإقرار «' + ss.getName() + '».\n\nالتاريخ: ' + bkFmt_(now, 'yyyy-MM-dd HH:mm') + ' (توقيت الرياض)\nعدد الفواتير: ' + n + '\nحجم الملف: ' + mb + ' ميجابايت\n\nالنسخة فيها بيانات الفواتير وروابط ملفاتها، وليست فيها ملفات الفواتير نفسها.\nلا تُرسل نسخة في اليوم الذي لم تتغير فيه بيانات الإقرار.\nلإيقاف الإرسال: افتح الإقرار ← قائمة «قارئ الفواتير» ← «📧 نسخة يومية من الإقرار بالبريد: إيقاف».',
       { name: 'قارئ الفواتير', attachments: [x.blob.setName('الإقرار ' + day + '.xlsx')] });
-    P.setProperty(BK_LAST, JSON.stringify({ at: now, ok: 1 })); return { to, n, mb };
+    P.setProperty(BK_LAST, JSON.stringify({ at: now, ok: 1, sig })); return { to, n, mb };
   } catch (e) {
-    const m = String(e && e.message || e), old = bkLast_(P); P.setProperty(BK_LAST, JSON.stringify({ at: old.ok ? old.at : old.good || 0, good: old.ok ? old.at : old.good || 0, bad: now, err: m.slice(0, 300) }));
+    const m = String(e && e.message || e), old = bkLast_(P); P.setProperty(BK_LAST, JSON.stringify({ at: old.at || 0, sig: old.sig, bad: now, err: m.slice(0, 300) })); // البصمة تبقى لآخر نسخة وصلت فعلًا، فتُعاد المحاولة غدًا
     throw new Error(m);
   }
 }
@@ -1750,7 +1763,7 @@ function enableDailyBackup() {
   bkTrigs_().forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger(BK_FN).timeBased().atHour(2).nearMinute(0).everyDays(1).inTimezone(BK_TZ).create();
   const on = '✓ فُعّلت النسخة اليومية: كل يوم حوالي 2:00 صباحًا بتوقيت الرياض (بفارق ربع ساعة تقريبًا) إلى ' + to + '.';
-  try { const r = bkSend_(ss); ui.alert(on + '\n\nأُرسلت الآن نسخة أولى للتأكد (' + r.n + ' فاتورة، ' + r.mb + ' ميجابايت). افتح بريدك وتأكد من وصولها.'); }
+  try { const r = bkSend_(ss, true); ui.alert(on + '\n\nأُرسلت الآن نسخة أولى للتأكد (' + r.n + ' فاتورة، ' + r.mb + ' ميجابايت). افتح بريدك وتأكد من وصولها.\n\nبعدها لا تُرسل نسخة إلا إذا تغيّرت بيانات الإقرار منذ آخر نسخة.'); }
   catch (e) { ui.alert(on + '\n\n⚠ لكن تعذّر إرسال النسخة الأولى: ' + e.message); }
 }
 function disableDailyBackup() {
@@ -1764,8 +1777,9 @@ function bkState_(P) {
   if (!on) return { ok: false, t: 'النسخة اليومية من الإقرار بالبريد غير مفعّلة', fix };
   const last = l.at ? '. آخر نسخة أُرسلت: ' + bkFmt_(l.at, 'yyyy-MM-dd HH:mm') : '';
   if (l.err) return { ok: false, t: 'فشل آخر إرسال للنسخة اليومية بالبريد: ' + l.err + last, fix };
-  if (l.at && Date.now() - l.at > 36 * 3600000) return { ok: false, t: 'النسخة اليومية بالبريد مفعّلة لكنها لم تُرسل منذ أكثر من 36 ساعة' + last, fix };
-  return { ok: true, t: 'النسخة اليومية من الإقرار بالبريد مفعّلة (حوالي 2:00 صباحًا)' + last, fix: '' };
+  const chk = Math.max(l.at || 0, l.same || 0);
+  if (chk && Date.now() - chk > 36 * 3600000) return { ok: false, t: 'النسخة اليومية بالبريد مفعّلة لكنها لم تعمل منذ أكثر من 36 ساعة' + last, fix };
+  return { ok: true, t: 'النسخة اليومية من الإقرار بالبريد مفعّلة (حوالي 2:00 صباحًا)' + last + (l.same ? '. لم تتغير البيانات بعدها (آخر فحص ' + bkFmt_(l.same, 'yyyy-MM-dd HH:mm') + ')' : ''), fix: '' };
 }
 
 
