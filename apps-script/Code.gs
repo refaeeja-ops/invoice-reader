@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261259;
+const CODE_VER = 20261260;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -104,6 +104,8 @@ function onOpen() {
     .addItem('ترتيب مجلد الوجهة حسب الأرباع (QN-YYYY)', 'organizeFolders')
     .addItem('🔒 كلمة مرور إعدادات التطبيق', 'setSettingsPw')
     .addItem('⏱ تفعيل الرفع في الخلفية (مرة واحدة)', 'enableBgUpload')
+    .addItem('📧 نسخة يومية من الإقرار بالبريد: تفعيل (2:00 صباحًا)', 'enableDailyBackup')
+    .addItem('📧 نسخة يومية من الإقرار بالبريد: إيقاف', 'disableDailyBackup')
     .addSeparator()
     .addItem('طريقة الإعداد', 'showHelp')
     .addToUi();
@@ -1695,6 +1697,79 @@ function enableBgUpload() {
 
 
 // ======================================================================================
+// ---------- 📧 نسخة يومية من الإقرار بالبريد (طلب المستخدم 22 ديسمبر) ----------
+// مؤقت يومي حوالي 2:00 صباحًا بتوقيت الرياض يرسل الإقرار كاملًا ملف Excel إلى بريد مالكه (الإقرار فقط، قراءة فقط، بلا ملفات الفواتير نفسها).
+// البريد يُعرف من مالك الملف ولا يُكتب في الكود. يُفعَّل مرة واحدة من القائمة، وتُرسل عند التفعيل نسخة أولى للتأكد.
+// ======================================================================================
+const BK_FN = 'dailyBackupRun', BK_TZ = 'Asia/Riyadh', BK_LAST = 'DAILY_BK_LAST';
+const bkTrigs_ = () => ScriptApp.getProjectTriggers().filter(x => x.getHandlerFunction() === BK_FN);
+const bkFmt_ = (t, f) => Utilities.formatDate(new Date(t), BK_TZ, f);
+const bkOwner_ = ss => { let o = null; try { o = ss.getOwner(); } catch (e) { } return (o && o.getEmail()) || Session.getEffectiveUser().getEmail(); };
+// ملف Excel للإقرار كاملًا. رابط التصدير قد يتعثر مؤقتًا، فيُعاد حتى 3 مرات، ويُتأكد أن الناتج ملف Excel فعلًا لا صفحة خطأ
+function bkXlsx_(ss) {
+  const url = 'https://docs.google.com/spreadsheets/d/' + ss.getId() + '/export?format=xlsx'; let err = '';
+  for (let i = 0; i < 3; i++) {
+    if (i) Utilities.sleep(5000 * i);
+    try {
+      const res = UrlFetchApp.fetch(url, { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true }), code = res.getResponseCode();
+      if (code === 200) { const b = res.getBlob(), d = b.getBytes(); if (d.length > 1000 && d[0] === 0x50 && d[1] === 0x4B) return { blob: b, size: d.length }; err = 'الناتج ليس ملف Excel'; }
+      else err = 'رمز الخطأ ' + code;
+    } catch (e) { err = String(e && e.message || e); }
+  }
+  throw new Error('تعذّر تصدير الإقرار إلى Excel: ' + err);
+}
+function bkSend_(ss) {
+  const P = PropertiesService.getScriptProperties(), to = bkOwner_(ss), now = Date.now(), day = bkFmt_(now, 'yyyy-MM-dd');
+  try {
+    // القفل حتى لا تُؤخذ النسخة في منتصف كتابة فاتورة. إن طال انتظاره تُؤخذ النسخة بدونه
+    const lock = LockService.getScriptLock(), got = lock.tryLock(60000); let x, n;
+    try { SpreadsheetApp.flush(); const v = values_(sheet_(ss, 'InvoiceT')), ci = (v[0] || []).map(str_).indexOf('InvID'); n = v.slice(1).filter(r => str_(r[ci])).length; x = bkXlsx_(ss); } finally { if (got) lock.releaseLock(); }
+    const mb = (x.size / 1048576).toFixed(1);
+    MailApp.sendEmail(to, 'نسخة الإقرار اليومية ' + day, 'مرفق نسخة Excel كاملة من الإقرار «' + ss.getName() + '».\n\nالتاريخ: ' + bkFmt_(now, 'yyyy-MM-dd HH:mm') + ' (توقيت الرياض)\nعدد الفواتير: ' + n + '\nحجم الملف: ' + mb + ' ميجابايت\n\nالنسخة فيها بيانات الفواتير وروابط ملفاتها، وليست فيها ملفات الفواتير نفسها.\nلإيقاف الإرسال: افتح الإقرار ← قائمة «قارئ الفواتير» ← «📧 نسخة يومية من الإقرار بالبريد: إيقاف».',
+      { name: 'قارئ الفواتير', attachments: [x.blob.setName('الإقرار ' + day + '.xlsx')] });
+    P.setProperty(BK_LAST, JSON.stringify({ at: now, ok: 1 })); return { to, n, mb };
+  } catch (e) {
+    const m = String(e && e.message || e), old = bkLast_(P); P.setProperty(BK_LAST, JSON.stringify({ at: old.ok ? old.at : old.good || 0, good: old.ok ? old.at : old.good || 0, bad: now, err: m.slice(0, 300) }));
+    throw new Error(m);
+  }
+}
+const bkLast_ = P => { try { return JSON.parse(P.getProperty(BK_LAST) || '{}') || {}; } catch (e) { return {}; } };
+// يشغّله المؤقت. عند الفشل يصل بريد بالسبب بدل النسخة، حتى لا يمر يوم بلا نسخة دون علم المالك
+function dailyBackupRun() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  try { bkSend_(ss); }
+  catch (e) {
+    try { MailApp.sendEmail(bkOwner_(ss), '⚠ لم تُرسل نسخة الإقرار اليومية ' + bkFmt_(Date.now(), 'yyyy-MM-dd'), 'تعذّر إرسال نسخة اليوم من الإقرار.\nالسبب: ' + e.message + '\n\nستُعاد المحاولة غدًا في الموعد نفسه. لإرسال نسخة الآن: افتح الإقرار ← قائمة «قارئ الفواتير» ← «📧 نسخة يومية من الإقرار بالبريد: تفعيل».'); } catch (e2) { }
+    throw e;
+  }
+}
+function enableDailyBackup() {
+  const ui = SpreadsheetApp.getUi(), ss = SpreadsheetApp.getActiveSpreadsheet(), me = Session.getEffectiveUser().getEmail(), to = bkOwner_(ss);
+  // المؤقتات خاصة بكل حساب: لو فعّلها أكثر من شخص لتكررت الرسائل، فالتفعيل لمالك الإقرار وحده
+  if (normEmail_(me) !== normEmail_(to)) { ui.alert('التفعيل لمالك الإقرار فقط: افتح الإقرار بحساب ' + to + ' ثم فعّلها من القائمة نفسها.'); return; }
+  bkTrigs_().forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger(BK_FN).timeBased().atHour(2).nearMinute(0).everyDays(1).inTimezone(BK_TZ).create();
+  const on = '✓ فُعّلت النسخة اليومية: كل يوم حوالي 2:00 صباحًا بتوقيت الرياض (بفارق ربع ساعة تقريبًا) إلى ' + to + '.';
+  try { const r = bkSend_(ss); ui.alert(on + '\n\nأُرسلت الآن نسخة أولى للتأكد (' + r.n + ' فاتورة، ' + r.mb + ' ميجابايت). افتح بريدك وتأكد من وصولها.'); }
+  catch (e) { ui.alert(on + '\n\n⚠ لكن تعذّر إرسال النسخة الأولى: ' + e.message); }
+}
+function disableDailyBackup() {
+  const t = bkTrigs_(); t.forEach(x => ScriptApp.deleteTrigger(x));
+  SpreadsheetApp.getUi().alert(t.length ? '✓ أُوقفت النسخة اليومية بالبريد.' : 'النسخة اليومية بالبريد غير مفعّلة على هذا الحساب.');
+}
+// سطر «🩺 فحص الإعداد»
+function bkState_(P) {
+  let on = false; try { on = bkTrigs_().length > 0; } catch (e) { }
+  const l = bkLast_(P), fix = 'من قائمة «قارئ الفواتير» ← «📧 نسخة يومية من الإقرار بالبريد: تفعيل»';
+  if (!on) return { ok: false, t: 'النسخة اليومية من الإقرار بالبريد غير مفعّلة', fix };
+  const last = l.at ? '. آخر نسخة أُرسلت: ' + bkFmt_(l.at, 'yyyy-MM-dd HH:mm') : '';
+  if (l.err) return { ok: false, t: 'فشل آخر إرسال للنسخة اليومية بالبريد: ' + l.err + last, fix };
+  if (l.at && Date.now() - l.at > 36 * 3600000) return { ok: false, t: 'النسخة اليومية بالبريد مفعّلة لكنها لم تُرسل منذ أكثر من 36 ساعة' + last, fix };
+  return { ok: true, t: 'النسخة اليومية من الإقرار بالبريد مفعّلة (حوالي 2:00 صباحًا)' + last, fix: '' };
+}
+
+
+// ======================================================================================
 // ---------- الإدخال اليدوي في الملف النهائي (قرار المستخدم 9 ديسمبر): مورد جديد، فاتورة يدوية ----------
 // القوائم في التطبيق تعرض الأسماء ويُخزَّن الرقم. كل رقم جديد = أكبر رقم موجود + 1 (و SupID و ProductID ورقم الربط: 8 خانات عشوائية، قرار 12 ديسمبر)، يُحسب داخل القفل لحظة الكتابة
 // ======================================================================================
@@ -1835,6 +1910,7 @@ function setupCheck_(ss) {
   else if (wait && !has) add(false, 'في طابور الرفع ' + wait + ' فاتورة ولا يوجد مؤقت يرفعها', 'من قائمة «قارئ الفواتير» ← «⏱ تفعيل الرفع في الخلفية»، ثم أعد الرفع من التطبيق');
   else if (wait && oldest && Date.now() - oldest > 15 * 60000) add(false, 'في طابور الرفع ' + wait + ' فاتورة تنتظر منذ أكثر من 15 دقيقة', 'افتح Apps Script ← Executions وتحقق من أخطاء fiQueueRun');
   else add(true, wait ? 'الرفع في الخلفية يعمل: ' + wait + ' فاتورة في الطابور' : 'الرفع في الخلفية مسموح، والطابور فارغ');
+  const bk = bkState_(P); add(bk.ok, bk.t, bk.fix);
   return { ok: true, items: out, ver: CODE_VER };
 }
 
