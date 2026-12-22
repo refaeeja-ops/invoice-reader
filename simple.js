@@ -4194,6 +4194,7 @@
         try { drvFin(x, q.res, false); drvSent(x); delete x.upErr; delete x.upWarn; if (!x.deletedAt) delete x.vNote; n++; okX.push(x); if (x.drv && x.drv.src) srcs.add(x.drv.src); if (trash.includes(x)) ghost.push(x); }
         catch (e) { if (e && e.dup) { const o = dupLive(Object.assign({}, x, { verified: false })); x.verified = false; delete x.upWarn; x.vNote = `⛔ لم تُرفع: مكررة للفاتورة رقم ${o ? o.ids.map(idT).join('، ') : ''} ${o && o.xs ? 'في سجلات المشاريع (ExpensesT)' : 'في الإقرار'}. عدّل رقمها أو احذفها`; d++; }
           else { x.upErr = (e && e.message) || 'تعذّر الرفع على الخادم'; b++; } } });
+      if (n) dNeed();
       if (n || d || b) { save(); saveTrash(); draw(); if (ipd.open) ipdDraw();
         toast([n ? `☁ رُفعت ${n} فاتورة على الخادم` : '', d ? `⛔ ${d} مكررة عادت للمراجعة` : '', b ? `⚠ تعذّر رفع ${b}` : ''].filter(Boolean).join(' · '));
         try { await Promise.all([...srcs].map(s => drvSettle(s))); } catch (e) { console.warn(e); } upPurge(okX);
@@ -4223,7 +4224,7 @@
       upQDone(x);
       if (e && e.dup) { const o = dupLive(Object.assign({}, x, { verified: false })); x.verified = false; delete x.upWarn; x.vNote = `⛔ لم تُرفع: مكررة للفاتورة رقم ${o ? o.ids.join('، ') : ''} في الإقرار. عدّل رقمها أو احذفها`; dups.push(x); up.sel.delete(x.id); }
       else { x.upErr = (e && e.message) || 'تعذّر الاتصال بالإقرار'; x.upTry = Date.now(); bad.push(x); if (e && (e.code === 'folders' || e.code === 'exp' || e.code === 'tgt' || e.code === 'pw') || !navigator.onLine) stop = x.upErr; if (e && e.code === 'tgt') stopTgt = true; } upDraw(); };
-    const win = x => { upQDone(x); drvSent(x); delete x.upErr; delete x.upWarn; delete x.vNote; ok.push(x); up.sel.delete(x.id); upDraw(); };
+    const win = x => { upQDone(x); drvSent(x); delete x.upErr; delete x.upWarn; delete x.vNote; ok.push(x); up.sel.delete(x.id); upDraw(); dNeed(); };
     const todo = xs.slice(); let bgN = 0, bgErr = '';
     // تجهيز ملفات الفواتير التالية (تصغير الصورة وتحويلها) أثناء رفع الدفعة الحالية، بدل انتظار الرفع ثم التجهيز
     const preP = new Map(), prep = x => { if (!preP.has(x)) { const p = drvPrep(x); p.catch(() => { }); preP.set(x, p); } return preP.get(x); };
@@ -4683,7 +4684,7 @@
     if (t !== 'h') { const us = $('upSec'), ls = $('lT') && $('lT').closest('section'); if (us && ls && us.parentNode !== ls.parentNode) ls.parentNode.insertBefore(us, ls); }
     Object.keys(TABS).forEach(k => { if (k !== 'i') document.body.classList.toggle('tab-' + k, t === k); $(TABS[k][0]).setAttribute('aria-selected', t === k); });
     const hs = TABS[t][1]; if (location.hash !== hs) { const u = hs || location.pathname + location.search; if (hmPrev === 'h' && t !== 'h' && !popNav) history.pushState(null, '', u); else history.replaceState(null, '', u); } // من الخطوات إلى غيرها: زر الرجوع في المتصفح يعيد إلى الخطوات
-    if (t === 'i' || t === 'v' || t === 'h') draw(); if (t === 'u') drawU(); if (t === 'd' && !tabD.data) loadTab('d'); if (t === 's' && !tabS.data) loadTab('s');
+    if (t === 'i' || t === 'v' || t === 'h') draw(); if (t === 'u') drawU(); if (t === 'd') { if (!tabD.data) loadTab('d'); else if (hmPrev !== 'd') dEnter(); } if (t === 's' && !tabS.data) loadTab('s');
     nvFromTab(t);
   }
   // ---------- الأزرار العلوية: إضافة / المراجعة والاعتماد / الرفع / الإقرار / الإعدادات ----------
@@ -4696,7 +4697,7 @@
     if (k === 'add') k = 'rev'; if (k === 'fin' || k === 'upd') k = 'dec';
     const t = NV_TAB[k]; if (!t) return;
     if ((curTab === 'd' && t !== 'd' || nvCur === 'upd' && k === 'fin') && deUnsaved()) { deLeave(() => nvGo(k)); return; }
-    nvCur = k; showTab(t, true); nvSet(k); if (t === 'd' && tabD.data) drawTab('d'); window.scrollTo(0, 0);
+    nvCur = k; showTab(t, true); nvSet(k); if (t === 'd') dEnter(); window.scrollTo(0, 0);
     if (k === 'add') setTimeout(() => { const u = $('upSec'); if (u) u.scrollIntoView({ block: 'start', behavior: 'auto' }); }, 30);
   }
   function nvSync() {
@@ -4749,6 +4750,7 @@
   async function loadTab(t, force) {
     const o = t === 'd' ? tabD : tabS;
     if (!GURL || !gs) { $(o.note).textContent = 'اربط التطبيق بالإقرار أولًا (البريد والرمز) لعرض هذا التبويب.'; $(o.note).className = 'tnote bad'; return; }
+    if (t === 'd') tabD.ld = (tabD.ld || 0) + 1;
     let stamp = '', chk = null;
     if (!o.data && !force) { const c = await TC.get(tcKey(t)); // أول فتح: النسخة المحلية فورًا
       if (c && c.j && c.j.ok) { o.data = c.j; stamp = c.stamp || ''; if (t === 'd' && c.j.lists) { if (c.j.lists.pays) setPays(c.j.lists.pays); setDeclProjects(c.j.lists.projects); } drawTab(t); } }
@@ -4768,6 +4770,7 @@
       if (!j.ok) throw new Error(j.error || 'تعذّر القراءة');
       o.data = j; if (t === 'd' && j.lists) { if (j.lists.pays) setPays(j.lists.pays); setDeclProjects(j.lists.projects); } drawTab(t);
     } catch (e) { if (!o.data) $(o.T).innerHTML = ''; $(o.note).className = 'tnote bad'; $(o.note).textContent = '⚠ ' + ((e && e.message) || 'تعذّر الاتصال بالإقرار'); }
+    finally { if (t === 'd') { tabD.ld--; tabD.chkAt = Date.now(); } }
   }
   // ---------- فلاتر الإقرار: الفترة (ربع سنة أو بين تاريخين) والبحث المتقدم (قرار المستخدم 9 ديسمبر) ----------
   const DFK = 'invoice-simple-dflt-v1', DF_IDS = ['dfQ', 'dfD1', 'dfD2', 'dfS', 'dfNo', 'dfId', 'dfA1', 'dfA2', 'dfP', 'dfPr', 'dfPm', 'dfSrc', 'dfMiss'];
@@ -4840,8 +4843,44 @@
   const BG_WAIT = 120000;
   addEventListener('online', () => { dSt.errAt = 0; fl.qErrAt = 0; if (curTab === 'd' && tabD.data) { dStLoad(); flQuiet(); } });
   async function dStLoad(force) { if (dSt.busy || !GURL || !gs) return; if (!force && dSt.st && Date.now() - dSt.at < 600000) return; if (!force && dSt.errAt && Date.now() - dSt.errAt < BG_WAIT) return; dSt.busy = true; dSt.err = ''; const st0 = dSt.st;
-    try { const j = await gsPost({ action: 'trSt' }, { ms: 180000, noRetry: true }); if (j && j.tr && j.ok && j.st) { dSt.st = j.st; dSt.at = Date.now(); } else dSt.err = (j && j.error) || 'رد غير متوقع'; } catch (e) { dSt.err = e.message || String(e); } finally { dSt.busy = false; dSt.errAt = dSt.err ? Date.now() : 0; if (force || dSt.err || !st0 || JSON.stringify(st0) !== JSON.stringify(dSt.st)) dBgDraw(); else if (dBgT) dBgDraw(); } }
+    try { const j = await gsPost({ action: 'trSt' }, { ms: 180000, noRetry: true }); if (j && j.tr && j.ok && j.st) { dSt.st = j.st; dSt.at = Date.now(); } else dSt.err = (j && j.error) || 'رد غير متوقع'; } catch (e) { dSt.err = e.message || String(e); } finally { dSt.busy = false; dSt.errAt = dSt.err ? Date.now() : 0; const eq = st0 && !dSt.err && JSON.stringify(st0) === JSON.stringify(dSt.st); if (eq) dSt.st = st0; if (force || !eq) dBgDraw(); else if (dBgT) dBgDraw(); } }
   document.addEventListener('click', e => { if (e.target.closest('[data-dstre]')) { dStLoad(true); if (curTab === 'd' && tabD.data) setTimeout(() => drawTab('d'), 50); return; } const b = e.target.closest('[data-dstf]'); if (!b) return; const m = $('dfMiss'); if (!m) return; m.value = m.value === 'st-' + b.dataset.dstf ? '' : 'st-' + b.dataset.dstf; m.dispatchEvent(new Event('change', { bubbles: true })); m.dispatchEvent(new Event('input', { bubbles: true })); });
+  // ---------- تبويب الإقرار: بلا إعادة رسم عند العودة إن لم يتغير شيء، وتحديث في الخلفية (وافق المستخدم 22 ديسمبر) ----------
+  const D_STEP = 100, D_FRESH = 300000; // أول 100 صف ثم الباقي أثناء النزول؛ يُسأل الخادم كل 5 دقائق والتبويب مفتوح أو عند العودة إليه، وبعد كل رفع
+  tabD.lim = D_STEP; tabD.chkAt = 0; tabD.need = false;
+  const dSig = () => [tabD.data, dSt.st, dSt.err, fl.rows, dRep, JSON.stringify(deP), [...deIn].join()];
+  function dEnter() { if (curTab !== 'd' || !tabD.data) return; const a = tabD.sig, b = dSig();
+    if (tabD.lim > D_STEP || !a || a.some((v, i) => v !== b[i])) { tabD.lim = D_STEP; drawTab('d'); } else { flQuiet(); dStLoad(); }
+    dChk(); }
+  // لا نبدّل بيانات الجدول أثناء تعديل أو حفظ أو نافذة مفتوحة: القيم المحمّلة هي التي تحمي تعديل جهاز آخر من الكتابة فوقه
+  const dHold = () => deIn.size || deUnsaved() || document.querySelector('dialog[open]') || $('dFlt').classList.contains('open');
+  let dChkT = 0;
+  function dNeed() { tabD.need = true; tabD.chkAt = 0; clearTimeout(dChkT); dChkT = setTimeout(dChk, 3000); } // بعد رفع فواتير إلى الإقرار
+  async function dChk() {
+    if (curTab !== 'd' || !tabD.data || tabD.ld || tabD.chk || document.hidden || !navigator.onLine || !GURL || !gs || dHold()) return;
+    if (Date.now() - tabD.chkAt < (tabD.need ? 60000 : D_FRESH)) return;
+    const d0 = tabD.data, need = tabD.need; if (!need && !d0.stamp) return;
+    tabD.chk = true; tabD.chkAt = Date.now(); tabD.need = false; let done = false;
+    try { // بعد الرفع نطلب البيانات كاملة: وقت تعديل الملف في Drive قد يتأخر قليلًا
+      const j = await gsPost(Object.assign({ action: 'tabData', kind: 'decl' }, need ? {} : { stamp: d0.stamp }), { noRetry: true });
+      if (!j || !j.ok || !j.tab) return; if (j.same) { done = true; return; }
+      if (tabD.data !== d0 || tabD.ld) { done = true; return; } if (dHold()) { tabD.need = true; done = true; return; }
+      done = true; const c = o => JSON.stringify([o.head, o.rows, o.lists, o.badVat, o.total]); const eq = c(j) === c(d0);
+      if (j.stamp) TC.put(tcKey('d'), { j, stamp: j.stamp, at: Date.now() });
+      if (eq) { d0.stamp = j.stamp; return; }
+      tabD.data = j; if (need) dSt.at = 0; if (j.lists) { if (j.lists.pays) setPays(j.lists.pays); setDeclProjects(j.lists.projects); } if (curTab === 'd') drawTab('d');
+    } catch (e) { console.warn('decl bg', e); } finally { tabD.chk = false; if (!done && need) tabD.need = true; }
+  }
+  setInterval(dChk, 30000); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(dChk, 800); }); addEventListener('online', () => { tabD.chkAt = 0; setTimeout(dChk, 1000); });
+  // بقية الصفوف تُضاف عند الاقتراب من آخر الجدول (أو بزر «عرض المزيد»)
+  let dMoreIO = null;
+  function dMoreSet(add, n) {
+    if (dMoreIO) { dMoreIO.disconnect(); dMoreIO = null; } const box = $('dT'), tr = box.querySelector('tr.dmore'); if (!tr) return;
+    const b = tr.querySelector('button'), lab = () => { b.textContent = `عرض المزيد (بقي ${n - tabD.lim})`; }; lab();
+    const more = () => { if (!tr.isConnected) { if (dMoreIO) dMoreIO.disconnect(); return; } const from = tabD.lim; tabD.lim = Math.min(n, from + D_STEP); tr.insertAdjacentHTML('beforebegin', add(from, tabD.lim));
+      if (tabD.lim >= n) { if (dMoreIO) dMoreIO.disconnect(); tr.remove(); } else { lab(); if (dMoreIO) { dMoreIO.unobserve(tr); dMoreIO.observe(tr); } } };
+    b.onclick = more; if (window.IntersectionObserver) { dMoreIO = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) more(); }, { root: box, rootMargin: '600px 0px' }); dMoreIO.observe(tr); }
+  }
   function drawTab(t) {
     const o = t === 'd' ? tabD : tabS, j = o.data; if (!j) return;
     const q = tq($(o.Q).value).trim(); let rows = q ? j.rows.filter(r => r.some(v => tq(v).includes(q))) : j.rows;
@@ -4890,7 +4929,7 @@
     const hd = i => E && DL[i] ? DL[i] : j.head[i];
     const R = E ? dSortRows(j, E, rows) : rows; // الترتيب بالضغط على العنوان (لا يُغيّر شيئًا في الإقرار)
     if (E) dSelPrune(j, E);
-    const ss = tabD.selSup, RS = R.slice(0, 500), canSel = r => !deIn.has(String(r[E.id])) && (ss == null || String(r[E.sup]) === ss);
+    const ss = tabD.selSup, RS = E ? R : R.slice(0, 500), canSel = r => !deIn.has(String(r[E.id])) && (ss == null || String(r[E.sup]) === ss);
     const oneSup = E && E.sup >= 0 && RS.length && new Set(RS.map(r => String(r[E.sup]))).size === 1, elig = E ? RS.filter(canSel) : [], allOn = elig.length && elig.every(r => tabD.sel.has(String(r[E.id])));
     const ckTh = E ? `<th class="ck"><input type="checkbox" class="dck" id="dSelAll" aria-label="تحديد كل الفواتير الظاهرة لهذا المورد"${allOn ? ' checked' : ''}${ss == null && !oneSup ? ' disabled title="تحديد الكل متاح بعد تحديد فاتورة أو عند البحث عن مورد واحد"' : ''}></th>` : '';
     const thH = i => { const k = E && Object.keys(DCOL).find(c => E[c] === i); if (!k || !DSORT.has(k)) return `<th>${esc(hd(i))}</th>`; const on = tabD.sort.k === k;
@@ -4902,7 +4941,13 @@
     const si = t === 's' && j.lists ? hI(j, 'SupID') : -1;
     const spCell = r => { const sid = String(r[si] ?? ''), ps = (j.lists.sup[sid] || []).map(id => (j.lists.products.find(p => String(p.id) === String(id)) || {}).name || id);
       return `<td class="c-sp" data-l="المنتجات">${ps.map(n => `<span class="prchip">${esc(n)}</span>`).join('')}${sid ? `<button type="button" class="slk" data-sl="${esc(sid)}">🔗 ربط بمنتج</button>` : ''}</td>`; };
-    $(o.T).innerHTML = `<table class="tt${E ? ' dt' + (cols[0] === E.id ? ' idf' : '') : ''}"><thead><tr>${ckTh}${cols.map(i => E ? thH(i) : `<th>${esc(hd(i))}</th>`).join('')}${si >= 0 ? '<th>المنتجات</th>' : ''}</tr></thead><tbody>${R.slice(0, 500).map(r => `<tr${E ? trC(r) : ''}>${E ? ckTd(r) : ''}${cols.map(i => cell(r, i)).join('')}${si >= 0 ? spCell(r) : ''}</tr>` + (E ? trnRow(r, cols.length + 1) : '') + (E && String(tabD.fo) === String(r[E.id]) ? dfPanel(j, E, r, cols.length + 1) : '')).join('') || `<tr><td class="tempty" colspan="${cols.length + (si >= 0 ? 1 : 0) + (E ? 1 : 0) || 1}">${q ? 'لا نتائج لهذا البحث' : 'لا توجد بيانات'}</td></tr>`}</tbody></table>`;
+    const ncol = cols.length + (si >= 0 ? 1 : 0) + (E ? 1 : 0) || 1;
+    if (E) { const sg = JSON.stringify([q, dfMode, DF_IDS.map(dfV), tabD.sort]); if (tabD.lsg !== sg) { if (tabD.lsg != null) { tabD.lim = D_STEP; $(o.T).scrollTop = 0; } tabD.lsg = sg; } // بحث أو فلتر أو ترتيب جديد: من أول الجدول
+      if (tabD.fo != null) { const fi = R.findIndex(r => String(r[E.id]) === String(tabD.fo)); if (fi >= tabD.lim) tabD.lim = fi + 20; } } // الفاتورة المفتوحة ظاهرة دائمًا
+    const lim = E ? Math.min(tabD.lim, R.length) : 500;
+    const trs = (a, b) => R.slice(a, b).map(r => `<tr${E ? trC(r) : ''}>${E ? ckTd(r) : ''}${cols.map(i => cell(r, i)).join('')}${si >= 0 ? spCell(r) : ''}</tr>` + (E ? trnRow(r, cols.length + 1) : '') + (E && String(tabD.fo) === String(r[E.id]) ? dfPanel(j, E, r, cols.length + 1) : '')).join('');
+    $(o.T).innerHTML = `<table class="tt${E ? ' dt' + (cols[0] === E.id ? ' idf' : '') : ''}"><thead><tr>${ckTh}${cols.map(i => E ? thH(i) : `<th>${esc(hd(i))}</th>`).join('')}${si >= 0 ? '<th>المنتجات</th>' : ''}</tr></thead><tbody>${trs(0, lim) || `<tr><td class="tempty" colspan="${ncol}">${q ? 'لا نتائج لهذا البحث' : 'لا توجد بيانات'}</td></tr>`}${E && lim < R.length ? `<tr class="dmore"><td colspan="${ncol}"><button type="button" class="lnkb"></button></td></tr>` : ''}</tbody></table>`;
+    if (t === 'd') { dMoreSet(trs, R.length); tabD.sig = dSig(); }
     if (t === 'd') dTotals(j, E, R, q);
     if (t === 'd') { deBar(); dSortUi(E); dBulkBar(j, E, RS); tabD.rowsShown = E ? RS.map(r => String(r[E.id])) : [];  if (E && tabD.fo != null) dfLoad(String(tabD.fo)); }
     if (t === 'd' && E && (nvCur === 'fin' || nvCur === 'dec') && dRep !== 't') dRepDraw(j, E, rows);
