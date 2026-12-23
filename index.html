@@ -396,7 +396,7 @@ body.tab-d .topnav,body.tab-s .topnav{max-width:min(1600px,100%)}
 .topnav .nvmem{margin-inline-start:auto;font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;border:1.5px solid #e3b25a;background:#fff4e0;color:#6b4500;white-space:nowrap}.topnav .nvmem{cursor:pointer}.topnav .nvmem.ok{border-color:#5fb383;background:#dcf3e4;color:#0a6532}.topnav .nvmem:empty{display:none}.topnav .nvf{font-size:13px;color:var(--lbl)}.topnav .nvf.bad{color:#a10f0f;font-weight:700}
 body.nv-add main>section[aria-labelledby=lT]{display:none!important}
 body.nv-up #upSec{display:none!important}
-@media(max-width:700px){.ucar{display:none}#ucBtn{white-space:nowrap;gap:5px}.topnav .nvmem{margin:0}.topnav button{flex:1 1 30%;justify-content:center;font-size:14px;padding:6px 8px}.topnav .nvf{flex-basis:100%;margin:0}}
+@media(max-width:700px){.topnav .nvmem{margin:0}.topnav button{flex:1 1 30%;justify-content:center;font-size:14px;padding:6px 8px}.topnav .nvf{flex-basis:100%;margin:0}}
 .tabs button{flex:1;border:0;font-weight:700;font-size:16px}
 .tabs button[aria-selected=true]{background:var(--blue);color:#fff}
 /* 🏠 الخطوات */
@@ -1081,10 +1081,10 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
 <nav class="topnav" id="topNav" aria-label="أقسام التطبيق">
   <button type="button" data-nv="rev">🧾 الفواتير <i class="nvb" id="nvRev"></i></button>
   <button type="button" class="nvipd" id="ipdOpen" title="مراجعة الفواتير حسب المورد">📋 مراجعة <i class="nvb" id="nvIpd"></i></button>
-  <button type="button" id="ucBtn" aria-haspopup="dialog"><span class="ucar">⬆</span> مركز الرفع <i class="nvb" id="nvUc"></i></button>
   <button type="button" data-nv="dec">📊 الإقرار</button>
-  <span class="nvmore"><button type="button" id="nvMoreB" aria-haspopup="true" aria-expanded="false" aria-controls="nvMoreM">⋯ المزيد</button>
+  <span class="nvmore"><button type="button" id="nvMoreB" aria-haspopup="true" aria-expanded="false" aria-controls="nvMoreM">⋯ المزيد <i class="nvb" id="nvMc"></i></button>
     <span class="nvmm" id="nvMoreM" role="menu" hidden>
+      <button type="button" role="menuitem" id="ucBtn" data-mr="uc" class="mrx"><b>⬆ مركز الرفع <i class="cnt" id="nvUc"></i></b><small>تقدم القراءة والرفع إلى الإقرار، وما تعذّر وسببه وحله</small></button>
       <button type="button" role="menuitem" data-mr="xls"><b>⬇ تصدير الإقرار إلى Excel</b><small>كل الفواتير، مع اختيار الأعمدة وترتيبها (ورقة InvoiceT لا تتغير)</small></button>
       <button type="button" role="menuitem" data-mr="tpl"><b>📐 قوالب الموردين</b><small>القوالب ودقة كل خانة، وكيف تنشئ قالبًا لمورد فواتيره بلا باركود</small></button>
       <button type="button" role="menuitem" data-mr="flog"><b>🗂 سجل الملفات</b><small>كل ملف أُضيف من أي جهاز وأين وصل في الإقرار، مع المورد وInvID والمبلغ</small></button>
@@ -1314,7 +1314,7 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612230359'; window.APP_VERSION = V;
+(function () { var V = '202612230404'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1327,17 +1327,17 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612230359"></script>
-<script src="parse.js?v=202612230359"></script>
-<script src="export.js?v=202612230359"></script>
-<script src="digits.js?v=202612230359"></script>
-<script src="split.js?v=202612230359"></script>
-<script src="scan.js?v=202612230359"></script>
-<script src="scan-ui.js?v=202612230359"></script>
-<script src="simple.js?v=202612230359"></script>
-<script src="closebtn.js?v=202612230359"></script>
-<script src="help.js?v=202612230359"></script>
-<script src="search-select.js?v=202612230359"></script>
+<script src="config.js?v=202612230404"></script>
+<script src="parse.js?v=202612230404"></script>
+<script src="export.js?v=202612230404"></script>
+<script src="digits.js?v=202612230404"></script>
+<script src="split.js?v=202612230404"></script>
+<script src="scan.js?v=202612230404"></script>
+<script src="scan-ui.js?v=202612230404"></script>
+<script src="simple.js?v=202612230404"></script>
+<script src="closebtn.js?v=202612230404"></script>
+<script src="help.js?v=202612230404"></script>
+<script src="search-select.js?v=202612230404"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
