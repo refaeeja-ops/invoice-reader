@@ -1512,7 +1512,7 @@
   // ملفات متعددة الصفحات أُجّل سؤال تقسيمها لأن صفحة المراجعة كانت مفتوحة. الضغط على الشريط (أو إغلاق المراجعة) يعيدها إلى أول القائمة،
   // ويُسأل عن كل ملف وحده كالمعتاد (لا «تطبيق على الكل»)
   const spWait = [];
-  function spwDraw() { const b = $('spwBar'); if (!b) return; const n = spWait.length; b.hidden = !n; if (n) b.textContent = `📄 ${n === 1 ? 'ملف متعدد الصفحات ينتظر' : n === 2 ? 'ملفان متعددا الصفحات ينتظران' : n + ' ملفات متعددة الصفحات تنتظر'} اختيار التقسيم`; }
+  function spwDraw() { const b = $('spwBar'); if (!b) return; const n = spWait.length; b.hidden = !n; try { nvSync(); } catch (e) { } if (n) b.textContent = `📄 ${n === 1 ? 'ملف متعدد الصفحات ينتظر' : n === 2 ? 'ملفان متعددا الصفحات ينتظران' : n + ' ملفات متعددة الصفحات تنتظر'} اختيار التقسيم`; }
   function spwGo(quiet) { if (!spWait.length) return; const js = spWait.splice(0); js.forEach(j => { j.spGo = true; if (live[j.id]) live[j.id].status = 'queued'; }); queue.unshift(...js); spwDraw(); drawBg();
     if (!quiet) toast(busy && curJob && !js.includes(curJob) ? '⏳ يظهر سؤال التقسيم بعد انتهاء قراءة الملف الحالي' : '📄 سؤال التقسيم لكل ملف على حدة'); if (!busy) pump(); }
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#spwBar')) spwGo(); });
@@ -1572,9 +1572,11 @@
     if (typeof up !== 'undefined' && up && up.busy) t = up.prog || '⏳ جارٍ الرفع إلى الإقرار…';
     else if (gb.prep) t = `⏳ جارٍ تجهيز ${gb.prep} ملف للقراءة…`;
     else if (nLive) t = b && b.added && b.read + b.failed < b.added ? `⏳ جارٍ قراءة ${Math.min(b.read + b.failed + 1, b.added)} من ${b.added}` : `⏳ جارٍ قراءة ${nLive} ملف`;
+    if ($('devDlg').open) t = ''; // مركز الرفع يعرض التقدم نفسه
     const dl = [...document.querySelectorAll('dialog[open]')].pop(), par = dl || document.body; if (el.parentNode !== par) par.appendChild(el);
-    if (el.hidden !== !t) el.hidden = !t; if (t && el.textContent !== t.replace(/^⏳\s*/, "")) el.innerHTML = `<i aria-hidden="true"></i>${esc(t.replace(/^⏳\s*/, ""))}`;
+    if (el.hidden !== !t) el.hidden = !t; if (t && el.textContent !== t.replace(/^⏳\s*/, "")) el.innerHTML = `<i aria-hidden="true"></i><button type="button" title="فتح مركز الرفع">${esc(t.replace(/^⏳\s*/, ""))}</button>`;
   }
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#gBusy') && !document.querySelector('dialog[open]')) devOpen(); });
   setInterval(() => { try { gbDraw(); } catch (e) { } }, 600);
   async function addFiles(files, fromCam, kind, vk, force) {
     const fs = [...(files || [])]; // نسخة فورية: بعض المصادر تُفرَّغ بعد الاستدعاء
@@ -1802,7 +1804,7 @@
       } catch (e) {
         console.error(e);
         if (job.cancel) { delete live[job.id]; drawBg(); continue; }
-        const x = { id: job.id, at: new Date().toISOString(), file: live[job.id].file, sig: job.sig0 || sig(job.file), fkey: job.fkey0 || fkeyOf(job.file), invoice_number: '', invoice_date: '', total: '', tax_amount: '', vendor_name: '', vendor_tax_number: '', payment_method: '', note: 'تعذّرت قراءة الملف تلقائيًا: أدخل البيانات يدويًا' };
+        const x = { id: job.id, at: new Date().toISOString(), file: live[job.id].file, sig: job.sig0 || sig(job.file), fkey: job.fkey0 || fkeyOf(job.file), invoice_number: '', invoice_date: '', total: '', tax_amount: '', vendor_name: '', vendor_tax_number: '', payment_method: '', note: 'تعذّرت قراءة الملف تلقائيًا: أدخل البيانات يدويًا', rdErr: errWhy(e) };
         drvTag(x, job); if (job.spl) x.spl = job.spl; x.noQr = 1; pullApply(x, job.pre);
         list.unshift(x); save(); IMG.put(job.id, { pages: [], blob: job.file }); bBad(job, errWhy(e));
       }
@@ -3464,8 +3466,56 @@
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#mfGo') && ipd.cur) mfOpen(ipd.cur); });
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#aiGo'); if (b && ipd.cur && !b.disabled) aiOne(ipd.cur); });
 
+  // ---------- ⬆ مركز الرفع (طلب المستخدم 23 ديسمبر): «الآن» = تقدم القراءة والرفع وما يحتاج إجراءً وما وصل اليوم، و«السابق» = دفعات الإضافة ----------
+  const uc = { tab: 'now', html: '' }, UDK = 'invoice-upday-v1';
+  const udAll = () => { try { const a = JSON.parse(localStorage.getItem(UDK) || '[]'), d = new Date().toDateString(); return Array.isArray(a) ? a.filter(r => r && new Date(r.t).toDateString() === d) : []; } catch { return []; } };
+  const udSet = a => { try { localStorage.setItem(UDK, JSON.stringify(a.slice(0, 300))); } catch (e) { console.warn(e); } };
+  const ucName = x => { const f = String(x.file_name || x.file || 'ملف').split('/').pop(); return ucNoData(x) ? f : vLabel(x) + ' · ' + (x.invoice_number ? 'فاتورة ' + x.invoice_number : f); };
+  function udAdd(x) { const inv = String(upId(x) || ''); if (inv) udSet([{ n: ucName(x), inv, t: Date.now() }].concat(udAll().filter(r => r.inv !== inv))); }
+  function udDel(inv) { udSet(udAll().filter(r => r.inv !== String(inv))); } // «↩ التراجع عن الرفع»
+  const ucNoData = x => !x.verified && blank(x.total) && !x.invoice_number && !x.vendor_name && !x.vendor_tax_number;
+  // ما يحتاج إجراءً: سطر واحد لكل فاتورة بأول سبب ينطبق عليها
+  function ucNeed() {
+    const out = [], tw = new Set(); // المكررتان داخل الجهاز سطر واحد
+    list.forEach(x => { const add = (k, act, why, warn) => out.push({ id: x.id, k, act, why, warn, n: ucName(x) }); if (upl(x) || x.upQd) return;
+      if (isDupX(x)) { const own = x.verified || dupLive(x); if (!own) { if (tw.has(x)) return; twinsOf(x).forEach(y => tw.add(y)); } add('dup', 'قارن بينهما', own ? 'لم تُرفع: مكررة لفاتورة موجودة في الإقرار' : 'مكررة: نفس المورد ونفس رقم الفاتورة مرتين في هذا الجهاز'); }
+      else if (x.verified && x.lateAsk && !x.lateQ) add('late', 'اختر الربع', 'تنتظر اختيارك: تاريخها في ربع رُحِّل من قبل', true);
+      else if (x.verified && must(x).length) add('open', 'راجعها', 'لم تُرفع: ' + mustMsg(must(x)).replace(/^⛔\s*/, ''));
+      else if (x.verified && x.upErr) add('retry', 'إعادة المحاولة', 'تعذّر الرفع: ' + x.upErr);
+      else if (ucNoData(x)) add('man', 'إدخال يدوي', 'لم يُقرأ: ' + (x.rdErr || NODATA)); });
+    spWait.forEach(j => out.push({ id: j.id, k: 'split', act: 'اختر التقسيم', warn: true, n: jName(j) + (j.pages > 1 ? ` (${j.pages} صفحات)` : ''), why: 'ينتظر أن تختار: فاتورة واحدة أم عدة فواتير' }));
+    return out;
+  }
+  function ucLane(t, num, pct, txt, more) { return `<div class="ucl"><div class="uclh"><h3>${t}</h3><b>${num}</b></div>${pct == null ? '' : `<div class="ucbar" role="progressbar" aria-label="${t}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>`}<p>${txt}</p>${more || ''}</div>`; }
+  function ucDraw() {
+    const N = ucNeed(), fails = N.filter(r => r.k === 'retry'), D = udAll(), pc = (a, b) => b ? Math.round(100 * Math.min(1, a / b)) : 0; let rl, ul;
+    if (gb.prep) rl = ucLane('قراءة الملفات', '', null, `جارٍ تجهيز ${gb.prep} ملف للقراءة…`);
+    else if (busy && rd.n) rl = ucLane('قراءة الملفات', `${rd.done} من ${rd.n}`, pc(rd.done, rd.n), rd.pause ? 'القراءة متوقفة مؤقتًا' + (rd.wake ? '' : ' بعد الملف الحالي') : 'يقرأ الآن: ' + esc(curJob ? jName(curJob).split('/').pop() : ''), `<button type="button" id="rdTog" data-uck="rd">${rd.pause ? 'متابعة القراءة' : 'إيقاف مؤقت'}</button>`);
+    else { const R = upSum && sumRes(upSum); rl = ucLane('قراءة الملفات', '', null, R ? `انتهت آخر دفعة: قُرئ ${R.ok} من ${upSum.total}${R.rej ? `، و${R.rej} لم تُضف أو لم تُقرأ` : ''}` : 'لا ملفات قيد القراءة الآن'); }
+    const qd = list.filter(x => pendUp(x) && x.upQd).length, bad = new Set(N.map(r => r.id)), w = list.filter(x => pendUp(x) && !x.upQd && !bad.has(x.id)).length, q = qd ? `<p>${qd} في طابور الخادم: تُرفع حتى لو أغلقت التطبيق.</p>` : '', rule = '<p>لا يصل إلى الإقرار إلا ما اعتمدته.</p>';
+    if (up.busy && up.cnt) { const c = up.cnt, n = c.ok.length + c.dups.length + c.bad.length + c.skip.length + (c.bg || 0); ul = ucLane('الرفع إلى الإقرار', `${n} من ${c.N}`, pc(n, c.N), esc(String(up.prog || 'جارٍ الرفع…').replace(/^⏳\s*/, '')), q + rule); }
+    else ul = ucLane('الرفع إلى الإقرار', '', null, uc.wait ? 'جارٍ الاتصال بالإقرار…' : w ? `${w} معتمدة تنتظر الرفع${!gs ? ': التطبيق غير مربوط بالإقرار' : !navigator.onLine ? ': لا اتصال، ويبدأ الرفع عند عودته' : ''}` : fails.length ? `${fails.length} تعذّر رفعها` : 'لا شيء قيد الرفع الآن', q + rule);
+    const h = `<div class="ucls">${rl}${ul}</div>
+      <section><div class="uch"><h3>تحتاج إجراءً منك (${N.length})</h3>${fails.length > 1 ? `<button type="button" class="vgo" data-uc="all" data-uck="all"${up.busy || uc.wait ? ' disabled' : ''}>إعادة محاولة ما تعذّر رفعه (${fails.length})</button>` : ''}</div>
+      ${N.length ? N.map(r => `<div class="ucr"><div><b>${esc(r.n)}</b><span class="${r.warn ? 'w' : ''}">${esc(r.why)}</span></div><button type="button" data-uc="${r.k}" data-id="${esc(r.id)}" data-uck="${esc(r.k + r.id)}"${r.k === 'retry' && (up.busy || uc.wait) ? ' disabled' : ''}>${r.act}</button></div>`).join('') : '<p class="ucok">✓ لا شيء ينتظرك</p>'}</section>
+      <section><h3>وصلت إلى الإقرار اليوم من هذا الجهاز (${D.length})</h3>${D.map(r => `<div class="ucd"><span>${esc(r.n)}</span><b>برقم <bdi dir="ltr">${esc(idT(r.inv))}</bdi></b></div>`).join('') || '<p>لم تصل فواتير بعد اليوم.</p>'}</section>`;
+    if (h === uc.html) return; const el = $('ucNow'), f = document.activeElement, k = f && el.contains(f) && f.dataset.uck; uc.html = h; el.innerHTML = h;
+    if (k) { const b = [...el.querySelectorAll('[data-uck]')].find(b => b.dataset.uck === k); if (b) b.focus({ preventScroll: true }); }
+  }
+  function ucTab(t) { uc.tab = t; $('ucNow').hidden = t !== 'now'; $('ucOld').hidden = t !== 'old'; $('devDlg').querySelectorAll('[data-uct]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.uct === t))); if (t === 'now') ucDraw(); else { dvDraw(); devLoad(); } }
+  setInterval(() => { try { if ($('devDlg').open && uc.tab === 'now') ucDraw(); } catch (e) { console.warn(e); } }, 1000);
+  function ucRetry(ids) { if (up.busy || uc.wait) { toast('الرفع جارٍ الآن. أعد المحاولة بعد انتهائه'); return; } if (!gs) { $('devDlg').close(); fiNeed(); return; } if (!navigator.onLine) { toast('⚠ لا يوجد اتصال بالإنترنت'); return; }
+    up.sel.clear(); ids.forEach(id => up.sel.add(id)); uc.wait = true; upRun().catch(e => { console.warn(e); toast('⚠ ' + ((e && e.message) || 'تعذّر الرفع')); }).finally(() => { uc.wait = false; if ($('devDlg').open) ucDraw(); }); setTimeout(ucDraw, 0); }
+  $('ucNow').addEventListener('click', e => { const b = e.target.closest('[data-uc]'); if (!b) return; const k = b.dataset.uc, id = b.dataset.id, d = $('devDlg');
+    if (k === 'all') { ucRetry(ucNeed().filter(r => r.k === 'retry').map(r => r.id)); return; }
+    if (k === 'retry') { ucRetry([id]); return; }
+    d.close(); if (k === 'split') { spwGo(); return; }
+    const x = list.find(y => y.id === id); if (!x) return;
+    if (k === 'late') lqAsk(x);
+    else if (k === 'dup') { if (ipd.open) ipdClose(); if (curTab !== 'i' && curTab !== 'v') nvGo('rev'); draw(); dgDraw(); setTimeout(() => { const c = $('dupCmp'), g = [...c.querySelectorAll('[data-dged]')].find(z => z.dataset.dged === id), t = g ? g.closest('.dg') : c; if (!c.hidden) t.scrollIntoView({ block: 'start', behavior: RM ? 'auto' : 'smooth' }); }, 40); }
+    else { ipdOpen(); ipdSel(id); if (k === 'man') setTimeout(() => mfOpen(id), 300); } });
   // ---------- 📱 ما أضفته من هذا الجهاز: دفعات الإضافة وحالة كل ملف (من الجهاز نفسه، ومن «سجل الملفات» لما حُفظ في الإقرار وللأجهزة الأخرى) ----------
-  const dv = { dev: '', f: '' };
+  const dv = { dev: '', f: '', open: new Set() };
   const DVST = { read: ['⏳ قيد القراءة', 'dv-read'], review: ['📝 تحت المراجعة', 'dv-rev'], approved: ['✓ معتمدة، بانتظار الحفظ', 'dv-ok'], dup: ['♻ مكررة', 'dv-del'], saved: ['☁ في الإقرار', 'dv-up'], moved: ['🚚 مُرحَّلة', 'dv-up'], deleted: ['🗑 محذوفة', 'dv-del'], bad: ['⚠ فشلت القراءة', 'dv-bad'] };
   const DVF = [['', 'الكل'], ['read', 'قيد القراءة'], ['review', 'تحت المراجعة'], ['approved', 'معتمدة'], ['saved', 'في الإقرار'], ['deleted', 'محذوفة'], ['bad', 'فشلت القراءة']];
   const dvKey = st => st === 'moved' ? 'saved' : st === 'dup' ? 'deleted' : st;
@@ -3491,16 +3541,19 @@
       : r.mine && r.st === 'deleted' && trash.some(y => y.id === r.id) ? `<button type="button" data-trback="${esc(r.id)}" data-dev="back">↩ استرجاع</button>` : r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">📄 فتح</a>` : '<span></span>';
     $('devB').innerHTML = `<div class="devc" role="group" aria-label="الحالة">${DVF.map(([k, t]) => `<button type="button" data-devf="${k}" aria-pressed="${dv.f === k}">${esc(t)} · ${cnt(k)}</button>`).join('')}</div>`
       + (dv.err ? `<p class="refwarn">⚠ ${esc(dv.err)}</p>` : '') + (dv.loading ? '<p class="note">⏳ أقرأ من «سجل الملفات» ما حُفظ في الإقرار… (قراءة فقط)</p>' : '')
-      + (B.length ? B.map(b => `<section class="devb"><h3>${esc(when(b.t))}${b.src ? ' · ' + esc(b.src) : ''}<small>${b.rows.length} ${b.rows.length === 1 ? 'ملف' : 'ملفات'}</small></h3>${b.rows.map(r => { const S = DVST[r.st] || [r.st, ''];
-          return `<div class="devr"><span class="f" title="${esc(r.f)}">${esc(r.f)}</span><span class="v">${esc(r.vn) || '—'}</span><span class="a num">${flMoney(r.amt) || '—'}</span><span class="st ${S[1]}">${esc(S[0])}${r.inv ? ' <bdi dir="ltr">' + esc(idT(r.inv)) + '</bdi>' : ''}${r.note && (r.st === 'deleted' || r.st === 'dup') ? `<small>${esc(r.note)}</small>` : ''}</span>${act(r)}</div>`; }).join('')}</section>`).join('')
+      + (B.length ? B.map(b => `<details class="devb" data-dvk="${esc(b.src + b.t)}"${dv.open.has(b.src + b.t) ? ' open' : ''}><summary><b>${esc(when(b.t))}${b.src ? ' · ' + esc(b.src) : ''}</b><span>${b.rows.length === 1 ? 'ملف واحد' : b.rows.length === 2 ? 'ملفان' : b.rows.length + (b.rows.length <= 10 ? ' ملفات' : ' ملفًا')}: ${Object.keys(DVST).map(k => [k, b.rows.filter(r => r.st === k).length]).filter(z => z[1]).map(([k, n]) => n + ' ' + DVST[k][0].replace(/^\S+\s/, '')).join('، ')}</span></summary>${b.rows.map(r => { const S = DVST[r.st] || [r.st, ''];
+          return `<div class="devr"><span class="f" title="${esc(r.f)}">${esc(r.f)}</span><span class="v">${esc(r.vn) || '—'}</span><span class="a num">${flMoney(r.amt) || '—'}</span><span class="st ${S[1]}">${esc(S[0])}${r.inv ? ' <bdi dir="ltr">' + esc(idT(r.inv)) + '</bdi>' : ''}${r.note && (r.st === 'deleted' || r.st === 'dup') ? `<small>${esc(r.note)}</small>` : ''}</span>${act(r)}</div>`; }).join('')}</details>`).join('')
         : `<p class="note">${R.length ? 'لا ملفات بهذه الحالة.' : 'لا توجد ملفات مضافة من هذا الجهاز الآن.'}</p>`)
       + `<p class="tnote">الملفات التي حُفظت في الإقرار تُمسح من الجهاز وتظهر هنا من «🗂 سجل الملفات» حين يتوفر الاتصال. <button type="button" class="linkb" data-dev="mem">🔎 تحقق من الإقرار ونظّف الجهاز</button> <button type="button" class="linkb" data-dev="re">↻ تحديث</button></p>`;
   }
-  async function devOpen() { const d = $('devDlg'); dv.f = ''; dv.dev = ''; dv.err = ''; dvDraw(); if (!d.open) d.showModal(); devLoad(); }
+  function devOpen(t) { const d = $('devDlg'); dv.f = ''; dv.dev = ''; dv.err = ''; if (!d.open) d.showModal(); uc.html = ''; ucTab(t === 'old' ? 'old' : 'now'); try { gbDraw(); } catch (e) { } }
+  $('ucBtn').onclick = () => devOpen();
+  $('devB').addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.dvk; if (k) { if (e.target.open) dv.open.add(k); else dv.open.delete(k); } }, true);
   async function devLoad() { if (!GURL || !gs || !navigator.onLine) { dv.err = GURL && gs ? 'دون اتصال: تظهر ملفات هذا الجهاز فقط' : ''; dvDraw(); return; }
     dv.loading = true; dvDraw(); try { await flLoad(); } catch { } dv.loading = false; dv.err = fl.err && !fl.rows ? fl.err : ''; if ($('devDlg').open) dvDraw(); }
   $('devSel').addEventListener('change', e => { dv.dev = e.target.value; dv.f = ''; dvDraw(); });
   $('devDlg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.uct) { ucTab(b.dataset.uct); return; }
     if (b.dataset.devf != null) { dv.f = b.dataset.devf; dvDraw(); return; }
     const a = b.dataset.dev; if (!a) return;
     if (a === 'x') $('devDlg').close();
@@ -4191,7 +4244,7 @@
       xs.forEach(x => { const q = j.res && j.res[x.id];
         if (!q) { if (Date.now() - Date.parse(x.upQd.at) > 864e5) { delete x.upQd; x.upErr = 'لم أجدها في طابور الرفع على الخادم: ارفعها من جديد'; b++; } return; } // ضاعت من الطابور: تعود بانتظار الرفع
         if (q.st === 'بانتظار' || !q.res) return; delete x.upQd;
-        try { drvFin(x, q.res, false); drvSent(x); delete x.upErr; delete x.upWarn; if (!x.deletedAt) delete x.vNote; n++; okX.push(x); if (x.drv && x.drv.src) srcs.add(x.drv.src); if (trash.includes(x)) ghost.push(x); }
+        try { drvFin(x, q.res, false); drvSent(x); udAdd(x); delete x.upErr; delete x.upWarn; if (!x.deletedAt) delete x.vNote; n++; okX.push(x); if (x.drv && x.drv.src) srcs.add(x.drv.src); if (trash.includes(x)) ghost.push(x); }
         catch (e) { if (e && e.dup) { const o = dupLive(Object.assign({}, x, { verified: false })); x.verified = false; delete x.upWarn; x.vNote = `⛔ لم تُرفع: مكررة للفاتورة رقم ${o ? o.ids.map(idT).join('، ') : ''} ${o && o.xs ? 'في سجلات المشاريع (ExpensesT)' : 'في الإقرار'}. عدّل رقمها أو احذفها`; d++; }
           else { x.upErr = (e && e.message) || 'تعذّر الرفع على الخادم'; b++; } } });
       if (n) dNeed();
@@ -4224,7 +4277,7 @@
       upQDone(x);
       if (e && e.dup) { const o = dupLive(Object.assign({}, x, { verified: false })); x.verified = false; delete x.upWarn; x.vNote = `⛔ لم تُرفع: مكررة للفاتورة رقم ${o ? o.ids.join('، ') : ''} في الإقرار. عدّل رقمها أو احذفها`; dups.push(x); up.sel.delete(x.id); }
       else { x.upErr = (e && e.message) || 'تعذّر الاتصال بالإقرار'; x.upTry = Date.now(); bad.push(x); if (e && (e.code === 'folders' || e.code === 'exp' || e.code === 'tgt' || e.code === 'pw') || !navigator.onLine) stop = x.upErr; if (e && e.code === 'tgt') stopTgt = true; } upDraw(); };
-    const win = x => { upQDone(x); drvSent(x); delete x.upErr; delete x.upWarn; delete x.vNote; ok.push(x); up.sel.delete(x.id); upDraw(); dNeed(); };
+    const win = x => { upQDone(x); drvSent(x); udAdd(x); delete x.upErr; delete x.upWarn; delete x.vNote; ok.push(x); up.sel.delete(x.id); upDraw(); dNeed(); };
     const todo = xs.slice(); let bgN = 0, bgErr = '';
     // تجهيز ملفات الفواتير التالية (تصغير الصورة وتحويلها) أثناء رفع الدفعة الحالية، بدل انتظار الرفع ثم التجهيز
     const preP = new Map(), prep = x => { if (!preP.has(x)) { const p = drvPrep(x); p.catch(() => { }); preP.set(x, p); } return preP.get(x); };
@@ -4293,7 +4346,7 @@
   // مؤشر «ذاكرة الجهاز» في الشريط العلوي: عدد الفواتير الباقية على هذا الجهاز (والمساحة التي يشغلها التطبيق)
   let memUse = null;
   function memDraw() { const el = $('nvMem'); if (!el) return; const n = list.length;
-    el.className = 'nvmem' + (n ? '' : ' ok'); el.textContent = n ? `📱 على هذا الجهاز: ${n} ${n === 1 ? 'فاتورة' : n === 2 ? 'فاتورتان' : n <= 10 ? 'فواتير' : 'فاتورة'}` : '📱 ما أضفته من هذا الجهاز';
+    el.className = 'nvmem' + (n ? '' : ' ok'); el.textContent = n ? `📱 على هذا الجهاز: ${n} ${n === 1 ? 'فاتورة' : n === 2 ? 'فاتورتان' : n <= 10 ? 'فواتير' : 'فاتورة'}` : '';
     el.title = 'ما يحفظه التطبيق على هذا الجهاز' + (memUse != null ? ` · المساحة المستعملة الآن ${(memUse / 1048576).toFixed(1)} م.ب` : ''); }
   // الضغط على «على الجهاز: N»: يفتح 🧾 الفواتير عند مكان هذه الفواتير (تحت المراجعة، أو المعتمدة التي لم تُحفظ بعد في الإقرار، أو المرفوضة والمحذوفة)
   // الضغط على «على الجهاز: N» (طلب المستخدم 12 ديسمبر): نافذة تبيّن كل فاتورة باقية ولماذا، وتتحقق من الإقرار مباشرة:
@@ -4349,7 +4402,7 @@
     if (b.dataset.arm !== '1') { b.dataset.arm = '1'; b.textContent = `⚠ اضغط مرة أخرى للتأكيد: حذف ${xs.length} من الجهاز`; setTimeout(() => { if (b.isConnected) { b.dataset.arm = ''; memDlgDraw(); } }, 6000); return; }
     b.dataset.arm = ''; xs.forEach(x => trashInv(x, `موجودة في الإقرار برقم ${x.memIn}`)); memDraw(); d.close(); }); // تُغلق النافذة ليظهر شريط «تراجع»
   setTimeout(() => { if (list.some(x => x.verified)) memChk(false).catch(e => console.warn(e)); }, 9000);
-  $('nvMem').addEventListener('click', devOpen); $('nvMem').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); devOpen(); } }); // 📱 ما أضفته من هذا الجهاز (فيه زر فحص الإقرار وتنظيف الجهاز)
+  $('nvMem').addEventListener('click', () => devOpen('old')); $('nvMem').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); devOpen('old'); } }); // «السابق» في مركز الرفع (فيه زر فحص الإقرار وتنظيف الجهاز)
   function memEst() { try { if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { memUse = e && e.usage; memDraw(); }).catch(() => { }); } catch (e) { } memDraw(); }
   // تنظيف عند فتح التطبيق: الفواتير المحفوظة في الإقرار الباقية على الجهاز، وملفات IndexedDB التي لا تتبع أي فاتورة (بقايا قديمة)
   const TR_DAYS = 30;
@@ -4704,7 +4757,7 @@
     try { const top = nvCur === 'up' || nvCur === 'add' ? 'rev' : nvCur === 'upd' || nvCur === 'fin' ? 'dec' : nvCur; document.querySelectorAll('#topNav [data-nv]').forEach(b => { if (b.dataset.nv === top) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
       document.querySelectorAll('#rvSt [data-rvs]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.rvs === (nvCur === 'upd' ? 'upd' : 'rev'))));
       const nr = list.filter(x => !x.verified).length, nu = list.filter(x => pendUp(x) && !x.upQd).length;
-      $('nvRev').textContent = nr || ''; { const b = $('nvIpd'); if (b) b.textContent = nr || ''; } $('rvN1').textContent = nr || ''; { let n3 = trash.length; try { n3 += list.filter(isDupX).length; } catch (e) { } $('rvN3').textContent = n3 || ''; }
+      $('nvRev').textContent = nr || ''; { const b = $('nvIpd'); if (b) b.textContent = nr || ''; } { const u = $('nvUc'), k = ucNeed().length; u.textContent = k || ''; u.parentNode.setAttribute('aria-label', 'مركز الرفع' + (k ? `: ${k} تحتاج إجراءً منك` : '')); } $('rvN1').textContent = nr || ''; { let n3 = trash.length; try { n3 += list.filter(isDupX).length; } catch (e) { } $('rvN3').textContent = n3 || ''; }
       { // حالة الرفع في الخلفية بعد الاعتماد
         const el = $('rvBg'), qd = list.filter(x => pendUp(x) && x.upQd).length, stuck = list.filter(x => pendUp(x) && !x.upQd && (x.upErr || upWarnLive(x) || must(x).length)).length, wait = nu - stuck;
         const parts = [up.busy ? esc(up.prog || '⏳ تُرفع الفواتير المعتمدة إلى الإقرار في الخلفية…') : wait ? `⏳ ${wait} معتمدة تنتظر الرفع إلى الإقرار` : '', qd ? `⏱ ${qd} في طابور الرفع على الخادم` : '', stuck ? `<b>⚠ ${stuck} معتمدة لم تُرفع وتحتاج تدخلك</b>` : ''].filter(Boolean);
@@ -5566,7 +5619,7 @@
     ok.onclick = async () => { const why = W.value.trim(), m = mode(); if (!why) return; ok.disabled = true; $('unNo').disabled = true; ok.textContent = '⏳ جارٍ التراجع في الإقرار…'; msg.innerHTML = '';
       try { const k = await gsPost({ action: 'invPull', invId: id, mode: m, why }, { ms: 180000, noRetry: true });
         if (!k || !('ok' in k) || (k.error && /غير معروف/.test(k.error))) throw new Error(PR_OLD); if (!k.ok) throw new Error(k.error || 'تعذّر التراجع');
-        d.close();
+        d.close(); udDel(id);
         if (m === 'back' && k.b64) { const bin = atob(k.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
           const f = new File([u], k.name || ('invoice-' + id + '.pdf'), { type: k.mime || 'application/pdf' }); f.pullPre = Object.assign({}, k.inv || {}, { invId: id, why });
           addFiles0([f], false, 'files', undefined, true, null);
@@ -5792,7 +5845,7 @@
       <button type="button" data-set="tpl"><b>📐 قوالب الموردين</b><small>خانات كل مورد في فواتيره</small></button>
       <button type="button" data-set="sup"><b>🏢 الموردون والمنتجات</b><small>إضافة مورد أو منتج أو ربط منتج بمورد</small></button>
       <button type="button" data-set="conn"><b>🔗 الربط بالإقرار والقراءة السحابية</b><small>البريد ورمز الدخول، ومفتاح Gemini المجاني</small></button>
-      <button type="button" data-set="mem"><b>🧽 ذاكرة الجهاز</b><small>${esc(($('nvMem') || {}).textContent || '')}. تنظيف البقايا: الفواتير المحفوظة في الإقرار والملفات التي لا تتبع أي فاتورة</small></button>
+      <button type="button" data-set="mem"><b>🧽 ذاكرة الجهاز</b><small>${esc(($('nvMem') || {}).textContent || 'لا فواتير باقية على هذا الجهاز')}. تنظيف البقايا: الفواتير المحفوظة في الإقرار والملفات التي لا تتبع أي فاتورة</small></button>
       <button type="button" data-set="wipe" class="del"><b>🧹 إزالة كل السجلات من التطبيق</b><small>يحذف من هذا الجهاز كل الفواتير والمحذوفات والملفات قيد القراءة، بعد التأكيد</small></button></div>
       <div id="setChk"></div>
       <p class="hmdevn">اسم هذا الجهاز في تنبيهات الأجهزة: <b>${esc(hmDev.name)}</b> <button type="button" class="lnkb" data-set="dev">تغيير</button></p>

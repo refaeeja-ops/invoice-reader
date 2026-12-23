@@ -396,7 +396,7 @@ body.tab-d .topnav,body.tab-s .topnav{max-width:min(1600px,100%)}
 .topnav .nvmem{margin-inline-start:auto;font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;border:1.5px solid #e3b25a;background:#fff4e0;color:#6b4500;white-space:nowrap}.topnav .nvmem{cursor:pointer}.topnav .nvmem.ok{border-color:#5fb383;background:#dcf3e4;color:#0a6532}.topnav .nvmem:empty{display:none}.topnav .nvf{font-size:13px;color:var(--lbl)}.topnav .nvf.bad{color:#a10f0f;font-weight:700}
 body.nv-add main>section[aria-labelledby=lT]{display:none!important}
 body.nv-up #upSec{display:none!important}
-@media(max-width:700px){.topnav .nvmem{margin:0}.topnav button{flex:1 1 30%;justify-content:center;font-size:14px;padding:6px 8px}.topnav .nvf{flex-basis:100%;margin:0}}
+@media(max-width:700px){.ucar{display:none}#ucBtn{white-space:nowrap;gap:5px}.topnav .nvmem{margin:0}.topnav button{flex:1 1 30%;justify-content:center;font-size:14px;padding:6px 8px}.topnav .nvf{flex-basis:100%;margin:0}}
 .tabs button{flex:1;border:0;font-weight:700;font-size:16px}
 .tabs button[aria-selected=true]{background:var(--blue);color:#fff}
 /* 🏠 الخطوات */
@@ -868,9 +868,13 @@ fieldset.ro{border:0;padding:0;margin:0;min-width:0}fieldset.ro input,fieldset.r
 .mfst{display:flex;flex-wrap:wrap;gap:8px}.mfst button{min-height:42px;border-radius:21px;border:2px solid var(--cardline);background:#fff;font:inherit;font-size:14px;font-weight:600;padding:2px 12px}.mfst button[aria-current]{border-color:var(--blue)}.mfst button.ok{background:#e5f4ea}
 .mfbt{display:flex;flex-wrap:wrap;gap:8px}.mfbt span{flex:1}.mfbt button{min-height:50px;border:2px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-weight:600;padding:2px 14px}.mfbt .pri{border:0;background:var(--blue);color:#fff;font-weight:700;font-size:16px;padding:2px 24px}
 .mfmsg:empty{display:none}.mfmsg.bad{background:var(--warnbg);border-color:var(--stamp);color:var(--stampink)}.mfmsg{margin:0;padding:8px 12px;border-radius:10px;background:#e5f4ea;border:1.5px solid var(--ok);color:var(--ok);font-weight:700}
-.devdlg{max-width:none;width:min(1100px,97vw)}.devh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:8px}.devh h2{margin:0;flex:1 1 auto}.devh select{min-height:42px;font:inherit;border-radius:8px;width:auto;flex:0 1 320px}.devh button{min-height:42px}
+.devdlg{max-width:none;width:min(1100px,97vw)}.devh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:8px}.devh h2{margin:0;flex:1 1 auto}.ucdev{display:flex;align-items:center;gap:10px}.ucdev select{min-height:44px;font:inherit;border-radius:8px;width:auto;flex:0 1 320px;min-width:0}.devh button{min-height:42px}
 .devc{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}.devc button{min-height:42px;border-radius:21px;border:2px solid var(--line);background:#fff;font:inherit;font-size:14px;font-weight:600;padding:2px 12px}.devc button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
-.devb{border:1px solid var(--cardline);border-radius:12px;padding:10px 12px;margin-bottom:10px;background:#fff}.devb h3{margin:0 0 8px;font-size:16px}.devb h3 small{font-weight:400;color:var(--mute);margin-inline-start:8px}
+.devb{border:1px solid var(--cardline);border-radius:12px;padding:10px 12px;margin-bottom:10px;background:#fff}.devb>summary{cursor:pointer;min-height:44px;font-size:16px}.devb>summary span{display:block;font-size:15px;color:var(--lbl)}
+#ucNow[hidden],#ucOld[hidden]{display:none}#ucNow{display:flex;flex-direction:column;gap:20px}#ucNow h3{margin:0;font-size:18px}#ucNow p{margin:0;color:var(--lbl);overflow-wrap:anywhere}#ucNow section{display:flex;flex-direction:column;gap:10px}#ucNow button{min-height:44px;border-radius:10px;border:1.5px solid var(--blue);background:#fff;color:var(--blue);font:inherit;font-weight:700;padding:2px 16px;cursor:pointer}#ucNow button.vgo{background:var(--blue);color:#fff}#ucNow button:disabled{opacity:.55;cursor:default}
+.ucls{display:flex;flex-wrap:wrap;gap:12px}.ucl{flex:1 1 280px;min-width:0;box-sizing:border-box;border:1.5px solid var(--cardline);border-radius:12px;background:var(--soft);padding:14px;display:flex;flex-direction:column;gap:8px}.ucl button{align-self:flex-start}.uclh,.uch{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}.ucbar{height:12px;border-radius:99px;background:#cfd5e4;overflow:hidden}.ucbar i{display:block;height:100%;background:var(--blue)}.ucl+.ucl .ucbar i{background:var(--ok)}
+.ucr{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;border:1.5px solid var(--cardline);border-radius:12px;padding:12px 14px}.ucr>div{flex:1 1 240px;min-width:0;overflow-wrap:anywhere}.ucr span{display:block;color:var(--stampink);font-weight:600}.ucr span.w{color:#7a4a00}#ucNow .ucok{color:var(--ok);font-weight:700}.ucd{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 14px;padding:8px 2px;border-top:1px solid var(--cardline)}.ucd span{overflow-wrap:anywhere}.ucd b{color:var(--ok)}
+#gBusy button{all:unset;cursor:pointer;overflow:hidden;text-overflow:ellipsis}#gBusy button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .devr{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.6fr) 100px minmax(0,1.6fr) auto;gap:8px;align-items:center;padding:7px 8px;border:1px solid var(--cardline);border-radius:8px;margin-top:6px;font-size:14px}.devr>*{overflow:hidden;text-overflow:ellipsis}.devr .f{font-weight:600;white-space:nowrap}.devr .st{font-weight:700}.devr .st small{display:block;font-weight:400;color:var(--mute)}.devr button,.devr a{min-height:40px;display:inline-flex;align-items:center;border:1.5px solid var(--line);border-radius:8px;background:#fff;font:inherit;font-size:14px;padding:2px 10px;color:inherit;text-decoration:none}
 .dv-read{color:var(--mute)}.dv-rev{color:var(--blue)}.dv-ok{color:#6b4500}.dv-up{color:var(--ok)}.dv-del{color:var(--stampink)}.dv-bad{color:var(--stamp)}
 @media(max-width:640px){.devr{grid-template-columns:minmax(0,1fr) auto}.devr .v,.devr .a{display:none}}
@@ -1077,6 +1081,7 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
 <nav class="topnav" id="topNav" aria-label="أقسام التطبيق">
   <button type="button" data-nv="rev">🧾 الفواتير <i class="nvb" id="nvRev"></i></button>
   <button type="button" class="nvipd" id="ipdOpen" title="مراجعة الفواتير حسب المورد">📋 مراجعة <i class="nvb" id="nvIpd"></i></button>
+  <button type="button" id="ucBtn" aria-haspopup="dialog"><span class="ucar">⬆</span> مركز الرفع <i class="nvb" id="nvUc"></i></button>
   <button type="button" data-nv="dec">📊 الإقرار</button>
   <span class="nvmore"><button type="button" id="nvMoreB" aria-haspopup="true" aria-expanded="false" aria-controls="nvMoreM">⋯ المزيد</button>
     <span class="nvmm" id="nvMoreM" role="menu" hidden>
@@ -1285,7 +1290,7 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
     <div class="mfst" id="mfSt" role="group" aria-label="الخانات"></div>
     <div class="mfbt"><button type="button" id="mfPrev">→ السابقة</button><button type="button" id="mfSkip">غير مقروءة، أتجاوزها</button><span></span><button type="button" class="pri" id="mfNext">التالية ←</button></div>
     <p class="mfmsg" id="mfMsg" role="status" aria-live="polite"></p></div></dialog>
-<dialog id="devDlg" class="vdlg refdlg devdlg" aria-labelledby="devT"><div class="devh"><h2 id="devT">📱 ما أضفته من هذا الجهاز</h2><label for="devSel">الجهاز</label><select id="devSel"></select><button type="button" data-dev="x">✕ إغلاق</button></div><div id="devB" aria-live="polite"></div></dialog>
+<dialog id="devDlg" class="vdlg refdlg devdlg" aria-labelledby="devT"><div class="devh"><h2 id="devT">مركز الرفع</h2><button type="button" data-dev="x">✕ إغلاق</button></div><div class="devc" role="group" aria-label="العرض"><button type="button" data-uct="now" aria-pressed="true">الآن</button><button type="button" data-uct="old" aria-pressed="false">السابق</button></div><div id="ucNow"></div><div id="ucOld" hidden><div class="ucdev"><label for="devSel">الجهاز</label><select id="devSel"></select></div><div id="devB" aria-live="polite"></div></div></dialog>
 <dialog id="flDlg" class="vdlg refdlg fldlg" aria-labelledby="flT"><h2 id="flT">🗂 سجل الملفات</h2><button type="button" class="hlpd" data-hlp="" aria-label="مساعدة: دليل الاستخدام">❓ مساعدة</button><div id="flB" aria-live="polite"></div></dialog>
 <dialog id="wpDlg" class="vdlg refdlg" aria-labelledby="wpT"><h2 id="wpT">🧹 مسح سجلات من الإقرار</h2><button type="button" class="hlpd" data-hlp="" aria-label="مساعدة: دليل الاستخدام">❓ مساعدة</button><div id="wpB" aria-live="polite"></div></dialog>
 <div class="xpfl" id="xpFl" role="status" aria-live="polite" hidden></div>
@@ -1309,7 +1314,7 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612221903'; window.APP_VERSION = V;
+(function () { var V = '202612230359'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1322,17 +1327,17 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612221903"></script>
-<script src="parse.js?v=202612221903"></script>
-<script src="export.js?v=202612221903"></script>
-<script src="digits.js?v=202612221903"></script>
-<script src="split.js?v=202612221903"></script>
-<script src="scan.js?v=202612221903"></script>
-<script src="scan-ui.js?v=202612221903"></script>
-<script src="simple.js?v=202612221903"></script>
-<script src="closebtn.js?v=202612221903"></script>
-<script src="help.js?v=202612221903"></script>
-<script src="search-select.js?v=202612221903"></script>
+<script src="config.js?v=202612230359"></script>
+<script src="parse.js?v=202612230359"></script>
+<script src="export.js?v=202612230359"></script>
+<script src="digits.js?v=202612230359"></script>
+<script src="split.js?v=202612230359"></script>
+<script src="scan.js?v=202612230359"></script>
+<script src="scan-ui.js?v=202612230359"></script>
+<script src="simple.js?v=202612230359"></script>
+<script src="closebtn.js?v=202612230359"></script>
+<script src="help.js?v=202612230359"></script>
+<script src="search-select.js?v=202612230359"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
