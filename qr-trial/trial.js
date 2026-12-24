@@ -151,7 +151,7 @@
       if (!stream) return; // أُغلقت الكاميرا أثناء الالتقاط
       const best = ph && ph.width * ph.height > frame.width * frame.height ? ph : frame; closeCam();
       if (closeUp) await runClose(best); else await run(best, 'cam', frame);
-    } finally { shooting = false; $('shot').disabled = false; $('shot').textContent = 'التقط'; }
+    } finally { shooting = false; $('shot').disabled = false; $('shot').textContent = '📷 التقط الصورة'; }
   };
   $('camX').onclick = closeCam;
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('cam').hidden) closeCam(); });

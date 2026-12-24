@@ -33,8 +33,10 @@ th{font-size:14px;color:var(--mut)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
 figure{margin:0}figure img{width:100%;max-height:340px;object-fit:contain;background:#f4f5f8;border:1px solid var(--line)}
 figcaption{font-size:14px;color:var(--mut)}
-#cam{position:fixed;inset:0;background:#000;z-index:5;display:grid;grid-template-rows:auto 1fr auto}
-#cam video{width:100%;height:100%;object-fit:contain;min-height:0}
+/* الفيديو خارج حساب الارتفاع (absolute): مقاسه الأصلي كان يدفع زر الالتقاط تحت شريط Safari السفلي */
+#cam{position:fixed;inset:0 0 auto;height:100vh;height:100dvh;background:#000;z-index:5;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+#camS{position:relative;min-height:0;overflow:hidden}
+#cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 #cam .bar{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 14px;color:#fff;background:#000}
 #cam .bar:last-child{justify-content:center;padding-bottom:max(14px,env(safe-area-inset-bottom))}
 #camX{background:#c62828;border-color:#c62828;color:#fff}
@@ -56,13 +58,13 @@ small{color:var(--mut)}
 </main>
 <div id="cam" hidden role="dialog" aria-modal="true" aria-label="الكاميرا">
   <div class="bar"><span id="camT"></span><button type="button" id="camX">✕ إغلاق</button></div>
-  <video id="v" playsinline muted autoplay></video>
-  <div class="bar"><button type="button" id="shot">التقط</button></div>
+  <div id="camS"><video id="v" playsinline muted autoplay></video></div>
+  <div class="bar"><button type="button" id="shot">📷 التقط الصورة</button></div>
 </div>
 <script src="../parse.js"></script>
 <script src="../vendor/jsQR.js"></script>
 <script src="../scan.js"></script>
 <script src="zxing-reader.js?v=1"></script>
-<script src="trial.js?v=1"></script>
+<script src="trial.js?v=2"></script>
 </body>
 </html>
