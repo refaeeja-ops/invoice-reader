@@ -5,7 +5,7 @@
    - كل ما ليس من موقع التطبيق (الإقرار، Google، Drive…) لا يمر من هنا أبدًا، ولا يُحفظ.
    - version.json و sw.js لا يُحفظان أبدًا، فالتحديث التلقائي يبقى كما هو. */
 const APP = 'ir-app-v1', LIB = 'ir-lib-v1', FONT = 'ir-font-v1', KEEP = [APP, LIB, FONT];
-const LIBS = ['vendor/pdf.min.js', 'vendor/pdf.worker.min.js', 'vendor/jsQR.js', 'vendor/tesseract.min.js', 'vendor/worker.min.js', 'vendor/pdf-lib.min.js',
+const LIBS = ['vendor/pdf.min.js', 'vendor/pdf.worker.min.js', 'vendor/jsQR.js', 'vendor/zxing-reader.js', 'vendor/zxing_reader.wasm', 'vendor/tesseract.min.js', 'vendor/worker.min.js', 'vendor/pdf-lib.min.js',
   'vendor/core/tesseract-core-simd-lstm.wasm.js', 'vendor/core/tesseract-core-lstm.wasm.js',
   'vendor/lang/ara.traineddata.gz', 'vendor/lang/eng.traineddata.gz', 'vendor/lang/Arabic.traineddata.gz', 'vendor/digits-model.json'];
 const BASE = new URL('./', self.location).href, BASEP = new URL(BASE).pathname;

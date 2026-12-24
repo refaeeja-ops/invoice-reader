@@ -19,6 +19,10 @@
 #dsU .dsC button{flex:1;min-height:44px;border:2px solid #0f1222;background:#fff;color:#0f1222;border-radius:22px;font:inherit;font-weight:700;cursor:pointer}
 #dsU .dsC button[aria-pressed="true"]{background:#0f1222;color:#fff}
 #dsU #dsImg{width:100%;max-height:56vh;object-fit:contain;border:1px solid #a9b1c8;border-radius:6px;display:block;background:#fff}
+#dsU #dsQr{margin:6px 0;font-weight:700}
+#dsU #dsQr.y{color:#0b6a35}
+#dsU #dsQr.n{color:#8a4b00}
+#dsU #dsQr .dsB{width:100%;color:#0f1222}
 #dsU .dsPg{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px}
 #dsU .dsPg button{flex:0 0 auto;width:64px;padding:0;border:2px solid #a9b1c8;border-radius:6px;background:#fff;font:inherit;font-size:12px;cursor:pointer}
 #dsU .dsPg button[aria-current="true"]{border-color:#1838b8;border-width:3px}
@@ -40,6 +44,7 @@
 <section class="dsS" id="dsRes">
   <h2>📄 الصفحة <span id="dsResN"></span></h2>
   <div class="dsC" role="group" aria-label="شكل الصفحة"><button type="button" data-m="clean">✨ محسّنة</button><button type="button" data-m="bw">⚫ أبيض وأسود</button><button type="button" data-m="color">🎨 أصلية</button></div>
+  <div id="dsQr" role="status"></div>
   <img id="dsImg" alt="الفاتورة بعد المسح">
   <div class="dsPg" id="dsPg"></div>
   <div class="dsR"><button type="button" class="dsB" id="dsRot">↻ تدوير</button><button type="button" class="dsB" id="dsEdB">✂️ تعديل الحواف</button><button type="button" class="dsB" id="dsDel">🗑 حذف الصفحة</button></div>
@@ -95,7 +100,7 @@
     $('dsEdX').onclick = () => { edSrc = null; if (edIdx >= 0 || pages.length) { cur = edIdx >= 0 ? edIdx : cur; showRes(); } else openLive(); };
     $('dsEdOk').onclick = async () => {
       busy(true, '⏳ قص وتصحيح الميل…'); await tick();
-      const q = DocScan.order(edQuad), p = edIdx >= 0 ? pages[edIdx] : { src: edSrc, mode: 'clean', rot: 0 };
+      const q = DocScan.order(edQuad), p = edIdx >= 0 ? pages[edIdx] : { src: edSrc, mode: 'clean', rot: 0, qr: edSrc.qr };
       p.quad = q; p.warp = DocScan.warp(edSrc, q, 2400); await render(p);
       if (edIdx < 0) { pages.push(p); cur = pages.length - 1; } else cur = edIdx;
       edSrc = null; busy(false); showRes();
@@ -125,24 +130,52 @@
     if (p.url) URL.revokeObjectURL(p.url);
     p.blob = blob; p.url = URL.createObjectURL(blob);
   }
-  async function addSource(src) {
-    root.classList.add('on'); busy(true, '⏳ اكتشاف حدود الفاتورة…'); await tick();
+  // big: الصورة بدقتها الأصلية. يُقرأ منها الباركود أولًا، ثم تُصغَّر للقص والتحسين
+  async function addSource(big) {
+    root.classList.add('on'); busy(true, '⏳ قراءة الباركود…'); await tick();
+    const r = await window.QR.read(big), src = toCanvas(big); big.width = big.height = 0; src.qr = r;
+    busy(true, '⏳ اكتشاف حدود الفاتورة…'); await tick();
     const det = DocScan.detect(src);
     if (!det) { busy(false); openEdit(src, fullQuad(src), -1, 'لم أجد حدود الورقة بوضوح، حرّك الزوايا إلى أطراف الفاتورة.'); return; }
-    const p = { src, quad: det.quad, mode: 'clean', rot: 0 };
+    const p = { src, quad: det.quad, mode: 'clean', rot: 0, qr: src.qr };
     busy(true, '⏳ قص وتصحيح الميل…'); await tick();
     p.warp = DocScan.warp(src, p.quad, 2400); await render(p);
     pages.push(p); cur = pages.length - 1; busy(false); showRes();
   }
   function showRes() {
+    L.qr = L.deep = false;
     const p = pages[cur]; if (!p) { openLive(); return; }
     $('dsResN').textContent = pages.length > 1 ? (cur + 1) + ' من ' + pages.length : '';
-    $('dsImg').src = p.url;
+    $('dsImg').src = p.url; drawQr(p);
     root.querySelectorAll('.dsC button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === p.mode));
     const pg = $('dsPg'); pg.innerHTML = ''; pg.hidden = pages.length < 2;
     pages.forEach((q, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-current', i === cur); b.innerHTML = `<img src="${q.url}" alt="">صفحة ${i + 1}`; b.onclick = () => { cur = i; showRes(); }; pg.appendChild(b); });
     $('dsOk').firstChild.textContent = pages.length > 1 ? `✓ تم، اقرأ الفاتورة (${pages.length} صفحات)` : '✓ تم، اقرأ الفاتورة';
     show('dsRes');
+  }
+
+  // ----- الباركود: نتيجته تحت العنوان، واللقطة القريبة اختيارية -----
+  const hasQr = () => pages.some(p => p.qr && p.qr.zatca);
+  function drawQr(p) {
+    const el = $('dsQr'), z = p.qr && p.qr.zatca; el.className = z ? 'y' : 'n'; el.textContent = '';
+    if (z) { el.textContent = '✓ قُرئ الباركود: ' + z.seller; return; }
+    if (hasQr()) return; // قُرئ من صفحة أخرى لنفس الفاتورة
+    el.append(p.qr && p.qr.raw ? 'وُجد رمز، لكنه ليس باركود فاتورة ضريبية' : p.qr ? 'وُجد الباركود ولم يُقرأ' : 'لم يُعثر على باركود');
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'dsB'; b.innerHTML = '🔍 لقطة قريبة للباركود<small style="font-weight:400">اختياري</small>';
+    b.onclick = () => openLive(true); el.appendChild(b);
+  }
+  function gotQr(r) { if (navigator.vibrate) navigator.vibrate(40); closeLive(); pages[cur].qr = r; showRes(); }
+  async function qrTick() { // الكاميرا مفتوحة للباركود: تُقرأ اللقطات وحدها حتى يُقرأ، وزر الالتقاط يحاول بعمق
+    const v = $('dsV'); if (!L.qr || !v.videoWidth || L.busy) return; L.busy = true; const s = L.stream, deep = L.deep; L.deep = false;
+    try {
+      const r = await window.QR.read(window.QR.full(v), { quick: !deep });
+      if (L.stream !== s || !L.qr) return; // أُغلقت الكاميرا أثناء القراءة
+      if (r && r.zatca) gotQr(r); else if (deep) $('dsMsg').textContent = 'لم يُقرأ. قرّب الجوال قليلًا أو ابتعد، وتجنّب اللمعان';
+    } finally { L.busy = false; }
+  }
+  async function closeShot(c) { // لقطة قريبة من كاميرا الجهاز
+    busy(true, '⏳ قراءة الباركود…'); await tick(); const r = await window.QR.read(c); busy(false);
+    if (r && r.zatca) gotQr(r); else { showRes(); $('dsQr').prepend('لم يُقرأ من اللقطة القريبة. '); }
   }
 
   // ----- تعديل الحواف -----
@@ -172,8 +205,9 @@
   }
 
   // ----- الكاميرا المباشرة -----
-  const L = { stream: null, timer: 0, last: null, stable: 0, auto: true, busy: false };
-  async function openLive() {
+  const L = { stream: null, timer: 0, last: null, stable: 0, auto: true, busy: false, qr: false, deep: false };
+  async function openLive(qr) {
+    L.qr = qr === true;
     root.classList.add('on');
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { fallback(); return; }
     try {
@@ -181,8 +215,8 @@
     } catch (e) { fallback(); return; }
     const v = $('dsV'); v.srcObject = L.stream; $('dsLive').classList.add('on');
     try { await v.play(); } catch (e) {}
-    L.last = null; L.stable = 0;
-    $('dsDoneL').hidden = !pages.length; $('dsDoneL').textContent = '✓ انتهيت (' + pages.length + (pages.length > 1 ? ' صفحات)' : ' صفحة)');
+    L.last = null; L.stable = 0; $('dsAuto').hidden = L.qr; if (L.qr) $('dsMsg').textContent = 'قرّب الجوال حتى يملأ الباركود نصف الشاشة';
+    $('dsDoneL').hidden = L.qr || !pages.length; $('dsDoneL').textContent = '✓ انتهيت (' + pages.length + (pages.length > 1 ? ' صفحات)' : ' صفحة)');
     clearInterval(L.timer); L.timer = setInterval(liveTick, 220);
   }
   function fallback() { show('dsFb'); } // الكاميرا داخل الصفحة غير متاحة: زر لكاميرا الجهاز (يحتاج لمسة من المستخدم) والصورة تمر بالماسح
@@ -193,6 +227,7 @@
   }
   function liveTick() {
     const v = $('dsV'); if (!v.videoWidth || L.busy) return;
+    if (L.qr) { qrTick(); return; }
     const o = $('dsOv'), r = o.getBoundingClientRect(); o.width = r.width; o.height = r.height;
     const k = Math.min(o.width / v.videoWidth, o.height / v.videoHeight), ox = (o.width - v.videoWidth * k) / 2, oy = (o.height - v.videoHeight * k) / 2;
     const x = o.getContext('2d'); x.clearRect(0, 0, o.width, o.height);
@@ -208,8 +243,9 @@
     if (L.auto && L.stable >= need) capture();
   }
   async function capture() {
+    if (L.qr) { L.deep = true; $('dsMsg').textContent = 'جارٍ القراءة… ثبّت الجوال'; qrTick(); return; }
     const v = $('dsV'); if (!v.videoWidth || L.busy) return; L.busy = true;
-    const c = toCanvas(v); if (navigator.vibrate) navigator.vibrate(40);
+    const c = window.QR.full(v); if (navigator.vibrate) navigator.vibrate(40);
     closeLive(); L.busy = false; await addSource(c);
   }
 
@@ -233,11 +269,13 @@
         file.scanOne = true; // صفحات فاتورة واحدة: لا يُسأل عن التقسيم
       }
     } catch (e) { busy(false); alert('تعذّر تجهيز الملف: ' + (e.message || e)); return; }
+    const q = pages.find(p => p.qr && p.qr.zatca); if (q) file.qr = q.qr.raw;
     busy(false);
     const cb = onDone; close();
     if (cb) cb([file]);
   }
   function close() {
+    L.qr = L.deep = false;
     closeLive(); pages.forEach(p => p.url && URL.revokeObjectURL(p.url)); pages = []; cur = -1; edSrc = null;
     if (root) root.classList.remove('on');
   }
@@ -247,7 +285,7 @@
     async addFile(file, cb) { // صورة من كاميرا الجهاز (عند تعذّر الكاميرا داخل الصفحة)
       build(); if (cb) onDone = cb;
       const u = URL.createObjectURL(file);
-      try { const im = new Image(); im.src = u; await im.decode(); await addSource(toCanvas(im)); }
+      try { const im = new Image(); im.src = u; await im.decode(); const c = window.QR.full(im); if (L.qr) await closeShot(c); else await addSource(c); }
       catch (e) { close(); if (onDone) onDone([file]); } // صورة لا يقرؤها المتصفح: تُقرأ كما هي
       finally { URL.revokeObjectURL(u); }
     }

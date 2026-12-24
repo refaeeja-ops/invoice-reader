@@ -52,7 +52,7 @@
         return r.parts.map(p => p.s.trim()).join('  ');
       }).join('\n');
     } catch (e) { items = []; }
-    return { canvas: c, text, items };
+    return { canvas: c, text, items, n: p };
   }
   async function pdfPages(file) { await libs();
     if (!window.pdfjsLib) throw new Error('تعذّر تحميل قارئ PDF.');
@@ -60,30 +60,32 @@
     const n = Math.min(doc.numPages, 5), out = [];
     for (let p = 1; p <= n; p++) out.push(await renderPdfPage(doc, p));
     if (doc.numPages > 5) out.push(await renderPdfPage(doc, doc.numPages)); // والصفحة الأخيرة (فيها غالبًا الإجمالي والضريبة)
-    return { pages: out, total: doc.numPages };
+    return { pages: out, total: doc.numPages, doc };
   }
 
-  // ---------- رمز QR ----------
-  function scanQR(canvas) {
-    if (!window.jsQR) return null;
-    const tryRegion = (sx, sy, sw, sh, target) => {
-      const r = Math.min(1.5, target / Math.max(sw, sh));
-      const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(sw * r)); c.height = Math.max(1, Math.round(sh * r));
-      const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(canvas, sx, sy, sw, sh, 0, 0, c.width, c.height);
-      const d = x.getImageData(0, 0, c.width, c.height);
-      const res = jsQR(d.data, c.width, c.height, { inversionAttempts: 'attemptBoth' });
-      return res && res.data ? res.data : null;
-    };
-    const W = canvas.width, H = canvas.height;
-    const regions = [[0, 0, W, H, 1000], [0, 0, W, H, 1800], [0, H / 2, W, H / 2, 1400], [0, 0, W, H / 2, 1400],
-      [0, H / 2, W / 2, H / 2, 1000], [W / 2, H / 2, W / 2, H / 2, 1000], [0, 0, W / 2, H / 2, 1000], [W / 2, 0, W / 2, H / 2, 1000],
-      [0, H / 3, W, H / 3, 1400], [0, 2 * H / 3, W, H / 3, 1400]];
-    let firstText = null;
-    for (const [sx, sy, sw, sh, t] of regions) {
-      const s = tryRegion(sx, sy, sw, sh, t);
-      if (s) { const z = P.parseZatcaQR(s); if (z) return { zatca: z, raw: s }; if (!firstText) firstText = s; }
+  // ---------- رمز QR (qr.js) ----------
+  // الصورة: من دقتها الأصلية. PDF: من صفحاته، ثم الصفحة التي وُجد فيها رمز لم يُقرأ (وإلا الأولى والأخيرة) بدقة أعلى. وأخيرًا القارئ القديم
+  async function findQR(file, img, list, doc) {
+    if (file.qr) { const z = window.QR.parse(file.qr); if (z.zatca) return z; } // قرأه الماسح من الصورة الأصلية
+    let text = null; const use = r => { if (r && r.zatca) return r; if (r && r.raw && !text) text = r; return null; };
+    let g;
+    if (img) { const big = Math.max(img.naturalWidth, img.naturalHeight) > 2400 ? window.QR.full(img) : list[0].canvas;
+      g = use(await window.QR.read(big)); if (big !== list[0].canvas) big.width = big.height = 0; if (g) return g; }
+    else {
+      const hit = [];
+      for (let i = 0; i < list.length; i++) { const r = await window.QR.read(list[i].canvas, { quick: true }); if (g = use(r)) return g; if (r && !r.raw) hit.push(i); }
+      for (const i of hit.length ? hit : [...new Set([0, list.length - 1])]) {
+        try { const c = await pdfHi(doc, list[i].n); g = use(await window.QR.read(c)); c.width = c.height = 0; if (g) return g; } catch (e) { console.warn(e); }
+      }
     }
-    return firstText ? { zatca: null, raw: firstText } : null;
+    for (const p of list) if (g = use(window.QR.old(p.canvas))) return g;
+    return text;
+  }
+  async function pdfHi(doc, n) {
+    const pg = await doc.getPage(n), v0 = pg.getViewport({ scale: 1 }), v = pg.getViewport({ scale: 4000 / Math.max(v0.width, v0.height) });
+    const c = document.createElement('canvas'); c.width = Math.round(v.width); c.height = Math.round(v.height);
+    const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    await pg.render({ canvasContext: x, viewport: v }).promise; return c;
   }
 
   // ---------- قراءة النص (Tesseract) ----------
@@ -430,15 +432,14 @@
   async function processFile(file, say) {
     await libs();
     const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
-    let list;
-    if (isPdf) { const r = await pdfPages(file); list = r.pages; if (r.total > 6) toast(`ستُقرأ أول 5 صفحات والصفحة الأخيرة (${r.total})`); }
+    let list, img = null, doc = null;
+    if (isPdf) { const r = await pdfPages(file); list = r.pages; doc = r.doc; if (r.total > 6) toast(`ستُقرأ أول 5 صفحات والصفحة الأخيرة (${r.total})`); }
     else {
       const url = URL.createObjectURL(file);
-      try { list = [{ canvas: toCanvas(await loadImg(url), 2400), text: '' }]; } finally { URL.revokeObjectURL(url); }
+      try { img = await loadImg(url); list = [{ canvas: toCanvas(img, 2400), text: '' }]; } finally { URL.revokeObjectURL(url); }
     }
     say('جارٍ البحث عن رمز QR الضريبي…'); setProg(0.06);
-    let q = null, qRaw = null;
-    for (const p of list) { const s = scanQR(p.canvas); if (s) { qRaw = s.raw; if (s.zatca) { q = s.zatca; break; } } }
+    const qr = await findQR(file, img, list, doc), q = qr && qr.zatca, qRaw = qr && qr.raw; img = null;
     const fin = d => { d.qr_raw = qRaw || ''; d._qr = q; d.file = pathOf(file) || 'صورة من الكاميرا'; d.file_name = file.name || ''; return d; };
     const hasText = list.every(p => (p.text || '').replace(/\s/g, '').length >= 40);
     let local = null;
@@ -533,10 +534,10 @@
   let storeWarned = false;
   const storeWarn = m => { if (storeWarned) return; storeWarned = true; toast(m); };
   const IMG = {
-    get: async k => { const r = await IMG0.get(k); if (r && r.buf && !r.blob) { try { r.blob = new File([r.buf], r.name || 'invoice', { type: r.type || '' }); } catch { r.blob = new Blob([r.buf], { type: r.type || '' }); } } return r; },
+    get: async k => { const r = await IMG0.get(k); if (r && r.buf && !r.blob) { try { r.blob = new File([r.buf], r.name || 'invoice', { type: r.type || '' }); } catch { r.blob = new Blob([r.buf], { type: r.type || '' }); } if (r.qr) r.blob.qr = r.qr; } return r; },
     put: async (k, rec) => {
       const v = { pages: (rec && rec.pages) || [], at: Date.now() }; // at: عمر الملف (التنظيف لا يحذف ملفًا حديثًا)
-      if (rec && rec.blob) { try { v.buf = await rec.blob.arrayBuffer(); v.type = rec.blob.type || ''; v.name = rec.blob.name || ''; } catch (e) { console.warn(e); } }
+      if (rec && rec.blob) { try { v.buf = await rec.blob.arrayBuffer(); v.type = rec.blob.type || ''; v.name = rec.blob.name || ''; if (rec.blob.qr) v.qr = rec.blob.qr; /* رمز QR الذي قرأه الماسح: لا يضيع عند إعادة القراءة */ } catch (e) { console.warn(e); } }
       if (await IMG0.put2(k, v)) return true;
       if (v.buf) { delete v.buf; if (await IMG0.put2(k, v)) { storeWarn('حُفظت صور الفواتير بدون الملف الأصلي: مساحة المتصفح لا تكفي'); return true; } }
       storeWarn('تعذّر حفظ صورة الفاتورة في هذا المتصفح. يمكنك إرفاق الملف لاحقًا من «مراجعة الفاتورة»'); return false;

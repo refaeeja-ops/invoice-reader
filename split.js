@@ -310,7 +310,7 @@
             const c = document.createElement('canvas'); c.width = Math.round(v.width); c.height = Math.round(v.height);
             const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
             await pg.render({ canvasContext: x, viewport: v }).promise;
-            let qr = null; try { qr = scanQR(c); } catch { }
+            let qr = null; try { const r = await window.QR.read(c, { quick: true }); qr = (r && r.zatca) || scanQR(c) || (r ? {} : null); } catch { }
             S.pages.push({ img: c.toDataURL('image/jpeg', 0.75), qr, mark: false, skip: false });
             c.width = c.height = 0;
           } catch (e) { console.warn(e); S.pages.push({ img: '', qr: null, mark: false, skip: false }); }
