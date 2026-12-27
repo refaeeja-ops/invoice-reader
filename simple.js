@@ -3149,7 +3149,7 @@
       <small>يُحفظ المفتاح داخل الإقرار فقط ولا يبقى في هذا المتصفح. المفتاح المجاني من aistudio.google.com/apikey.</small>` : ''}
       <small>تُرسل صور الفواتير إلى Google Gemini (المستوى المجاني) لقراءتها. في المستوى المجاني قد تستخدم Google المحتوى لتحسين خدماتها، فاختر «عند الطلب فقط» ولا تضغط الزر إن كانت الفاتورة سرية.</small></div>`;
   }
-  document.addEventListener('change', e => { if (e.target.name !== 'aimode') return; ai.mode = e.target.value; if (ai.state !== 'ok') ai.state = ''; ai.pauseUntil = 0; try { localStorage.setItem(AIM, ai.mode); } catch { } drawSync(); toast('✨ الذكاء الاصطناعي: ' + AI_MN[ai.mode]); });
+  document.addEventListener('change', e => { if (e.target.name !== 'aimode') return; ai.mode = e.target.value; if (ai.state !== 'ok') ai.state = ''; ai.pauseUntil = 0; try { localStorage.setItem(AIM, ai.mode); } catch { } drawSync(); zxDraw(); toast('✨ الذكاء الاصطناعي: ' + AI_MN[ai.mode]); });
   document.addEventListener('submit', async e => {
     if (e.target.id !== 'aiKeyForm' || !gs) return; e.preventDefault();
     const key = $('aiKey').value.trim(), go = $('aiKeyGo'); if (!key) return;
@@ -4753,14 +4753,30 @@
     if ((t === 's' || t === 'z') && !tplOpen()) { tplUnlock().then(o => { if (o) showTab(t, force); else if (curTab === 's' || /^#(suppliers|templates)$/.test(location.hash)) showTab('i', true); }); return; }
     if (t === 'z') { showTab('s', force); setTimeout(() => { const z = $('zSec'); if (z) z.scrollIntoView({ block: 'start' }); }, 50); return; } // القوالب في تبويب «الموردون والقوالب»
     if (!force && curTab === 'd' && t !== 'd' && deUnsaved()) { deLeave(() => { showTab(t, true); window.scrollTo(0, 0); }); return; }
-    const hmPrev = curTab; curTab = t;
+    const hmPrev = curTab; curTab = t; if (t === 's' && hmPrev !== 's') zxIn(hmPrev);
     if (t === 'd' && hmPrev !== 'd') try { dRep = 't'; $('dRep').querySelectorAll('[data-drep]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.drep === 't'))); } catch (e) { } // عند الدخول إلى الإقرار يكون العرض الافتراضي «الفواتير» (طلب المستخدم 18 ديسمبر)
     if (t !== 'h') { const us = $('upSec'), ls = $('lT') && $('lT').closest('section'); if (us && ls && us.parentNode !== ls.parentNode) ls.parentNode.insertBefore(us, ls); }
     Object.keys(TABS).forEach(k => { if (k !== 'i') document.body.classList.toggle('tab-' + k, t === k); $(TABS[k][0]).setAttribute('aria-selected', t === k); });
-    const hs = TABS[t][1]; if (location.hash !== hs) { const u = hs || location.pathname + location.search; if (hmPrev === 'h' && t !== 'h' && !popNav) history.pushState(null, '', u); else history.replaceState(null, '', u); } // من الخطوات إلى غيرها: زر الرجوع في المتصفح يعيد إلى الخطوات
+    const hs = TABS[t][1]; if (location.hash !== hs) { const u = hs || location.pathname + location.search; if (!popNav && t === 's' && hmPrev !== 's') history.pushState({ zx: 1 }, '', u); else if (hmPrev === 'h' && t !== 'h' && !popNav) history.pushState(null, '', u); else history.replaceState(null, '', u); } // من الخطوات إلى غيرها: زر الرجوع في المتصفح يعيد إلى الخطوات
     if (t === 'i' || t === 'v' || t === 'h') draw(); if (t === 'u') drawU(); if (t === 'd') { if (!tabD.data) loadTab('d'); else if (hmPrev !== 'd') dEnter(); } if (t === 's' && !tabS.data) loadTab('s');
-    nvFromTab(t);
+    nvFromTab(t); zxDraw();
   }
+  // الخروج من تبويب «الموردون والقوالب» (طلب المستخدم 27 ديسمبر): شريط ثابت يعيد إلى التبويب السابق، ويتراجع عن إعداد الذكاء الاصطناعي إن تغيّر في هذه الزيارة
+  const zx = { from: 'i', ai: '' };
+  const ZX_T = { i: '🧾 الفواتير', v: '🧾 الفواتير', d: '📊 الإقرار' };
+  function zxIn(prev) { zx.from = ZX_T[prev] ? prev : 'i'; zx.ai = ai.mode; }
+  function zxDraw() {
+    const b = $('nvX'); if (!b) return; const on = curTab === 's'; b.hidden = !on; if (!on) return;
+    const ch = ai.mode !== zx.ai;
+    b.innerHTML = `<b>🏢 الموردون والقوالب</b>${ch ? `<span>غيّرت إعداد الذكاء الاصطناعي إلى «${esc(AI_MN[ai.mode])}»</span>` : ''}<span class="nvxb">${ch ? '<button type="button" data-zx="keep">✓ إبقاء التغيير والخروج</button>' : ''}<button type="button" class="nvxq" data-zx="undo">✕ خروج بلا تغيير</button></span>`;
+    document.documentElement.style.setProperty('--navh', $('topNav').offsetHeight + 12 + 'px');
+  }
+  function zxOut(keep) {
+    if (!keep && ai.mode !== zx.ai) { ai.mode = zx.ai; try { localStorage.setItem(AIM, ai.mode); } catch { } drawSync(); toast('أُعيد إعداد الذكاء الاصطناعي إلى «' + AI_MN[ai.mode] + '»'); }
+    if (history.state && history.state.zx) { history.back(); return; } // نفس زر الرجوع في المتصفح
+    showTab(zx.from, true); window.scrollTo(0, 0);
+  }
+  $('nvX').addEventListener('click', e => { const b = e.target.closest('[data-zx]'); if (b) zxOut(b.dataset.zx === 'keep'); });
   // ---------- الأزرار العلوية: إضافة / المراجعة والاعتماد / الرفع / الإقرار / الإعدادات ----------
   let nvCur = '';
   const NV_TAB = { add: 'i', rev: 'i', up: 'v', fin: 'd', upd: 'd', dec: 'd' }; // التبسيط (10 ديسمبر): ثلاثة أقسام فقط: rev = «🧾 الفواتير» (الإضافة والمراجعة معًا)، dec = «📊 الإقرار» (البحث والتقارير والتعديل)، والإعدادات. add/fin/upd أسماء قديمة تُحوَّل إليهما // upd = «② تحديث الإقرار»، fin = «🔎 البحث والتقارير» (للعرض فقط)
@@ -4776,6 +4792,7 @@
   }
   function nvSync() {
     try { const top = nvCur === 'up' || nvCur === 'add' ? 'rev' : nvCur === 'upd' || nvCur === 'fin' ? 'dec' : nvCur; document.querySelectorAll('#topNav [data-nv]').forEach(b => { if (b.dataset.nv === top) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+      if (curTab === 's') $('nvMoreB').setAttribute('aria-current', 'page'); else $('nvMoreB').removeAttribute('aria-current');
       document.querySelectorAll('#rvSt [data-rvs]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.rvs === (nvCur === 'upd' ? 'upd' : 'rev'))));
       const nr = list.filter(x => !x.verified).length, nu = list.filter(x => pendUp(x) && !x.upQd).length;
       $('nvRev').textContent = nr || ''; { const b = $('nvIpd'); if (b) b.textContent = nr || ''; } { const u = $('nvUc'), k = ucNeed().length; u.textContent = k || ''; $('nvMc').textContent = k || ''; $('nvMoreB').title = k ? `مركز الرفع: ${k} تحتاج إجراءً منك` : ''; } $('rvN1').textContent = nr || ''; { let n3 = trash.length; try { n3 += list.filter(isDupX).length; } catch (e) { } $('rvN3').textContent = n3 || ''; }
