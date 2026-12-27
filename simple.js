@@ -3162,18 +3162,38 @@
     } catch (er) { toast('تعذّر الاتصال بالإقرار'); }
     const g = $('aiKeyGo'); if (g) { g.disabled = false; g.textContent = 'حفظ المفتاح في الإقرار'; }
   });
+  // الربط بالإقرار: التحقق من البريد والرمز في الإقرار أولًا، ثم حفظهما على الجهاز
+  async function lnkDo(email, token) {
+    await gsCall({ email, token }); gs = { url: GURL, email, token }; try { localStorage.setItem(GKEY, JSON.stringify(gs)); } catch { }
+    $('zSync').innerHTML = ''; toast('تم الربط بالإقرار ✓'); zSync();
+    if (curTab === 'd') loadTab('d', true); else if (curTab === 's') loadTab('s', true);
+  }
+  // نافذة الربط: تفتح من أي مكان يحتاج الربط بلا رمز القوالب (كان النموذج داخل تبويب «الموردون والقوالب» المقفل فقط)
+  function lnkOpen() {
+    if (!GURL) { toast('رابط الإقرار غير مضبوط في التطبيق'); return; }
+    const d = $('lnkDlg'); $('lnkE').hidden = true; if (!d.open) d.showModal(); setTimeout(() => $('lnkEmail').focus(), 50);
+  }
+  $('lnkNo').onclick = () => $('lnkDlg').close();
+  $('lnkForm').addEventListener('submit', async e => {
+    e.preventDefault(); const go = $('lnkGo'), er = $('lnkE'); if (go.disabled) return;
+    const email = $('lnkEmail').value.trim().toLowerCase(), token = $('lnkToken').value.trim();
+    er.hidden = true; go.disabled = true; go.textContent = 'جارٍ الربط…';
+    try { await lnkDo(email, token); $('lnkToken').value = ''; $('lnkDlg').close(); }
+    catch (x) { er.textContent = '⚠ ' + ((x && x.message) || 'تعذّر الربط'); er.hidden = false; }
+    go.disabled = false; go.textContent = 'ربط بالإقرار';
+  });
   document.addEventListener('submit', async e => {
     if (e.target.id !== 'zsForm') return; e.preventDefault();
     const email = $('zsEmail').value.trim().toLowerCase(), token = $('zsToken').value.trim();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !token) { toast('اكتب البريد ورمز الدخول'); return; }
     $('zsGo').disabled = true; $('zsGo').textContent = 'جارٍ الربط…';
-    try { await gsCall({ email, token }); gs = { url: GURL, email, token }; try { localStorage.setItem(GKEY, JSON.stringify(gs)); } catch { }
-      $('zSync').innerHTML = ''; await zSync(); toast('تم الربط: القوالب محفوظة في الإقرار'); }
+    try { await lnkDo(email, token); }
     catch (er) { toast((er && er.message) || 'تعذّر الربط'); const g = $('zsGo'); if (g) { g.disabled = false; g.textContent = 'ربط بالإقرار'; } }
   });
   document.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'zsNow') zSync();
+    if (b.dataset.lnk) lnkOpen();
     if (b.dataset.skip) skipJob(b.dataset.skip, b.dataset.how);
     if (b.id === 'aiSet') { showTab('z'); setTimeout(() => { const x = document.querySelector('.aibox'); if (x) x.scrollIntoView({ block: 'center' }); }, 50); }
 
@@ -3772,7 +3792,7 @@
   const blob64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(new Error('تعذّرت قراءة الملف')); r.readAsDataURL(b); });
   function fiNeed() {
     if (!GURL) { toast('رابط الإقرار غير مضبوط في التطبيق'); return false; }
-    if (!gs) { toast('اربط التطبيق بالإقرار أولًا: اكتب بريدك ورمز الدخول'); showTab('z'); const f = $('zsEmail'); if (f) { f.scrollIntoView({ block: 'center', behavior: RM ? 'auto' : 'smooth' }); setTimeout(() => f.focus({ preventScroll: true }), 300); } return false; }
+    if (!gs) { lnkOpen(); return false; }
     return true;
   }
   async function fiCall(body, ms) {
@@ -4803,7 +4823,7 @@
   const tcKey = t => (t === 'd' ? 'decl' : 'sup') + '|' + (t === 'd' ? (tabD.all ? 'all' : dSince()) : '');
   async function loadTab(t, force) {
     const o = t === 'd' ? tabD : tabS;
-    if (!GURL || !gs) { $(o.note).textContent = 'اربط التطبيق بالإقرار أولًا (البريد والرمز) لعرض هذا التبويب.'; $(o.note).className = 'tnote bad'; return; }
+    if (!GURL || !gs) { $(o.note).innerHTML = 'اربط التطبيق بالإقرار أولًا (البريد والرمز) لعرض هذا التبويب. <button type="button" class="primary" data-lnk="1">🔗 ربط بالإقرار</button>'; $(o.note).className = 'tnote bad'; return; }
     if (t === 'd') tabD.ld = (tabD.ld || 0) + 1;
     let stamp = '', chk = null;
     if (!o.data && !force) { const c = await TC.get(tcKey(t)); // أول فتح: النسخة المحلية فورًا
@@ -5869,6 +5889,7 @@
     if (s === 'hub') { setHub(); return; }
     if (s === 'tpl') { $('setDlg').close(); showTab('z'); nvSet('set'); return; }
     if (s === 'sup') { $('setDlg').close(); showTab('s'); nvSet('set'); return; }
+    if (s === 'conn' && !gs) { $('setDlg').close(); lnkOpen(); return; }
     if (s === 'conn') { $('setDlg').close(); showTab('s'); setTimeout(() => { const z = $('zSync'); if (z) z.scrollIntoView({ block: 'start', behavior: RM ? 'auto' : 'smooth' }); }, 80); return; }
     if (s === 'lock') { try { sessionStorage.removeItem(SETK); sessionStorage.removeItem('invoice-simple-set-tok'); sessionStorage.removeItem('invoice-simple-set-open'); } catch { } $('setDlg').close(); toast('🔒 قُفلت الإعدادات'); return; }
     if (s === 'dev') { const p = b.closest('p'); p.innerHTML = `<input id="devNm" value="${esc(hmDev.name)}" maxlength="30" aria-label="اسم هذا الجهاز"> <button type="button" data-set="devok">حفظ</button>`; $('devNm').focus(); return; }
