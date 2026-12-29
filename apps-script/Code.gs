@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261261;
+const CODE_VER = 20261262;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -188,6 +188,32 @@ function srcEdit_(ss, invId, ch) { // تعديل من نافذة ✏️: الخ�
   const det = detSheet_(ss), o = detByInv_(ss, invId); if (!o) return ''; // صفوف AppSheet لا صف لها في «تفاصيل الفواتير»
   const a = (srcOk_(o.r[DC.src]) || '1?????').split(''); pos.forEach(i => { a[i] = 'm'; }); const v = a.join('');
   det.getRange(o.row, DC.src + 1).setValue(v); return v;
+}
+// ---------- علامة «✓ روجعت» في تبويب «مراجعة فواتير المورد» (طلب المستخدم 29 ديسمبر): ورقة مستقلة، ولا يُضاف شيء إلى InvoiceT ----------
+// تعمل لكل الفواتير (التطبيق و AppSheet). البصمة = الخانات الخمس وقت المراجعة: إن تغيّر أي منها بعد ذلك (من أي مكان) تعود الفاتورة «لم تُراجع»
+const REV_SHEET = 'مراجعة الفواتير', REV_HEAD = ['InvID', 'البيانات وقت المراجعة', 'راجعها', 'وقت المراجعة'];
+const revFp_ = (no, sup, dt, am, vt) => [invKey_(no), str_(sup), dKey_(dt), Number(am).toFixed(2), Number(vt).toFixed(2)].join('|');
+const revSeen_ = o => o && typeof o === 'object' ? revFp_(o.no, o.sup, o.dt, o.am, o.vt) : '';
+const revRow_ = (h, r) => { const g = n => { const i = hIdx_(h, n); return i >= 0 ? r[i] : ''; }; return revFp_(g('InvoiceNo'), g('SupID'), hIdx_(h, 'InvDate') >= 0 ? g('InvDate') : g('Date'), g('Invamount'), g('InvVat')); };
+function revMap_(ss) { const m = {}, sh = sheet_(ss, REV_SHEET); if (sh) values_(sh).slice(1).forEach(r => { const k = idS_(r[0]).toUpperCase(); if (k) m[k] = { fp: String(r[1] || ''), at: r[3] }; }); return m; }
+function revPut_(ss, L, who) { // L: [{id, fp}] — fp فارغة = إزالة العلامة
+  let sh = sheet_(ss, REV_SHEET);
+  if (!sh) { sh = ss.insertSheet(REV_SHEET); sh.getRange(1, 1, 1, REV_HEAD.length).setValues([REV_HEAD]).setFontWeight('bold'); if (sh.setFrozenRows) sh.setFrozenRows(1); if (sh.setRightToLeft) sh.setRightToLeft(true); }
+  const v = values_(sh), at = {}, now = new Date(); v.forEach((r, i) => { if (i) at[idS_(r[0]).toUpperCase()] = i + 1; }); let n = Math.max(v.length, 1);
+  L.forEach(o => { const k = idS_(o.id).toUpperCase(); let row = at[k]; if (!row) { if (!o.fp) return; row = at[k] = ++n; }
+    sh.getRange(row, 1, 1, 2).setNumberFormat('@'); sh.getRange(row, 1, 1, REV_HEAD.length).setValues([[idS_(o.id), o.fp, who, now]]); });
+  return now;
+}
+function invRev_(ss, b, who) { // items: [{invId, on, seen}] — seen: ما رآه المستخدم على الشاشة، فلا تُعلَّم فاتورة تغيّرت بعد تحميلها
+  const T = tgt_(ss), items = Array.isArray(b.items) ? b.items.slice(0, 200) : [], sh = sheet_(T, 'InvoiceT'), v = values_(sh); if (!v.length) return { ok: false, error: 'لا توجد ورقة InvoiceT في الإقرار' };
+  const h = v[0].map(str_), ci = hIdx_(h, 'InvID'), by = {}; v.forEach((r, i) => { if (i) by[idS_(r[ci]).toUpperCase()] = r; });
+  const put = [], results = items.map(o => { const id = idS_(o && o.invId), r = by[id.toUpperCase()];
+    if (!idOk_(id) || !r) return { ok: false, invId: id, code: 'gone', error: 'الفاتورة ' + idTxt_(id) + ' غير موجودة في الإقرار' };
+    if (trLocked_(h, r)) return { ok: false, invId: id, code: 'moved', error: TR_LOCK_MSG_ };
+    const fp = revRow_(h, r); if (o.on && revSeen_(o.seen) !== fp) return { ok: false, invId: id, code: 'conflict', error: 'تغيّرت بيانات الفاتورة ' + idTxt_(id) + ' بعد تحميل الجدول. حدّث الجدول ثم راجعها' };
+    put.push({ id, fp: o.on ? fp : '' }); return { ok: true, invId: id, on: !!o.on }; });
+  if (put.length) revPut_(ss, put, who);
+  return { ok: true, rev: 1, results };
 }
 function detRow_(det, id, v, tag) { v = v || values_(det); for (let i = v.length - 1; i >= 1; i--) if (str_(v[i][DC.id]) === id) { if (tag && !str_(v[i][DC.st]).endsWith(tag)) return null; return { row: i + 1, r: v[i] }; } return null; }
 // صفوف «تفاصيل الفواتير» التي تخص الملف النهائي الحالي فقط: حالتها تنتهي بعلامة الملف (تغيير الرابط في الإعدادات لا يخلط أرقام ملفين)
@@ -608,13 +634,14 @@ function tabData0_(ss, kind, since) {
   if (since && di >= 0 && /^\d{4}-\d{2}-\d{2}$/.test(since)) rows = rows.filter(r => { const v = r[di], d = v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : str_(v).slice(0, 10); if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d < since) { older++; return false; } return true; });
   if (ii >= 0) rows.sort((x, y) => idNum_(y[ii]) - idNum_(x[ii]) || (idS_(y[ii]) > idS_(x[ii]) ? 1 : idS_(y[ii]) < idS_(x[ii]) ? -1 : 0)); // الأحدث أولًا (الرقم في أول InvID)
   const invNm = {}, invSrc = {}; { const det = sheet_(ss, DET_SHEET), dv = det ? values_(det) : []; dv.slice(1).forEach(r => { const k = idS_(r[DC.inv]); if (k && r.length > DC.nm && !/^محذوفة/.test(str_(r[DC.st]))) { invNm[k] = str_(r[DC.nm]); invSrc[k] = r.length > DC.src ? srcOk_(r[DC.src]) : ''; } }); } // آخر صف لكل InvID
-  rows = rows.slice(0, 8000).map(r => { const o = r.map(fmt); if (si >= 0) { const nm = str_(names[str_(r[si])]), w = ii >= 0 ? invNm[idS_(r[ii])] || '' : ''; o.push(nm, w && nameKey_(w) !== nameKey_(nm) ? w : '', vats[str_(r[si])] || '', ii >= 0 ? invSrc[idS_(r[ii])] || '' : ''); } return o; });
+  const rvM = revMap_(ss), rvOf = r => { const m = ii >= 0 ? rvM[idS_(r[ii]).toUpperCase()] : null; return m && m.fp && m.fp === revRow_(h, r) ? str_(fmt(m.at)) || '1' : ''; }; // «✓ روجعت»: وقت المراجعة، ما لم تتغير بياناتها بعدها
+  rows = rows.slice(0, 8000).map(r => { const o = r.map(fmt); if (si >= 0) { const nm = str_(names[str_(r[si])]), w = ii >= 0 ? invNm[idS_(r[ii])] || '' : ''; o.push(nm, w && nameKey_(w) !== nameKey_(nm) ? w : '', vats[str_(r[si])] || '', ii >= 0 ? invSrc[idS_(r[ii])] || '' : '', rvOf(r)); } return o; });
   // قاعدة المستخدم 18 ديسمبر: مورد برقم ضريبي مخالف للقواعد (فارغ، طوله ليس 10 أو 15، لا يبدأ بـ3، أو 15 خانة لا تنتهي بـ3، أو رقمنا كمشترٍ) → تنبيه في ملخص الإقرار
   const badVat = []; { const cnt = {}; if (si >= 0) t.slice(1).forEach(r => { const k = str_(r[si]); if (k) cnt[k] = (cnt[k] || 0) + 1; });
     if (s.length) { const sh = s[0].map(str_), a = sh.indexOf('SupID'), n = sh.indexOf('SupfName'), v = hIdx_(sh, 'VATID'), seen = {}; if (a >= 0 && v >= 0) s.slice(1).filter(nonEmpty).forEach(r => { const id = str_(r[a]); if (!id || seen[id]) return; seen[id] = 1;
       const why = vatBad_(r[v]); if (why) badVat.push({ id, name: n >= 0 ? str_(r[n]) : '', vat: str_(r[v]), why, n: cnt[id] || 0 }); }); }
     badVat.sort((x, y) => y.n - x.n); }
-  return { ok: true, tab: 1, title: ss.getName(), head: si >= 0 ? h.concat(['اسم المورد', 'الاسم في الفاتورة', 'الرقم الضريبي للمورد', 'مصدر البيانات']) : h, rows, total, older, since: older ? since : '', lists: declLists_(ss), badVat: badVat.slice(0, 100) };
+  return { ok: true, tab: 1, title: ss.getName(), head: si >= 0 ? h.concat(['اسم المورد', 'الاسم في الفاتورة', 'الرقم الضريبي للمورد', 'مصدر البيانات', 'روجعت']) : h, rows, total, older, since: older ? since : '', lists: declLists_(ss), badVat: badVat.slice(0, 100) };
 }
 // قوائم المشاريع والمنتجات ومنتجات كل مورد (لتعديل المشروع والمنتج من تبويب «الإقرار»)
 function declLists_(ss) {
@@ -846,6 +873,7 @@ function doPost(e) { T0_ = Date.now(); FI_ST_MEMO_ = null; RV_M_ = null;
       return json_({ ok: true, many: 1, results, ms: Date.now() - t0 });
     }
     if (body.action === 'invPull') { try { return json_(invPull_(ss, body, who)); } catch (er) { return json_({ ok: false, code: er && er.code || '', error: String(er && er.message || er) }); } } // التراجع عن رفع فاتورة (طلب المستخدم 17 ديسمبر)
+    if (body.action === 'invRev') { try { return json_(invRev_(ss, body, who)); } catch (er) { return json_({ ok: false, code: er && er.code || '', error: String(er && er.message || er) }); } } // علامة «✓ روجعت»
     if (body.action === 'invEdit') { try { return json_(invEdit_(ss, body, who)); } catch (er) { return json_({ ok: false, code: er && er.code || '', error: String(er && er.message || er) }); } } // تعديل بيانات فاتورة من صفحة الملف النهائي
     if (body.action === 'supAdd') { try { return json_(supAdd_(ss, body, who)); } catch (er) { return json_({ ok: false, code: er && er.code || '', error: String(er && er.message || er) }); } } // مورد جديد يدويًا
     if (body.action === 'invAddMany') { // عدة فواتير يدوية في طلب واحد (أسرع: اتصال وقفل وفتح ملف مرة واحدة)
@@ -1839,6 +1867,7 @@ function invEdit_(ss, b, who) {
   const h = v[0].map(str_), c = n => hIdx_(h, n), ci = c('InvID'), ri = v.findIndex((r, i) => i > 0 && idEq_(r[ci], id));
   if (ri < 0) return { ok: false, error: 'لم أجد الفاتورة ' + idTxt_(id) + ' في InvoiceT بالملف النهائي' };
   if (trLocked_(h, v[ri])) return { ok: false, code: 'moved', error: TR_LOCK_MSG_ };
+  if (b.seen && revSeen_(b.seen) !== revRow_(h, v[ri])) return { ok: false, code: 'conflict', error: 'عدّل جهاز آخر هذه الفاتورة بعد تحميل الجدول، فلم يُكتب فوق تعديله. حدّث الجدول وراجعها' };
   const no = str_(inv.InvoiceNo).trim(), sid = str_(inv.SupID), d = str_(inv.Date), tot = Number(inv.Total), vat = Number(inv.Vat);
   const miss = [!no && 'رقم الفاتورة', !/^\d{4}-\d{2}-\d{2}$/.test(d) && 'التاريخ', !(tot > 0) && 'مبلغ الفاتورة', !(vat > 0) && 'الضريبة', !sid && 'المورد'].filter(Boolean);
   if (miss.length) return { ok: false, error: 'ناقص أو غير صحيح: ' + miss.join('، ') };
@@ -1869,7 +1898,8 @@ function invEdit_(ss, b, who) {
     if (q && fid) { const S = fiState_(ss), f = DriveApp.getFileById(fid), p = parentOf_(f);
       if (S.df && (!p || p.getName() !== q)) { const qf = subFolder_(S.df, q).f; f.moveTo(qf); moved = q; invFileSet_(T, ri + 1, q + '/' + f.getName(), f.getUrl()); } } } catch (e) { moved = ''; } }
   let src = ''; try { src = srcEdit_(ss, id, ch); } catch (e) { }
-  return { ok: true, invId: id, changed: ch, supName: cn >= 0 ? str_(s[cn]) : '', moved, src };
+  let rev = ''; if (b.rev) { try { rev = str_(Utilities.formatDate(revPut_(ss, [{ id, fp: revFp_(no, idOut_(sid) || sid, d, tot, vat) }], who), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm')); } catch (e) { } } // «حفظ وتمت المراجعة» في طلب واحد
+  return { ok: true, invId: id, changed: ch, supName: cn >= 0 ? str_(s[cn]) : '', moved, src, rev };
 }
 // ↩ التراجع عن رفع فاتورة (طلب المستخدم 17 ديسمبر): يُحذف سطرها من InvoiceT ويُنقل ملفها من مجلد الوجهة إلى سلة Drive.
 // mode 'back': يُعاد ملفها وبياناتها إلى التطبيق لتعود «تحت المراجعة» ثم تُرفع من جديد برقم جديد. mode 'del': حذف نهائي.

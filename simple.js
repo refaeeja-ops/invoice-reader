@@ -4944,7 +4944,7 @@
     if (tabD.lim > D_STEP || !a || a.some((v, i) => v !== b[i])) { tabD.lim = D_STEP; drawTab('d'); } else { flQuiet(); dStLoad(); }
     dChk(); }
   // لا نبدّل بيانات الجدول أثناء تعديل أو حفظ أو نافذة مفتوحة: القيم المحمّلة هي التي تحمي تعديل جهاز آخر من الكتابة فوقه
-  const dHold = () => deIn.size || deUnsaved() || document.querySelector('dialog[open]') || $('dFlt').classList.contains('open');
+  const dHold = () => deIn.size || vr.pend.size || vr.busy || deUnsaved() || document.querySelector('dialog[open]') || $('dFlt').classList.contains('open');
   let dChkT = 0;
   function dNeed() { tabD.need = true; tabD.chkAt = 0; clearTimeout(dChkT); dChkT = setTimeout(dChk, 3000); } // بعد رفع فواتير إلى الإقرار
   async function dChk() {
@@ -5041,7 +5041,8 @@
     if (t === 'd') { dMoreSet(trs, R.length); tabD.sig = dSig(); }
     if (t === 'd') dTotals(j, E, R, q);
     if (t === 'd') { deBar(); dSortUi(E); dBulkBar(j, E, RS); tabD.rowsShown = E ? RS.map(r => String(r[E.id])) : [];  if (E && tabD.fo != null) dfLoad(String(tabD.fo)); }
-    if (t === 'd' && E && (nvCur === 'fin' || nvCur === 'dec') && dRep !== 't') dRepDraw(j, E, rows);
+    if (t === 'd') vrDraw(j, E);
+    if (t === 'd' && E && (nvCur === 'fin' || nvCur === 'dec') && dRep !== 't' && dRep !== 'v') dRepDraw(j, E, rows);
   }
   // 🔎 البحث والتقارير: ملخصات حسب المورد / ربع السنة والمشروع / المنتج (من الفواتير الظاهرة حسب الفلاتر)
   let dRep = 't';
@@ -5055,6 +5056,136 @@
     $('dT').innerHTML = `<table class="tt"><thead><tr><th>${H}</th><th>عدد الفواتير</th><th>مجموع المبالغ</th><th>مجموع الضريبة</th><th>قبل الضريبة</th></tr></thead><tbody>${L.map(([k, g]) => `<tr><td>${esc(k)}</td><td class="n">${g.n}</td><td class="n">${money(g.a)}</td><td class="n">${money(g.v)}</td><td class="n">${money(g.a - g.v)}</td></tr>`).join('') || '<tr><td class="tempty" colspan="5">لا فواتير بهذه الفلاتر</td></tr>'}</tbody>${L.length ? `<tfoot><tr><th>الإجمالي</th><th class="n">${T.n}</th><th class="n">${money(T.a)}</th><th class="n">${money(T.v)}</th><th class="n">${money(T.a - T.v)}</th></tr></tfoot>` : ''}</table>`;
     $('dSortW').innerHTML = ''; }
   $('dRep').addEventListener('click', e => { const b = e.target.closest('[data-drep]'); if (!b) return; dRep = b.dataset.drep; $('dRep').querySelectorAll('[data-drep]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); drawTab('d'); });
+  // ---------- 🔎 مراجعة فواتير المورد في ربع محدد (نموذج وافق عليه المستخدم 29 ديسمبر) ----------
+  // الربع ← موردوه فقط في القائمة ← الإجماليات والجدول (ترتيب من العناوين) ← نافذة: ملف الفاتورة بجانب بياناتها.
+  // «✓ روجعت» تُحفظ في ورقة «مراجعة الفواتير» (invRev)، وتزول وحدها إن تغيّرت البيانات الأساسية بعدها. كود إقرار أقدم: كل شيء يعمل بلا العلامة
+  const vr = { q: '', s: '', f: false, sort: { k: 'dt', dir: 1 }, ids: [], cur: null, D: null, O: null, ask: null, err: '', busy: false, pend: new Map(), t: 0, sending: false, z: 1 };
+  const VR_H = [['id', 'رقم'], ['no', 'الفاتورة'], ['dt', 'التاريخ'], ['am', 'مبلغ الفاتورة'], ['vt', 'الضريبة'], ['pd', 'المنتج'], ['pj', 'المشروع'], ['pm', 'طريقة الدفع'], ['rv', 'المراجعة']];
+  const vrQN = q => `الربع ${q[1]}`, vrQOf = (E, r) => dfQOf(String(r[E.dt] || '').slice(0, 10));
+  const vrIn = () => { const j = tabD.data, E = j && j.lists ? deCols(j) : null; return { j, E }; };
+  const vrRow = id => { const { j, E } = vrIn(); return E ? j.rows.find(r => String(r[E.id]) === String(id)) : null; };
+  const vrMine = (j, E) => j.rows.filter(r => vrQOf(E, r) === vr.q && String(r[E.sup] ?? '') === vr.s);
+  const vrLock = (E, r) => E.tr >= 0 && !blank(r[E.tr]);
+  const vrCnt = n => n === 1 ? 'فاتورة واحدة' : n === 2 ? 'فاتورتان' : n < 11 ? n + ' فواتير' : n + ' فاتورة';
+  const vrSeen = (E, r) => ({ no: String(r[E.no] ?? ''), sup: String(r[E.sup] ?? ''), dt: String(r[E.dt] ?? '').slice(0, 10), am: r[E.am], vt: r[E.vt] });
+  const vrSet = (el, h) => { if (el._h !== h) { el._h = h; el.innerHTML = h; } }; // لا نعيد رسم القائمة وهي مفتوحة إن لم تتغير
+  function vrDraw(j, E) {
+    const on = dRep === 'v', B = $('dVr'); $('dSec').classList.toggle('vrv', on); if (!on) return;
+    const none = t => { B.innerHTML = `<p class="tempty">${t}</p>`; B._ok = 0; };
+    if (!E || !(E.sup >= 0 && E.dt >= 0)) return none('حدّث كود الإقرار لعرض هذا التبويب.');
+    const QS = [...new Set(j.rows.map(r => vrQOf(E, r)).filter(Boolean))].sort((a, b) => (b.slice(3) + b[1]).localeCompare(a.slice(3) + a[1]));
+    if (!QS.length) return none('لا توجد فواتير في الإقرار.');
+    if (!QS.includes(vr.q)) vr.q = QS[0];
+    const S = new Map(); j.rows.forEach(r => { if (vrQOf(E, r) !== vr.q) return; const k = String(r[E.sup] ?? ''), g = S.get(k) || { n: 0, nm: String(E.nm >= 0 && r[E.nm] || k || 'بلا مورد') }; g.n++; S.set(k, g); });
+    const L = [...S].sort((a, b) => a[1].nm.localeCompare(b[1].nm, 'ar')); if (!S.has(vr.s)) vr.s = L[0][0];
+    const ix = L.findIndex(x => x[0] === vr.s), M = vrMine(j, E), has = E.rv >= 0, ok = has ? M.filter(r => !blank(r[E.rv])).length : 0, sum = (a, c) => a.reduce((s, r) => s + (dfNum(r[c]) || 0), 0);
+    const R = dSortRows(j, E, vr.f && has ? M.filter(r => blank(r[E.rv])) : M, vr.sort), lk = M.filter(r => vrLock(E, r)).length; vr.shown = R.map(r => String(r[E.id]));
+    if (!B._ok) { B.innerHTML = '<div class="vrpk"><div><small>ربع السنة</small><div id="vrQs"></div></div><div><small id="vrSn"></small><div class="vrs"><button type="button" data-vrm="-1" aria-label="المورد السابق">→</button><select id="vrSs" data-ssq aria-label="المورد"></select><button type="button" data-vrm="1" aria-label="المورد التالي">←</button></div></div></div><div class="vrt" id="vrTt"></div><div id="vrMs"></div><div class="vrc" id="vrCc"></div><div id="vrTb"></div>'; B._ok = 1; }
+    vrSet($('vrQs'), QS.length <= 4 ? `<div class="vrq" role="group" aria-label="ربع السنة">${QS.map(q => `<button type="button" data-vrq="${q}" aria-pressed="${q === vr.q}">${vrQN(q)}<small>${q.slice(3)}</small></button>`).join('')}</div>` : `<select id="vrQq" aria-label="ربع السنة">${QS.map(q => `<option value="${q}"${q === vr.q ? ' selected' : ''}>${vrQN(q)} · ${q.slice(3)}</option>`).join('')}</select>`);
+    $('vrSn').textContent = `المورد (${L.length} لهم فواتير في هذا الربع، اكتب للبحث)`;
+    vrSet($('vrSs'), L.map(([k, g]) => `<option value="${esc(k)}"${k === vr.s ? ' selected' : ''}>${esc(g.nm)} (${vrCnt(g.n)})</option>`).join('')); if ($('vrSs').value !== vr.s) $('vrSs').value = vr.s;
+    B.querySelector('[data-vrm="-1"]').disabled = ix < 1; B.querySelector('[data-vrm="1"]').disabled = ix >= L.length - 1;
+    $('vrTt').innerHTML = `<div><small>عدد الفواتير</small><b>${M.length}</b></div><div><small>إجمالي الفواتير</small><b>${money(sum(M, E.am))}</b></div><div class="tx"><small>مبلغ الضريبة</small><b>${money(sum(M, E.vt))}</b></div>` + (has ? `<div><small>تمت مراجعة ${ok} من ${M.length}</small><div class="vrbar"><i style="width:${ok / M.length * 100}%"></i></div></div>` : '<div><small>المراجعة</small>—</div>');
+    $('vrMs').innerHTML = (has ? '' : '<p class="vrm">علامة «✓ روجعت» تظهر بعد تحديث كود الإقرار. المراجعة والتعديل يعملان الآن.</p>') + (lk ? `<p class="vrm">🔒 ${lk === M.length ? 'فواتير هذا المورد في هذا الربع' : vrCnt(lk)} رُحِّلت إلى سجل المصاريف: للعرض فقط، ولا تُعدَّل من التطبيق.</p>` : '');
+    const KS = VR_H.filter(([k]) => E[k] >= 0), so = vr.sort;
+    vrSet($('vrCc'), `<b>فواتير ${esc(S.get(vr.s).nm)}</b>` + (has ? `<button type="button" data-vrf="" aria-pressed="${!vr.f}">الكل ${M.length}</button><button type="button" data-vrf="1" aria-pressed="${vr.f}">لم تُراجع ${M.length - ok}</button>` : '') + `<span class="vrms">ترتيب حسب <select id="vrSo" aria-label="ترتيب حسب">${KS.map(([k, t]) => `<option value="${k}"${so.k === k ? ' selected' : ''}>${t}</option>`).join('')}</select><button type="button" data-vrd aria-label="عكس الاتجاه">${so.dir === 1 ? '▲' : '▼'}</button></span>`);
+    const c = (r, k) => { const v = r[E[k]]; if (k === 'id') return `<td class="c1 o1"><bdi dir="ltr">${esc(idT(v))}</bdi>${E.tn >= 0 && /^⛔/.test(String(r[E.tn] || '')) ? '<small class="x">⛔ لم تُرحَّل</small>' : ''}</td>`; if (k === 'no') return `<td class="o3"><bdi dir="ltr">${esc(v ?? '')}</bdi></td>`; if (k === 'dt') return `<td class="o5"><bdi dir="ltr">${esc(String(v ?? '').slice(0, 10))}</bdi></td>`;
+      if (k === 'am') return `<td class="am o4"><bdi dir="ltr">${esc(money(v))}</bdi></td>`; if (k === 'vt') return `<td class="o6"><bdi dir="ltr">${esc(money(v))}</bdi>${vatOff(r[E.am], v) ? '<small class="x">⚠ ليست 15%</small>' : ''}</td>`;
+      if (k === 'rv') return `<td class="o2">${blank(v) ? '<span class="w">لم تُراجع</span>' : `<span class="y" title="${esc(v)}">✓ روجعت</span>`}</td>`;
+      const t = VR_H.find(x => x[0] === k)[1]; return `<td class="o7" data-l="${t}">${blank(v) ? `<span class="x">بلا ${t.replace(/^ال/, '')}</span>` : esc(k === 'pm' ? v : deName(j, k === 'pj', v))}</td>`; };
+    $('vrTb').innerHTML = `<table class="vrtb"><thead><tr>${KS.map(([k, t]) => `<th${so.k === k ? ` class="sorted" aria-sort="${so.dir === 1 ? 'ascending' : 'descending'}"` : ''}><button type="button" class="hb" data-vrk="${k}" title="ترتيب حسب ${t}">${t} <span class="ar" aria-hidden="true">${so.k === k ? (so.dir === 1 ? '▲' : '▼') : '⇅'}</span></button></th>`).join('')}<th></th></tr></thead><tbody>${R.map(r => `<tr data-vri="${esc(r[E.id])}">${KS.map(([k]) => c(r, k)).join('')}<td class="o8"><button type="button">${vrLock(E, r) ? 'عرض' : 'مراجعة وتعديل'}</button></td></tr>`).join('') || `<tr><td class="e" colspan="${KS.length + 1}">✓ راجعت كل فواتير هذا المورد في هذا الربع.</td></tr>`}</tbody>`
+      + (R.length ? `<tfoot><tr>${KS.map(([k]) => k === 'id' ? '<td>الإجمالي</td>' : k === 'am' || k === 'vt' ? `<td><bdi dir="ltr">${money(sum(R, E[k]))}</bdi></td>` : '<td class="em"></td>').join('')}<td class="em"></td></tr></tfoot>` : '') + '</table>';
+  }
+  const vrRe = () => { const { j, E } = vrIn(); if (j && curTab === 'd') vrDraw(j, E); };
+  const vrSortBy = k => { vr.sort = vr.sort.k === k ? { k, dir: -vr.sort.dir } : { k, dir: 1 }; vrRe(); };
+  $('dVr').addEventListener('click', e => { const g = s => e.target.closest(s); let b;
+    if (b = g('[data-vrq]')) { vr.q = b.dataset.vrq; vrRe(); } else if (b = g('[data-vrk]')) { const k = b.dataset.vrk; vrSortBy(k); const n = $('dVr').querySelector(`[data-vrk="${k}"]`); if (n) n.focus(); } else if (g('[data-vrd]')) vrSortBy(vr.sort.k);
+    else if (b = g('[data-vrf]')) { vr.f = !!b.dataset.vrf; vrRe(); } else if (b = g('[data-vrm]')) { const o = $('vrSs').options, i = $('vrSs').selectedIndex + +b.dataset.vrm; if (o[i]) { vr.s = o[i].value; vrRe(); } }
+    else if (b = g('tr[data-vri]')) { vr.ids = vr.shown.slice(); vrOpen(b.dataset.vri); } });
+  $('dVr').addEventListener('change', e => { const t = e.target; if (t.id === 'vrSs') vr.s = t.value; else if (t.id === 'vrQq') vr.q = t.value; else if (t.id === 'vrSo') vr.sort = { k: t.value, dir: 1 }; else return; vrRe(); });
+  // نافذة المراجعة
+  const VR_F = [['no', 'رقم الفاتورة'], ['dt', 'التاريخ'], ['am', 'مبلغ الفاتورة (شامل الضريبة)'], ['vt', 'الضريبة'], ['pd', 'المنتج'], ['pj', 'المشروع'], ['pm', 'طريقة الدفع'], ['nt', 'ملاحظات']];
+  const vrNum = v => { const t = P.normDigits(String(v ?? '')).replace(/[,\s]/g, ''); return t && !isNaN(+t) ? +t : NaN; };
+  const vrCh = k => k === 'am' || k === 'vt' ? !(vrNum(vr.D[k]) === vrNum(vr.O[k]) || String(vr.D[k]) === String(vr.O[k])) : String(vr.D[k]).trim() !== String(vr.O[k]).trim();
+  const vrDirty = () => !!(vr.cur && $('vrDlg').open && VR_F.some(f => vrCh(f[0])));
+  function vrOpen(id) {
+    const { E } = vrIn(), r = vrRow(id); if (!r) { toast('حدّث صفحة الإقرار ثم أعد المحاولة'); return; }
+    if (deP[r[E.id]] || deIn.has(String(r[E.id]))) { toast('لهذه الفاتورة تعديلات لم تُحفظ بعد: احفظها أولًا'); return; }
+    vr.cur = String(id); vr.O = {}; VR_F.forEach(([k]) => { const v = E[k] >= 0 ? r[E[k]] ?? '' : ''; vr.O[k] = k === 'dt' ? String(v).slice(0, 10) : (k === 'am' || k === 'vt') && isFinite(dfNum(v)) && !blank(v) ? dfNum(v).toFixed(2) : String(v); });
+    vr.D = Object.assign({}, vr.O); vr.seen = vrSeen(E, r); vr.lock = vrLock(E, r); vr.as = E.by >= 0 && !/^application/i.test(String(r[E.by] || '')); vr.ask = null; vr.err = '';
+    const d = $('vrDlg'); if (!d.open) d.showModal();
+    const url = E.fu >= 0 ? String(r[E.fu] || '') : '', V = $('vrV'); $('vrL').hidden = !driveIdOf(url); if (driveIdOf(url)) $('vrL').href = url;
+    V.scrollTop = V.scrollLeft = 0; delete V.dataset.done; delete V.dataset.dfload;
+    if (driveIdOf(url)) { V.dataset.dfload = vr.cur; V.innerHTML = '<p class="dfmsg">⏳ جارٍ جلب ملف الفاتورة…</p>'; dfLoad(vr.cur); } else V.innerHTML = '<p class="dfmsg">⚠ لا يوجد ملف مرتبط بهذه الفاتورة في الإقرار</p>';
+    vrForm(); $('vrE').scrollTop = 0;
+  }
+  function vrForm() {
+    const { j, E } = vrIn(), D = vr.D, L = j.lists, sid = vr.seen.sup, opt = (a, v, t) => `<option value="">بدون ${t}</option>` + a.map(([id, n]) => `<option value="${esc(id)}"${String(id) === String(v) ? ' selected' : ''}>${esc(n)}</option>`).join('');
+    const pd = (L.sup[sid] || L.sup[sid.toLowerCase()] || []).map(String); if (D.pd && !pd.includes(D.pd)) pd.push(D.pd);
+    const pj = (L.projects || []).filter(p => p.active && +p.id >= 0 && +p.id <= 99 || String(p.id) === D.pj).map(p => [p.id, p.name]), pm = PAYS.concat(D.pm && !PAYS.includes(D.pm) ? [D.pm] : []);
+    $('vrE').innerHTML = '<div class="fw" id="vrA" aria-live="polite"></div>' + VR_F.filter(([k]) => E[k] >= 0).map(([k, t]) => { const dis = vr.lock || vr.as && (k === 'no' || k === 'dt') ? ' disabled' : '', at = `id="vrF-${k}" data-vrx="${k}"${dis}`;
+      const inp = k === 'pd' ? `<select ${at}>${opt(pd.map(id => [id, deName(j, false, id)]).sort((a, b) => a[1].localeCompare(b[1], 'ar')), D.pd, 'منتج')}</select>` : k === 'pj' ? `<select ${at}>${opt(pj, D.pj, 'مشروع')}</select>` : k === 'pm' ? `<select ${at}>${opt(pm.map(v => [v, v]), D.pm, 'طريقة دفع')}</select>` : `<input ${at} type="${k === 'dt' ? 'date' : 'text'}"${k === 'nt' ? ' maxlength="300"' : ' dir="ltr"'}${k === 'am' || k === 'vt' ? ' inputmode="decimal"' : ''} autocomplete="off" value="${esc(D[k])}">`;
+      return `<label class="${k === 'nt' || k === 'pm' ? 'fw' : ''}"><span>${t}</span>${inp}<small class="was"></small></label>`; }).join('') + (vr.lock || vr.as ? '' : '<button type="button" class="lnkb fw" data-vra="sup">✏️ المورد غير صحيح؟ غيّره من نافذة التعديل</button>');
+    vrUi();
+  }
+  function vrUi() { // الرسائل والأزرار و«كانت»
+    const { j, E } = vrIn(), r = vrRow(vr.cur), D = vr.D; if (!r) return; const has = E.rv >= 0, rv = has && !blank(r[E.rv]), a = vrNum(D.am), t = vrNum(D.vt), i = vr.ids.indexOf(vr.cur), m = [], dirty = vrDirty();
+    if (vr.err) m.push(`<p class="vrm e" role="alert">⛔ لم يُحفظ: ${esc(vr.err)}</p>`);
+    if (vr.ask) m.push('<p class="vrm">لديك تعديل لم يُحفظ. <button type="button" data-vra="save">حفظ</button><button type="button" data-vra="drop">تجاهل التعديل</button></p>');
+    if (vr.lock) m.push('<p class="vrm">🔒 مُرحَّلة إلى سجل المصاريف: للعرض فقط.</p>'); else if (vr.as) m.push('<p class="vrm">أُدخلت من AppSheet: رقمها وتاريخها لا يُعدَّلان من التطبيق.</p>');
+    if (E.tn >= 0 && /^⛔/.test(String(r[E.tn] || ''))) m.push(`<p class="vrm e">${esc(r[E.tn])}</p>`);
+    if (a > 0 && vatOff(a, t)) m.push(`<p class="vrm e">⚠ نسبة الضريبة ${vatPct(a, t)} وليست 15%. المتوقع ${money(a * 15 / 115)}${vr.lock ? '' : ' <button type="button" data-vra="vat">استخدمها</button>'}</p>`);
+    $('vrA').innerHTML = m.join('');
+    VR_F.forEach(([k]) => { const f = $('vrF-' + k); if (!f) return; const c = vrCh(k), l = f.closest('label'), o = vr.O[k]; l.classList.toggle('ch', c); l.querySelector('.was').textContent = c ? 'كانت: ' + (blank(o) ? 'فارغة' : k === 'pd' || k === 'pj' ? deName(j, k === 'pj', o) : k === 'am' || k === 'vt' ? money(o) : o) : ''; f.disabled = vr.busy || vr.lock || vr.as && (k === 'no' || k === 'dt'); });
+    $('vrT').textContent = String(E.nm >= 0 && r[E.nm] || r[E.sup] || ''); $('vrS').textContent = `${idT(vr.cur)} · الفاتورة ${i + 1} من ${vr.ids.length}${rv ? ' · ✓ روجعت' : ''}`;
+    $('vrP').disabled = vr.busy || i < 1; $('vrN').disabled = vr.busy || i >= vr.ids.length - 1; $('vrX').disabled = vr.busy;
+    const s = $('vrSv'), g = $('vrG'); s.hidden = g.hidden = vr.lock; if (!has) g.hidden = true; s.disabled = g.disabled = vr.busy; if (!vr.busy) s.disabled = !dirty;
+    s.textContent = vr.busy ? '⏳ جارٍ الحفظ…' : '💾 حفظ التعديل'; g.textContent = dirty ? '✓ حفظ وتمت المراجعة' : rv ? '↩ إلغاء علامة «روجعت»' : '✓ تمت المراجعة، التالية';
+  }
+  async function vrSave(mark) {
+    const D = vr.D, id = vr.cur, a = vrNum(D.am), t = vrNum(D.vt), no = P.normDigits(D.no).trim(), { E } = vrIn();
+    const bad = !no ? ['no', 'اكتب رقم الفاتورة.'] : !/^\d{4}-\d{2}-\d{2}$/.test(D.dt) ? ['dt', 'اختر التاريخ.'] : !(a > 0) ? ['am', 'اكتب مبلغًا أكبر من صفر.'] : !(t > 0) ? ['vt', 'اكتب ضريبة أكبر من صفر.'] : t >= a ? ['vt', 'الضريبة أكبر من مبلغ الفاتورة أو تساويه.'] : null;
+    if (bad) { vr.err = bad[1]; vr.ask = null; vrUi(); $('vrE').scrollTop = 0; $('vrF-' + bad[0]).focus(); return false; }
+    const r0 = vrRow(id), was = E.rv >= 0 && r0 && !blank(r0[E.rv]), inv = { SupID: vr.seen.sup, InvoiceNo: no, Date: D.dt, Total: a, Vat: t, Product: D.pd, Project: D.pj };
+    if (vrCh('pm')) inv.Payment = D.pm; if (vrCh('nt')) inv.Note = D.nt.trim();
+    vr.busy = true; vr.err = ''; vr.ask = null; vrUi(); let k;
+    try { k = await gsPost({ action: 'invEdit', invId: id, inv, seen: vr.seen, rev: mark || was ? 1 : 0 }, { ms: 120000, noRetry: true });
+      if (!k || !('ok' in k) || (k.error && /غير معروف/.test(k.error))) throw new Error(PR_OLD); if (!k.ok) throw Object.assign(new Error(k.error || 'تعذّر الحفظ'), { code: k.code }); }
+    catch (e) { vr.busy = false; vr.err = e.message; if (e.code === 'conflict') dNeed(); vrUi(); $('vrE').scrollTop = 0; return false; }
+    const r = vrRow(id), n = vrIn().E; // نحدّث السطر في الجدول فورًا، والتحديث الكامل يأتي في الخلفية
+    if (r) { const p = { no, dt: D.dt, am: a, vt: t, pd: D.pd, pj: D.pj, pm: 'Payment' in inv ? D.pm : undefined, nt: 'Note' in inv ? inv.Note : undefined }; Object.keys(p).forEach(c => { if (p[c] !== undefined && n[c] >= 0) r[n[c]] = p[c]; }); if (n.src >= 0 && k.src) r[n.src] = k.src; if (n.rv >= 0) r[n.rv] = k.rev || ''; vr.seen = vrSeen(n, r); }
+    vr.O = Object.assign({}, D); vr.busy = false; dNeed();
+    const q = dfQOf(D.dt); toast(q !== vr.q ? `✓ حُفظ التعديل، وانتقلت الفاتورة إلى ${vrQN(q)} · ${q.slice(3)}` : '✓ حُفظ التعديل');
+    return true;
+  }
+  // العلامة وحدها تُحفظ في الخلفية دفعة واحدة، ولا توقف الانتقال إلى الفاتورة التالية
+  function vrMark(id, on) { const { E } = vrIn(), r = vrRow(id); if (!r) return; const o = vr.pend.get(id); vr.pend.set(id, { on, seen: vrSeen(E, r), prev: o ? o.prev : r[E.rv] ?? '' }); r[E.rv] = on ? '1' : ''; clearTimeout(vr.t); vr.t = setTimeout(vrFlush, 1200); }
+  async function vrFlush() {
+    if (vr.sending || !vr.pend.size) return; vr.sending = true; const M = [...vr.pend].slice(0, 200); let err = '', res = {};
+    try { const k = await gsPost({ action: 'invRev', items: M.map(([invId, o]) => ({ invId, on: o.on, seen: o.seen })) }, { ms: 120000 }); if (!k || !k.ok || !k.results) throw new Error(k && k.error || 'رد غير متوقع من الإقرار'); k.results.forEach(x => { res[x.invId] = x; }); } catch (e) { err = e.message; }
+    let bad = 0, msg = err; M.forEach(([id, o]) => { const x = res[id], good = !err && x && x.ok, nw = vr.pend.get(id), r = vrRow(id), { E } = vrIn();
+      if (!good) { bad++; msg = msg || x && x.error || ''; if (x && x.code === 'conflict') dNeed(); }
+      if (nw !== o) { if (good) nw.prev = o.on ? '1' : ''; return; } // تغيّرت أثناء الإرسال: تُرسل من جديد
+      vr.pend.delete(id); if (r && E.rv >= 0) r[E.rv] = good ? (o.on ? r[E.rv] || '1' : '') : o.prev; });
+    vr.sending = false; if (bad) toast(`⚠ لم تُحفظ علامة «روجعت» لـ ${vrCnt(bad)}: ${msg}`);
+    if (vr.pend.size) vr.t = setTimeout(vrFlush, 300); if (bad) { vrRe(); if ($('vrDlg').open) vrUi(); }
+  }
+  const vrClose = () => { vr.ask = null; vr.cur = null; $('vrDlg').close(); vrRe(); };
+  const vrGo = f => { if (vr.busy) return; if (vrDirty()) { vr.ask = f; vrUi(); $('vrE').scrollTop = 0; } else f(); };
+  const vrStep = n => () => { const id = vr.ids[vr.ids.indexOf(vr.cur) + n]; if (id != null) vrOpen(id); };
+  $('vrX').onclick = () => vrGo(vrClose); $('vrDlg').addEventListener('cancel', e => { e.preventDefault(); vrGo(vrClose); });
+  $('vrP').onclick = () => vrGo(vrStep(-1)); $('vrN').onclick = () => vrGo(vrStep(1));
+  const vrZ = d => { vr.z = Math.min(3, Math.max(1, vr.z + d)); $('vrV').style.setProperty('--z', vr.z); }; $('vrI').onclick = () => vrZ(.5); $('vrO').onclick = () => vrZ(-.5);
+  $('vrSv').onclick = async () => { if (vrDirty() && await vrSave(false)) { vrForm(); vrRe(); } };
+  $('vrG').onclick = async () => { const { E } = vrIn(), r = vrRow(vr.cur), rv = r && !blank(r[E.rv]);
+    if (vrDirty()) { if (!await vrSave(true)) return; } else { vrMark(vr.cur, !rv); if (rv) { vrUi(); vrRe(); return; } }
+    const i = vr.ids.indexOf(vr.cur), n = vr.ids.slice(i + 1).concat(vr.ids.slice(0, i)).find(id => { const x = vrRow(id); return x && blank(x[E.rv]) && !vrLock(E, x) && String(x[E.sup] ?? '') === vr.s && vrQOf(E, x) === vr.q; });
+    vrRe(); if (n != null) vrOpen(n); else { vrClose(); const { j, E: e2 } = vrIn(); if (!vrMine(j, e2).some(x => blank(x[e2.rv]))) toast('✓ انتهت مراجعة كل فواتير هذا المورد في هذا الربع'); } };
+  { const f = e => { const k = e.target.dataset && e.target.dataset.vrx; if (!k || vr.busy) return; vr.D[k] = e.target.value; vr.ask = null; vr.err = ''; vrUi(); }; $('vrE').addEventListener('input', f); $('vrE').addEventListener('change', f); }
+  $('vrE').addEventListener('click', async e => { const b = e.target.closest('[data-vra]'); if (!b || vr.busy) return; const a = b.dataset.vra, f = vr.ask;
+    if (a === 'vat') { vr.D.vt = (Math.round(vrNum(vr.D.am) * 15 / 115 * 100) / 100).toFixed(2); $('vrF-vt').value = vr.D.vt; vrUi(); }
+    else if (a === 'drop') { vr.D = Object.assign({}, vr.O); vr.ask = null; f(); } else if (a === 'save') { if (await vrSave(false)) { vrRe(); f(); } }
+    else if (a === 'sup') { const id = vr.cur; vrGo(() => { vrClose(); ieOpen(id); }); } });
   // ملف الفاتورة من مجلد الوجهة: نافذة تحت سطرها عند الضغط على رقمها (InvFileDoc، معاينة Drive)
   const driveIdOf = u => { const m = String(u || '').match(/\/d\/([\w-]{20,})/) || String(u || '').match(/[?&]id=([\w-]{20,})/); return m ? m[1] : ''; };
   // ملف الفاتورة يُجلب عبر كود الإقرار (declFile) ويُعرض محليًا: معاينة Drive داخل الصفحة تحتاج كوكيز Google التي يمنعها الآيباد
@@ -5087,12 +5218,13 @@
     if (!j.b64) return;
     const o = { name: j.name, mime: j.mime || '', bytes: dfBytes(j.b64), mt: j.mt || '' };
     if (j.mt) dfPut(j.fid || fid, o);
-    dfCache.set(id, o); const box = document.querySelector(`#dT [data-dfload="${CSS.escape(id)}"]`); if (box) { delete box.dataset.done; dfLoad(id); }
+    dfCache.set(id, o); const box = dfBox(id); if (box) { delete box.dataset.done; dfLoad(id); }
   }
-  function dfNext(id) { const a = tabD.rowsShown || [], i = a.indexOf(String(id)); if (i >= 0 && a[i + 1] && !dfCache.has(a[i + 1])) setTimeout(() => dfGet(a[i + 1]).catch(() => { }), 1500); } // ملف الفاتورة التالية يُجهَّز مسبقًا
+  const dfBox = id => document.querySelector(`#vrDlg[open] [data-dfload="${CSS.escape(id)}"]`) || document.querySelector(`#dT [data-dfload="${CSS.escape(id)}"]`); // نافذة مراجعة المورد إن كانت مفتوحة، وإلا اللوحة تحت سطر الفاتورة
+  function dfNext(id) { const a = $('vrDlg').open ? vr.ids : tabD.rowsShown || [], i = a.indexOf(String(id)); if (i >= 0 && a[i + 1] && !dfCache.has(a[i + 1])) setTimeout(() => dfGet(a[i + 1]).catch(() => { }), 1500); } // ملف الفاتورة التالية يُجهَّز مسبقًا
   async function dfLoad(id) {
-    const box0 = document.querySelector(`#dT [data-dfload="${CSS.escape(id)}"]`); if (!box0) return;
-    const c = await dfGet(id), box = document.querySelector(`#dT [data-dfload="${CSS.escape(id)}"]`); if (!box || box.dataset.done) return; box.dataset.done = 1; dfNext(id);
+    if (!dfBox(id)) return;
+    const c = await dfGet(id), box = dfBox(id); if (!box || box.dataset.done) return; box.dataset.done = 1; dfNext(id);
     if (c.node) { box.replaceChildren(c.node); return; }
     if (c.busy) return; // العرض جارٍ: سيوضع في الصندوق الحالي عند انتهائه
     const msg = t => { box.innerHTML = `<p class="dfmsg">${t}</p>`; };
@@ -5110,7 +5242,7 @@
       } else if (/^image\//i.test(c.mime)) { const im = document.createElement('img'); im.alt = 'ملف الفاتورة'; im.src = URL.createObjectURL(new Blob([c.bytes], { type: c.mime })); wrap.appendChild(im); }
       else throw new Error('نوع الملف (' + (c.mime || '?') + ') لا يُعرض هنا');
     } catch (e) { c.busy = 0; msg('⚠ ' + esc(e && e.message || e) + '<br><small>استخدم «فتح في Drive» أعلاه.</small>'); return; }
-    c.busy = 0; c.node = wrap; const b2 = document.querySelector(`#dT [data-dfload="${CSS.escape(id)}"]`); if (b2) b2.replaceChildren(wrap);
+    c.busy = 0; c.node = wrap; const b2 = dfBox(id); if (b2) b2.replaceChildren(wrap);
   }
   function dfPanel(j, E, r, n) {
     const g = i => i >= 0 && !blank(r[i]) ? r[i] : '', url = g(E.fu), fid = driveIdOf(url), nm = E.nm >= 0 ? r[E.nm] || g(E.sup) : g(E.sup);
@@ -5174,10 +5306,10 @@
   // ---------- الترتيب بالضغط على عنوان العمود (ضغطة: تصاعدي، ثانية: تنازلي، ثالثة: الافتراضي الأحدث أولًا) ----------
   const DSORT = new Set(['id', 'no', 'dt', 'am', 'vt', 'sup', 'pd', 'pj', 'pm', 'up']);
   tabD.sort = { k: '', dir: 1 }; tabD.sel = new Set(); tabD.selSup = null;
-  function dSortRows(j, E, rows) {
-    const k = tabD.sort.k; if (!k || !(E[k] >= 0)) return rows; const c = E[k], dir = tabD.sort.dir;
+  function dSortRows(j, E, rows, srt = tabD.sort) {
+    const k = srt.k; if (!k || !(E[k] >= 0)) return rows; const c = E[k], dir = srt.dir;
     const ev = r => { const p = deP[r[E.id]]; return p && ['pj', 'pd', 'pm'].includes(k) && k in p ? p[k] : r[c]; };
-    const key = r => { const v = ev(r); if (blank(v)) return null;
+    const key = r => { const v = ev(r); if (k === 'rv') return blank(v) ? 0 : 1; if (blank(v)) return null;
       if (k === 'sup') return String(E.nm >= 0 ? r[E.nm] || v : v);
       if (k === 'pj' || k === 'pd') return deName(j, k === 'pj', v);
       if (k === 'id') return idNum(v) || String(v);
@@ -5263,7 +5395,7 @@
     $('dbDlg').close(); drawTab('d'); toast(`طُبّق على ${n} ${n === 1 ? 'فاتورة' : 'فواتير'}. اضغط «💾 حفظ التعديلات» للحفظ في الإقرار`);
   };
   const hI = (j, n) => j.head.findIndex(h => String(h).toLowerCase() === n.toLowerCase());
-  function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); const dt = hI(j, 'InvDate') >= 0 ? hI(j, 'InvDate') : hI(j, 'Date'); return id < 0 ? null : { id, pj, pd, dt, am: hI(j, 'Invamount'), vt: hI(j, 'invVat'), nt: hI(j, 'InvNote'), sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد'), wn: hI(j, 'الاسم في الفاتورة'), vid: hI(j, 'الرقم الضريبي للمورد') >= 0 ? hI(j, 'الرقم الضريبي للمورد') : hI(j, 'VATID'), pm: hI(j, 'Paymethod'), up: hI(j, 'InvEnteryDate') >= 0 ? hI(j, 'InvEnteryDate') : hI(j, 'UploadedAt') >= 0 ? hI(j, 'UploadedAt') : hI(j, 'RevDate'), fu: hI(j, 'InvFileDoc') >= 0 ? hI(j, 'InvFileDoc') : hI(j, 'InvFileUrl'), ff: hI(j, 'InvFile'), tn: hI(j, 'TransferNote'), src: hI(j, 'مصدر البيانات'), sf: j.head.length }; } // sf = «الملف المصدر»: عمود افتراضي من سجل الملفات (FileName) بحسب InvID
+  function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); const dt = hI(j, 'InvDate') >= 0 ? hI(j, 'InvDate') : hI(j, 'Date'); return id < 0 ? null : { id, pj, pd, dt, am: hI(j, 'Invamount'), vt: hI(j, 'invVat'), nt: hI(j, 'InvNote'), sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد'), wn: hI(j, 'الاسم في الفاتورة'), vid: hI(j, 'الرقم الضريبي للمورد') >= 0 ? hI(j, 'الرقم الضريبي للمورد') : hI(j, 'VATID'), pm: hI(j, 'Paymethod'), up: hI(j, 'InvEnteryDate') >= 0 ? hI(j, 'InvEnteryDate') : hI(j, 'UploadedAt') >= 0 ? hI(j, 'UploadedAt') : hI(j, 'RevDate'), fu: hI(j, 'InvFileDoc') >= 0 ? hI(j, 'InvFileDoc') : hI(j, 'InvFileUrl'), ff: hI(j, 'InvFile'), tn: hI(j, 'TransferNote'), src: hI(j, 'مصدر البيانات'), rv: hI(j, 'روجعت'), tr: hI(j, 'TransferredAt'), by: hI(j, 'EnteredBy'), sf: j.head.length }; } // sf = «الملف المصدر»: عمود افتراضي من سجل الملفات (FileName) بحسب InvID
   // اسم الملف المصدر الذي رُفع (من سجل الملفات): يُقرأ مرة واحدة في الخلفية (قراءة فقط) ثم يُعاد رسم الجدول
   function srcName(id) { if (!fl.rows || blank(id)) return ''; const k = String(id).toUpperCase(); let b = null; fl.rows.forEach(r => { if (String(r.InvID || '').toUpperCase() === k && r.FileName && (!b || String(r.AddedAt) > String(b.AddedAt))) b = r; }); return b ? String(b.FileName) : ''; }
   function flQuiet() { if (fl.rows || fl.qb || !GURL || !gs || fl.qErrAt && Date.now() - fl.qErrAt < BG_WAIT) return; fl.qb = 1; gsPost({ action: 'flogList' }, { ms: 90000, noRetry: true }).then(j => { if (j && j.flog && j.ok) { fl.rows = j.rows.map(r => Object.assign(r, { stuck: flStuck(r) })); fl.devs = j.devs || []; fl.at = Date.now(); fl.old = false; } fl.qb = 0; fl.qErrAt = fl.rows ? 0 : Date.now(); if (fl.rows || dBgT) dBgDraw(); }).catch(() => { fl.qb = 0; fl.qErrAt = Date.now(); if (dBgT) dBgDraw(); }); }
@@ -5625,11 +5757,12 @@
   $('sPrNew').onclick = () => prOpen('add', {});
   $('dMan').onclick = $('manBtn').onclick = () => prOpen('inv', {});
   // زر «✏️» بجانب رقم كل فاتورة في صفحة الإقرار: تعديل بياناتها (نفس InvID ونفس الصف)
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-iedit]'); if (!b) return;
-    const j = tabD.data, E = j && j.lists && deCols(j), id = b.dataset.iedit, r = E && j.rows.find(x => String(x[E.id]) === id); if (!r) return;
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-iedit]'); if (b) ieOpen(b.dataset.iedit); });
+  function ieOpen(id) {
+    const j = tabD.data, E = j && j.lists && deCols(j), r = E && j.rows.find(x => String(x[E.id]) === id); if (!r) return;
     if (deP[r[E.id]] || deIn.has(String(r[E.id]))) { toast('لهذه الفاتورة تعديلات لم تُحفظ بعد: احفظها أولًا'); return; }
     const g = i => i >= 0 ? (r[i] ?? '') : '';
-    prOpen('inv', { edit: { invId: r[E.id], InvoiceNo: String(g(E.no)), SupID: String(g(E.sup)), Date: String(g(E.dt)).slice(0, 10), Total: g(E.am), Vat: g(E.vt), Product: String(g(E.pd)), Project: String(g(E.pj)), Payment: String(g(E.pm)), Note: String(g(E.nt)), Src: String(g(E.src)) } }); });
+    prOpen('inv', { edit: { invId: r[E.id], InvoiceNo: String(g(E.no)), SupID: String(g(E.sup)), Date: String(g(E.dt)).slice(0, 10), Total: g(E.am), Vat: g(E.vt), Product: String(g(E.pd)), Project: String(g(E.pj)), Payment: String(g(E.pm)), Note: String(g(E.nt)), Src: String(g(E.src)) } }); }
   // ↩ التراجع عن رفع فاتورة (طلب المستخدم 17 ديسمبر): يُحذف سطرها من الإقرار ويُنقل ملفها إلى سلة Drive،
   // ثم إما تعود «تحت المراجعة» في هذا الجهاز بملفها وبياناتها (وتُرفع من جديد برقم جديد) أو تُحذف نهائيًا
   const UN_RSN = ['مكررة', 'ليست فاتورة'];
@@ -5768,7 +5901,7 @@
     toast(`جارٍ تنزيل ملف Excel (${body.length} ${body.length === 1 ? 'صف' : 'صفوف'})${deCount() ? '. التعديلات غير المحفوظة ليست فيه' : ''}`);
   };
   $('deUndoAll').onclick = () => { Object.keys(deP).forEach(k => { if (!deIn.has(k)) delete deP[k]; }); drawTab('d'); toast('أُلغيت التعديلات غير المحفوظة'); };
-  addEventListener('beforeunload', e => { if (deCount()) { e.preventDefault(); e.returnValue = ''; } });
+  addEventListener('beforeunload', e => { if (deCount() || vr.pend.size || vr.busy || vrDirty()) { e.preventDefault(); e.returnValue = ''; } });
   // زر «⏻ إغلاق» (18 ديسمبر): المتصفح لا يسمح بإغلاق صفحة فتحها المستخدم (iPad/iPhone وتطبيق الشاشة الرئيسية)،
   // فالزر (اختيار المستخدم): نافذة تشرح طريقة الإغلاق، وتنبّه أولًا إن كان شيء لم يُحفظ بعد
   function clsPend() { const a = [], nq = queue.length + (busy ? 1 : 0);
@@ -5776,6 +5909,7 @@
     if (ipd.pend.size) a.push(`${ipd.pend.size} ${ipd.pend.size === 1 ? 'فاتورة' : 'فواتير'} قيد الحفظ في الإقرار`);
     if (up.busy) a.push('الرفع إلى الإقرار ما زال جاريًا');
     if (deCount()) a.push(`${deCount()} ${deCount() === 1 ? 'تعديل' : 'تعديلات'} في جدول الإقرار لم تُحفظ (زر «حفظ التعديلات»)`);
+    if (vr.pend.size || vr.busy) a.push('مراجعة فواتير المورد ما زالت تُحفظ في الإقرار');
     if (nq) a.push('ملفات ما زالت تُقرأ ولم تنتهِ قراءتها');
     if (fi.busy) a.push('جلب الملفات من المجلد ما زال جاريًا');
     return a; }
