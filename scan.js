@@ -1,5 +1,6 @@
 /* scan.js — ماسح مستندات خفيف بلغة JavaScript فقط (بدون مكتبات، ~10 كيلوبايت)
    DocScan.detect(canvas)            → أربع زوايا للورقة [{x,y}×4] بترتيب: أعلى يسار، أعلى يمين، أسفل يمين، أسفل يسار (أو null)
+   DocScan.tracker()                 → تتبّع الإطار بين لقطات الكاميرا: push(quad|null, diag) يعيد الإطار الثابت، و stable عدد اللقطات الثابتة
    DocScan.warp(canvas, quad, max)   → canvas مقصوصة ومصححة المنظور
    DocScan.enhance(canvas, mode)     → 'color' | 'clean' (تبييض الورقة وإزالة الظل) | 'bw' (أبيض وأسود عالي التباين)
    DocScan.rotate(canvas)            → تدوير 90° مع عقارب الساعة */
@@ -242,11 +243,52 @@
       cd.side = Math.min(...ls) * 0.6 + ls.reduce((a, b) => a + b, 0) / 4 * 0.4;
       cd.score = cd.score * 0.4 + cd.side * 0.6;
     }
+    // near: مكان الورقة في اللقطة السابقة (بإحداثيات المصدر). يُفضَّل المرشح القريب منه عند تقارب الدرجات، فلا يقفز الإطار بين شكلين
+    if (opts.near) { const nq = opts.near.map(p => ({ x: p.x * s, y: p.y * s })), dg = Math.hypot(w, h); for (const cd of cands) cd.score += 0.15 * Math.max(0, 1 - quadDist(align(cd.q, nq), nq) / dg / 0.08); }
+    if (opts.live) { const ok = cands.filter(cd => sane(cd.q)); cands.length = 0; cands.push(...ok); if (!ok.length) return null; } // شكل ملتوٍ لا يشبه ورقة: ليس الفاتورة
     cands.sort((a, b) => b.score - a.score);
     if (opts.debug) console.log(JSON.stringify(cands.map(c => ({ tag: c.tag, s: +c.score.toFixed(2), sup: +c.sup.toFixed(2), side: c.side && +c.side.toFixed(2), a: +c.area.toFixed(2) }))));
     const b = cands[0];
     if (b.sup < (opts.minSupport || 0.35)) return null;
     return { quad: b.q.map(p => ({ x: p.x / s, y: p.y / s })), score: b.score, how: b.tag };
+  }
+
+  const quadDist = (a, b) => Math.max(...a.map((p, i) => Math.hypot(p.x - b[i].x, p.y - b[i].y)));
+  // نفس الزوايا بالترتيب الأقرب إلى ref (ترتيب الزوايا قد يدور بين لقطة وأخرى)
+  function align(q, ref) {
+    let best = q, bd = Infinity;
+    for (let k = 0; k < 4; k++) { const r = q.slice(k).concat(q.slice(0, k)), d = quadDist(r, ref); if (d < bd) { bd = d; best = r; } }
+    return best;
+  }
+  function sane(q) { // كل زاوية بين 50 و130 درجة تقريبًا
+    for (let i = 0; i < 4; i++) {
+      const p = q[i], a = q[(i + 3) % 4], b = q[(i + 1) % 4], ux = a.x - p.x, uy = a.y - p.y, vx = b.x - p.x, vy = b.y - p.y;
+      if (Math.abs((ux * vx + uy * vy) / (Math.hypot(ux, uy) * Math.hypot(vx, vy) + 1e-9)) > 0.64) return false;
+    }
+    return true;
+  }
+  // تتبّع إطار الورقة بين لقطات الكاميرا: ينعّم الارتجاف، ولا ينتقل إلى مكان بعيد إلا إذا تكرر 3 لقطات متتالية، ويبقى عند ضياع لقطات قليلة
+  function tracker() {
+    let cand = null, cn = 0, miss = 0;
+    const T = {
+      q: null, stable: 0,
+      reset() { T.q = cand = null; T.stable = cn = miss = 0; },
+      push(d, diag) {
+        if (!d) { cn = 0; cand = null; T.stable = Math.max(0, T.stable - 1); if (++miss > 5) T.reset(); return T.q; }
+        miss = 0;
+        if (!T.q) { T.q = d; T.stable = 0; return T.q; }
+        d = align(d, T.q); const m = quadDist(d, T.q) / diag;
+        if (m < 0.05) {
+          const k = m < 0.012 ? 0.25 : 0.55; T.q = T.q.map((p, i) => ({ x: p.x + (d[i].x - p.x) * k, y: p.y + (d[i].y - p.y) * k }));
+          T.stable = m < 0.025 ? T.stable + 1 : 0; cn = 0; cand = null; return T.q;
+        }
+        if (cand) d = align(d, cand);
+        cn = cand && quadDist(d, cand) / diag < 0.05 ? cn + 1 : 1; cand = d; T.stable = Math.max(0, T.stable - 1);
+        if (cn >= 3) { T.q = d; T.stable = 0; cn = 0; cand = null; }
+        return T.q;
+      }
+    };
+    return T;
   }
 
   function solve(A, B) { // حذف غاوس
@@ -356,5 +398,5 @@
     return o;
   }
 
-  window.DocScan = { detect, warp, enhance, rotate, order };
+  window.DocScan = { tracker, detect, warp, enhance, rotate, order };
 })();

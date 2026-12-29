@@ -119,7 +119,7 @@
     $('dsFbX').onclick = () => { if (pages.length) showRes(); else close(); };
     $('dsShut').onclick = capture;
     $('dsLX').onclick = () => { closeLive(); if (pages.length) showRes(); else close(); };
-    $('dsAuto').onclick = () => { L.auto = !L.auto; $('dsAuto').textContent = L.auto ? 'تلقائي ✓' : 'يدوي'; $('dsAuto').setAttribute('aria-pressed', L.auto); L.stable = 0; };
+    $('dsAuto').onclick = () => { L.auto = !L.auto; $('dsAuto').textContent = L.auto ? 'تلقائي ✓' : 'يدوي'; $('dsAuto').setAttribute('aria-pressed', L.auto); L.tr.stable = 0; };
     $('dsDoneL').onclick = () => { closeLive(); showRes(); };
     window.addEventListener('resize', () => { if (edSrc && $('dsEd').classList.contains('on')) drawEdit(); });
   }
@@ -147,11 +147,12 @@
   }
   async function fromBlob(b, fn) { const u = URL.createObjectURL(b); try { const im = new Image(); im.src = u; await im.decode(); return fn(im); } finally { URL.revokeObjectURL(u); } }
   // big: الصورة بدقتها الأصلية. يُقرأ منها الباركود أولًا، ثم تُصغَّر للقص والتحسين
-  async function addSource(big) {
+  async function addSource(big, seen) {
     root.classList.add('on'); busy(true, '⏳ قراءة الباركود…'); await tick(); await park();
     const r = await window.QR.read(big), src = toCanvas(big); big.width = big.height = 0; src.qr = r;
     busy(true, '⏳ اكتشاف حدود الفاتورة…'); await tick();
-    const det = DocScan.detect(src);
+    // seen: الإطار الذي ظهر على الكاميرا (نِسب من 0 إلى 1)، ليُقص نفس ما رآه المستخدم
+    const det = DocScan.detect(src, seen ? { near: seen.map(p => ({ x: p.x * src.width, y: p.y * src.height })) } : undefined);
     if (!det) { busy(false); openEdit(src, fullQuad(src), -1, 'لم أجد حدود الورقة بوضوح، حرّك الزوايا إلى أطراف الفاتورة.'); return; }
     const p = { src, quad: det.quad, mode: 'clean', rot: 0, qr: src.qr };
     busy(true, '⏳ قص وتصحيح الميل…'); await tick();
@@ -221,7 +222,7 @@
   }
 
   // ----- الكاميرا المباشرة -----
-  const L = { stream: null, timer: 0, last: null, stable: 0, auto: true, busy: false, qr: false, deep: false };
+  const L = { stream: null, timer: 0, tr: DocScan.tracker(), auto: true, busy: false, qr: false, deep: false };
   async function openLive(qr) {
     L.qr = qr === true;
     root.classList.add('on');
@@ -231,7 +232,7 @@
     } catch (e) { fallback(); return; }
     const v = $('dsV'); v.srcObject = L.stream; $('dsLive').classList.add('on');
     try { await v.play(); } catch (e) {}
-    L.last = null; L.stable = 0; $('dsAuto').hidden = L.qr; if (L.qr) $('dsMsg').textContent = 'قرّب الجوال حتى يملأ الباركود نصف الشاشة';
+    L.tr.reset(); $('dsAuto').hidden = L.qr; if (L.qr) $('dsMsg').textContent = 'قرّب الجوال حتى يملأ الباركود نصف الشاشة';
     $('dsDoneL').hidden = L.qr || !pages.length; $('dsDoneL').textContent = '✓ انتهيت (' + pages.length + (pages.length > 1 ? ' صفحات)' : ' صفحة)');
     clearInterval(L.timer); L.timer = setInterval(liveTick, 220);
   }
@@ -247,16 +248,13 @@
     const o = $('dsOv'), r = o.getBoundingClientRect(); o.width = r.width; o.height = r.height;
     const k = Math.min(o.width / v.videoWidth, o.height / v.videoHeight), ox = (o.width - v.videoWidth * k) / 2, oy = (o.height - v.videoHeight * k) / 2;
     const x = o.getContext('2d'); x.clearRect(0, 0, o.width, o.height);
-    const d = DocScan.detect(v, { size: 300 });
-    if (!d) { L.last = null; L.stable = 0; $('dsMsg').textContent = 'وجّه الكاميرا إلى الفاتورة (ضعها على سطح داكن إن أمكن)'; return; }
-    const q = d.quad, diag = Math.hypot(v.videoWidth, v.videoHeight);
-    const mv = L.last ? Math.max(...q.map((p, i) => Math.hypot(p.x - L.last[i].x, p.y - L.last[i].y))) / diag : 1;
-    L.stable = mv < 0.02 ? L.stable + 1 : 0; L.last = q;
-    const need = 6, prog = Math.min(1, L.stable / need);
+    const d = DocScan.detect(v, { size: 300, near: L.tr.q, live: true }), q = L.tr.push(d && d.quad, Math.hypot(v.videoWidth, v.videoHeight));
+    if (!q) { $('dsMsg').textContent = 'وجّه الكاميرا إلى الفاتورة (ضعها على سطح داكن إن أمكن)'; return; }
+    const need = 6, prog = Math.min(1, L.tr.stable / need);
     x.fillStyle = 'rgba(25,194,91,' + (0.15 + prog * 0.25) + ')'; x.strokeStyle = '#19c25b'; x.lineWidth = 4;
     x.beginPath(); q.forEach((p, i) => { const X = ox + p.x * k, Y = oy + p.y * k; i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); x.closePath(); x.fill(); x.stroke();
     $('dsMsg').textContent = L.auto ? (prog < 1 ? 'ثبّت الجوال… ' + Math.round(prog * 100) + '%' : 'جارٍ الالتقاط') : 'اضغط زر الالتقاط';
-    if (L.auto && L.stable >= need) capture();
+    if (L.auto && d && L.tr.stable >= need) capture();
   }
   // صورة ثابتة من الكاميرا بدقتها الكاملة (لقطة الفيديو أقل دقة وأكثر تشويشًا). null إن لم يدعمها المتصفح أو تعذّرت
   async function still(v) {
@@ -277,12 +275,13 @@
   async function capture() {
     if (L.qr) { L.deep = true; $('dsMsg').textContent = 'جارٍ القراءة… ثبّت الجوال'; qrTick(); return; }
     const v = $('dsV'); if (!v.videoWidth || L.busy) return; L.busy = true;
-    let c = window.QR.full(v); const s = L.stream; if (navigator.vibrate) navigator.vibrate(40);
+    let c = window.QR.full(v); const s = L.stream, W = v.videoWidth, H = v.videoHeight, q = L.tr.q; if (navigator.vibrate) navigator.vibrate(40);
     $('dsMsg').textContent = '📸 جارٍ التصوير بدقة عالية… ثبّت الجوال';
     const hi = await still(v); L.busy = false;
     if (L.stream !== s) return; // أغلق المستخدم الكاميرا أثناء التصوير
     if (hi) { c.width = c.height = 0; c = hi; }
-    closeLive(); await addSource(c);
+    const same = Math.abs(c.width / c.height / (W / H) - 1) < 0.02; // الصورة الثابتة قد تكون أوسع من الفيديو فلا تنطبق النسب
+    closeLive(); await addSource(c, q && same ? q.map(p => ({ x: p.x / W, y: p.y / H })) : null);
   }
 
   function stamp() { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; }
