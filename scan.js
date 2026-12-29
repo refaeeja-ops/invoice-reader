@@ -262,10 +262,10 @@
   }
 
   function warp(src, quad, maxSide) {
-    maxSide = maxSide || 2400;
+    maxSide = maxSide || 3200;
     const sw = src.naturalWidth || src.width, sh = src.naturalHeight || src.height;
-    // نقرأ المصدر بحد أقصى 3200 بكسل لتوفير الذاكرة على الجوال
-    const ss = Math.min(1, 3200 / Math.max(sw, sh));
+    // نقرأ المصدر بحد أقصى 4032 بكسل (صورة 12 ميجابكسل) لتوفير الذاكرة على الجوال
+    const ss = Math.min(1, 4032 / Math.max(sw, sh));
     const sc = mk(Math.round(sw * ss), Math.round(sh * ss));
     sc.getContext('2d').drawImage(src, 0, 0, sc.width, sc.height);
     const q = quad.map(p => ({ x: p.x * ss, y: p.y * ss }));
@@ -326,6 +326,10 @@
     return bx.getImageData(0, 0, c.width, c.height).data;
   }
 
+  // معامل التوضيح حسب إضاءة النقطة نسبةً إلى الورقة (0 – 1024)
+  const CLEAN = new Float32Array(1025);
+  for (let i = 0; i <= 1024; i++) { const v = Math.max(1, i) / 1024; CLEAN[i] = 255 * Math.pow(Math.min(1, v / 0.97), 2.2) / v; }
+
   function enhance(src, mode) {
     const out = mk(src.width, src.height), ox = out.getContext('2d', { willReadFrequently: true });
     ox.drawImage(src, 0, 0);
@@ -337,9 +341,9 @@
         let v = 0.299 * r + 0.587 * g + 0.114 * b;
         v = v > 0.82 ? 1 : v < 0.45 ? 0 : (v - 0.45) / 0.37; // تباين قوي مع إبقاء حواف الحروف ناعمة
         v = Math.pow(v, 1.6) * 255; p[i] = p[i + 1] = p[i + 2] = v;
-      } else { // clean
-        const k = x => { x = x > 0.9 ? 1 : x / 0.9; return Math.pow(x, 1.35) * 255; };
-        p[i] = k(r); p[i + 1] = k(g); p[i + 2] = k(b);
+      } else { // clean: الورقة فقط تصير بيضاء، والحبر الباهت يُغمَّق ولا يُمسح (29 ديسمبر: كان كل ما هو أفتح من 90% يصير أبيض فتختفي طباعة الفواتير الباهتة)
+        const f = CLEAN[Math.min(1024, (0.299 * r + 0.587 * g + 0.114 * b) * 1024 | 0)];
+        p[i] = r * f; p[i + 1] = g * f; p[i + 2] = b * f; // نفس المعامل للألوان الثلاثة: يبقى لون الختم كما هو
       }
     }
     ox.putImageData(id, 0, 0);

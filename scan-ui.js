@@ -71,6 +71,7 @@
 <div id="dsBz">⏳ جارٍ المعالجة…</div>`;
 
   let root, pages = [], cur = -1, onDone = null, edSrc = null, edQuad = null, edIdx = -1;
+  const SIDE = 3200; // أطول ضلع للصفحة المحفوظة (نحو 275 نقطة/بوصة لورقة A4)
   const $ = id => document.getElementById(id);
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   const tick = () => new Promise(r => setTimeout(r, 30));
@@ -78,7 +79,7 @@
   const show = id => { root.querySelectorAll('.dsS').forEach(s => s.classList.toggle('on', s.id === id)); root.scrollTop = 0; };
   function toCanvas(img, max) {
     const w = img.naturalWidth || img.videoWidth || img.width, h = img.naturalHeight || img.videoHeight || img.height;
-    const s = Math.min(1, (max || 3200) / Math.max(w, h)), c = mk(Math.round(w * s), Math.round(h * s));
+    const s = Math.min(1, (max || 4032) / Math.max(w, h)), c = mk(Math.round(w * s), Math.round(h * s));
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c;
   }
   const fullQuad = c => { const m = Math.min(c.width, c.height) * 0.03; return [{ x: m, y: m }, { x: c.width - m, y: m }, { x: c.width - m, y: c.height - m }, { x: m, y: c.height - m }]; };
@@ -88,9 +89,9 @@
     const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
     root = document.createElement('div'); root.id = 'dsU'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'مسح فاتورة'); root.innerHTML = html;
     document.body.appendChild(root);
-    root.querySelectorAll('.dsC button').forEach(b => b.onclick = async () => { const p = pages[cur]; p.mode = b.dataset.m; busy(true); await tick(); await render(p); busy(false); showRes(); });
-    $('dsRot').onclick = async () => { const p = pages[cur]; p.rot = (p.rot + 1) % 4; busy(true); await tick(); await render(p); busy(false); showRes(); };
-    $('dsEdB').onclick = () => { const p = pages[cur]; openEdit(p.src, p.quad, cur); };
+    root.querySelectorAll('.dsC button').forEach(b => b.onclick = async () => { const p = pages[cur]; p.mode = b.dataset.m; busy(true); await tick(); await wake(p); await render(p); busy(false); showRes(); });
+    $('dsRot').onclick = async () => { const p = pages[cur]; p.rot = (p.rot + 1) % 4; busy(true); await tick(); await wake(p); await render(p); busy(false); showRes(); };
+    $('dsEdB').onclick = async () => { const p = pages[cur], i = cur; if (!p.src) { busy(true); await tick(); await wake(p); busy(false); } openEdit(p.src, p.quad, i); };
     $('dsDel').onclick = () => { const p = pages.splice(cur, 1)[0]; if (p && p.url) URL.revokeObjectURL(p.url); cur = pages.length - 1; if (pages.length) showRes(); else openLive(); };
     $('dsMore').onclick = () => openLive();
     $('dsOk').onclick = finish;
@@ -101,7 +102,7 @@
     $('dsEdOk').onclick = async () => {
       busy(true, '⏳ قص وتصحيح الميل…'); await tick();
       const q = DocScan.order(edQuad), p = edIdx >= 0 ? pages[edIdx] : { src: edSrc, mode: 'clean', rot: 0, qr: edSrc.qr };
-      p.quad = q; p.warp = DocScan.warp(edSrc, q, 2400); await render(p);
+      p.quad = q; p.warp = DocScan.warp(edSrc, q, SIDE); await render(p);
       if (edIdx < 0) { pages.push(p); cur = pages.length - 1; } else cur = edIdx;
       edSrc = null; busy(false); showRes();
     };
@@ -126,20 +127,35 @@
   async function render(p) {
     let c = DocScan.enhance(p.warp, p.mode);
     for (let i = 0; i < p.rot; i++) c = DocScan.rotate(c);
-    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88));
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
     if (p.url) URL.revokeObjectURL(p.url);
     p.blob = blob; p.url = URL.createObjectURL(blob);
   }
+  // الصفحات السابقة تُحفظ مضغوطة، وتُعاد عند تعديلها فقط، حتى لا تمتلئ ذاكرة الجوال بالصور عالية الدقة
+  async function park(keep) {
+    for (const p of pages) {
+      if (p === keep || !p.src) continue;
+      if (!p.srcB) p.srcB = await new Promise(r => p.src.toBlob(r, 'image/jpeg', 0.95));
+      if (!p.srcB) continue; // لم تُضغط: تبقى كما هي
+      p.src.width = p.src.height = 0; p.warp.width = p.warp.height = 0; p.src = p.warp = null;
+    }
+  }
+  async function wake(p) {
+    if (p.src) return;
+    await park(p);
+    p.src = await fromBlob(p.srcB, i => toCanvas(i)); p.warp = DocScan.warp(p.src, p.quad, SIDE);
+  }
+  async function fromBlob(b, fn) { const u = URL.createObjectURL(b); try { const im = new Image(); im.src = u; await im.decode(); return fn(im); } finally { URL.revokeObjectURL(u); } }
   // big: الصورة بدقتها الأصلية. يُقرأ منها الباركود أولًا، ثم تُصغَّر للقص والتحسين
   async function addSource(big) {
-    root.classList.add('on'); busy(true, '⏳ قراءة الباركود…'); await tick();
+    root.classList.add('on'); busy(true, '⏳ قراءة الباركود…'); await tick(); await park();
     const r = await window.QR.read(big), src = toCanvas(big); big.width = big.height = 0; src.qr = r;
     busy(true, '⏳ اكتشاف حدود الفاتورة…'); await tick();
     const det = DocScan.detect(src);
     if (!det) { busy(false); openEdit(src, fullQuad(src), -1, 'لم أجد حدود الورقة بوضوح، حرّك الزوايا إلى أطراف الفاتورة.'); return; }
     const p = { src, quad: det.quad, mode: 'clean', rot: 0, qr: src.qr };
     busy(true, '⏳ قص وتصحيح الميل…'); await tick();
-    p.warp = DocScan.warp(src, p.quad, 2400); await render(p);
+    p.warp = DocScan.warp(src, p.quad, SIDE); await render(p);
     pages.push(p); cur = pages.length - 1; busy(false); showRes();
   }
   function showRes() {
@@ -242,11 +258,31 @@
     $('dsMsg').textContent = L.auto ? (prog < 1 ? 'ثبّت الجوال… ' + Math.round(prog * 100) + '%' : 'جارٍ الالتقاط') : 'اضغط زر الالتقاط';
     if (L.auto && L.stable >= need) capture();
   }
+  // صورة ثابتة من الكاميرا بدقتها الكاملة (لقطة الفيديو أقل دقة وأكثر تشويشًا). null إن لم يدعمها المتصفح أو تعذّرت
+  async function still(v) {
+    const t = L.stream && L.stream.getVideoTracks()[0]; if (!t || !window.ImageCapture) return null;
+    let late; const limit = new Promise(r => { late = setTimeout(r, 7000, null); });
+    try {
+      const ic = new ImageCapture(t); if (!ic.takePhoto) return null;
+      const shot = (async () => {
+        let set; try { const c = await ic.getPhotoCapabilities(), w = c.imageWidth && c.imageWidth.max, h = c.imageHeight && c.imageHeight.max; if (w && h) { const k = Math.min(1, 4032 / Math.max(w, h)); set = { imageWidth: Math.round(w * k), imageHeight: Math.round(h * k) }; } } catch (e) {}
+        try { return await ic.takePhoto(set); } catch (e) { if (!set) throw e; return ic.takePhoto(); }
+      })();
+      shot.catch(() => {});
+      const b = await Promise.race([shot, limit]); if (!b || !b.size) return null;
+      return await fromBlob(b, im => { const w = im.naturalWidth, h = im.naturalHeight, W = v.videoWidth, H = v.videoHeight;
+        return w * h > W * H && (w > h) === (W > H) ? window.QR.full(im) : null; }); // أقل دقة من الفيديو أو باتجاه مختلف: تُستخدم لقطة الفيديو
+    } catch (e) { console.warn('takePhoto', e); return null; } finally { clearTimeout(late); }
+  }
   async function capture() {
     if (L.qr) { L.deep = true; $('dsMsg').textContent = 'جارٍ القراءة… ثبّت الجوال'; qrTick(); return; }
     const v = $('dsV'); if (!v.videoWidth || L.busy) return; L.busy = true;
-    const c = window.QR.full(v); if (navigator.vibrate) navigator.vibrate(40);
-    closeLive(); L.busy = false; await addSource(c);
+    let c = window.QR.full(v); const s = L.stream; if (navigator.vibrate) navigator.vibrate(40);
+    $('dsMsg').textContent = '📸 جارٍ التصوير بدقة عالية… ثبّت الجوال';
+    const hi = await still(v); L.busy = false;
+    if (L.stream !== s) return; // أغلق المستخدم الكاميرا أثناء التصوير
+    if (hi) { c.width = c.height = 0; c = hi; }
+    closeLive(); await addSource(c);
   }
 
   function stamp() { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; }

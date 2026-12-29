@@ -3815,14 +3815,14 @@
   // الاعتماد الموحّد لكل الفواتير (ملفات، كاميرا، لصق، مجلد Drive، مجلد الكمبيوتر): الإقرار يعطي الرقم، ويحفظ الملف في مجلد الوجهة في Drive
   // باسم «الرقم الضريبي-InvID»، ويكتب السجل، في خطوة واحدة. إن فشل أي جزء لا يُعتمد شيء
   const mimeExt = m => /png/.test(m) ? '.png' : /jpe?g/.test(m) ? '.jpg' : /webp/.test(m) ? '.webp' : /gif/.test(m) ? '.gif' : /bmp/.test(m) ? '.bmp' : /hei[cf]/.test(m) ? '.heic' : '.pdf';
-  // صورة كبيرة (كاميرا): تُصغَّر قبل الإرسال إلى الإقرار (أطول ضلع 2400 بكسل، JPEG جودة 0.85) فيقل وقت الرفع. ملفات PDF تُرسل كما هي
+  // الصور تُحفظ في الإقرار كما هي. تُصغَّر فقط إن زادت عن 3.5 ميجابايت (أطول ضلع 3500 بكسل، جودة 0.92)، وصور HEIC تُحوّل إلى JPEG لأن أغلب الأجهزة لا تعرضها. ملفات PDF تُرسل كما هي
   async function shrinkImg(blob) {
-    if (!blob || !/^image\/(jpe?g|png|webp|heic|heif)/i.test(blob.type || '') || blob.size < 1200000) return blob;
+    if (!blob || !/^image\/(jpe?g|png|webp|heic|heif)/i.test(blob.type || '') || blob.size < (/hei[cf]/i.test(blob.type) ? 1200000 : 3500000)) return blob;
     try {
-      const bm = await createImageBitmap(blob), M = 2400, r = Math.min(1, M / Math.max(bm.width, bm.height));
+      const bm = await createImageBitmap(blob), M = 3500, r = Math.min(1, M / Math.max(bm.width, bm.height));
       const c = document.createElement('canvas'); c.width = Math.round(bm.width * r); c.height = Math.round(bm.height * r);
       c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); if (bm.close) bm.close();
-      const out = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.85));
+      const out = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.92));
       if (!out || out.size >= blob.size) return blob;
       try { return new File([out], String(blob.name || 'invoice').replace(/\.[a-z0-9]+$/i, '') + '.jpg', { type: 'image/jpeg' }); } catch { return out; }
     } catch (e) { console.warn(e); return blob; }
