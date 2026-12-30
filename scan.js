@@ -177,7 +177,8 @@
       const x = a.x + (b.x - a.x) * t / steps, y = a.y + (b.y - a.y) * t / steps;
       const vi = at(x + nx * o, y + ny * o), vo = at(x - nx * o, y - ny * o); n++;
       if (vi === null) continue;
-      s += Math.min(1, Math.abs(vi - (vo === null ? 0 : vo)) / emax);
+      // الضلع على طرف الصورة ليس حافة ورقة (كان يُحسب أوضح حافة، فيمتد الإطار إلى أطراف الكاميرا)، والورقة عادة أفتح مما حولها
+      s += vo === null ? 0.12 : Math.min(1, (vi > vo ? vi - vo : (vo - vi) * 0.5) / emax);
     }
     return s / n;
   }
@@ -201,6 +202,32 @@
     return q;
   }
 
+  // شريط داكن أو أعمدة ثقوب على طرف الفاتورة قد تُحسب خارج الورقة: يُدفع كل ضلع إلى الخارج (حتى 12%) إن وُجدت بعده حافة مستقيمة على طوله
+  function expand(G, w, h, q) {
+    q = q.map(p => ({ x: p.x, y: p.y }));
+    const at = (x, y) => { const xi = Math.round(x), yi = Math.round(y); return xi < 0 || yi < 0 || xi >= w || yi >= h ? NaN : G[yi * w + xi]; };
+    const edge = (a, b, nx, ny) => { // متوسط الفرق إن كان بنفس الاتجاه على 75% من الطول، وإلا 0
+      const n = Math.max(20, Math.hypot(b.x - a.x, b.y - a.y) / 2 | 0); let up = 0, dn = 0, su = 0, sd = 0;
+      for (let t = 1; t < n; t++) { const x = a.x + (b.x - a.x) * t / n, y = a.y + (b.y - a.y) * t / n, d = at(x - nx * 3, y - ny * 3) - at(x + nx * 3, y + ny * 3); if (d > 9) { up++; su += d; } else if (d < -9) { dn++; sd -= d; } }
+      return up >= n * 0.75 ? su / n : dn >= n * 0.75 ? sd / n : 0;
+    };
+    for (let i = 0; i < 4; i++) {
+      const a = q[i], b = q[(i + 1) % 4], c = q[(i + 2) % 4], d = q[(i + 3) % 4];
+      const La = Math.hypot(a.x - d.x, a.y - d.y), Lb = Math.hypot(b.x - c.x, b.y - c.y), max = Math.min(La, Lb) * 0.12;
+      const ua = { x: (a.x - d.x) / La, y: (a.y - d.y) / La }, ub = { x: (b.x - c.x) / Lb, y: (b.y - c.y) / Lb };
+      let nx = -(b.y - a.y), ny = b.x - a.x; const l = Math.hypot(nx, ny); nx /= l; ny /= l; if (nx * ua.x + ny * ua.y < 0) { nx = -nx; ny = -ny; }
+      const line = (t, k) => [{ x: a.x + ua.x * (t + k), y: a.y + ua.y * (t + k) }, { x: b.x + ub.x * (t - k), y: b.y + ub.y * (t - k) }];
+      // الحافة الجديدة قريبة في وضوحها من الحالية، وإلا فهي خط في الخلفية (درزة كرسي أو تعريق خشب)
+      let cur = 0; for (let t = -2; t <= 2; t++) for (let k = -2; k <= 2; k++) { const L = line(t, k); cur = Math.max(cur, edge(L[0], L[1], nx, ny)); }
+      let best = null;
+      for (let t = max; t >= 4 && !best; t--) for (let k = -3; k <= 3; k++) { const [A, B] = line(t, k); if (edge(A, B, nx, ny) > cur * 0.4) { best = { v: 0 }; // أبعد حافة، ثم أوضح موضع لها
+        for (let t2 = t; t2 >= Math.max(3, t - 6); t2--) for (let k2 = -4; k2 <= 4; k2++) { const L = line(t2, k2), v = edge(L[0], L[1], nx, ny); if (v > best.v) best = { v, L }; }
+        break; } }
+      if (best && best.L) { q[i] = best.L[0]; q[(i + 1) % 4] = best.L[1]; }
+    }
+    return q;
+  }
+
   function detect(src, opts) {
     opts = opts || {};
     const { c, s } = small(src, opts.size || 420), w = c.width, h = c.height, N = w * h;
@@ -217,12 +244,19 @@
         const oq = order(q);
         const fill = cp.area / Math.max(1, polyArea(H)); // مدى امتلاء الشكل (الورقة ممتلئة)
         const sup = edgeSupport(E, w, h, oq, emax);
-        cands.push({ q: oq, score: sup * 0.75 + Math.min(1, fill) * 0.25 - (cp.border / (2 * (w + h))) * 0.6, tag, area: qa / N, sup });
+        const shape = Math.min(1, cp.area / qa) * Math.min(1, qa / Math.max(1, polyArea(H))); // 1 = رباعي ممتلئ تمامًا
+        cands.push({ q: oq, score: sup * 0.75 + Math.min(1, fill) * 0.25 - (cp.border / (2 * (w + h))) * 0.6, tag, area: qa / N, sup, shape });
       }
     };
     // 1) الورقة أفتح من الخلفية
     const t = otsu(g); let m = new Uint8Array(N); for (let i = 0; i < N; i++) m[i] = g[i] > t ? 1 : 0;
     m = morph(morph(m, w, h, 2, false), w, h, 2, true); addFrom(m, 'bright');
+    // درجات إضاءة أعلى: تفصل الورقة عن أرضية أو سجادة فاتحة تلامسها
+    const br = Array.from(g.filter((v, i) => i % 5 === 0 && v > t)).sort((a, b) => a - b), top = br[(br.length * 0.97) | 0] || 255;
+    for (let k = 1; k <= 5; k++) {
+      const tk = t + (top - t) * k / 6; m = new Uint8Array(N); for (let i = 0; i < N; i++) m[i] = g[i] > tk ? 1 : 0;
+      addFrom(morph(morph(m, w, h, 2, true), w, h, 4, false), 'level' + k); // إغلاق ثغرات الكتابة ثم فصل الملامس
+    }
     // 2) الحواف: المنطقة المغلقة بالحواف (حين تكون الخلفية فاتحة أيضًا)
     const thr = Math.max(25, es[(es.length * 0.85) | 0]);
     let em = new Uint8Array(N); for (let i = 0; i < N; i++) em[i] = E[i] > thr ? 1 : 0;
@@ -236,19 +270,23 @@
     addFrom(inside, 'edges');
     if (!cands.length) return null;
     // نحسّن كل مرشح ثم نختار صاحب أوضح حواف على أضلاعه الأربعة (أضعف ضلع له وزن كبير)
+    // أفضل 6 مرشحين مختلفين فقط (التحسين بطيء)
+    cands.sort((a, b) => b.score + b.shape - a.score - a.shape);
+    const uniq = []; for (const cd of cands) if (uniq.length < 6 && !uniq.some(u => quadDist(align(cd.q, u.q), u.q) < 4)) uniq.push(cd);
+    cands.length = 0; cands.push(...uniq);
     if (opts.refine !== false) for (const cd of cands) {
       cd.q = refine(g, w, h, cd.q, 60);
       const cx = cd.q.reduce((a, p) => a + p.x, 0) / 4, cy = cd.q.reduce((a, p) => a + p.y, 0) / 4;
       const ls = [0, 1, 2, 3].map(i => lineScore(g, w, h, cd.q[i], cd.q[(i + 1) % 4], 60, cx, cy));
       cd.side = Math.min(...ls) * 0.6 + ls.reduce((a, b) => a + b, 0) / 4 * 0.4;
-      cd.score = cd.score * 0.4 + cd.side * 0.6;
+      cd.score = cd.score * 0.3 + cd.side * 0.5 + cd.shape * 0.2;
     }
     // near: مكان الورقة في اللقطة السابقة (بإحداثيات المصدر). يُفضَّل المرشح القريب منه عند تقارب الدرجات، فلا يقفز الإطار بين شكلين
     if (opts.near) { const nq = opts.near.map(p => ({ x: p.x * s, y: p.y * s })), dg = Math.hypot(w, h); for (const cd of cands) cd.score += 0.15 * Math.max(0, 1 - quadDist(align(cd.q, nq), nq) / dg / 0.08); }
     if (opts.live) { const ok = cands.filter(cd => sane(cd.q)); cands.length = 0; cands.push(...ok); if (!ok.length) return null; } // شكل ملتوٍ لا يشبه ورقة: ليس الفاتورة
     cands.sort((a, b) => b.score - a.score);
     if (opts.debug) console.log(JSON.stringify(cands.map(c => ({ tag: c.tag, s: +c.score.toFixed(2), sup: +c.sup.toFixed(2), side: c.side && +c.side.toFixed(2), a: +c.area.toFixed(2) }))));
-    const b = cands[0];
+    const b = cands[0]; if (opts.refine !== false) b.q = expand(g, w, h, b.q);
     if (b.sup < (opts.minSupport || 0.35)) return null;
     return { quad: b.q.map(p => ({ x: p.x / s, y: p.y / s })), score: b.score, how: b.tag };
   }
