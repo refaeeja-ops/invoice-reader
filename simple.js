@@ -5059,12 +5059,15 @@
   // ---------- 🔎 مراجعة فواتير المورد في ربع محدد (نموذج وافق عليه المستخدم 29 ديسمبر) ----------
   // الربع ← موردوه فقط في القائمة ← الإجماليات والجدول (ترتيب من العناوين) ← نافذة: ملف الفاتورة بجانب بياناتها.
   // «✓ روجعت» تُحفظ في ورقة «مراجعة الفواتير» (invRev)، وتزول وحدها إن تغيّرت البيانات الأساسية بعدها. كود إقرار أقدم: كل شيء يعمل بلا العلامة
-  const vr = { q: '', s: '', f: false, sort: { k: 'dt', dir: 1 }, ids: [], cur: null, D: null, O: null, ask: null, err: '', busy: false, pend: new Map(), t: 0, sending: false, z: 1 };
-  const VR_H = [['id', 'رقم'], ['no', 'الفاتورة'], ['dt', 'التاريخ'], ['am', 'مبلغ الفاتورة'], ['vt', 'الضريبة'], ['pd', 'المنتج'], ['pj', 'المشروع'], ['pm', 'طريقة الدفع'], ['rv', 'المراجعة']];
+  const VR_ALL = '*'; // «كل الموردين» (طلب المستخدم 30 ديسمبر): أول خيار في القائمة والافتراضي، ويضيف عمود «المورد» إلى الجدول
+  const vr = { q: '', s: VR_ALL, f: false, sort: { k: 'dt', dir: 1 }, ids: [], cur: null, D: null, O: null, ask: null, err: '', busy: false, pend: new Map(), t: 0, sending: false, z: 1 };
+  const VR_H = [['id', 'رقم'], ['no', 'الفاتورة'], ['sup', 'المورد'], ['dt', 'التاريخ'], ['am', 'مبلغ الفاتورة'], ['vt', 'الضريبة'], ['pd', 'المنتج'], ['pj', 'المشروع'], ['pm', 'طريقة الدفع'], ['rv', 'المراجعة']];
   const vrQN = q => `الربع ${q[1]}`, vrQOf = (E, r) => dfQOf(String(r[E.dt] || '').slice(0, 10));
   const vrIn = () => { const j = tabD.data, E = j && j.lists ? deCols(j) : null; return { j, E }; };
   const vrRow = id => { const { j, E } = vrIn(); return E ? j.rows.find(r => String(r[E.id]) === String(id)) : null; };
-  const vrMine = (j, E) => j.rows.filter(r => vrQOf(E, r) === vr.q && String(r[E.sup] ?? '') === vr.s);
+  const vrMine = (j, E) => j.rows.filter(r => vrQOf(E, r) === vr.q && vrIsS(E, r));
+  const vrIsS = (E, r) => vr.s === VR_ALL || String(r[E.sup] ?? '') === vr.s, vrWho = () => vr.s === VR_ALL ? 'كل الموردين' : 'هذا المورد';
+  const vrSupN = n => n === 1 ? 'مورد واحد' : n === 2 ? 'موردان' : n < 11 ? n + ' موردين' : n + ' موردًا';
   const vrLock = (E, r) => E.tr >= 0 && !blank(r[E.tr]);
   const vrCnt = n => n === 1 ? 'فاتورة واحدة' : n === 2 ? 'فاتورتان' : n < 11 ? n + ' فواتير' : n + ' فاتورة';
   const vrSeen = (E, r) => ({ no: String(r[E.no] ?? ''), sup: String(r[E.sup] ?? ''), dt: String(r[E.dt] ?? '').slice(0, 10), am: r[E.am], vt: r[E.vt] });
@@ -5077,23 +5080,26 @@
     if (!QS.length) return none('لا توجد فواتير في الإقرار.');
     if (!QS.includes(vr.q)) vr.q = QS[0];
     const S = new Map(); j.rows.forEach(r => { if (vrQOf(E, r) !== vr.q) return; const k = String(r[E.sup] ?? ''), g = S.get(k) || { n: 0, nm: String(E.nm >= 0 && r[E.nm] || k || 'بلا مورد') }; g.n++; S.set(k, g); });
-    const L = [...S].sort((a, b) => a[1].nm.localeCompare(b[1].nm, 'ar')); if (!S.has(vr.s)) vr.s = L[0][0];
-    const ix = L.findIndex(x => x[0] === vr.s), M = vrMine(j, E), has = E.rv >= 0, ok = has ? M.filter(r => !blank(r[E.rv])).length : 0, sum = (a, c) => a.reduce((s, r) => s + (dfNum(r[c]) || 0), 0);
+    const L = [...S].sort((a, b) => a[1].nm.localeCompare(b[1].nm, 'ar')); if (!S.has(vr.s)) vr.s = VR_ALL;
+    const all = vr.s === VR_ALL; if (!all && vr.sort.k === 'sup') vr.sort = { k: 'dt', dir: 1 };
+    const ix = L.findIndex(x => x[0] === vr.s), // «كل الموردين» = -1، قبل أول مورد
+      M = vrMine(j, E), has = E.rv >= 0, ok = has ? M.filter(r => !blank(r[E.rv])).length : 0, sum = (a, c) => a.reduce((s, r) => s + (dfNum(r[c]) || 0), 0);
     const R = dSortRows(j, E, vr.f && has ? M.filter(r => blank(r[E.rv])) : M, vr.sort), lk = M.filter(r => vrLock(E, r)).length; vr.shown = R.map(r => String(r[E.id]));
     if (!B._ok) { B.innerHTML = '<div class="vrpk"><div><small>ربع السنة</small><div id="vrQs"></div></div><div><small id="vrSn"></small><div class="vrs"><button type="button" data-vrm="-1" aria-label="المورد السابق">→</button><select id="vrSs" data-ssq aria-label="المورد"></select><button type="button" data-vrm="1" aria-label="المورد التالي">←</button></div></div></div><div class="vrt" id="vrTt"></div><div id="vrMs"></div><div class="vrc" id="vrCc"></div><div id="vrTb"></div>'; B._ok = 1; }
     vrSet($('vrQs'), QS.length <= 4 ? `<div class="vrq" role="group" aria-label="ربع السنة">${QS.map(q => `<button type="button" data-vrq="${q}" aria-pressed="${q === vr.q}">${vrQN(q)}<small>${q.slice(3)}</small></button>`).join('')}</div>` : `<select id="vrQq" aria-label="ربع السنة">${QS.map(q => `<option value="${q}"${q === vr.q ? ' selected' : ''}>${vrQN(q)} · ${q.slice(3)}</option>`).join('')}</select>`);
     $('vrSn').textContent = `المورد (${L.length} لهم فواتير في هذا الربع، اكتب للبحث)`;
-    vrSet($('vrSs'), L.map(([k, g]) => `<option value="${esc(k)}"${k === vr.s ? ' selected' : ''}>${esc(g.nm)} (${vrCnt(g.n)})</option>`).join('')); if ($('vrSs').value !== vr.s) $('vrSs').value = vr.s;
-    B.querySelector('[data-vrm="-1"]').disabled = ix < 1; B.querySelector('[data-vrm="1"]').disabled = ix >= L.length - 1;
+    vrSet($('vrSs'), `<option value="${VR_ALL}"${all ? ' selected' : ''}>كل الموردين (${vrSupN(L.length)}، ${vrCnt([...S.values()].reduce((n, g) => n + g.n, 0))})</option>` + L.map(([k, g]) => `<option value="${esc(k)}"${k === vr.s ? ' selected' : ''}>${esc(g.nm)} (${vrCnt(g.n)})</option>`).join('')); if ($('vrSs').value !== vr.s) $('vrSs').value = vr.s;
+    B.querySelector('[data-vrm="-1"]').disabled = all; B.querySelector('[data-vrm="1"]').disabled = ix >= L.length - 1;
     $('vrTt').innerHTML = `<div><small>عدد الفواتير</small><b>${M.length}</b></div><div><small>إجمالي الفواتير</small><b>${money(sum(M, E.am))}</b></div><div class="tx"><small>مبلغ الضريبة</small><b>${money(sum(M, E.vt))}</b></div>` + (has ? `<div><small>تمت مراجعة ${ok} من ${M.length}</small><div class="vrbar"><i style="width:${ok / M.length * 100}%"></i></div></div>` : '<div><small>المراجعة</small>—</div>');
-    $('vrMs').innerHTML = (has ? '' : '<p class="vrm">علامة «✓ روجعت» تظهر بعد تحديث كود الإقرار. المراجعة والتعديل يعملان الآن.</p>') + (lk ? `<p class="vrm">🔒 ${lk === M.length ? 'فواتير هذا المورد في هذا الربع' : vrCnt(lk)} رُحِّلت إلى سجل المصاريف: للعرض فقط، ولا تُعدَّل من التطبيق.</p>` : '');
-    const KS = VR_H.filter(([k]) => E[k] >= 0), so = vr.sort;
-    vrSet($('vrCc'), `<b>فواتير ${esc(S.get(vr.s).nm)}</b>` + (has ? `<button type="button" data-vrf="" aria-pressed="${!vr.f}">الكل ${M.length}</button><button type="button" data-vrf="1" aria-pressed="${vr.f}">لم تُراجع ${M.length - ok}</button>` : '') + `<span class="vrms">ترتيب حسب <select id="vrSo" aria-label="ترتيب حسب">${KS.map(([k, t]) => `<option value="${k}"${so.k === k ? ' selected' : ''}>${t}</option>`).join('')}</select><button type="button" data-vrd aria-label="عكس الاتجاه">${so.dir === 1 ? '▲' : '▼'}</button></span>`);
+    $('vrMs').innerHTML = (has ? '' : '<p class="vrm">علامة «✓ روجعت» تظهر بعد تحديث كود الإقرار. المراجعة والتعديل يعملان الآن.</p>') + (lk ? `<p class="vrm">🔒 ${lk === M.length ? `فواتير ${vrWho()} في هذا الربع` : vrCnt(lk)} رُحِّلت إلى سجل المصاريف: للعرض فقط، ولا تُعدَّل من التطبيق.</p>` : '');
+    const KS = VR_H.filter(([k]) => E[k] >= 0 && (all || k !== 'sup')), so = vr.sort;
+    vrSet($('vrCc'), `<b>فواتير ${all ? 'كل الموردين' : esc(S.get(vr.s).nm)}</b>` + (has ? `<button type="button" data-vrf="" aria-pressed="${!vr.f}">الكل ${M.length}</button><button type="button" data-vrf="1" aria-pressed="${vr.f}">لم تُراجع ${M.length - ok}</button>` : '') + `<span class="vrms">ترتيب حسب <select id="vrSo" aria-label="ترتيب حسب">${KS.map(([k, t]) => `<option value="${k}"${so.k === k ? ' selected' : ''}>${t}</option>`).join('')}</select><button type="button" data-vrd aria-label="عكس الاتجاه">${so.dir === 1 ? '▲' : '▼'}</button></span>`);
     const c = (r, k) => { const v = r[E[k]]; if (k === 'id') return `<td class="c1 o1"><bdi dir="ltr">${esc(idT(v))}</bdi>${E.tn >= 0 && /^⛔/.test(String(r[E.tn] || '')) ? '<small class="x">⛔ لم تُرحَّل</small>' : ''}</td>`; if (k === 'no') return `<td class="o3"><bdi dir="ltr">${esc(v ?? '')}</bdi></td>`; if (k === 'dt') return `<td class="o5"><bdi dir="ltr">${esc(String(v ?? '').slice(0, 10))}</bdi></td>`;
+      if (k === 'sup') return `<td class="o0">${esc(E.nm >= 0 && r[E.nm] || v || 'بلا مورد')}</td>`;
       if (k === 'am') return `<td class="am o4"><bdi dir="ltr">${esc(money(v))}</bdi></td>`; if (k === 'vt') return `<td class="o6"><bdi dir="ltr">${esc(money(v))}</bdi>${vatOff(r[E.am], v) ? '<small class="x">⚠ ليست 15%</small>' : ''}</td>`;
       if (k === 'rv') return `<td class="o2">${blank(v) ? '<span class="w">لم تُراجع</span>' : `<span class="y" title="${esc(v)}">✓ روجعت</span>`}</td>`;
       const t = VR_H.find(x => x[0] === k)[1]; return `<td class="o7" data-l="${t}">${blank(v) ? `<span class="x">بلا ${t.replace(/^ال/, '')}</span>` : esc(k === 'pm' ? v : deName(j, k === 'pj', v))}</td>`; };
-    $('vrTb').innerHTML = `<table class="vrtb"><thead><tr>${KS.map(([k, t]) => `<th${so.k === k ? ` class="sorted" aria-sort="${so.dir === 1 ? 'ascending' : 'descending'}"` : ''}><button type="button" class="hb" data-vrk="${k}" title="ترتيب حسب ${t}">${t} <span class="ar" aria-hidden="true">${so.k === k ? (so.dir === 1 ? '▲' : '▼') : '⇅'}</span></button></th>`).join('')}<th></th></tr></thead><tbody>${R.map(r => `<tr data-vri="${esc(r[E.id])}">${KS.map(([k]) => c(r, k)).join('')}<td class="o8"><button type="button">${vrLock(E, r) ? 'عرض' : 'مراجعة وتعديل'}</button></td></tr>`).join('') || `<tr><td class="e" colspan="${KS.length + 1}">✓ راجعت كل فواتير هذا المورد في هذا الربع.</td></tr>`}</tbody>`
+    $('vrTb').innerHTML = `<table class="vrtb"><thead><tr>${KS.map(([k, t]) => `<th${so.k === k ? ` class="sorted" aria-sort="${so.dir === 1 ? 'ascending' : 'descending'}"` : ''}><button type="button" class="hb" data-vrk="${k}" title="ترتيب حسب ${t}">${t} <span class="ar" aria-hidden="true">${so.k === k ? (so.dir === 1 ? '▲' : '▼') : '⇅'}</span></button></th>`).join('')}<th></th></tr></thead><tbody>${R.map(r => `<tr data-vri="${esc(r[E.id])}">${KS.map(([k]) => c(r, k)).join('')}<td class="o8"><button type="button">${vrLock(E, r) ? 'عرض' : 'مراجعة وتعديل'}</button></td></tr>`).join('') || `<tr><td class="e" colspan="${KS.length + 1}">✓ راجعت كل فواتير ${vrWho()} في هذا الربع.</td></tr>`}</tbody>`
       + (R.length ? `<tfoot><tr>${KS.map(([k]) => k === 'id' ? '<td>الإجمالي</td>' : k === 'am' || k === 'vt' ? `<td><bdi dir="ltr">${money(sum(R, E[k]))}</bdi></td>` : '<td class="em"></td>').join('')}<td class="em"></td></tr></tfoot>` : '') + '</table>';
   }
   const vrRe = () => { const { j, E } = vrIn(); if (j && curTab === 'd') vrDraw(j, E); };
@@ -5179,8 +5185,8 @@
   $('vrSv').onclick = async () => { if (vrDirty() && await vrSave(false)) { vrForm(); vrRe(); } };
   $('vrG').onclick = async () => { const { E } = vrIn(), r = vrRow(vr.cur), rv = r && !blank(r[E.rv]);
     if (vrDirty()) { if (!await vrSave(true)) return; } else { vrMark(vr.cur, !rv); if (rv) { vrUi(); vrRe(); return; } }
-    const i = vr.ids.indexOf(vr.cur), n = vr.ids.slice(i + 1).concat(vr.ids.slice(0, i)).find(id => { const x = vrRow(id); return x && blank(x[E.rv]) && !vrLock(E, x) && String(x[E.sup] ?? '') === vr.s && vrQOf(E, x) === vr.q; });
-    vrRe(); if (n != null) vrOpen(n); else { vrClose(); const { j, E: e2 } = vrIn(); if (!vrMine(j, e2).some(x => blank(x[e2.rv]))) toast('✓ انتهت مراجعة كل فواتير هذا المورد في هذا الربع'); } };
+    const i = vr.ids.indexOf(vr.cur), n = vr.ids.slice(i + 1).concat(vr.ids.slice(0, i)).find(id => { const x = vrRow(id); return x && blank(x[E.rv]) && !vrLock(E, x) && vrIsS(E, x) && vrQOf(E, x) === vr.q; });
+    vrRe(); if (n != null) vrOpen(n); else { vrClose(); const { j, E: e2 } = vrIn(); if (!vrMine(j, e2).some(x => blank(x[e2.rv]))) toast(`✓ انتهت مراجعة كل فواتير ${vrWho()} في هذا الربع`); } };
   { const f = e => { const k = e.target.dataset && e.target.dataset.vrx; if (!k || vr.busy) return; vr.D[k] = e.target.value; vr.ask = null; vr.err = ''; vrUi(); }; $('vrE').addEventListener('input', f); $('vrE').addEventListener('change', f); }
   $('vrE').addEventListener('click', async e => { const b = e.target.closest('[data-vra]'); if (!b || vr.busy) return; const a = b.dataset.vra, f = vr.ask;
     if (a === 'vat') { vr.D.vt = (Math.round(vrNum(vr.D.am) * 15 / 115 * 100) / 100).toFixed(2); $('vrF-vt').value = vr.D.vt; vrUi(); }

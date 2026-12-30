@@ -1076,7 +1076,7 @@ body.tab-s main>section{scroll-margin-top:var(--navh,140px)}
 .vrn{display:flex;gap:8px;padding:10px 16px;border-top:1px solid #c3c9da}.vrn button{min-height:48px;padding:0 16px;font-weight:700}.vrn .sv{background:#111;color:#fff;border-color:#111}.vrn .go{background:var(--ok);color:#fff;border-color:var(--ok);margin-inline-start:auto}.vrn button:disabled{opacity:.4}
 @media (max-width:900px){.vrpk{grid-template-columns:minmax(0,1fr)}.vrt{grid-template-columns:1fr 1fr}.vrt>div:nth-child(3){border-inline-start:0}.vrt>div:nth-child(n+3){border-top:1px solid #c3c9da}}
 @media (max-width:700px){.vrc>b{flex-basis:100%}#dSec.vrv #dVr{padding:10px 8px}.vrq{display:flex}.vrq button{flex:1;padding:0 4px}.vrt>div{padding:7px 10px}.vrt b{font-size:20px}.vrms{display:flex;gap:6px;flex:1 1 100%;align-items:center;font-size:14px}.vrms .ssb{flex:1}.vrms>button:not(.ssb){width:44px;min-height:44px;padding:0}
-.vrtb thead{display:none}.vrtb,.vrtb tbody,.vrtb tfoot{display:block}.vrtb tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;border:1px solid #c3c9da;border-radius:11px;padding:9px 11px;margin-bottom:8px}.vrtb td{padding:0;border:0}.vrtb td.e{grid-column:1/-1;padding:14px}.vrtb .o1{order:1}.vrtb .o2{order:2;text-align:end}.vrtb .o3{order:3}.vrtb .o4{order:4;text-align:end;font-size:17px}.vrtb .o5{order:5}.vrtb .o6{order:6;text-align:end}.vrtb .o7{order:7;grid-column:1/-1;font-size:13.5px}.vrtb .o7::before{content:attr(data-l) ": ";color:var(--mute)}.vrtb .o6::before{content:"ضريبة ";font-size:13px;color:var(--mute)}.vrtb .o8{order:8;grid-column:1/-1}.vrtb .o8 button{width:100%;margin-top:5px}
+.vrtb thead{display:none}.vrtb,.vrtb tbody,.vrtb tfoot{display:block}.vrtb tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;border:1px solid #c3c9da;border-radius:11px;padding:9px 11px;margin-bottom:8px}.vrtb td{padding:0;border:0}.vrtb td.e{grid-column:1/-1;padding:14px}.vrtb .o0{order:0;grid-column:1/-1;font-weight:700}.vrtb .o1{order:1}.vrtb .o2{order:2;text-align:end}.vrtb .o3{order:3}.vrtb .o4{order:4;text-align:end;font-size:17px}.vrtb .o5{order:5}.vrtb .o6{order:6;text-align:end}.vrtb .o7{order:7;grid-column:1/-1;font-size:13.5px}.vrtb .o7::before{content:attr(data-l) ": ";color:var(--mute)}.vrtb .o6::before{content:"ضريبة ";font-size:13px;color:var(--mute)}.vrtb .o8{order:8;grid-column:1/-1}.vrtb .o8 button{width:100%;margin-top:5px}
 .vrtb tfoot tr{display:flex;justify-content:space-between;background:var(--soft);border-top:2px solid #1b2a6b;padding:9px 11px}.vrtb tfoot td{border:0;padding:0}.vrtb tfoot .em{display:none}
 .vrd{width:100%;height:100dvh;border:0;border-radius:0}.vrb{grid-template-columns:minmax(0,1fr);grid-template-rows:38% minmax(0,1fr)}.vrh{padding:8px 10px}.vrh h2{font-size:16px}.vre{padding:10px;border:0;border-top:1px solid #c3c9da}.vrn{flex-wrap:wrap;padding:8px 10px;gap:7px}.vrn .go{order:-1;flex:1 0 100%}.vrn .sv{flex:1}.vrz .btn{padding:0 8px}}
 
@@ -1346,7 +1346,7 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612301024'; window.APP_VERSION = V;
+(function () { var V = '202612301115'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1359,18 +1359,18 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); if (window.QR) QR.load().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612301024"></script>
-<script src="parse.js?v=202612301024"></script>
-<script src="export.js?v=202612301024"></script>
-<script src="digits.js?v=202612301024"></script>
-<script src="qr.js?v=202612301024"></script>
-<script src="split.js?v=202612301024"></script>
-<script src="scan.js?v=202612301024"></script>
-<script src="scan-ui.js?v=202612301024"></script>
-<script src="simple.js?v=202612301024"></script>
-<script src="closebtn.js?v=202612301024"></script>
-<script src="help.js?v=202612301024"></script>
-<script src="search-select.js?v=202612301024"></script>
+<script src="config.js?v=202612301115"></script>
+<script src="parse.js?v=202612301115"></script>
+<script src="export.js?v=202612301115"></script>
+<script src="digits.js?v=202612301115"></script>
+<script src="qr.js?v=202612301115"></script>
+<script src="split.js?v=202612301115"></script>
+<script src="scan.js?v=202612301115"></script>
+<script src="scan-ui.js?v=202612301115"></script>
+<script src="simple.js?v=202612301115"></script>
+<script src="closebtn.js?v=202612301115"></script>
+<script src="help.js?v=202612301115"></script>
+<script src="search-select.js?v=202612301115"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
