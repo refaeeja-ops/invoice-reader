@@ -283,6 +283,9 @@
     }
     // near: مكان الورقة في اللقطة السابقة (بإحداثيات المصدر). يُفضَّل المرشح القريب منه عند تقارب الدرجات، فلا يقفز الإطار بين شكلين
     if (opts.near) { const nq = opts.near.map(p => ({ x: p.x * s, y: p.y * s })), dg = Math.hypot(w, h); for (const cd of cands) cd.score += 0.15 * Math.max(0, 1 - quadDist(align(cd.q, nq), nq) / dg / 0.08); }
+    // شريط عريض قليل الارتفاع: سطر أسفل الفاتورة أو رأس جدولها، لا ورقة
+    for (let i = cands.length - 1; i >= 0; i--) { const q = cands[i].q, W = Math.max(...q.map(p => p.x)) - Math.min(...q.map(p => p.x)), H = Math.max(...q.map(p => p.y)) - Math.min(...q.map(p => p.y)); if (W > H * 3.2 && H < h * 0.3) cands.splice(i, 1); }
+    if (!cands.length) return null;
     if (opts.live) { const ok = cands.filter(cd => sane(cd.q)); cands.length = 0; cands.push(...ok); if (!ok.length) return null; } // شكل ملتوٍ لا يشبه ورقة: ليس الفاتورة
     cands.sort((a, b) => b.score - a.score);
     if (opts.debug) console.log(JSON.stringify(cands.map(c => ({ tag: c.tag, s: +c.score.toFixed(2), sup: +c.sup.toFixed(2), side: c.side && +c.side.toFixed(2), a: +c.area.toFixed(2) }))));
@@ -379,6 +382,16 @@
   }
 
   // تقدير لون الورقة في كل منطقة (لإزالة الظل وتفاوت الإضاءة)
+  // حدة الكتابة من 0 (مهتزة) إلى 1 تقريبًا: نُنعّم الصورة ونقيس كم ضعفت حواف الحروف. الصورة المهتزة لا تكاد تتغير. وتُحسب مع الإضاءة (متوسط الورقة 0-255)
+  function quality(src, quad, side) {
+    let c; if (quad) c = warp(src, quad, side || 1400); else c = small(src, side || 1400).c;
+    const w = c.width, h = c.height, g = grayOf(c), b = boxBlur(g, w, h, 1); let sum = 0;
+    const v = []; for (let y = 3; y < h - 3; y++) for (let x = 3; x < w - 3; x++) { const i = y * w + x; sum += g[i]; const d = Math.max(Math.abs(g[i + 1] - g[i - 1]), Math.abs(g[i + w] - g[i - w])); if (d > 24) v.push(d, Math.max(Math.abs(b[i + 1] - b[i - 1]), Math.abs(b[i + w] - b[i - w]))); }
+    const n = v.length / 2; if (n < w * h * 0.002) return { sharp: null, light: sum / (w * h) }; // لا كتابة تكفي للحكم
+    let D = 0, B = 0; for (let k = 0; k < v.length; k += 2) { D += v[k]; B += v[k + 1]; }
+    return { sharp: 1 - B / D, light: sum / (w * h) };
+  }
+
   function background(c) {
     const f = Math.max(8, Math.round(Math.max(c.width, c.height) / 90));
     const w = Math.ceil(c.width / f), h = Math.ceil(c.height / f);
@@ -436,5 +449,5 @@
     return o;
   }
 
-  window.DocScan = { tracker, detect, warp, enhance, rotate, order };
+  window.DocScan = { quality, tracker, detect, warp, enhance, rotate, order };
 })();

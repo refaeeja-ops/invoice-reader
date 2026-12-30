@@ -203,9 +203,9 @@
     m = s.match(/\b(14\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/);
     if (m) return m[0] + ' هـ';
     const mon = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
-    m = s.match(/\b(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s+(\d{4})/i);
+    m = s.match(/\b(\d{1,2})(?:st|nd|rd|th)?[\s\-/.,]*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s\-/.,]*(20\d{2}|19\d{2})\b/i); // 06-Oct-2026
     if (m) return iso(m[3], mon[m[2].toLowerCase()], m[1]);
-    m = s.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})/i);
+    m = s.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s\-/.,]*(\d{1,2})[\s\-/.,]+(20\d{2}|19\d{2})\b/i);
     if (m) return iso(m[3], mon[m[1].toLowerCase()], m[2]);
     return '';
   }

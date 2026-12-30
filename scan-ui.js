@@ -30,11 +30,19 @@
 #dsLive{position:fixed;inset:0;background:#000;display:none;z-index:9001}
 #dsLive.on{display:block}
 #dsLive video,#dsLive canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-#dsMsg{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;text-align:center;color:#fff;background:rgba(0,0,0,.6);padding:8px 10px;border-radius:10px;font-weight:700}
+#dsMsg{position:absolute;top:max(12px,env(safe-area-inset-top));left:118px;right:12px;text-align:center;color:#fff;background:rgba(0,0,0,.6);padding:8px 10px;border-radius:10px;font-weight:700}
 #dsLive .dsBar{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:0;right:0;display:flex;align-items:center;justify-content:space-around}
 #dsLive .dsBar button{background:rgba(0,0,0,.55);color:#fff;border:2px solid #fff;border-radius:24px;padding:10px 12px;font:inherit;font-weight:700;min-width:86px}
 #dsLive #dsShut{width:76px;height:76px;min-width:0;border-radius:50%;background:#fff;border:6px solid rgba(255,255,255,.5);background-clip:padding-box;padding:0}
+#dsLive #dsLX{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;min-height:44px;background:#c21616;color:#fff;border:2px solid #fff;border-radius:22px;padding:6px 16px;font:inherit;font-weight:700;cursor:pointer}
+#dsLive #dsTorch[aria-pressed="true"]{background:#ffd400;color:#0f1222}
+#dsLive #dsTorch.hint{box-shadow:0 0 0 4px #ffd400}
 #dsLive #dsDoneL{background:#0b6a35;border-color:#0b6a35}
+#dsU .dsH{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#dsU #dsCancel{flex:0 0 auto;min-height:44px;background:#c21616;border-color:#c21616;color:#fff;padding:4px 14px}
+#dsU .dsGo{position:sticky;bottom:0;background:#fff;border-top:1px solid #a9b1c8;padding:4px 0 max(4px,env(safe-area-inset-bottom));z-index:1}
+#dsU #dsWarn{border:2px solid #c21616;background:#fff1f0;color:#8a0f0f;border-radius:12px;padding:8px 10px;margin:6px 0;font-weight:700}
+#dsU #dsWarn .dsB{width:100%;background:#c21616;border-color:#c21616;color:#fff}
 #dsEw{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;margin:6px 0}
 #dsEw canvas{display:block;margin:0 auto}
 #dsLp{position:fixed;width:120px;height:120px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #1838b8,0 4px 12px rgba(0,0,0,.4);pointer-events:none;display:none;z-index:9003}
@@ -42,14 +50,14 @@
 #dsBz.on{display:flex}`;
   const html = `
 <section class="dsS" id="dsRes">
-  <h2>📄 الصفحة <span id="dsResN"></span></h2>
+  <div class="dsH"><h2>📄 الصفحة <span id="dsResN"></span></h2><button type="button" class="dsB" id="dsCancel">✕ إلغاء المسح</button></div>
+  <div id="dsWarn" role="alert" hidden><span id="dsWarnT"></span><button type="button" class="dsB" id="dsAgain">📷 أعد تصوير الصفحة</button></div>
   <div class="dsC" role="group" aria-label="شكل الصفحة"><button type="button" data-m="clean">✨ محسّنة</button><button type="button" data-m="bw">⚫ أبيض وأسود</button><button type="button" data-m="color">🎨 أصلية</button></div>
   <div id="dsQr" role="status"></div>
   <img id="dsImg" alt="الفاتورة بعد المسح">
   <div class="dsPg" id="dsPg"></div>
   <div class="dsR"><button type="button" class="dsB" id="dsRot">↻ تدوير</button><button type="button" class="dsB" id="dsEdB">✂️ تعديل الحواف</button><button type="button" class="dsB" id="dsDel">🗑 حذف الصفحة</button></div>
-  <div class="dsR"><button type="button" class="dsB" id="dsMore">➕ صفحة أخرى<small style="font-weight:400">لنفس الفاتورة</small></button><button type="button" class="dsB ok" id="dsOk">✓ تم، اقرأ الفاتورة</button></div>
-  <div class="dsR"><button type="button" class="dsB" id="dsCancel">✕ إلغاء المسح</button></div>
+  <div class="dsR dsGo"><button type="button" class="dsB" id="dsMore">➕ صفحة أخرى<small style="font-weight:400">لنفس الفاتورة</small></button><button type="button" class="dsB ok" id="dsOk">✓ تم، اقرأ الفاتورة</button></div>
 </section>
 <section class="dsS" id="dsFb">
   <h2>📷 مسح فاتورة</h2>
@@ -65,7 +73,8 @@
   <div class="dsR"><button type="button" class="dsB" id="dsEdX">رجوع</button><button type="button" class="dsB p" id="dsEdOk">✓ قص وتصحيح</button></div>
 </section>
 <div id="dsLive" aria-label="الكاميرا"><video id="dsV" playsinline muted autoplay></video><canvas id="dsOv"></canvas><div id="dsMsg">وجّه الكاميرا إلى الفاتورة</div>
-  <div class="dsBar"><button type="button" id="dsLX">إغلاق</button><button type="button" id="dsShut" aria-label="التقاط"></button><button type="button" id="dsAuto" aria-pressed="true">تلقائي ✓</button></div>
+  <button type="button" id="dsLX">✕ إغلاق</button>
+  <div class="dsBar"><button type="button" id="dsTorch" aria-pressed="false">💡 إضاءة</button><button type="button" id="dsShut" aria-label="التقاط"></button><button type="button" id="dsAuto" aria-pressed="true">تلقائي ✓</button></div>
   <div class="dsBar" style="bottom:calc(max(18px,env(safe-area-inset-bottom)) + 92px)"><button type="button" id="dsDoneL" hidden></button></div></div>
 <canvas id="dsLp" width="120" height="120"></canvas>
 <div id="dsBz">⏳ جارٍ المعالجة…</div>`;
@@ -82,6 +91,7 @@
     const s = Math.min(1, (max || 4032) / Math.max(w, h)), c = mk(Math.round(w * s), Math.round(h * s));
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c;
   }
+  const area = q => Math.abs(q.reduce((a, p, i) => { const r = q[(i + 1) % 4]; return a + p.x * r.y - r.x * p.y; }, 0)) / 2;
   const fullQuad = c => { const m = Math.min(c.width, c.height) * 0.03; return [{ x: m, y: m }, { x: c.width - m, y: m }, { x: c.width - m, y: c.height - m }, { x: m, y: c.height - m }]; };
 
   function build() {
@@ -93,7 +103,9 @@
     $('dsRot').onclick = async () => { const p = pages[cur]; p.rot = (p.rot + 1) % 4; busy(true); await tick(); await wake(p); await render(p); busy(false); showRes(); };
     $('dsEdB').onclick = async () => { const p = pages[cur], i = cur; if (!p.src) { busy(true); await tick(); await wake(p); busy(false); } openEdit(p.src, p.quad, i); };
     $('dsDel').onclick = () => { const p = pages.splice(cur, 1)[0]; if (p && p.url) URL.revokeObjectURL(p.url); cur = pages.length - 1; if (pages.length) showRes(); else openLive(); };
-    $('dsMore').onclick = () => openLive();
+    $('dsAgain').onclick = () => { const p = pages[cur]; if (p) p.redo = true; openLive(); };
+    $('dsMore').onclick = () => { pages.forEach(p => delete p.redo); openLive(); };
+    $('dsTorch').onclick = async () => { const t = L.stream && L.stream.getVideoTracks()[0]; if (!t) return; const on = !L.torch; try { await t.applyConstraints({ advanced: [{ torch: on }] }); L.torch = on; } catch (e) { $('dsTorch').hidden = true; } $('dsTorch').setAttribute('aria-pressed', L.torch); $('dsTorch').classList.remove('hint'); };
     $('dsOk').onclick = finish;
     $('dsCancel').onclick = () => { if (!pages.length || confirm('إلغاء المسح وحذف ' + pages.length + ' صفحة ممسوحة؟')) close(); };
     $('dsRe').onclick = () => { const d = DocScan.detect(edSrc); if (d) { edQuad = d.quad; $('dsEdMsg').textContent = 'تم الاكتشاف التلقائي.'; } else $('dsEdMsg').textContent = 'لم أجد حدودًا واضحة؛ اسحب الزوايا يدويًا.'; drawEdit(); };
@@ -102,8 +114,8 @@
     $('dsEdOk').onclick = async () => {
       busy(true, '⏳ قص وتصحيح الميل…'); await tick();
       const q = DocScan.order(edQuad), p = edIdx >= 0 ? pages[edIdx] : { src: edSrc, mode: 'clean', rot: 0, qr: edSrc.qr };
-      p.quad = q; p.warp = DocScan.warp(edSrc, q, SIDE); await render(p);
-      if (edIdx < 0) { pages.push(p); cur = pages.length - 1; } else cur = edIdx;
+      p.quad = q; p.warp = DocScan.warp(edSrc, q, SIDE); await render(p); p.q = judge(p);
+      if (edIdx < 0) addPage(p); else cur = edIdx;
       edSrc = null; busy(false); showRes();
     };
     const cv = $('dsEc');
@@ -152,16 +164,33 @@
     const r = await window.QR.read(big), src = toCanvas(big); big.width = big.height = 0; src.qr = r;
     busy(true, '⏳ اكتشاف حدود الفاتورة…'); await tick();
     // seen: الإطار الذي ظهر على الكاميرا (نِسب من 0 إلى 1)، ليُقص نفس ما رآه المستخدم
-    const det = DocScan.detect(src, seen ? { near: seen.map(p => ({ x: p.x * src.width, y: p.y * src.height })) } : undefined);
+    let det = DocScan.detect(src, seen ? { near: seen.map(p => ({ x: p.x * src.width, y: p.y * src.height })) } : undefined);
+    // جزء من الفاتورة (شريط في أسفلها أو جدول) بدل الورقة كلها: نرجع إلى الإطار الذي رآه المستخدم
+    if (seen) { const sq = seen.map(p => ({ x: p.x * src.width, y: p.y * src.height })); if (!det || area(det.quad) < area(sq) * .6) det = { quad: sq }; }
     if (!det) { busy(false); openEdit(src, fullQuad(src), -1, 'لم أجد حدود الورقة بوضوح، حرّك الزوايا إلى أطراف الفاتورة.'); return; }
     const p = { src, quad: det.quad, mode: 'clean', rot: 0, qr: src.qr };
     busy(true, '⏳ قص وتصحيح الميل…'); await tick();
     p.warp = DocScan.warp(src, p.quad, SIDE); await render(p);
-    pages.push(p); cur = pages.length - 1; busy(false); showRes();
+    p.q = judge(p); addPage(p); busy(false); showRes();
+  }
+  // صفحة جديدة، أو بدل الصفحة التي طلب المستخدم إعادة تصويرها. الباركود المقروء من القديمة يبقى إن لم يُقرأ من الجديدة
+  function addPage(p) {
+    const i = pages.findIndex(x => x.redo); if (i < 0) { pages.push(p); cur = pages.length - 1; return; }
+    const o = pages[i]; if (o.url) URL.revokeObjectURL(o.url); if (o.qr && o.qr.zatca && !(p.qr && p.qr.zatca)) p.qr = o.qr; pages[i] = p; cur = i;
+  }
+  // هل تصلح الصورة للقراءة؟ الحدود من تجربة القارئ على فواتير مموّهة بدرجات: تحت 0.18 تبدأ الأخطاء
+  const BLUR = 0.18;
+  function judge(p) {
+    try {
+      const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), q = p.quad, len = Math.max(d(q[0], q[1]), d(q[1], q[2]), d(q[2], q[3]), d(q[3], q[0]));
+      const m = DocScan.quality(p.warp);
+      return m.sharp != null && m.sharp < BLUR ? 'الصورة مهتزة أو غير واضحة، وقد تُقرأ الأرقام خطأ.' : len < 1100 ? 'الفاتورة صغيرة في الصورة، وقد لا تُقرأ الأرقام. قرّب الجوال أكثر.' : m.light < 60 ? 'الصورة مظلمة، وقد تُقرأ الأرقام خطأ. زد الإضاءة.' : '';
+    } catch (e) { console.warn(e); return ''; }
   }
   function showRes() {
-    L.qr = L.deep = false;
+    L.qr = L.deep = false; pages.forEach(p => delete p.redo);
     const p = pages[cur]; if (!p) { openLive(); return; }
+    $('dsWarn').hidden = !p.q; $('dsWarnT').textContent = p.q ? '⚠ ' + p.q : '';
     $('dsResN').textContent = pages.length > 1 ? (cur + 1) + ' من ' + pages.length : '';
     $('dsImg').src = p.url; drawQr(p);
     root.querySelectorAll('.dsC button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === p.mode));
@@ -222,7 +251,7 @@
   }
 
   // ----- الكاميرا المباشرة -----
-  const L = { stream: null, timer: 0, tr: DocScan.tracker(), auto: true, busy: false, qr: false, deep: false };
+  const L = { stream: null, timer: 0, tr: DocScan.tracker(), auto: true, busy: false, qr: false, deep: false, torch: false, wait: 0 };
   async function openLive(qr) {
     L.qr = qr === true;
     root.classList.add('on');
@@ -232,6 +261,11 @@
     } catch (e) { fallback(); return; }
     const v = $('dsV'); v.srcObject = L.stream; $('dsLive').classList.add('on');
     try { await v.play(); } catch (e) {}
+    L.torch = false; L.wait = 0; $('dsTorch').hidden = true; $('dsTorch').classList.remove('hint'); $('dsTorch').setAttribute('aria-pressed', 'false');
+    try { // ضبط بؤرة مستمر، وزر الإضاءة إن كان الجهاز يدعمه
+      const t = L.stream.getVideoTracks()[0], c = t.getCapabilities ? t.getCapabilities() : {}; $('dsTorch').hidden = !c.torch;
+      if (c.focusMode && c.focusMode.includes('continuous')) t.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+    } catch (e) {}
     L.tr.reset(); $('dsAuto').hidden = L.qr; if (L.qr) $('dsMsg').textContent = 'قرّب الجوال حتى يملأ الباركود نصف الشاشة';
     $('dsDoneL').hidden = L.qr || !pages.length; $('dsDoneL').textContent = '✓ انتهيت (' + pages.length + (pages.length > 1 ? ' صفحات)' : ' صفحة)');
     clearInterval(L.timer); L.timer = setInterval(liveTick, 220);
@@ -242,6 +276,18 @@
     if (L.stream) L.stream.getTracks().forEach(t => t.stop()); L.stream = null;
     const o = $('dsOv'); o.getContext('2d').clearRect(0, 0, o.width, o.height);
   }
+  // إرشاد قبل الالتقاط: بُعد الورقة وإضاءتها ولمعانها، من نسخة مصغّرة من الإطار
+  function advice(v, q) {
+    const X = q.map(p => p.x / v.videoWidth), Y = q.map(p => p.y / v.videoHeight), w = Math.max(...X) - Math.min(...X), h = Math.max(...Y) - Math.min(...Y);
+    const c = mk(160, 200), x = c.getContext('2d', { willReadFrequently: true }), bx = Math.max(0, Math.min(...X)) * v.videoWidth, by = Math.max(0, Math.min(...Y)) * v.videoHeight;
+    x.drawImage(v, bx + w * v.videoWidth * .1, by + h * v.videoHeight * .1, w * v.videoWidth * .8, h * v.videoHeight * .8, 0, 0, 160, 200);
+    const d = x.getImageData(0, 0, 160, 200).data, H = new Uint32Array(256); for (let i = 0; i < d.length; i += 4) H[(d[i] * 3 + d[i + 1] * 6 + d[i + 2]) / 10 | 0]++;
+    const n = 32000, pct = k => { let s = 0; for (let i = 0; i < 256; i++) if ((s += H[i]) >= n * k) return i; return 255; }, paper = pct(.6); let hot = 0; for (let i = 251; i < 256; i++) hot += H[i];
+    if (paper < 85) return { m: L.torch || $('dsTorch').hidden ? '🌑 الإضاءة ضعيفة، انتقل إلى مكان أضوأ' : '🌑 الإضاءة ضعيفة، اضغط «💡 إضاءة»', dark: true };
+    if (Math.max(w, h) < .55) return { m: '🔍 اقترب أكثر حتى تملأ الفاتورة الشاشة' };
+    if (paper < 215 && hot > n * .02) return { m: '✨ يوجد لمعان على الورقة، أمِل الجوال قليلًا' };
+    return null;
+  }
   function liveTick() {
     const v = $('dsV'); if (!v.videoWidth || L.busy) return;
     if (L.qr) { qrTick(); return; }
@@ -250,11 +296,13 @@
     const x = o.getContext('2d'); x.clearRect(0, 0, o.width, o.height);
     const d = DocScan.detect(v, { size: 300, near: L.tr.q, live: true }), q = L.tr.push(d && d.quad, Math.hypot(v.videoWidth, v.videoHeight));
     if (!q) { $('dsMsg').textContent = 'وجّه الكاميرا إلى الفاتورة (ضعها على سطح داكن إن أمكن)'; return; }
+    // التنبيه يؤخر الالتقاط التلقائي نحو ثلاث ثوانٍ ولا يمنعه
+    let tip = null; try { tip = advice(v, q); } catch (e) {} $('dsTorch').classList.toggle('hint', !!(tip && tip.dark && !L.torch)); L.wait = tip ? L.wait + 1 : 0;
     const need = 6, prog = Math.min(1, L.tr.stable / need);
-    x.fillStyle = 'rgba(25,194,91,' + (0.15 + prog * 0.25) + ')'; x.strokeStyle = '#19c25b'; x.lineWidth = 4;
+    x.fillStyle = tip ? 'rgba(255,170,0,.2)' : 'rgba(25,194,91,' + (0.15 + prog * 0.25) + ')'; x.strokeStyle = tip ? '#ffaa00' : '#19c25b'; x.lineWidth = 4;
     x.beginPath(); q.forEach((p, i) => { const X = ox + p.x * k, Y = oy + p.y * k; i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); x.closePath(); x.fill(); x.stroke();
-    $('dsMsg').textContent = L.auto ? (prog < 1 ? 'ثبّت الجوال… ' + Math.round(prog * 100) + '%' : 'جارٍ الالتقاط') : 'اضغط زر الالتقاط';
-    if (L.auto && d && L.tr.stable >= need) capture();
+    $('dsMsg').textContent = tip ? tip.m : L.auto ? (prog < 1 ? 'ثبّت الجوال… ' + Math.round(prog * 100) + '%' : 'جارٍ الالتقاط') : 'اضغط زر الالتقاط';
+    if (L.auto && d && L.tr.stable >= need && (!tip || L.wait > 14)) capture();
   }
   // صورة ثابتة من الكاميرا بدقتها الكاملة (لقطة الفيديو أقل دقة وأكثر تشويشًا). null إن لم يدعمها المتصفح أو تعذّرت
   async function still(v) {
@@ -277,10 +325,21 @@
     const v = $('dsV'); if (!v.videoWidth || L.busy) return; L.busy = true;
     let c = window.QR.full(v); const s = L.stream, W = v.videoWidth, H = v.videoHeight, q = L.tr.q; if (navigator.vibrate) navigator.vibrate(40);
     $('dsMsg').textContent = '📸 جارٍ التصوير بدقة عالية… ثبّت الجوال';
-    const hi = await still(v); L.busy = false;
+    const fits = k => Math.abs(k.width / k.height / (W / H) - 1) < 0.02; // الصورة الثابتة قد تكون أوسع من الفيديو فلا تنطبق النسب
+    const score = k => { try { const m = DocScan.quality(k, q && fits(k) ? q.map(p => ({ x: p.x / W * k.width, y: p.y / H * k.height })) : null); return m.sharp == null ? 1 : m.sharp; } catch (e) { return 1; } };
+    const drop = k => { k.width = k.height = 0; };
+    try {
+      let hi = await still(v); if (hi) { drop(c); c = hi; }
+      // صورة مهتزة: نلتقط مرة أو مرتين أخريين ونحتفظ بالأوضح
+      let sc = score(c);
+      for (let i = 0; i < 2 && sc < BLUR + .04 && L.stream === s; i++) {
+        $('dsMsg').textContent = '📸 الصورة مهتزة، تُعاد الآن… ثبّت الجوال'; await new Promise(r => setTimeout(r, 350)); if (L.stream !== s) break;
+        const k = (hi && await still(v)) || (L.stream === s && !hi ? window.QR.full(v) : null); if (!k) break;
+        const z = score(k); if (z > sc) { drop(c); c = k; sc = z; } else drop(k);
+      }
+    } finally { L.busy = false; }
     if (L.stream !== s) return; // أغلق المستخدم الكاميرا أثناء التصوير
-    if (hi) { c.width = c.height = 0; c = hi; }
-    const same = Math.abs(c.width / c.height / (W / H) - 1) < 0.02; // الصورة الثابتة قد تكون أوسع من الفيديو فلا تنطبق النسب
+    const same = fits(c);
     closeLive(); await addSource(c, q && same ? q.map(p => ({ x: p.x / W, y: p.y / H })) : null);
   }
 

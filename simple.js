@@ -160,6 +160,48 @@
     return { best: runs[0].t, extra: runs.slice(1).map(x => x.t), lines: runs.map(x => x.lines) };
   }
 
+  // القارئ الأساسي (ocr.js): PaddleOCR داخل المتصفح. إن لم يعمل على الجهاز نرجع إلى Tesseract أعلاه
+  function turned(c, a) { const s = a % 180 !== 0, r = document.createElement('canvas'); r.width = s ? c.height : c.width; r.height = s ? c.width : c.height; const g = r.getContext('2d', { willReadFrequently: true }); g.translate(r.width / 2, r.height / 2); g.rotate(a * Math.PI / 180); g.drawImage(c, -c.width / 2, -c.height / 2); return r; }
+  async function ppPage(canvas, say) {
+    if (!window.PPOcr) return null;
+    try {
+      const read = async c => { const r = await PPOcr.read(c, v => setProg(.25 + .6 * v)); if (r.ms) console.debug("ocr ms", r.ms.join("+")); const l = r.lines || [], big = l.filter(o => o.s.length > 2); return { turn: !!r.turn, l, c, q: big.length ? big.reduce((a, o) => a + o.p, 0) / big.length : 0 }; };
+      setProg(.15); let b = await read(canvas);
+      if (b.turn || b.l.length > 8 && b.q < .7) { // الصفحة على جنبها أو مقلوبة
+        say('الصفحة مقلوبة، جارٍ قراءتها بالاتجاه الصحيح…');
+        for (const a of b.turn ? [90, 270] : [180]) { const o = await read(turned(canvas, a)); if (!o.turn && o.q > b.q + .05) { b = o; b.rot = true; } if (b.q > .85) break; }
+      }
+      if (b.turn || b.l.length < 5) return null;
+      const f = PPOcr.fields(b.l, b.c.height / b.c.width);
+      if (f._eastVat) { const v = await eastVat(b.c, f._eastVat); if (v) f.vendor_tax_number = { v, r: f._eastVat, sc: 1 }; }
+      return { text: PPOcr.text(b.l), f, words: b.rot ? [] : [PPOcr.wordLines(b.l)] }; // المقلوبة: أماكن الكلمات لا تطابق الملف المحفوظ
+    } catch (e) { console.warn('ocr', e); return null; }
+  }
+  // رقم ضريبي مطبوع بالأرقام الهندية فقط: نقرأ سطره بالنموذج العربي في Tesseract
+  async function eastVat(canvas, r) {
+    // القارئ يسقط أحيانًا رقمًا مكررًا من الأرقام الهندية: إن طابق الباقي موردًا مسجلًا واحدًا فقط فهو رقمه
+    if (supVats && r.d && r.d.length >= 11) { const sub = (a, b) => { let i = 0; for (const c of b) if (c === a[i]) i++; return i === a.length; }, hit = [...supVats].filter(v => sub(r.d, v + '00003')); if (hit.length === 1 && !P.blockedVat(hit[0])) return hit[0] + '00003'; }
+    try {
+      const w = await getWorker('Arabic+eng'), k = Math.max(1, 90 / (r.h * canvas.height)), c = document.createElement('canvas'), m = 20;
+      c.width = Math.round(r.w * canvas.width * k) + 2 * m; c.height = Math.round(r.h * canvas.height * k) + 2 * m;
+      const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(canvas, r.x * canvas.width, r.y * canvas.height, r.w * canvas.width, r.h * canvas.height, m, m, c.width - 2 * m, c.height - 2 * m);
+      await w.setParameters({ tessedit_pageseg_mode: '7' }); const img = prep(c, 0), { data } = await w.recognize(img, {}, { text: true, blocks: true }), ts = [data.text];
+      if (window.EasternDigits) { await EasternDigits.load(abs('vendor/digits-model.json')); const rb = EasternDigits.rebuild(data, img); if (rb) ts.push(rb.text); }
+      for (const t of ts) { const v = (P.normDigits(t).replace(/[\s.-]/g, '').match(/3\d{13}3/) || [])[0]; if (v && !P.blockedVat(v)) return v; }
+    } catch (e) { console.warn(e); } return '';
+  }
+  // خانات القارئ الأساسي أدق من التحليل النصي لأنها تعتمد على مكان الخانة وتطابق المبالغ؛ ورمز QR يبقى الأول
+  function mergeFields(d, fs) {
+    const q = k => d.src[k] === 'qr', pick = k => fs.filter(f => f[k]).sort((a, b) => k === 'total' ? b[k].sc - a[k].sc : 0)[0];
+    ['invoice_number', 'invoice_date', 'vendor_tax_number', 'vendor_name'].forEach(k => { const f = pick(k); if (f && !q(k)) { d[k] = f[k].v; d.src[k] = 'text'; } });
+    const m = pick('total');
+    if (m) { if (!q('total') && !q('tax_amount')) ['total', 'tax_amount', 'subtotal'].forEach(k => { d[k] = m[k].v; d.src[k] = 'text'; }); if (!q('total') || Math.abs(d.total - m.total.v) < .02) { d.subtotal = m.subtotal.v; if (m.discount) d.discount = m.discount.v; else if (+d.discount > 0) d.discount = null; } d.tax_rate = 15; }
+    else if (!q('total') && d.total != null && d.tax_amount != null && !(Math.abs(d.total * 15 / 115 - d.tax_amount) < Math.max(.05, d.total * .002))) { d.tax_amount = null; d.tax_rate = null; d.subtotal = null; } // لا نعرض ضريبة لا تتفق مع الإجمالي
+    if (!q('vendor_tax_number') && !pick('vendor_tax_number') && d.vendor_tax_number && P.checkVat(d.vendor_tax_number)) d.vendor_tax_number = '';
+    if (!q('invoice_date') && !pick('invoice_date') && d.invoice_date) { const n = (Date.parse(d.invoice_date) - Date.now()) / 864e5; if (n > 40 || n < -900) d.invoice_date = ''; }
+    return d;
+  }
+
   // كلمات Tesseract مع أماكنها (نسبة من الصفحة)، سطرًا سطرًا
   function ocrLines(data, img) {
     const out = [], W = img.width, H = img.height;
@@ -464,23 +506,26 @@
     // قراءة سريعة: رمز QR الضريبي يعطي المورد والتاريخ والمبالغ، وقالب المورد يعطي رقم الفاتورة من مكانه، فلا حاجة لقراءة الصفحة كاملة
     if (q && !deep) { const d0 = P.parseInvoice('', q), zk = zoneFor({ vendor_tax_number: d0.vendor_tax_number || '', vendor_name: d0.vendor_name || '' });
       if (zk && zones[zk] && zones[zk].fields && zones[zk].fields.invoice_number) { say('رمز QR وقالب المورد: قراءة سريعة…'); d0._raw = ''; return { d: fin(d0), pages: list.map(p => toUrl(p.canvas)), src: list, plines: list.map(() => []) }; } }
-    const texts = [], extras = [], plines = [];
+    const texts = [], extras = [], plines = [], fs = [];
     for (let i = 0; i < list.length; i++) {
       const p = list[i];
       if ((p.text || '').replace(/\s/g, '').length >= 40) { texts.push(p.text); plines.push([pdfLines(p.items)]); continue; }
       if (q && !deep && i > 0) { texts.push(''); plines.push([]); continue; } // مع رمز QR تكفي قراءة الصفحة الأولى (المبالغ والمورد من الرمز)
       say(list.length > 1 ? `جارٍ قراءة الصفحة ${i + 1} من ${list.length}…` : 'جارٍ قراءة نص الفاتورة…');
+      const b = await ppPage(p.canvas, say);
+      if (b) { fs.push(b.f); if (!deep) { texts.push(b.text); plines.push(b.words); continue; } }
       const o = await ocrPage(p.canvas, q, say);
+      if (b) { texts.push(b.text); plines.push(b.words); if (list.length === 1) extras.push(o.best, ...o.extra); continue; }
       texts.push(o.best); plines.push(o.lines || []); if (list.length === 1) extras.push(...o.extra);
     }
     const raw = texts.join('\n\n');
-    const d = P.parseInvoice(raw, q);
+    const d = P.parseInvoice(raw, q); if (fs.length) mergeFields(d, fs);
     extras.forEach(t => { // ملء الحقول الناقصة من المحاولات الأخرى
       const o = P.parseInvoice(t, q);
       Object.keys(o).forEach(k => { if (k !== 'items' && k !== 'src' && k[0] !== '_' && (d[k] === '' || d[k] == null) && o[k] !== '' && o[k] != null) { d[k] = o[k]; d.src[k] = o.src[k]; } });
     });
     // اسم المورّد: نختار أنظف مرشّح من كل المحاولات (أكثر حروفًا وأقل رموزًا)
-    if (d.src.vendor_name !== 'qr') {
+    if (d.src.vendor_name !== 'qr' && !fs.some(f => f.vendor_name)) {
       const clean = v => { v = v || ''; return (v.match(/[A-Za-z\u0621-\u064A]/g) || []).length - 3 * (v.match(/[^A-Za-z\u0621-\u064A\u064B-\u0652\s&'.-]/g) || []).length - 2 * (v.match(/(^|\s)\S(?=\s|$)/g) || []).length; };
       const cands = [d.vendor_name, ...extras.map(t => P.parseInvoice(t, q).vendor_name)].filter(Boolean);
       const v = cands.sort((a, b) => clean(b) - clean(a))[0]; if (v) d.vendor_name = v;
@@ -1735,7 +1780,7 @@
   // التبسيط (10 ديسمبر): أول فاتورة تُقرأ تُفتح وحدها في صفحة المراجعة، وبعد «✓ اعتمد» تُفتح التالية (ipdNext)، فلا حاجة للانتقال يدويًا
   function autoRev(x) { try { if (document.hidden || curTab !== 'i' || document.querySelector('dialog[open]')) return; if (!ipd.open) { ipdOpen(); ipdSel(x.id); } else if (!ipd.cur) ipdSel(x.id); } catch (e) { console.warn(e); } }
   async function pump() {
-    if (busy) return; busy = true;
+    if (busy) return; busy = true; if (window.PPOcr && !aiAuto() && queue.length) PPOcr.warm();
     aiWarned = false;
     let done = 0;
     aiTpl.new = aiTpl.fix = 0;
@@ -2049,6 +2094,7 @@
   setInterval(() => {
     const t = Date.now();
     if (!busy && Object.keys(workers).length && t - lastOcr > 120000) for (const k in workers) { const p = workers[k]; delete workers[k]; p.then(w => w.terminate()).catch(() => { }); }
+    if (!busy && !zBusy && window.PPOcr) PPOcr.idle(120000);
     if (zw && !zBusy && t - lastZone > 120000) { const p = zw; zw = null; p.then(w => w.terminate()).catch(() => { }); }
   }, 30000);
   // قراءة النص داخل مستطيل: من نص PDF الرقمي إن وُجد، وإلا بقراءة المنطقة المقصوصة فقط
@@ -2072,6 +2118,7 @@
       g.imageSmoothingQuality = 'high'; g.drawImage(C, sx, sy, sw, sh, m, m, c.width - 2 * m, c.height - 2 * m);
       const d = g.getImageData(0, 0, c.width, c.height), a = d.data;
       for (let i = 0; i < a.length; i += 4) { const y = 0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2]; a[i] = a[i + 1] = a[i + 2] = y; }
+      if (window.PPOcr) try { const t = PPOcr.text(await PPOcr.region(c)); if (t.trim()) return t; } catch (e) { console.warn(e); }
       g.putImageData(d, 0, 0);
       const w = await zoneWorker();
       await w.setParameters({ tessedit_pageseg_mode: sh * k < 130 ? '7' : '6' });
@@ -2117,6 +2164,8 @@
       const k = Math.min(2, 2400 / sw, 3000 / sh), m = 16;
       const c = document.createElement('canvas'); c.width = Math.round(sw * k) + 2 * m; c.height = Math.round(sh * k) + 2 * m;
       const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(C, sx, sy, sw, sh, m, m, c.width - 2 * m, c.height - 2 * m);
+      const full = R.x <= 0.001 && R.w >= 0.998 && R.y <= 0.001 && R.h >= 0.998;
+      if (window.PPOcr) try { const l = await PPOcr.region(c); if (l.length) { const o = l.flatMap(q => q.words).map(q => ({ s: q.s, x: (sx + (q.x * c.width - m) / k) / W, y: (sy + (q.y * c.height - m) / k) / H, w: q.w * c.width / k / W, h: q.h * c.height / k / H })); if (full) src.words = o; return o; } } catch (e) { console.warn(e); }
       const w = await zoneWorker(); await w.setParameters({ tessedit_pageseg_mode: '11' });
       const { data } = await w.recognize(c, {}, { text: true, blocks: true });
       const out = [];
@@ -6668,7 +6717,7 @@
 
   // العمل دون اتصال: sw.js يحفظ نسخة من التطبيق ومكتباته. الصفحة تُجلب من الشبكة أولًا، فالتحديثات تصل كالمعتاد.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) try {
-    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { const warm = () => { const w = r.active || navigator.serviceWorker.controller; if (w && navigator.onLine) w.postMessage('warm'); }; navigator.serviceWorker.ready.then(() => setTimeout(warm, 15000)); }).catch(e => console.warn('sw', e));
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { const warm = () => { const w = r.active || navigator.serviceWorker.controller; if (w && navigator.onLine) { w.postMessage('warm'); fetch('ocr-worker.js?v=' + (window.APP_VERSION || '')).catch(() => { }); } }; navigator.serviceWorker.ready.then(() => setTimeout(warm, 15000)); }).catch(e => console.warn('sw', e));
   } catch (e) { }
   // شريط «دون اتصال»: ما يعمل وما ينتظر عودة الإنترنت
   const offBar = () => { const b = $('offBar'); if (b) b.hidden = navigator.onLine; };
