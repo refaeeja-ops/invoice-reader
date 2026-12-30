@@ -33,7 +33,9 @@
 #dsMsg{position:absolute;top:max(12px,env(safe-area-inset-top));left:118px;right:12px;text-align:center;color:#fff;background:rgba(0,0,0,.6);padding:8px 10px;border-radius:10px;font-weight:700}
 #dsLive .dsBar{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:0;right:0;display:flex;align-items:center;justify-content:space-around}
 #dsLive .dsBar button{background:rgba(0,0,0,.55);color:#fff;border:2px solid #fff;border-radius:24px;padding:10px 12px;font:inherit;font-weight:700;min-width:86px}
-#dsLive #dsShut{width:76px;height:76px;min-width:0;border-radius:50%;background:#fff;border:6px solid rgba(255,255,255,.5);background-clip:padding-box;padding:0}
+#dsLive .dsBar{min-height:76px;pointer-events:none}
+#dsLive .dsBar button{pointer-events:auto}
+#dsLive #dsShut{position:absolute;left:50%;top:0;margin-left:-38px;width:76px;height:76px;min-width:0;border-radius:50%;background:#fff;border:6px solid rgba(255,255,255,.5);background-clip:padding-box;padding:0}
 #dsLive #dsLX{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;min-height:44px;background:#c21616;color:#fff;border:2px solid #fff;border-radius:22px;padding:6px 16px;font:inherit;font-weight:700;cursor:pointer}
 #dsLive #dsTorch[aria-pressed="true"]{background:#ffd400;color:#0f1222}
 #dsLive #dsTorch.hint{box-shadow:0 0 0 4px #ffd400}
@@ -74,7 +76,7 @@
 </section>
 <div id="dsLive" aria-label="الكاميرا"><video id="dsV" playsinline muted autoplay></video><canvas id="dsOv"></canvas><div id="dsMsg">وجّه الكاميرا إلى الفاتورة</div>
   <button type="button" id="dsLX">✕ إغلاق</button>
-  <div class="dsBar"><button type="button" id="dsTorch" aria-pressed="false">💡 إضاءة</button><button type="button" id="dsShut" aria-label="التقاط"></button><button type="button" id="dsAuto" aria-pressed="true">تلقائي ✓</button></div>
+  <div class="dsBar"><button type="button" id="dsTorch" aria-pressed="false">💡 إضاءة</button><button type="button" id="dsShut" aria-label="التقاط"></button><span id="dsSp" style="min-width:86px"></span></div>
   <div class="dsBar" style="bottom:calc(max(18px,env(safe-area-inset-bottom)) + 92px)"><button type="button" id="dsDoneL" hidden></button></div></div>
 <canvas id="dsLp" width="120" height="120"></canvas>
 <div id="dsBz">⏳ جارٍ المعالجة…</div>`;
@@ -105,7 +107,7 @@
     $('dsDel').onclick = () => { const p = pages.splice(cur, 1)[0]; if (p && p.url) URL.revokeObjectURL(p.url); cur = pages.length - 1; if (pages.length) showRes(); else openLive(); };
     $('dsAgain').onclick = () => { const p = pages[cur]; if (p) p.redo = true; openLive(); };
     $('dsMore').onclick = () => { pages.forEach(p => delete p.redo); openLive(); };
-    $('dsTorch').onclick = async () => { const t = L.stream && L.stream.getVideoTracks()[0]; if (!t) return; const on = !L.torch; try { await t.applyConstraints({ advanced: [{ torch: on }] }); L.torch = on; } catch (e) { $('dsTorch').hidden = true; } $('dsTorch').setAttribute('aria-pressed', L.torch); $('dsTorch').classList.remove('hint'); };
+    $('dsTorch').onclick = async () => { const t = L.stream && L.stream.getVideoTracks()[0]; if (!t) return; const on = !L.torch; try { await t.applyConstraints({ ...CAM, advanced: [{ torch: on }] }); L.torch = on; } catch (e) { $('dsTorch').hidden = true; } $('dsTorch').setAttribute('aria-pressed', L.torch); $('dsTorch').classList.remove('hint'); };
     $('dsOk').onclick = finish;
     $('dsCancel').onclick = () => { if (!pages.length || confirm('إلغاء المسح وحذف ' + pages.length + ' صفحة ممسوحة؟')) close(); };
     $('dsRe').onclick = () => { const d = DocScan.detect(edSrc); if (d) { edQuad = d.quad; $('dsEdMsg').textContent = 'تم الاكتشاف التلقائي.'; } else $('dsEdMsg').textContent = 'لم أجد حدودًا واضحة؛ اسحب الزوايا يدويًا.'; drawEdit(); };
@@ -131,7 +133,6 @@
     $('dsFbX').onclick = () => { if (pages.length) showRes(); else close(); };
     $('dsShut').onclick = capture;
     $('dsLX').onclick = () => { closeLive(); if (pages.length) showRes(); else close(); };
-    $('dsAuto').onclick = () => { L.auto = !L.auto; $('dsAuto').textContent = L.auto ? 'تلقائي ✓' : 'يدوي'; $('dsAuto').setAttribute('aria-pressed', L.auto); L.tr.stable = 0; };
     $('dsDoneL').onclick = () => { closeLive(); showRes(); };
     window.addEventListener('resize', () => { if (edSrc && $('dsEd').classList.contains('on')) drawEdit(); });
   }
@@ -251,28 +252,29 @@
   }
 
   // ----- الكاميرا المباشرة -----
-  const L = { stream: null, timer: 0, tr: DocScan.tracker(), auto: true, busy: false, qr: false, deep: false, torch: false, wait: 0 };
+  const CAM = { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } }; // applyConstraints يستبدل القيود كلها، فتُعاد معه وإلا انخفضت الدقة
+  const L = { stream: null, timer: 0, tr: DocScan.tracker(), busy: false, qr: false, deep: false, torch: false, scene: null, raf: 0, view: null, prog: 0, tip: null, tn: 0 };
   async function openLive(qr) {
     L.qr = qr === true;
     root.classList.add('on');
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { fallback(); return; }
     try {
-      L.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } } });
+      L.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: CAM });
     } catch (e) { fallback(); return; }
     const v = $('dsV'); v.srcObject = L.stream; $('dsLive').classList.add('on');
     try { await v.play(); } catch (e) {}
-    L.torch = false; L.wait = 0; $('dsTorch').hidden = true; $('dsTorch').classList.remove('hint'); $('dsTorch').setAttribute('aria-pressed', 'false');
-    try { // ضبط بؤرة مستمر، وزر الإضاءة إن كان الجهاز يدعمه
+    L.torch = false; $('dsTorch').hidden = true; $('dsTorch').classList.remove('hint'); $('dsTorch').setAttribute('aria-pressed', 'false');
+    try { // زر الإضاءة إن كان الجهاز يدعمه
       const t = L.stream.getVideoTracks()[0], c = t.getCapabilities ? t.getCapabilities() : {}; $('dsTorch').hidden = !c.torch;
-      if (c.focusMode && c.focusMode.includes('continuous')) t.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
     } catch (e) {}
-    L.tr.reset(); $('dsAuto').hidden = L.qr; if (L.qr) $('dsMsg').textContent = 'قرّب الجوال حتى يملأ الباركود نصف الشاشة';
+    L.tr.reset(); if (L.qr) $('dsMsg').textContent = 'قرّب الجوال حتى يملأ الباركود نصف الشاشة';
     $('dsDoneL').hidden = L.qr || !pages.length; $('dsDoneL').textContent = '✓ انتهيت (' + pages.length + (pages.length > 1 ? ' صفحات)' : ' صفحة)');
-    clearInterval(L.timer); L.timer = setInterval(liveTick, 220);
+    L.scene = DocScan.scene(); L.view = L.tip = null; L.tn = L.prog = 0; cancelAnimationFrame(L.raf); if (!L.qr) L.raf = requestAnimationFrame(paint);
+    clearTimeout(L.timer); L.timer = setTimeout(loop, 220);
   }
   function fallback() { show('dsFb'); } // الكاميرا داخل الصفحة غير متاحة: زر لكاميرا الجهاز (يحتاج لمسة من المستخدم) والصورة تمر بالماسح
   function closeLive() {
-    clearInterval(L.timer); $('dsLive').classList.remove('on');
+    clearTimeout(L.timer); cancelAnimationFrame(L.raf); $('dsLive').classList.remove('on');
     if (L.stream) L.stream.getTracks().forEach(t => t.stop()); L.stream = null;
     const o = $('dsOv'); o.getContext('2d').clearRect(0, 0, o.width, o.height);
   }
@@ -288,21 +290,33 @@
     if (paper < 215 && hot > n * .02) return { m: '✨ يوجد لمعان على الورقة، أمِل الجوال قليلًا' };
     return null;
   }
+  function loop() { const t0 = performance.now(), s = L.stream; try { liveTick(); } catch (e) { console.warn(e); } if (L.stream && L.stream === s) L.timer = setTimeout(loop, Math.max(60, 200 - (performance.now() - t0))); }
+  // الإطار يُرسم مع كل تحديث للشاشة وينساب نحو مكانه الجديد، فلا يقفز بين لقطات الاكتشاف
+  function paint(now) {
+    L.raf = requestAnimationFrame(paint);
+    const v = $('dsV'), o = $('dsOv'), W = o.clientWidth, H = o.clientHeight, x = o.getContext('2d'); if (!v.videoWidth || L.busy) return;
+    if (o.width !== W || o.height !== H) { o.width = W; o.height = H; } x.clearRect(0, 0, W, H);
+    const q = L.tr.q; if (!q) { L.view = null; return; }
+    const f = 1 - Math.exp(-Math.min(100, now - (L.pt || now)) / 90); L.pt = now;
+    L.view = L.view ? L.view.map((p, i) => ({ x: p.x + (q[i].x - p.x) * f, y: p.y + (q[i].y - p.y) * f })) : q.map(p => ({ x: p.x, y: p.y }));
+    const k = Math.min(W / v.videoWidth, H / v.videoHeight), ox = (W - v.videoWidth * k) / 2, oy = (H - v.videoHeight * k) / 2;
+    x.fillStyle = L.tip ? 'rgba(255,170,0,.2)' : 'rgba(25,194,91,' + (0.15 + L.prog * 0.25) + ')'; x.strokeStyle = L.tip ? '#ffaa00' : '#19c25b'; x.lineWidth = 4; x.lineJoin = 'round';
+    x.beginPath(); L.view.forEach((p, i) => { const X = ox + p.x * k, Y = oy + p.y * k; i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); x.closePath(); x.fill(); x.stroke();
+  }
+  const say = t => { const m = $('dsMsg'); if (m.textContent !== t) m.textContent = t; };
   function liveTick() {
     const v = $('dsV'); if (!v.videoWidth || L.busy) return;
     if (L.qr) { qrTick(); return; }
-    const o = $('dsOv'), r = o.getBoundingClientRect(); o.width = r.width; o.height = r.height;
-    const k = Math.min(o.width / v.videoWidth, o.height / v.videoHeight), ox = (o.width - v.videoWidth * k) / 2, oy = (o.height - v.videoHeight * k) / 2;
-    const x = o.getContext('2d'); x.clearRect(0, 0, o.width, o.height);
-    const d = DocScan.detect(v, { size: 300, near: L.tr.q, live: true }), q = L.tr.push(d && d.quad, Math.hypot(v.videoWidth, v.videoHeight));
-    if (!q) { $('dsMsg').textContent = 'وجّه الكاميرا إلى الفاتورة (ضعها على سطح داكن إن أمكن)'; return; }
-    // التنبيه يؤخر الالتقاط التلقائي نحو ثلاث ثوانٍ ولا يمنعه
-    let tip = null; try { tip = advice(v, q); } catch (e) {} $('dsTorch').classList.toggle('hint', !!(tip && tip.dark && !L.torch)); L.wait = tip ? L.wait + 1 : 0;
-    const need = 6, prog = Math.min(1, L.tr.stable / need);
-    x.fillStyle = tip ? 'rgba(255,170,0,.2)' : 'rgba(25,194,91,' + (0.15 + prog * 0.25) + ')'; x.strokeStyle = tip ? '#ffaa00' : '#19c25b'; x.lineWidth = 4;
-    x.beginPath(); q.forEach((p, i) => { const X = ox + p.x * k, Y = oy + p.y * k; i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); x.closePath(); x.fill(); x.stroke();
-    $('dsMsg').textContent = tip ? tip.m : L.auto ? (prog < 1 ? 'ثبّت الجوال… ' + Math.round(prog * 100) + '%' : 'جارٍ الالتقاط') : 'اضغط زر الالتقاط';
-    if (L.auto && d && L.tr.stable >= need && (!tip || L.wait > 14)) capture();
+    const mv = L.scene(v);
+    const d = DocScan.detect(v, { size: 300, live: true }), q = L.tr.push(d && d.quad, Math.hypot(v.videoWidth, v.videoHeight), mv, mv.still);
+    if (!q) { L.tip = null; L.tn = L.prog = 0; say('وجّه الكاميرا إلى الفاتورة (ضعها على سطح داكن إن أمكن)'); return; }
+    // التنبيه يظهر إذا تكرر ثلاث لقطات ويختفي بعد أربع بدونه، فلا يومض
+    let a = null; try { a = advice(v, q); } catch (e) {}
+    if ((a && a.m) === (L.tip && L.tip.m)) L.tn = 0; else if (++L.tn >= (L.tip ? 4 : 3)) { L.tip = a; L.tn = 0; }
+    const tip = L.tip; $('dsTorch').classList.toggle('hint', !!(tip && tip.dark && !L.torch));
+    const need = 6; L.prog = Math.min(1, L.tr.stable / need);
+    // الالتقاط بزر المستخدم فقط (أُلغي التلقائي بطلبه 30 ديسمبر)
+    say(tip ? tip.m : L.prog < 1 ? 'ثبّت الجوال ثم اضغط زر الالتقاط' : '✓ جاهز، اضغط زر الالتقاط');
   }
   // صورة ثابتة من الكاميرا بدقتها الكاملة (لقطة الفيديو أقل دقة وأكثر تشويشًا). null إن لم يدعمها المتصفح أو تعذّرت
   async function still(v) {
@@ -326,18 +340,7 @@
     let c = window.QR.full(v); const s = L.stream, W = v.videoWidth, H = v.videoHeight, q = L.tr.q; if (navigator.vibrate) navigator.vibrate(40);
     $('dsMsg').textContent = '📸 جارٍ التصوير بدقة عالية… ثبّت الجوال';
     const fits = k => Math.abs(k.width / k.height / (W / H) - 1) < 0.02; // الصورة الثابتة قد تكون أوسع من الفيديو فلا تنطبق النسب
-    const score = k => { try { const m = DocScan.quality(k, q && fits(k) ? q.map(p => ({ x: p.x / W * k.width, y: p.y / H * k.height })) : null); return m.sharp == null ? 1 : m.sharp; } catch (e) { return 1; } };
-    const drop = k => { k.width = k.height = 0; };
-    try {
-      let hi = await still(v); if (hi) { drop(c); c = hi; }
-      // صورة مهتزة: نلتقط مرة أو مرتين أخريين ونحتفظ بالأوضح
-      let sc = score(c);
-      for (let i = 0; i < 2 && sc < BLUR + .04 && L.stream === s; i++) {
-        $('dsMsg').textContent = '📸 الصورة مهتزة، تُعاد الآن… ثبّت الجوال'; await new Promise(r => setTimeout(r, 350)); if (L.stream !== s) break;
-        const k = (hi && await still(v)) || (L.stream === s && !hi ? window.QR.full(v) : null); if (!k) break;
-        const z = score(k); if (z > sc) { drop(c); c = k; sc = z; } else drop(k);
-      }
-    } finally { L.busy = false; }
+    try { const hi = await still(v); if (hi) { c.width = c.height = 0; c = hi; } } finally { L.busy = false; }
     if (L.stream !== s) return; // أغلق المستخدم الكاميرا أثناء التصوير
     const same = fits(c);
     closeLive(); await addSource(c, q && same ? q.map(p => ({ x: p.x / W, y: p.y / H })) : null);

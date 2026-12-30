@@ -1,6 +1,6 @@
 /* scan.js — ماسح مستندات خفيف بلغة JavaScript فقط (بدون مكتبات، ~10 كيلوبايت)
    DocScan.detect(canvas)            → أربع زوايا للورقة [{x,y}×4] بترتيب: أعلى يسار، أعلى يمين، أسفل يمين، أسفل يسار (أو null)
-   DocScan.tracker()                 → تتبّع الإطار بين لقطات الكاميرا: push(quad|null, diag) يعيد الإطار الثابت، و stable عدد اللقطات الثابتة
+   DocScan.tracker()                 → تتبّع الإطار بين لقطات الكاميرا: push(quad|null, diag, shift, still) يعيد الإطار الثابت، و stable عدد اللقطات الثابتة
    DocScan.warp(canvas, quad, max)   → canvas مقصوصة ومصححة المنظور
    DocScan.enhance(canvas, mode)     → 'color' | 'clean' (تبييض الورقة وإزالة الظل) | 'bw' (أبيض وأسود عالي التباين)
    DocScan.rotate(canvas)            → تدوير 90° مع عقارب الساعة */
@@ -309,27 +309,46 @@
     return true;
   }
   // تتبّع إطار الورقة بين لقطات الكاميرا: ينعّم الارتجاف، ولا ينتقل إلى مكان بعيد إلا إذا تكرر 3 لقطات متتالية، ويبقى عند ضياع لقطات قليلة
+  // الاكتشاف في لقطة واحدة قد يخطئ (جدول داخل الفاتورة، طاولة فاتحة)، فالإطار هو رأي أغلب اللقطات الأخيرة لا آخر لقطة.
+  // shift: كم تحركت الصورة منذ اللقطة السابقة (scene أدناه)، فتُنقل اللقطات القديمة معها ولا يتأخر الإطار عن اليد. still: اليد ثابتة
   function tracker() {
-    let cand = null, cn = 0, miss = 0;
+    const KEEP = 10; let hist = [], miss = 0;
     const T = {
       q: null, stable: 0,
-      reset() { T.q = cand = null; T.stable = cn = miss = 0; },
-      push(d, diag) {
-        if (!d) { cn = 0; cand = null; T.stable = Math.max(0, T.stable - 1); if (++miss > 5) T.reset(); return T.q; }
-        miss = 0;
-        if (!T.q) { T.q = d; T.stable = 0; return T.q; }
-        d = align(d, T.q); const m = quadDist(d, T.q) / diag;
-        if (m < 0.05) {
-          const k = m < 0.012 ? 0.25 : 0.55; T.q = T.q.map((p, i) => ({ x: p.x + (d[i].x - p.x) * k, y: p.y + (d[i].y - p.y) * k }));
-          T.stable = m < 0.025 ? T.stable + 1 : 0; cn = 0; cand = null; return T.q;
-        }
-        if (cand) d = align(d, cand);
-        cn = cand && quadDist(d, cand) / diag < 0.05 ? cn + 1 : 1; cand = d; T.stable = Math.max(0, T.stable - 1);
-        if (cn >= 3) { T.q = d; T.stable = 0; cn = 0; cand = null; }
+      reset() { T.q = null; T.stable = miss = 0; hist = []; },
+      push(d, diag, shift, still) {
+        const mv = q => q.map(p => ({ x: p.x + shift.x, y: p.y + shift.y }));
+        if (shift && (shift.x || shift.y)) { hist = hist.map(mv); if (T.q) T.q = mv(T.q); }
+        if (still === false) T.stable = Math.max(0, T.stable - 2);
+        if (!d) { if (++miss > 8) T.reset(); else if (miss > 2) T.stable = Math.max(0, T.stable - 1); return T.q; }
+        miss = 0; hist.push(d); if (hist.length > KEEP) hist.shift();
+        const close = (a, b) => quadDist(align(a, b), b) / diag < 0.05;
+        // المجموعة الأكثر تكرارًا. للإطار الحالي أفضلية صوتين حتى لا يتنقل بين شكلين متقاربين
+        // والأكبر أولى عند التقارب: الجدول داخل الورقة ليس الورقة
+        const A = q => polyArea(q.map(p => [p.x, p.y])), big = Math.max(...hist.map(A));
+        let best = null;
+        for (const h of hist) { const g = hist.filter(o => close(o, h)), n = (g.length + (T.q && close(T.q, h) ? 2 : 0)) * Math.sqrt(A(h) / big); if (!best || n >= best.n) best = { n, g, h }; }
+        const t = [0, 1, 2, 3].map(k => { let X = 0, Y = 0, W = 0; best.g.forEach((o, a) => { const r = align(o, best.h)[k], w = a + 2; X += r.x * w; Y += r.y * w; W += w; }); return { x: X / W, y: Y / W }; });
+        const same = T.q && close(T.q, t);
+        if (!same) { T.q = t; T.stable = 0; }
+        else { const r = align(t, T.q); T.q = T.q.map((p, k) => ({ x: p.x + (r[k].x - p.x) * 0.5, y: p.y + (r[k].y - p.y) * 0.5 })); if (still !== false && best.g.length >= 4 && close(d, T.q)) T.stable++; }
         return T.q;
       }
     };
     return T;
+  }
+  // حركة الصورة بين لقطتين: يعيد دالة تأخذ الفيديو وتعطي { x, y } بوحدات المصدر و still
+  function scene() {
+    const W = 96; let last = null;
+    return src => {
+      const { c, s } = small(src, W), w = c.width, h = c.height, g = grayOf(c), old = last; last = { g, w, h };
+      if (!old || old.w !== w || old.h !== h) return { x: 0, y: 0, still: false };
+      const R = 8, m = R + 1; let best = null, ga = 0, oa = 0; for (let i = 0; i < g.length; i++) { ga += g[i]; oa += old.g[i]; } const off = (ga - oa) / g.length; // تغيّر الإضاءة ليس حركة
+      const cost = (dx, dy) => { let e = 0, n = 0; for (let y = m; y < h - m; y += 2) for (let x = m; x < w - m; x += 2) { e += Math.abs(g[y * w + x] - off - old.g[(y - dy) * w + x - dx]); n++; } return e / n; };
+      const zero = cost(0, 0); best = { e: zero * 0.97, x: 0, y: 0 };
+      for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const e = cost(dx, dy); if (e < best.e) best = { e, x: dx, y: dy }; }
+      return { x: best.x / s, y: best.y / s, still: Math.abs(best.x) <= 1 && Math.abs(best.y) <= 1 };
+    };
   }
 
   function solve(A, B) { // حذف غاوس
@@ -449,5 +468,5 @@
     return o;
   }
 
-  window.DocScan = { quality, tracker, detect, warp, enhance, rotate, order };
+  window.DocScan = { quality, scene, tracker, detect, warp, enhance, rotate, order };
 })();
