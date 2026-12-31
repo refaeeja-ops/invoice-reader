@@ -1064,6 +1064,7 @@ body.tab-s main>section{scroll-margin-top:var(--navh,140px)}
 .vrs{display:flex;gap:8px}.vrs>.ssb,.vrs>select{flex:1;min-width:0;min-height:48px;border:2px solid var(--blue,#1838b8);font-weight:700}.vrs>button:not(.ssb){flex:none;width:48px;min-height:48px;padding:0;border:1.5px solid var(--blue,#1838b8);border-radius:10px;background:#fff;color:var(--blue,#1838b8);font-size:20px;font-weight:700;cursor:pointer}#dVr button:disabled{opacity:.35;cursor:default}
 .vrt{display:grid;grid-template-columns:.7fr 1.2fr 1.2fr 1.1fr;border:1.5px solid #c3c9da;border-radius:12px;overflow:hidden;margin:12px 0}.vrt>div{padding:9px 16px;border-inline-start:1px solid #c3c9da;min-width:0}.vrt>div:first-child{border:0}.vrt small{display:block;font-size:13px;font-weight:600;color:var(--mute)}.vrt b{display:block;font:700 26px/1.3 "Readex Pro",sans-serif;direction:ltr;text-align:right;font-variant-numeric:tabular-nums}.vrt .tx b{color:var(--ok)}
 .vrbar{height:9px;border-radius:9px;background:#e1e5ef;margin-top:12px;overflow:hidden}.vrbar i{display:block;height:100%;background:var(--ok)}
+#vrFq::-webkit-search-cancel-button{display:none}.vrfs{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:8px}#dSec.vrv .vrfs .dq{display:flex!important;flex:1 1 260px;max-width:460px;order:0}.vrfs button{min-height:44px}.vrfs>span{font-size:14px;font-weight:600;color:var(--mute)}.vrm button[data-vrj]{display:block;margin:6px 0 0;padding:6px 12px;text-align:start;max-width:100%}
 .vrc{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.vrc>b{flex:1 1 200px;font-size:16px}.vrc button[data-vrf]{border:1.5px solid #a9b1c8;background:#fff;border-radius:99px;min-height:40px;padding:0 14px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}.vrc button[aria-pressed=true]{background:var(--ink);color:#fff}.vrms{display:none}
 .vrm{border:1.5px solid #8a5a00;background:#fffaf0;color:#6a4500;border-radius:10px;padding:8px 12px;margin:0 0 10px;font-size:14px;font-weight:600}.vrm.e{border-color:#b3121f;background:#fff5f5;color:#b3121f}.vrm button{margin-inline-start:8px;min-height:40px;border:1.5px solid;border-radius:8px;background:#fff;color:inherit;font:inherit;font-weight:700;padding:0 12px;cursor:pointer}
 .vrtb{width:100%;border-collapse:collapse;font-size:14px}.vrtb th{background:#1b2a6b;color:#fff;text-align:start;padding:0;font-size:13px}.vrtb thead th:last-child{padding:8px}.vrtb .hb{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:4px;align-items:center;width:100%;min-height:40px;padding:4px 8px}.vrtb .hb:hover{background:#2a3d8f}.vrtb .hb:focus-visible{outline:3px solid #ffbf00;outline-offset:-3px}.vrtb .ar{opacity:.45;font-size:12px}.vrtb .sorted{background:#0d1a4f}.vrtb .sorted .ar{opacity:1;color:#ffe600}
@@ -1354,7 +1355,7 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612310751'; window.APP_VERSION = V;
+(function () { var V = '202612310759'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1367,19 +1368,19 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); if (window.QR) QR.load().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612310751"></script>
-<script src="parse.js?v=202612310751"></script>
-<script src="export.js?v=202612310751"></script>
-<script src="ocr.js?v=202612310751"></script>
-<script src="digits.js?v=202612310751"></script>
-<script src="qr.js?v=202612310751"></script>
-<script src="split.js?v=202612310751"></script>
-<script src="scan.js?v=202612310751"></script>
-<script src="scan-ui.js?v=202612310751"></script>
-<script src="simple.js?v=202612310751"></script>
-<script src="closebtn.js?v=202612310751"></script>
-<script src="help.js?v=202612310751"></script>
-<script src="search-select.js?v=202612310751"></script>
+<script src="config.js?v=202612310759"></script>
+<script src="parse.js?v=202612310759"></script>
+<script src="export.js?v=202612310759"></script>
+<script src="ocr.js?v=202612310759"></script>
+<script src="digits.js?v=202612310759"></script>
+<script src="qr.js?v=202612310759"></script>
+<script src="split.js?v=202612310759"></script>
+<script src="scan.js?v=202612310759"></script>
+<script src="scan-ui.js?v=202612310759"></script>
+<script src="simple.js?v=202612310759"></script>
+<script src="closebtn.js?v=202612310759"></script>
+<script src="help.js?v=202612310759"></script>
+<script src="search-select.js?v=202612310759"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
