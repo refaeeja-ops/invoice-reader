@@ -1071,7 +1071,7 @@ body.tab-s main>section{scroll-margin-top:var(--navh,140px)}
 .vrtb td{padding:5px 8px;border-bottom:1px solid #dfe3ee}.vrtb tbody tr{cursor:pointer}.vrtb tbody tr:hover{background:#eef2ff}.vrtb bdi{white-space:nowrap;font-variant-numeric:tabular-nums}.vrtb .c1{color:var(--blue,#1838b8);font-weight:700}.vrtb .am{font-weight:700}.vrtb .x{color:#b3121f;font-weight:600}.vrtb small.x{display:block}.vrtb .y{color:var(--ok);font-weight:700;white-space:nowrap}.vrtb .w{color:var(--mute);white-space:nowrap}
 .vrtb td button{border:1.5px solid var(--blue,#1838b8);background:#fff;color:var(--blue,#1838b8);border-radius:9px;min-height:40px;padding:0 12px;font:inherit;font-weight:700;white-space:nowrap;cursor:pointer}.vrtb tfoot td{background:var(--soft);font-weight:700;border-top:2px solid #1b2a6b;padding:10px 8px}
 .vrd{width:min(1240px,calc(100% - 24px));max-width:none;height:min(920px,calc(100dvh - 24px));max-height:none;padding:0;border:2px solid #111;border-radius:14px;overflow:hidden}.vrd[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}.vrd::backdrop{background:rgba(0,0,0,.55)}
-.vrh{display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid #c3c9da}.vrh>div{flex:1;min-width:0}.vrh h2{font-size:18px;margin:0}.vrh small{color:var(--mute)}.vrh button{min-height:44px;flex:none}
+.vrh{display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid #c3c9da}.vrh>div{flex:1;min-width:0}.vrh h2{font-size:18px;margin:0}.vrh small{color:var(--mute)}.vrh button{min-height:44px;flex:none}.vrsn{display:flex;align-items:center;gap:8px}.vrsn h2{min-width:0;overflow-wrap:anywhere}#vrSup{min-width:44px;padding:0}#vrSup[hidden]{display:none}
 .vrb{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);min-height:0}.vrf{display:flex;flex-direction:column;min-height:0;min-width:0}.vrz{display:flex;gap:6px;align-items:center;padding:6px 10px;font-size:14px;font-weight:600}.vrz span{flex:1}.vrz button{width:44px;min-height:40px;padding:0;font-size:20px}.vrz .btn,.vrz #vrA1{width:auto;padding:0 12px;min-height:40px;font-size:14px}
 .vrf .dfv{flex:1;height:auto;max-height:none;min-height:0;border-radius:0;border-width:1px 0 0}.vrf .dfpages{width:calc(100%*var(--z,1));box-sizing:border-box;margin:0 auto}.dfpages .dfhd{position:absolute;inset:0;height:100%;box-shadow:none}
 .dfmk{position:absolute;box-sizing:border-box;border:3px solid #d97800;border-radius:6px;background:rgba(255,221,0,.3);mix-blend-mode:multiply;pointer-events:none}.dfmk.q{border-style:dashed}.vrmk{margin:0;padding:7px 12px;border-top:1px solid #c3c9da;background:var(--soft);font-size:14px;font-weight:600;min-height:36px;box-sizing:border-box}.vrmk.w{background:#fffaf0;color:#6a4500}
@@ -1214,7 +1214,7 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
     <p class="tnote" id="sNote"></p><div class="twrap" id="sT"></div>
   </section>
 </main>
-<dialog class="vrd" id="vrDlg" aria-labelledby="vrT"><div class="vrh"><div><h2 id="vrT"></h2><small id="vrS"></small></div><button type="button" id="vrX">✕ إغلاق</button></div>
+<dialog class="vrd" id="vrDlg" aria-labelledby="vrT"><div class="vrh"><div><div class="vrsn"><h2 id="vrT"></h2><button type="button" id="vrSup" title="تغيير المورد" aria-label="تغيير المورد">✏️</button></div><small id="vrS"></small></div><button type="button" id="vrX" autofocus>✕ إغلاق</button></div>
   <div class="vrb"><div class="vrf"><div class="vrz"><span>ملف الفاتورة</span><button type="button" id="vrO" aria-label="تصغير">−</button><button type="button" id="vrI" aria-label="تكبير">+</button><button type="button" id="vrA1">الصفحة كاملة</button><a class="btn" id="vrL" target="_blank" rel="noopener">↗ فتح في Drive</a></div><div class="dfv" id="vrV" role="region" aria-label="ملف الفاتورة"></div><p class="vrmk" id="vrM" aria-live="polite"></p></div><div class="vre" id="vrE"></div></div>
   <div class="vrn"><button type="button" id="vrP">السابقة</button><button type="button" id="vrN">التالية</button><button type="button" class="sv" id="vrSv">💾 حفظ التعديل</button><button type="button" class="go" id="vrG"></button></div></dialog>
 <div class="rwd" id="rw" hidden role="dialog" aria-modal="true" aria-labelledby="rwT">
@@ -1355,7 +1355,7 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612310759'; window.APP_VERSION = V;
+(function () { var V = '202612310812'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1368,19 +1368,19 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); if (window.QR) QR.load().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612310759"></script>
-<script src="parse.js?v=202612310759"></script>
-<script src="export.js?v=202612310759"></script>
-<script src="ocr.js?v=202612310759"></script>
-<script src="digits.js?v=202612310759"></script>
-<script src="qr.js?v=202612310759"></script>
-<script src="split.js?v=202612310759"></script>
-<script src="scan.js?v=202612310759"></script>
-<script src="scan-ui.js?v=202612310759"></script>
-<script src="simple.js?v=202612310759"></script>
-<script src="closebtn.js?v=202612310759"></script>
-<script src="help.js?v=202612310759"></script>
-<script src="search-select.js?v=202612310759"></script>
+<script src="config.js?v=202612310812"></script>
+<script src="parse.js?v=202612310812"></script>
+<script src="export.js?v=202612310812"></script>
+<script src="ocr.js?v=202612310812"></script>
+<script src="digits.js?v=202612310812"></script>
+<script src="qr.js?v=202612310812"></script>
+<script src="split.js?v=202612310812"></script>
+<script src="scan.js?v=202612310812"></script>
+<script src="scan-ui.js?v=202612310812"></script>
+<script src="simple.js?v=202612310812"></script>
+<script src="closebtn.js?v=202612310812"></script>
+<script src="help.js?v=202612310812"></script>
+<script src="search-select.js?v=202612310812"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

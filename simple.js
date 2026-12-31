@@ -5242,7 +5242,7 @@
     const pj = (L.projects || []).filter(p => p.active && +p.id >= 0 && +p.id <= 99 || String(p.id) === D.pj).map(p => [p.id, p.name]), pm = PAYS.concat(D.pm && !PAYS.includes(D.pm) ? [D.pm] : []);
     $('vrE').innerHTML = '<div class="fw" id="vrA" aria-live="polite"></div>' + (E.ivt >= 0 ? `<div class="fw">${vatIdHtml(vrRow(vr.cur)[E.ivt], E.vid >= 0 ? vrRow(vr.cur)[E.vid] : '')}</div>` : '') + VR_F.filter(([k]) => E[k] >= 0).map(([k, t]) => { const ro = vrRo(k), dis = ro ? VR_ZK[k] ? ' readonly' : ' disabled' : '', /* خانات الزوم للقراءة فقط بدل التعطيل حتى يعمل الزوم عند الضغط عليها */ at = `id="vrF-${k}" data-vrx="${k}"${dis}`;
       const inp = k === 'dt' ? `<span class="vrdt"><input ${at} type="text" inputmode="numeric" dir="ltr" maxlength="10" autocomplete="off" placeholder="يوم/شهر/سنة" value="${esc(vrDmy(D.dt))}">${ro ? '' : `<span class="cal" title="اختر من التقويم"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2"/><rect x="7" y="13" width="4" height="4" fill="currentColor"/></svg><input type="date" id="vrDp" aria-label="اختر التاريخ من التقويم" value="${esc(vrIsD(D.dt) ? D.dt : '')}"></span>`}</span>` : k === 'pd' ? `<select ${at}>${opt(pd.map(id => [id, deName(j, false, id)]).sort((a, b) => a[1].localeCompare(b[1], 'ar')), D.pd, 'منتج')}</select>` : k === 'pj' ? `<select ${at}>${opt(pj, D.pj, 'مشروع')}</select>` : k === 'pm' ? `<select ${at}>${opt(pm.map(v => [v, v]), D.pm, 'طريقة دفع')}</select>` : `<input ${at} type="text"${k === 'nt' ? ' maxlength="300"' : ' dir="ltr"'}${k === 'am' || k === 'vt' ? ' inputmode="decimal"' : ''} autocomplete="off" value="${esc(k === 'am' || k === 'vt' ? money(D[k]) : D[k])}">`;
-      return `<label class="${k === 'nt' || k === 'pm' ? 'fw' : ''}"><span>${t}</span>${inp}<small class="was"></small></label>`; }).join('') + (vr.lock || vr.as ? '' : '<button type="button" class="lnkb fw" data-vra="sup">✏️ المورد غير صحيح؟ غيّره من نافذة التعديل</button>');
+      return `<label class="${k === 'nt' || k === 'pm' ? 'fw' : ''}"><span>${t}</span>${inp}<small class="was"></small></label>`; }).join('');
     vrUi();
   }
   function vrUi() { // الرسائل والأزرار و«كانت»
@@ -5254,7 +5254,7 @@
     if (a > 0 && vatOff(a, t)) m.push(`<p class="vrm e">⚠ نسبة الضريبة ${vatPct(a, t)} وليست 15%. المتوقع ${money(a * 15 / 115)}${vr.lock ? '' : ' <button type="button" data-vra="vat">استخدمها</button>'}</p>`);
     $('vrA').innerHTML = m.join('');
     VR_F.forEach(([k]) => { const f = $('vrF-' + k); if (!f) return; const c = vrCh(k), l = f.closest('label'), o = vr.O[k]; l.classList.toggle('ch', c); l.querySelector('.was').textContent = c ? 'كانت: ' + (blank(o) ? 'فارغة' : k === 'pd' || k === 'pj' ? deName(j, k === 'pj', o) : k === 'am' || k === 'vt' ? money(o) : k === 'dt' ? vrDmy(o) : o) : ''; if (k === 'dt') { const b = c && !vrIsD(D.dt), p = $('vrDp'); l.classList.toggle('bad', b); if (b) l.querySelector('.was').textContent = 'اكتبه يوم/شهر/سنة، مثل 14/10/2026'; if (p) p.disabled = vr.busy; } f.disabled = vr.busy || vrRo(k) && !VR_ZK[k]; });
-    $('vrT').textContent = String(E.nm >= 0 && r[E.nm] || r[E.sup] || ''); $('vrS').textContent = `${idT(vr.cur)} · الفاتورة ${i + 1} من ${vr.ids.length}${rv ? ' · ✓ روجعت' : ''}`;
+    $('vrT').textContent = String(E.nm >= 0 && r[E.nm] || r[E.sup] || ''); $('vrSup').hidden = !!(vr.lock || vr.as); $('vrSup').disabled = !!vr.busy; $('vrS').textContent = `${idT(vr.cur)} · الفاتورة ${i + 1} من ${vr.ids.length}${rv ? ' · ✓ روجعت' : ''}`;
     $('vrP').disabled = vr.busy || i < 1; $('vrN').disabled = vr.busy || i >= vr.ids.length - 1; $('vrX').disabled = vr.busy;
     const s = $('vrSv'), g = $('vrG'); s.hidden = g.hidden = vr.lock; if (!has) g.hidden = true; s.disabled = g.disabled = vr.busy; if (!vr.busy) s.disabled = !dirty;
     s.textContent = vr.busy ? '⏳ جارٍ الحفظ…' : '💾 حفظ التعديل'; g.textContent = dirty ? '✓ حفظ وتمت المراجعة' : rv ? '↩ إلغاء علامة «روجعت»' : '✓ تمت المراجعة، التالية';
@@ -5385,8 +5385,8 @@
     vr.ask = null; vr.err = ''; vrUi(); }; $('vrE').addEventListener('input', f); $('vrE').addEventListener('change', f); }
   $('vrE').addEventListener('click', async e => { const b = e.target.closest('[data-vra]'); if (!b || vr.busy) return; const a = b.dataset.vra, f = vr.ask;
     if (a === 'vat') { vr.D.vt = (Math.round(vrNum(vr.D.am) * 15 / 115 * 100) / 100).toFixed(2); $('vrF-vt').value = money(vr.D.vt); vrUi(); }
-    else if (a === 'drop') { vr.D = Object.assign({}, vr.O); vr.ask = null; f(); } else if (a === 'save') { if (await vrSave(false)) { vrRe(); f(); } }
-    else if (a === 'sup') { const id = vr.cur; vrGo(() => { vrClose(); ieOpen(id); }); } });
+    else if (a === 'drop') { vr.D = Object.assign({}, vr.O); vr.ask = null; f(); } else if (a === 'save') { if (await vrSave(false)) { vrRe(); f(); } } });
+  $('vrSup').onclick = () => { const id = vr.cur; vrGo(() => { vrClose(); ieOpen(id); }); };
   // ملف الفاتورة من مجلد الوجهة: نافذة تحت سطرها عند الضغط على رقمها (InvFileDoc، معاينة Drive)
   const driveIdOf = u => { const m = String(u || '').match(/\/d\/([\w-]{20,})/) || String(u || '').match(/[?&]id=([\w-]{20,})/); return m ? m[1] : ''; };
   // ملف الفاتورة يُجلب عبر كود الإقرار (declFile) ويُعرض محليًا: معاينة Drive داخل الصفحة تحتاج كوكيز Google التي يمنعها الآيباد
