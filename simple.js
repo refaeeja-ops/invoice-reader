@@ -1445,8 +1445,19 @@
     $('sum').textContent = nIss ? `${nIss} فاتورة فيها ملاحظات أو بيانات ناقصة` : 'كل الفواتير مكتملة';
   }
   // المبالغ تُعرض بفاصلة الآلاف ورقمين عشريين، وتُحفظ رقمًا: نعيد التنسيق عند الخروج من الخانة
-  document.addEventListener('focusout', e => { const el = e.target, k = el.dataset && (el.dataset.k || el.dataset.ik || el.dataset.min);
-    if (!['total', 'tax_amount'].includes(k) || el.tagName !== 'INPUT') return; const n = n2(el.value); if (typeof n === 'number') el.value = money(n); });
+  // وأثناء الكتابة تظهر فاصلة الآلاف مباشرة في كل خانات المبلغ والضريبة (طلب المستخدم 31 ديسمبر). للعرض فقط: القراءة تتجاهل الفاصلة
+  const isAmt = el => { if (!el || el.tagName !== 'INPUT' || el.type === 'hidden') return false; const d = el.dataset;
+    return ['total', 'tax_amount'].includes(d.k || d.ik || d.min || d.mk) || d.vrx === 'am' || d.vrx === 'vt' || ['miT', 'miV', 'dfA1', 'dfA2'].includes(el.id) || el.id === 'pkVal' && ['total', 'tax_amount'].includes(pk.k); };
+  document.addEventListener('input', e => { const el = e.target; if (!isAmt(el) || el.readOnly || e.isComposing) return;
+    if (!el.value) { delete el.dataset.rawn; return; }
+    if (/[,٬،]/.test(e.data || '') || /Paste|Drop/i.test(e.inputType || '')) el.dataset.rawn = 1; // فاصلة كتبها المستخدم أو نص ملصوق: قد تكون عشرية (12,5)، فلا نغيّرها حتى الخروج من الخانة
+    if (el.dataset.rawn) return;
+    const t = P.normDigits(el.value).replace(/[,\s]/g, ''), m = t.match(/^(\d+)(\.\d*)?$/); if (!m) return;
+    const v = m[1].replace(/\B(?=(\d{3})+$)/g, ',') + (m[2] || ''); if (v === el.value) return;
+    let n = el.value.slice(0, el.selectionStart ?? el.value.length).replace(/[,٬\s]/g, '').length, c = 0; while (n > 0 && c < v.length) if (v[c++] !== ',') n--; // المؤشر يبقى بعد الرقم نفسه
+    el.value = v; if (document.activeElement === el) try { el.setSelectionRange(c, c); } catch { } }, true);
+  document.addEventListener('focusout', e => { const el = e.target; if (!isAmt(el)) return; delete el.dataset.rawn;
+    const n = n2(el.value); if (typeof n === 'number') el.value = /^dfA/.test(el.id) ? n.toLocaleString('en-US', { maximumFractionDigits: 2 }) : money(n); });
   document.addEventListener('input', e => {
     if (e.target.dataset && e.target.dataset.ed) { edInput(e.target); return; }
     if (e.target.dataset.delwhy) { const ok = document.querySelector(`[data-delok="${CSS.escape(e.target.dataset.delwhy)}"]`); if (ok) ok.disabled = !e.target.value.trim(); return; }
@@ -3497,7 +3508,7 @@
   function mfDraw(focus) {
     const x = mfX(); if (!x) { mfClose(); return; } const k = mf.ks[mf.i], f = F.find(z => z[0] === k), last = mf.i === mf.ks.length - 1;
     $('mfPos').textContent = `الخانة ${mf.i + 1} من ${mf.ks.length}`; $('mfL').textContent = f[1];
-    const cur = k in mf.d ? mf.d[k] : k === 'invoice_date' && /^\d{4}-\d{2}-\d{2}$/.test(x[k] || '') ? x[k].split('-').reverse().join('/') : String(x[k] ?? '');
+    const cur = k in mf.d ? mf.d[k] : k === 'invoice_date' && /^\d{4}-\d{2}-\d{2}$/.test(x[k] || '') ? x[k].split('-').reverse().join('/') : f[2] === 'num' ? money(x[k]) : String(x[k] ?? '');
     const a = `id="mfIn" data-mk="${k}" autocomplete="off" enterkeyhint="${last ? 'done' : 'next'}"`;
     $('mfW').innerHTML = f[2] === 'pay' ? `<select ${a}><option value="">اختر طريقة الدفع</option>${PAYS.map(o => `<option${o === cur ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`
       : `<input ${a} value="${esc(cur)}" dir="${f[2] === 'text' && k === 'vendor_name' ? 'auto' : 'ltr'}" inputmode="${f[2] === 'num' ? 'decimal' : f[2] === 'date' || f[2] === 'vat' ? 'numeric' : 'text'}" placeholder="${f[2] === 'date' ? 'يوم/شهر/سنة' : f[2] === 'num' ? '0.00' : f[2] === 'vat' ? '15 رقمًا' : ''}">`;
@@ -4973,7 +4984,7 @@
       if (f.dfS && String(r[E.sup] ?? '') !== f.dfS) return false;
       if (f.dfNo && !tq(r[E.no]).replace(/\s/g, '').includes(tq(P.normDigits(f.dfNo)).replace(/\s/g, ''))) return false;
       if (f.dfId && String(r[E.id] ?? '') !== P.normDigits(f.dfId)) return false;
-      const a = dfNum(r[E.am]); if (f.dfA1 && !(a >= dfNum(P.normDigits(f.dfA1)))) return false; if (f.dfA2 && !(a <= dfNum(P.normDigits(f.dfA2)))) return false;
+      const a = dfNum(r[E.am]); if (f.dfA1 && !(a >= dfNum(n2(f.dfA1)))) return false; if (f.dfA2 && !(a <= dfNum(n2(f.dfA2)))) return false;
       if (f.dfP && String(r[E.pj] ?? '') !== f.dfP) return false; if (f.dfPr && String(r[E.pd] ?? '') !== f.dfPr) return false;
       if (f.dfPm && String(E.pm >= 0 ? r[E.pm] ?? '' : '').trim() !== f.dfPm) return false;
       if (f.dfSrc && ex >= 0 && (f.dfSrc === 'as') !== !blank(r[ex])) return false;
@@ -5192,7 +5203,7 @@
   $('dVr').addEventListener('change', e => { const t = e.target; if (t.id === 'vrSs') vr.s = t.value; else if (t.id === 'vrQq') vr.q = t.value; else if (t.id === 'vrSo') vr.sort = { k: t.value, dir: 1 }; else return; vrRe(); });
   // نافذة المراجعة
   const VR_F = [['no', 'رقم الفاتورة'], ['dt', 'التاريخ'], ['am', 'مبلغ الفاتورة (شامل الضريبة)'], ['vt', 'الضريبة'], ['pd', 'المنتج'], ['pj', 'المشروع'], ['pm', 'طريقة الدفع'], ['nt', 'ملاحظات']];
-  const vrNum = v => { const t = P.normDigits(String(v ?? '')).replace(/[,\s]/g, ''); return t && !isNaN(+t) ? +t : NaN; };
+  const vrNum = v => { const t = n2(v); return typeof t === 'number' ? t : NaN; };
   const vrCh = k => k === 'am' || k === 'vt' ? !(vrNum(vr.D[k]) === vrNum(vr.O[k]) || String(vr.D[k]) === String(vr.O[k])) : String(vr.D[k]).trim() !== String(vr.O[k]).trim();
   const VR_ZK = { no: 'invoice_number', dt: 'invoice_date', am: 'total', vt: 'tax_amount' }; // الخانات التي لها مكان على الفاتورة
   const vrRo = k => vr.lock || vr.as && (k === 'no' || k === 'dt');
@@ -5219,7 +5230,7 @@
     const pd = (L.sup[sid] || L.sup[sid.toLowerCase()] || []).map(String); if (D.pd && !pd.includes(D.pd)) pd.push(D.pd);
     const pj = (L.projects || []).filter(p => p.active && +p.id >= 0 && +p.id <= 99 || String(p.id) === D.pj).map(p => [p.id, p.name]), pm = PAYS.concat(D.pm && !PAYS.includes(D.pm) ? [D.pm] : []);
     $('vrE').innerHTML = '<div class="fw" id="vrA" aria-live="polite"></div>' + (E.ivt >= 0 ? `<div class="fw">${vatIdHtml(vrRow(vr.cur)[E.ivt], E.vid >= 0 ? vrRow(vr.cur)[E.vid] : '')}</div>` : '') + VR_F.filter(([k]) => E[k] >= 0).map(([k, t]) => { const ro = vrRo(k), dis = ro ? VR_ZK[k] ? ' readonly' : ' disabled' : '', /* خانات الزوم للقراءة فقط بدل التعطيل حتى يعمل الزوم عند الضغط عليها */ at = `id="vrF-${k}" data-vrx="${k}"${dis}`;
-      const inp = k === 'dt' ? `<span class="vrdt"><input ${at} type="text" inputmode="numeric" dir="ltr" maxlength="10" autocomplete="off" placeholder="يوم/شهر/سنة" value="${esc(vrDmy(D.dt))}">${ro ? '' : `<span class="cal" title="اختر من التقويم"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2"/><rect x="7" y="13" width="4" height="4" fill="currentColor"/></svg><input type="date" id="vrDp" aria-label="اختر التاريخ من التقويم" value="${esc(vrIsD(D.dt) ? D.dt : '')}"></span>`}</span>` : k === 'pd' ? `<select ${at}>${opt(pd.map(id => [id, deName(j, false, id)]).sort((a, b) => a[1].localeCompare(b[1], 'ar')), D.pd, 'منتج')}</select>` : k === 'pj' ? `<select ${at}>${opt(pj, D.pj, 'مشروع')}</select>` : k === 'pm' ? `<select ${at}>${opt(pm.map(v => [v, v]), D.pm, 'طريقة دفع')}</select>` : `<input ${at} type="text"${k === 'nt' ? ' maxlength="300"' : ' dir="ltr"'}${k === 'am' || k === 'vt' ? ' inputmode="decimal"' : ''} autocomplete="off" value="${esc(D[k])}">`;
+      const inp = k === 'dt' ? `<span class="vrdt"><input ${at} type="text" inputmode="numeric" dir="ltr" maxlength="10" autocomplete="off" placeholder="يوم/شهر/سنة" value="${esc(vrDmy(D.dt))}">${ro ? '' : `<span class="cal" title="اختر من التقويم"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2"/><rect x="7" y="13" width="4" height="4" fill="currentColor"/></svg><input type="date" id="vrDp" aria-label="اختر التاريخ من التقويم" value="${esc(vrIsD(D.dt) ? D.dt : '')}"></span>`}</span>` : k === 'pd' ? `<select ${at}>${opt(pd.map(id => [id, deName(j, false, id)]).sort((a, b) => a[1].localeCompare(b[1], 'ar')), D.pd, 'منتج')}</select>` : k === 'pj' ? `<select ${at}>${opt(pj, D.pj, 'مشروع')}</select>` : k === 'pm' ? `<select ${at}>${opt(pm.map(v => [v, v]), D.pm, 'طريقة دفع')}</select>` : `<input ${at} type="text"${k === 'nt' ? ' maxlength="300"' : ' dir="ltr"'}${k === 'am' || k === 'vt' ? ' inputmode="decimal"' : ''} autocomplete="off" value="${esc(k === 'am' || k === 'vt' ? money(D[k]) : D[k])}">`;
       return `<label class="${k === 'nt' || k === 'pm' ? 'fw' : ''}"><span>${t}</span>${inp}<small class="was"></small></label>`; }).join('') + (vr.lock || vr.as ? '' : '<button type="button" class="lnkb fw" data-vra="sup">✏️ المورد غير صحيح؟ غيّره من نافذة التعديل</button>');
     vrUi();
   }
@@ -5362,7 +5373,7 @@
     else vr.D[k] = t.value;
     vr.ask = null; vr.err = ''; vrUi(); }; $('vrE').addEventListener('input', f); $('vrE').addEventListener('change', f); }
   $('vrE').addEventListener('click', async e => { const b = e.target.closest('[data-vra]'); if (!b || vr.busy) return; const a = b.dataset.vra, f = vr.ask;
-    if (a === 'vat') { vr.D.vt = (Math.round(vrNum(vr.D.am) * 15 / 115 * 100) / 100).toFixed(2); $('vrF-vt').value = vr.D.vt; vrUi(); }
+    if (a === 'vat') { vr.D.vt = (Math.round(vrNum(vr.D.am) * 15 / 115 * 100) / 100).toFixed(2); $('vrF-vt').value = money(vr.D.vt); vrUi(); }
     else if (a === 'drop') { vr.D = Object.assign({}, vr.O); vr.ask = null; f(); } else if (a === 'save') { if (await vrSave(false)) { vrRe(); f(); } }
     else if (a === 'sup') { const id = vr.cur; vrGo(() => { vrClose(); ieOpen(id); }); } });
   // ملف الفاتورة من مجلد الوجهة: نافذة تحت سطرها عند الضغط على رقمها (InvFileDoc، معاينة Drive)
@@ -5847,7 +5858,7 @@
     if (!code || /^1[?\-]{5}$/.test(code)) return; // المصدر غير مسجّل: لا يُعرض شيء (قاعدة المستخدم 18 ديسمبر)
     const orig = F.map((_, i) => val(i));
     const sum = document.createElement('div'); sum.className = 'srcsum'; sum.setAttribute('aria-live', 'polite'); const tn = $('prB').querySelector('.tnote'); (tn || $('prB').firstChild).after(sum);
-    const draw = () => { const now = F.map((_, i) => val(i) !== orig[i]), c = F.map((_, i) => now[i] ? 'm' : code ? code[i + 1] : '?');
+    const draw = () => { const same = (i, a, b) => a === b || i > 2 && typeof n2(a) === 'number' && n2(a) === n2(b), now = F.map((_, i) => !same(i, val(i), orig[i])), c = F.map((_, i) => now[i] ? 'm' : code ? code[i + 1] : '?');
       F.forEach((_, i) => { const l = lab(i); if (!l) return; const sp = l.querySelector('span'); let b = sp.querySelector('.srcx'); if (!b) { b = document.createElement('em'); b.className = 'srcx'; sp.appendChild(b); }
         const k = c[i], L = k === '?' ? ['', ''] : SRC_L[k] || ['', '']; b.className = 'srcx s-' + (k === '?' ? 'u' : k === '-' ? 'n' : k) + (now[i] ? ' now' : ''); b.textContent = L[0] ? `${L[0]} ${L[1]}${now[i] ? ' (الآن)' : ''}` : '';
         l.classList.toggle('srcm', k === 'm'); l.classList.toggle('srcr', 'qta'.includes(k) && k !== ''); l.classList.toggle('srcu', false); /* ما قُرئ تلقائيًا أخضر خفيف (طلب المستخدم 18 ديسمبر) */ let w = l.querySelector('.srcw'); if (now[i] && i) { if (!w) { w = document.createElement('small'); w.className = 'srcw'; l.appendChild(w); } w.textContent = 'كانت: ' + (orig[i] || '—'); } else if (w) w.remove(); });
@@ -5888,12 +5899,12 @@
     const vidUi = () => { if (!ed) return; const sid = $('miS').value, z = sups.find(x => String(x.id) === sid); $('miVid').innerHTML = sid ? vatIdHtml(ed.VatId, z && z.vat || (sid === String(ed.SupID) ? ed.SupVat : '')) : ''; }; // يتغير فورًا عند تغيير المورد
     vidUi();
     // الضريبة الافتراضية = المبلغ × 15 ÷ 115، ما لم تعدّلها بنفسك
-    let vatMan = !!ed; const num = v => { const t = P.normDigits(String(v || '')).replace(/[,\s]/g, ''); return t && !isNaN(+t) ? +t : NaN; };
-    $('miT').oninput = () => { const t = num($('miT').value); if (!vatMan) $('miV').value = t > 0 ? (Math.round(t * 15 / 115 * 100) / 100).toFixed(2) : ''; };
+    let vatMan = !!ed; const num = v => { const t = n2(v); return typeof t === 'number' ? t : NaN; };
+    $('miT').oninput = () => { const t = num($('miT').value); if (!vatMan) $('miV').value = t > 0 ? money(Math.round(t * 15 / 115 * 100) / 100) : ''; };
     const vChk = () => { const bad = vatOff(num($('miT').value), num($('miV').value)), l = $('miV').closest('label'); l.classList.toggle('vbad', bad); let h = l.querySelector('.vbh'); if (bad && !h) { h = document.createElement('small'); h.className = 'vbh'; l.appendChild(h); } if (h) { if (bad) h.textContent = `⚠ نسبة الضريبة ${vatPct(num($('miT').value), num($('miV').value))} وليست 15%`; else h.remove(); } };
     $('miV').oninput = () => { vatMan = $('miV').value.trim() !== ''; vChk(); }; $('miT').addEventListener('input', vChk);
     $('miNo').oninput = () => { if (!ed) manLive('inv'); };
-    if (ed) { $('miNo').value = ed.InvoiceNo || ''; $('miD').value = ed.Date || ''; $('miT').value = ed.Total ?? ''; $('miV').value = ed.Vat ?? ''; $('miJ').value = ed.Project || ''; $('miM').value = ed.Payment || ''; $('miN').value = ed.Note || ''; fillP(ed.Product || ''); vChk(); }
+    if (ed) { $('miNo').value = ed.InvoiceNo || ''; $('miD').value = ed.Date || ''; $('miT').value = money(ed.Total); $('miV').value = money(ed.Vat); $('miJ').value = ed.Project || ''; $('miM').value = ed.Payment || ''; $('miN').value = ed.Note || ''; fillP(ed.Product || ''); vChk(); }
     if (ed) try { srcUi(ed); } catch (e) { console.warn(e); }
     else fillP();
     setTimeout(() => (ed ? $('miNo') : o.sup ? $('miNo') : $('miQ')).focus(), 30);
