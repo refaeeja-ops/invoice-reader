@@ -4846,7 +4846,7 @@
     if (t === 'z') { showTab('s', force); setTimeout(() => { const z = $('zSec'); if (z) z.scrollIntoView({ block: 'start' }); }, 50); return; } // القوالب في تبويب «الموردون والقوالب»
     if (!force && curTab === 'd' && t !== 'd' && deUnsaved()) { deLeave(() => { showTab(t, true); window.scrollTo(0, 0); }); return; }
     const hmPrev = curTab; curTab = t; if (t === 's' && hmPrev !== 's') zxIn(hmPrev);
-    if (t === 'd' && hmPrev !== 'd') try { dRep = 't'; $('dRep').querySelectorAll('[data-drep]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.drep === 't'))); } catch (e) { } // عند الدخول إلى الإقرار يكون العرض الافتراضي «الفواتير» (طلب المستخدم 18 ديسمبر)
+    if (t === 'd' && hmPrev !== 'd') try { dRep = 't'; } catch (e) { } // عند الدخول إلى الإقرار يكون العرض الافتراضي «الفواتير» (طلب المستخدم 18 ديسمبر)
     if (t !== 'h') { const us = $('upSec'), ls = $('lT') && $('lT').closest('section'); if (us && ls && us.parentNode !== ls.parentNode) ls.parentNode.insertBefore(us, ls); }
     Object.keys(TABS).forEach(k => { if (k !== 'i') document.body.classList.toggle('tab-' + k, t === k); $(TABS[k][0]).setAttribute('aria-selected', t === k); });
     const hs = TABS[t][1]; if (location.hash !== hs) { const u = hs || location.pathname + location.search; if (!popNav && t === 's' && hmPrev !== 's') history.pushState({ zx: 1 }, '', u); else if (hmPrev === 'h' && t !== 'h' && !popNav) history.pushState(null, '', u); else history.replaceState(null, '', u); } // من الخطوات إلى غيرها: زر الرجوع في المتصفح يعيد إلى الخطوات
@@ -4957,9 +4957,9 @@
   }
   // ---------- فلاتر الإقرار: الفترة (ربع سنة أو بين تاريخين) والبحث المتقدم (قرار المستخدم 9 ديسمبر) ----------
   const DFK = 'invoice-simple-dflt-v1', DF_IDS = ['dfQ', 'dfD1', 'dfD2', 'dfS', 'dfNo', 'dfId', 'dfA1', 'dfA2', 'dfP', 'dfPr', 'dfPm', 'dfSrc', 'dfMiss'];
-  let dfMode = ''; try { const o = JSON.parse(localStorage.getItem(DFK) || 'null'); if (o) { dfMode = o.m || ''; setTimeout(() => { DF_IDS.forEach(id => { if (o[id] != null && $(id)) $(id).dataset.want = o[id]; }); }, 0); } } catch { }
+  let dfMode = ''; try { const o = JSON.parse(localStorage.getItem(DFK) || 'null'); dfMode = o && o.v === 2 ? o.m || '' : 'q'; if (o) setTimeout(() => { DF_IDS.forEach(id => { if (id !== 'dfQ' && o[id] != null && $(id)) $(id).dataset.want = o[id]; }); }, 0); } catch { dfMode = 'q'; } // الربع لا يُحفظ: يبدأ بأحدث ربع عند كل فتح (دمج الإقرار والمراجعة، 31 ديسمبر)
   const dfV = id => { const e = $(id); return e ? String(e.value || e.dataset.want || '').trim() : ''; };
-  const dfSave = () => { const o = { m: dfMode }; DF_IDS.forEach(id => { o[id] = dfV(id); }); try { localStorage.setItem(DFK, JSON.stringify(o)); } catch { } };
+  const dfSave = () => { const o = { m: dfMode, v: 2 }; DF_IDS.forEach(id => { o[id] = dfV(id); }); try { localStorage.setItem(DFK, JSON.stringify(o)); } catch { } };
   const dfQOf = d => /^\d{4}-\d{2}/.test(d) ? 'Q' + Math.ceil(+d.slice(5, 7) / 3) + '-' + d.slice(0, 4) : '';
   const dfNum = v => { const t = typeof v === 'number' ? v : +String(v ?? '').replace(/,/g, ''); return isFinite(t) ? t : NaN; };
   function dfFill(j, E) { // قوائم الفلاتر من بيانات الإقرار نفسها
@@ -4968,19 +4968,33 @@
     { const e = $('dfQ'), cur = e.value || e.dataset.want || qs[0] || ''; e.innerHTML = qs.map(q => `<option${q === cur ? ' selected' : ''}>${q}</option>`).join('') ; delete e.dataset.want;
       if (j.older && cur && qs.indexOf(cur) < 0 && dfMode === 'q') { e.dataset.want = cur; setTimeout(dLoadAll, 0); } }
     ['dfD1', 'dfD2', 'dfNo', 'dfId', 'dfA1', 'dfA2'].forEach(id => { const e = $(id); if (e.dataset.want != null) { e.value = e.dataset.want; delete e.dataset.want; } });
-    const sups = new Map(); if (E.sup >= 0) j.rows.forEach(r => { const id = String(r[E.sup] ?? ''); if (id && !sups.has(id)) sups.set(id, E.nm >= 0 ? r[E.nm] || id : id); });
-    sel('dfS', [...sups].sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'ar')), 'كل الموردين');
+    { // الربع والمورد في الشريط: الموردون الذين لهم فواتير في الفترة المختارة فقط، مع عدد فواتير كل منهم
+      const f = { dfQ: dfV('dfQ'), dfD1: dfV('dfD1'), dfD2: dfV('dfD2') }, S = new Map(), e = $('dfS'), cur = e.value || e.dataset.want || ''; let n = 0; delete e.dataset.want;
+      if (E.sup >= 0) j.rows.forEach(r => { if (!dfInP(f, String(r[E.dt] || '').slice(0, 10))) return; n++; const k = String(r[E.sup] ?? ''), g = S.get(k); if (g) g.n++; else S.set(k, { n: 1, nm: String(E.nm >= 0 && r[E.nm] || k || 'بلا مورد') }); });
+      const L = [...S].filter(([k]) => k).sort((a, b) => a[1].nm.localeCompare(b[1].nm, 'ar')), v = S.has(cur) ? cur : '';
+      vrSet(e, `<option value="">كل الموردين (${vrSupN(L.length)}، ${vrCnt(n)})</option>` + L.map(([k, g]) => `<option value="${esc(k)}">${esc(g.nm)} (${vrCnt(g.n)})</option>`).join('')); if (e.value !== v) e.value = v;
+      const ix = e.selectedIndex; $('dFlt').querySelector('[data-dsm="-1"]').disabled = ix < 1; $('dFlt').querySelector('[data-dsm="1"]').disabled = ix >= e.options.length - 1;
+      const on = q => dfMode === 'q' && q === f.dfQ;
+      vrSet($('dQs'), qs.length <= 3 ? `<div class="vrq" role="group" aria-label="ربع السنة">${qs.map(q => `<button type="button" data-dqq="${q}" aria-pressed="${on(q)}">${vrQN(q)}<small>${q.slice(3)}</small></button>`).join('')}<button type="button" data-dqq="" aria-pressed="${!dfMode}">كل الفترات</button></div>`
+        : `<select id="dqS" aria-label="ربع السنة">${dfMode === 'r' ? '<option value="r" selected>بين تاريخين</option>' : ''}${qs.map(q => `<option value="${q}"${on(q) ? ' selected' : ''}>${vrQN(q)} · ${q.slice(3)}</option>`).join('')}<option value=""${dfMode ? '' : ' selected'}>كل الفترات</option></select>`); }
     sel('dfP', (j.lists.projects || []).slice().sort((a, b) => a.id - b.id).map(p => [p.id, p.name]), 'كل المشاريع');
     sel('dfPr', (j.lists.products || []).slice().sort((a, b) => a.name.localeCompare(b.name, 'ar')).map(p => [p.id, p.name]), 'كل المنتجات');
     sel('dfPm', [...new Set(j.rows.map(r => String(E.pm >= 0 ? r[E.pm] ?? '' : '').trim()).filter(Boolean))].map(v => [v, v]), 'الكل');
     ['dfSrc', 'dfMiss'].forEach(id => { const e = $(id); if (e.dataset.want != null) { e.value = e.dataset.want; delete e.dataset.want; } });
-    $('dfM').querySelectorAll('[data-dfm]').forEach(b => b.setAttribute('aria-pressed', b.dataset.dfm === dfMode)); $('dfQW').hidden = dfMode !== 'q'; document.querySelectorAll('.dfRW').forEach(x => { x.hidden = dfMode !== 'r'; });
+    $('dfM').querySelectorAll('[data-dfm]').forEach(b => b.setAttribute('aria-pressed', b.dataset.dfm === dfMode)); document.querySelectorAll('.dfRW').forEach(x => { x.hidden = dfMode !== 'r'; });
+  }
+  const dfInP = (f, d) => !(dfMode === 'q' && f.dfQ && dfQOf(d) !== f.dfQ || dfMode === 'r' && (f.dfD1 && !(d >= f.dfD1) || f.dfD2 && !(d && d <= f.dfD2)));
+  // صفوف الشاشة الواحدة: base بعد الربع والمورد والتصفية والبحث (منها الإجماليات والملخصات)، وrows بعد «لم تُراجع / ناقصة»
+  function dView(j, E) {
+    const q = tq($('dQ').value).trim(), k = vrKey(q), has = E.rv >= 0; if (!has && tabD.cf === 'n') tabD.cf = '';
+    const base = dfRows(j, E, q ? j.rows.filter(r => r.some(v => tq(v).includes(q)) || k && vrHit(E, r, k)) : j.rows);
+    const nr = has ? base.filter(r => blank(r[E.rv])) : [], mi = base.filter(r => ['pd', 'pj', 'pm'].some(c => E[c] >= 0 && blank(r[E[c]])));
+    return { base, nr, mi, k, rows: tabD.cf === 'n' ? nr : tabD.cf === 'm' ? mi : base };
   }
   function dfRows(j, E, rows) {
     if (!E) return rows; const f = {}; DF_IDS.forEach(id => { f[id] = dfV(id); }); const ex = hI(j, 'InvExpID');
     return rows.filter(r => { const d = String(r[E.dt] || '').slice(0, 10);
-      if (dfMode === 'q' && f.dfQ && dfQOf(d) !== f.dfQ) return false;
-      if (dfMode === 'r') { if (f.dfD1 && !(d >= f.dfD1)) return false; if (f.dfD2 && !(d && d <= f.dfD2)) return false; }
+      if (!dfInP(f, d)) return false;
       if (f.dfS && String(r[E.sup] ?? '') !== f.dfS) return false;
       if (f.dfNo && !tq(r[E.no]).replace(/\s/g, '').includes(tq(P.normDigits(f.dfNo)).replace(/\s/g, ''))) return false;
       if (f.dfId && String(r[E.id] ?? '') !== P.normDigits(f.dfId)) return false;
@@ -4992,19 +5006,15 @@
       if (/^st-/.test(f.dfMiss || '') && dSt.st && dSt.st[String(r[E.id])] !== f.dfMiss.slice(3)) return false; // الحالة لم تُقرأ بعد (أو تعذّرت): لا نخفي الفواتير
       return true; });
   }
-  function dfUi(j, E, rows) {
+  function dfUi() {
     const ch = [], L = (id, t) => ch.push([id, t]), opt = id => { const e = $(id); return e && e.selectedOptions[0] ? e.selectedOptions[0].textContent : dfV(id); };
-    if (dfMode === 'q') L('m', 'ربع السنة: ' + dfV('dfQ')); if (dfMode === 'r' && (dfV('dfD1') || dfV('dfD2'))) L('m', `من ${dfV('dfD1') || 'البداية'} إلى ${dfV('dfD2') || 'اليوم'}`);
-    if (dfV('dfS')) L('dfS', 'المورد: ' + opt('dfS')); if (dfV('dfNo')) L('dfNo', 'رقم الفاتورة: ' + dfV('dfNo')); if (dfV('dfId')) L('dfId', 'InvID: ' + dfV('dfId'));
+    if (dfMode === 'r' && (dfV('dfD1') || dfV('dfD2'))) L('m', `من ${dfV('dfD1') || 'البداية'} إلى ${dfV('dfD2') || 'اليوم'}`);
+    if (dfV('dfNo')) L('dfNo', 'رقم الفاتورة: ' + dfV('dfNo')); if (dfV('dfId')) L('dfId', 'InvID: ' + dfV('dfId'));
     if (dfV('dfA1') || dfV('dfA2')) L('amt', `المبلغ ${dfV('dfA1') || 0} – ${dfV('dfA2') || '∞'}`); if (dfV('dfP')) L('dfP', 'المشروع: ' + opt('dfP')); if (dfV('dfPr')) L('dfPr', 'المنتج: ' + opt('dfPr'));
     if (dfV('dfPm')) L('dfPm', 'الدفع: ' + dfV('dfPm')); if (dfV('dfSrc')) L('dfSrc', dfV('dfSrc') === 'as' ? 'من AppSheet' : 'من التطبيق'); if (dfV('dfMiss')) L('dfMiss', dfV('dfMiss') === 'pj' ? 'بلا مشروع' : dfV('dfMiss') === 'tre' ? 'لم تُرحَّل بسبب خطأ' : /^st-/.test(dfV('dfMiss')) ? opt('dfMiss') : 'بلا منتج');
-    if (tq($('dQ').value).trim()) L('dQ', 'بحث: ' + $('dQ').value.trim());
     if ($('dfTgN')) $('dfTgN').textContent = ch.length ? String(ch.length) : ''; $('dfCh').innerHTML = ch.map(([k, t]) => `<span class="dfch">${esc(t)}<button type="button" data-dfx="${k}" aria-label="إزالة الفلتر">✕</button></span>`).join('') + (ch.length > 1 ? '<button type="button" data-dfx="all">مسح كل الفلاتر</button>' : '');
-    if (!ch.length) { $('dfSum').innerHTML = ''; return; }
-    const A = rows.reduce((s, r) => s + (dfNum(r[E.am]) || 0), 0), T = rows.reduce((s, r) => s + (dfNum(r[E.vt]) || 0), 0), ds = rows.map(r => String(r[E.dt] || '').slice(0, 10)).filter(Boolean).sort();
-    $('dfSum').innerHTML = `<span>الظاهر: <b>${rows.length}</b> من ${j.rows.length}</span><span>مجموع المبالغ <b>${money(A)}</b></span><span>مجموع الضريبة <b>${money(T)}</b></span>${ds.length ? `<span>من <b>${ds[0]}</b> إلى <b>${ds[ds.length - 1]}</b></span>` : ''}`;
   }
-  $('dfM').addEventListener('click', e => { const b = e.target.closest('[data-dfm]'); if (!b) return; dfMode = b.dataset.dfm; dfSave(); drawTab('d'); });
+  $('dfM').addEventListener('click', e => { const b = e.target.closest('[data-dfm]'); if (!b) return; dfMode = dfMode === 'r' ? 'q' : 'r'; dfSave(); drawTab('d'); });
   // زر «🎚 تصفية» يفتح نافذة الفلاتر (الفترة، المورد، المنتج، البحث المتقدم) فوق الجدول — نموذج وافق عليه المستخدم 18 ديسمبر
   const dfOpen = on => { $('dFlt').classList.toggle('open', on); $('dfTg').setAttribute('aria-expanded', String(on)); if (on) { const f = $('dfPop').querySelector('button,select,input'); if (f) f.focus(); } };
   $('dfTg').onclick = () => dfOpen(!$('dFlt').classList.contains('open'));
@@ -5012,9 +5022,15 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('dFlt').classList.contains('open') && !document.querySelector('dialog[open]')) { dfOpen(false); $('dfTg').focus(); } });
   document.addEventListener('pointerdown', e => { if (!$('dFlt').classList.contains('open')) return; const t = e.target; if (t.closest('#dfPop,#dfTg,.ssp,dialog,[role=listbox]')) return; if (!t.isConnected) return; dfOpen(false); });
   $('dfAdvB').onclick = () => { const h = !$('dfAdv').hidden; $('dfAdv').hidden = h; $('dfAdvB').setAttribute('aria-expanded', String(!h)); };
-  $('dFlt').addEventListener('input', e => { if (e.target.id === 'dfQ' && e.target.value === '__old') { dLoadAll(); return; } if (e.target.closest('#dfAdv,.dfr')) { dfSave(); drawTab('d'); } });
+  $('dFlt').addEventListener('input', e => { if (e.target.id === 'dqS') { const v = e.target.value; if (v !== 'r') dqGo(v); return; } if (e.target.id === 'dfQ' && e.target.value === '__old') { dLoadAll(); return; } if (e.target.closest('#dfAdv,.dfr,#dfS')) { dfSave(); drawTab('d'); } });
+  const dqGo = q => { dfMode = q ? 'q' : ''; if (q) $('dfQ').value = q; dfSave(); drawTab('d'); };
+  // الربع، والمورد السابق/التالي، وزر الانتقال إلى فاتورة خارج الاختيار الحالي
+  $('dFlt').addEventListener('click', e => { let b;
+    if (b = e.target.closest('[data-dqq]')) { const q = b.dataset.dqq; dqGo(q); const n = $('dQs').querySelector(`[data-dqq="${q}"]`); if (n) n.focus(); }
+    else if (b = e.target.closest('[data-dsm]')) { const s = $('dfS'), o = s.options[s.selectedIndex + +b.dataset.dsm]; if (o) { s.value = o.value; dfSave(); drawTab('d'); } }
+    else if (b = e.target.closest('[data-dfj]')) { const { E } = vrIn(), r = vrRow(b.dataset.dfj); if (!r) return; const q = vrQOf(E, r); DF_IDS.filter(id => id !== 'dfQ' && id !== 'dfS').forEach(id => { $(id).value = ''; }); if ($('dfS').value) { $('dfS').value = ''; $('dfS').dataset.want = String(r[E.sup] ?? ''); } tabD.cf = ''; dqGo(q); } });
   $('dFlt').addEventListener('click', e => { const b = e.target.closest('[data-dfx]'); if (!b) return; const k = b.dataset.dfx, clr = id => { $(id).value = ''; };
-    if (k === 'all') { DF_IDS.filter(id => id !== 'dfQ').forEach(clr); $('dQ').value = ''; dfMode = ''; } else if (k === 'm') dfMode = ''; else if (k === 'amt') { clr('dfA1'); clr('dfA2'); } else clr(k);
+    if (k === 'all') { DF_IDS.filter(id => id !== 'dfQ' && id !== 'dfS').forEach(clr); if (dfMode === 'r') dfMode = 'q'; } else if (k === 'm') dfMode = 'q'; else if (k === 'amt') { clr('dfA1'); clr('dfA2'); } else clr(k);
     dfSave(); drawTab('d'); });
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-supw]'); if (b) toast('الاسم في الفاتورة: «' + b.dataset.supw + '» ويختلف عن الاسم المسجل'); });
   // حالة كل فاتورة في سجلات المشاريع (ExpensesT) لرمز InvID في تبويب الإقرار: تُقرأ في الخلفية (قراءة فقط) وتُحدَّث كل 10 دقائق أو بعد ترحيل/مسح
@@ -5030,8 +5046,8 @@
   document.addEventListener('click', e => { if (e.target.closest('[data-dstre]')) { dStLoad(true); if (curTab === 'd' && tabD.data) setTimeout(() => drawTab('d'), 50); return; } const b = e.target.closest('[data-dstf]'); if (!b) return; const m = $('dfMiss'); if (!m) return; m.value = m.value === 'st-' + b.dataset.dstf ? '' : 'st-' + b.dataset.dstf; m.dispatchEvent(new Event('change', { bubbles: true })); m.dispatchEvent(new Event('input', { bubbles: true })); });
   // ---------- تبويب الإقرار: بلا إعادة رسم عند العودة إن لم يتغير شيء، وتحديث في الخلفية (وافق المستخدم 22 ديسمبر) ----------
   const D_STEP = 100, D_FRESH = 300000; // أول 100 صف ثم الباقي أثناء النزول؛ يُسأل الخادم كل 5 دقائق والتبويب مفتوح أو عند العودة إليه، وبعد كل رفع
-  tabD.lim = D_STEP; tabD.chkAt = 0; tabD.need = false;
-  const dSig = () => [tabD.data, dSt.st, dSt.err, fl.rows, dRep, JSON.stringify(deP), [...deIn].join()];
+  tabD.lim = D_STEP; tabD.cf = ''; tabD.chkAt = 0; tabD.need = false;
+  const dSig = () => [tabD.data, dSt.st, dSt.err, fl.rows, dRep, tabD.cf, JSON.stringify(deP), [...deIn].join()];
   function dEnter() { if (curTab !== 'd' || !tabD.data) return; const a = tabD.sig, b = dSig();
     if (tabD.lim > D_STEP || !a || a.some((v, i) => v !== b[i])) { tabD.lim = D_STEP; drawTab('d'); } else { flQuiet(); dStLoad(); }
     dChk(); }
@@ -5066,8 +5082,8 @@
   }
   function drawTab(t) {
     const o = t === 'd' ? tabD : tabS, j = o.data; if (!j) return;
-    const q = tq($(o.Q).value).trim(); let rows = q ? j.rows.filter(r => r.some(v => tq(v).includes(q))) : j.rows;
-    { const E0 = t === 'd' && j.lists ? deCols(j) : null; if (E0) { dfFill(j, E0); rows = dfRows(j, E0, rows); dfUi(j, E0, rows); } }
+    const q = tq($(o.Q).value).trim(); let V = null, rows = q ? j.rows.filter(r => r.some(v => tq(v).includes(q))) : j.rows;
+    { const E0 = t === 'd' && j.lists ? deCols(j) : null; if (E0) { dfFill(j, E0); V = dView(j, E0); rows = V.rows; dfUi(); } }
     { const c = j.total != null ? j.total : j.rows.length; $(o.N).textContent = t === 'd' ? String(c) : `(${c})`; }
     $(o.note).className = 'tnote';
     const oldB = t === 'd' && j.older && !tabD.all; $(o.note).textContent = (oldB ? `تُعرض فواتير آخر 6 أشهر (منذ ${j.since})، و${j.older} فاتورة أقدم لم تُحمَّل. ` : '') + (j.old ? 'تعرض أعمدة مختصرة: لعرض كل الأعمدة الصق Code.gs الجديد في الإقرار وانشر نسخة جديدة (New version). ' : '') + (t === 'd' && j.total > j.rows.length + (j.older || 0) ? `يُعرض أحدث ${j.rows.length} من ${j.total} صف، والبحث فيها فقط. ` : '') + (q ? `نتائج البحث: ${rows.length}` : '');
@@ -5078,27 +5094,25 @@
         if (sp.textContent) { n.appendChild(sp); const b = document.createElement('button'); b.type = 'button'; b.className = 'lnkb'; b.textContent = '🔄 قراءة الآن';
           b.onclick = async () => { b.disabled = true; b.textContent = '⏳ أقرأ سجلات المشاريع…'; try { const k = await gsPost({ action: 'refxNow' }, { ms: 120000 }); if (k && !k.ok) toast('⚠ ' + (k.error || 'تعذّر الوصول إلى سجلات المشاريع')); } catch (e) { toast('⚠ ' + e.message); } loadTab(t, true); };
           n.appendChild(b); } } }
-    if (t === 'd') { flQuiet(); dStLoad(); if (dSt.st) { const c = { up: 0, dx: 0, no: 0 }, E1 = j.lists ? deCols(j) : null; if (E1) j.rows.forEach(r => { const k = dSt.st[String(r[E1.id])]; if (c[k] != null) c[k]++; });
-        const sp = document.createElement('span'); sp.className = 'dstc'; sp.innerHTML = ['up', 'dx', 'no'].map(k => `<button type="button" class="lnkb" data-dstf="${k}">${stIc(k)} ${ST_IC[k][1].split(':')[0].replace(/ \(.*/, '')}: <b>${c[k]}</b></button>`).join(' '); $(o.note).appendChild(sp); }
+    if (t === 'd') { flQuiet(); dStLoad(); if (dSt.st) { const c = { up: 0, dx: 0, no: 0 }, E1 = j.lists ? deCols(j) : null; if (E1) j.rows.forEach(r => { const k = dSt.st[String(r[E1.id])]; if (c[k] != null) c[k]++; }); $('dfSt').innerHTML = '';
+        const sp = document.createElement('span'); sp.className = 'dstc'; sp.innerHTML = ['up', 'dx', 'no'].map(k => `<button type="button" class="lnkb" data-dstf="${k}">${stIc(k)} ${ST_IC[k][1].split(':')[0].replace(/ \(.*/, '')}: <b>${c[k]}</b></button>`).join(' '); $('dfSt').appendChild(sp); }
       else if (dSt.busy) { const sp = document.createElement('span'); sp.className = 'dstc'; sp.textContent = '⏳ أقرأ حالة الفواتير في سجلات المشاريع…'; $(o.note).appendChild(sp); }
       else if (dSt.err) { const sp = document.createElement('span'); sp.className = 'dstc'; sp.innerHTML = `⚠ تعذّرت قراءة حالة الفواتير (مرفوعة / مكررة) من سجلات المشاريع، فالعدّادات وفلتر الحالة لا يعملان الآن: ${esc(dSt.err)} <button type="button" class="lnkb" data-dstre="1">↻ أعد المحاولة</button>`; $(o.note).appendChild(sp); } }
     const E = t === 'd' && j.lists ? deCols(j) : null; // المشروع والمنتج قابلان للتعديل: يظهر الاسم ويُحفظ الرقم
     // ترتيب الأعمدة: الرقم، رقم الفاتورة، المورد (الاسم)، المشروع، المنتج، ثم الباقي — حتى تظهر على الجوال
     let cols = j.head.map((_, i) => i);
     // الأعمدة المطلوبة فقط وبهذا الترتيب: رقم، الفاتورة، التاريخ، مبلغ الفاتورة، الضريبة، المورد، المنتج، المشروع، ملاحظات
-    const DL = { [E && E.id]: 'رقم', [E && E.no]: 'الفاتورة', [E && E.dt]: 'التاريخ', [E && E.am]: 'مبلغ الفاتورة', [E && E.vt]: 'الضريبة', [E && E.sup]: 'المورد', [E && E.pd]: 'المنتج', [E && E.pj]: 'المشروع', [E && E.pm]: 'طريقة الدفع', [E && E.ff]: 'اسم الملف', [E && E.sf]: 'الملف المصدر', [E && E.up]: 'وقت الرفع', [E && E.nt]: 'ملاحظات' };
-    if (E) { cols = dOrd().map(k => E[k]).filter(i => i >= 0); if (E.up >= 0 && cols.includes(E.up)) cols = cols.filter(i => i !== E.up).concat(E.up); } // «وقت الرفع» آخر عمود في الجدول دائمًا (طلب المستخدم 18 ديسمبر، العرض فقط: Excel بترتيبه) // بالترتيب الذي اختاره المستخدم (يُحفظ على هذا الجهاز)
+    const DL = { [E && E.id]: 'رقم', [E && E.no]: 'الفاتورة', [E && E.dt]: 'التاريخ', [E && E.am]: 'مبلغ الفاتورة', [E && E.vt]: 'الضريبة', [E && E.sup]: 'المورد', [E && E.pd]: 'المنتج', [E && E.pj]: 'المشروع', [E && E.pm]: 'طريقة الدفع', [E && E.rv]: 'المراجعة', [E && E.ff]: 'اسم الملف', [E && E.sf]: 'الملف المصدر', [E && E.up]: 'وقت الرفع', [E && E.nt]: 'ملاحظات' };
+    if (E) { const nt = rows.some(r => E.nt >= 0 && !blank(r[E.nt])); cols = dOrd().filter(k => !['ff', 'sf', 'up'].includes(k) && (k !== 'nt' || nt)).map(k => E[k]).filter(i => i >= 0); if (E.rv >= 0) cols.push(E.rv); } // اسم الملف والملف المصدر ووقت الرفع في نافذة الفاتورة وExcel؛ والملاحظات عمود يظهر إن وُجدت
     const val = (r, i) => { if (E && i === E.sf) return srcName(r[E.id]); const p = E && deP[r[E.id]]; return p && i === E.pj && 'pj' in p ? p.pj : p && i === E.pd && 'pd' in p ? p.pd : p && i === E.pm && 'pm' in p ? p.pm : r[i]; };
-    const CK = E ? { [E.id]: 'c-id', [E.no]: 'c-no', [E.dt]: 'c-dt', [E.am]: 'c-am', [E.vt]: 'c-vt', [E.sup]: 'c-sup', [E.pd]: 'c-pd', [E.pj]: 'c-pj', [E.pm]: 'c-pm', [E.ff]: 'c-ff', [E.sf]: 'c-ff', [E.up]: 'c-up', [E.nt]: 'c-nt' } : {};
+    const CK = E ? { [E.id]: 'c-id', [E.no]: 'c-no', [E.dt]: 'c-dt', [E.am]: 'c-am', [E.vt]: 'c-vt', [E.sup]: 'c-sup', [E.pd]: 'c-pd', [E.pj]: 'c-pj', [E.pm]: 'c-pm', [E.ff]: 'c-ff', [E.sf]: 'c-ff', [E.up]: 'c-up', [E.nt]: 'c-nt', [E.rv]: 'c-rv' } : {};
     const cell = (r, i) => { const v = val(r, i);
-      if (E && i === E.id && !blank(v)) { const on = String(tabD.fo) === String(v); return `<td class="c-id" data-l="رقم"><button type="button" class="idb" data-dfid="${esc(v)}" aria-expanded="${on}" title="عرض ملف الفاتورة">${esc(idT(v))} <span aria-hidden="true">${on ? '▴' : '📄'}</span></button><button type="button" class="ieb" data-iedit="${esc(v)}" title="تعديل بيانات الفاتورة" aria-label="تعديل بيانات الفاتورة ${esc(idT(v))}">✏️</button></td>`; }
+      if (E && i === E.id && !blank(v)) return `<td class="c-id" data-l="رقم"><button type="button" class="idb" title="عرض ملف الفاتورة وبياناتها">${esc(idT(v))}</button></td>`;
+      if (E && i === E.rv) return `<td class="c-rv" data-l="المراجعة">${blank(v) ? '<span class="w">لم تُراجع</span>' : `<span class="y" title="${esc(v)}">✓ روجعت</span>`}</td>`;
       if (E && i === E.sup) { const n = E.nm >= 0 ? r[E.nm] || v : v, w = E.wn >= 0 && !blank(r[E.wn]) ? String(r[E.wn]) : ''; // الاسم في الفاتورة يختلف عن المسجل: أحمر، والاسم يظهر عند المرور أو اللمس
         const vt = E.vid >= 0 && !blank(r[E.vid]) ? `<small class="supvat" dir="ltr" title="الرقم الضريبي للمورد">${esc(String(r[E.vid]))}</small>` : '';
         if (w) return `<td class="sup c-sup" data-l="المورد"><button type="button" class="supw" data-supw="${esc(w)}" title="الاسم في الفاتورة: ${esc(w)}">${esc(n)} <span aria-hidden="true">⚠</span></button>${vt}</td>`;
         return `<td class="sup c-sup" data-l="المورد" title="${esc(n)} · SupID ${esc(v)}"><span>${esc(n)}</span>${vt}</td>`; }
-      if (E && i === E.ff) { const f = blank(v) ? '' : String(v), b = f.split('/').pop(); return `<td class="c-ff" data-l="اسم الملف">${b ? `<small dir="ltr" title="${esc(f)}">${esc(b)}</small>` : ''}</td>`; } // اسم الملف من InvFile (المجلد/الاسم): يظهر الاسم فقط والمسار الكامل عند المرور
-      if (E && i === E.sf) return `<td class="c-ff" data-l="الملف المصدر">${blank(v) ? '' : `<small dir="ltr">${esc(String(v))}</small>`}</td>`;
-      if (E && i === E.up) return `<td class="c-up" data-l="وقت الرفع"><small dir="ltr">${esc(blank(v) ? '' : String(v))}</small></td>`;
       if (E && (i === E.am || i === E.vt)) { const bad = i === E.vt && vatOff(r[E.am], v); return `<td class="n ${CK[i]}${bad ? ' vbad' : ''}" data-l="${DL[i]}"${bad ? ` title="نسبة الضريبة ${vatPct(r[E.am], v)} وليست 15%"` : ''}>${esc(blank(v) ? '' : money(v))}</td>`; }
       if (E && i === E.nt) return `<td class="nt c-nt" data-l="ملاحظات">${blank(v) ? '' : `<button type="button" class="ntb" data-nt title="${esc(v)}">${esc(v)}</button>`}</td>`;
       if (E && (i === E.pj || i === E.pd || i === E.pm)) { const k = i === E.pj ? 'pj' : i === E.pd ? 'pd' : 'pm', nm = k === 'pm' ? String(v) : deName(j, k === 'pj', v), ch = deP[r[E.id]] && k in deP[r[E.id]];
@@ -5115,26 +5129,25 @@
     const ss = tabD.selSup, RS = E ? R : R.slice(0, 500), canSel = r => !deIn.has(String(r[E.id])) && (ss == null || String(r[E.sup]) === ss);
     const oneSup = E && E.sup >= 0 && RS.length && new Set(RS.map(r => String(r[E.sup]))).size === 1, elig = E ? RS.filter(canSel) : [], allOn = elig.length && elig.every(r => tabD.sel.has(String(r[E.id])));
     const ckTh = E ? `<th class="ck"><input type="checkbox" class="dck" id="dSelAll" aria-label="تحديد كل الفواتير الظاهرة لهذا المورد"${allOn ? ' checked' : ''}${ss == null && !oneSup ? ' disabled title="تحديد الكل متاح بعد تحديد فاتورة أو عند البحث عن مورد واحد"' : ''}></th>` : '';
-    const thH = i => { const k = E && Object.keys(DCOL).find(c => E[c] === i); if (!k || !DSORT.has(k)) return `<th>${esc(hd(i))}</th>`; const on = tabD.sort.k === k;
+    const thH = i => { const k = E && (i === E.rv ? 'rv' : Object.keys(DCOL).find(c => E[c] === i)); if (!k || !DSORT.has(k)) return `<th>${esc(hd(i))}</th>`; const on = tabD.sort.k === k;
       return `<th class="srt${on ? ' sorted' : ''}" aria-sort="${on ? (tabD.sort.dir === 1 ? 'ascending' : 'descending') : 'none'}"><button type="button" class="hb" data-sk="${k}" title="ترتيب حسب ${esc(hd(i))}">${esc(hd(i))} <span class="ar" aria-hidden="true">${on ? (tabD.sort.dir === 1 ? '▲' : '▼') : '⇅'}</span></button></th>`; };
     const ckTd = r => { const id = String(r[E.id]), on = tabD.sel.has(id), ok = canSel(r);
       return `<td class="ck"><input type="checkbox" class="dck" data-dsel="${esc(id)}" aria-label="تحديد الفاتورة ${esc(idT(r[E.id]))}"${on ? ' checked' : ''}${!ok && !on ? ` disabled title="${deIn.has(id) ? 'قيد الحفظ' : 'مورد مختلف: التعديل الجماعي لفواتير مورد واحد فقط'}"` : ''}></td>`; };
-    const trC = r => { const id = String(r[E.id]), c = []; if (deP[r[E.id]]) c.push('chg'); else if (String(tabD.fo) === id) c.push('dfon'); if (tabD.sel.has(id)) c.push('dsel'); else if (ss != null && String(r[E.sup]) !== ss) c.push('doff'); if (E.tn >= 0 && /^⛔/.test(String(r[E.tn] || ''))) c.push('trerr'); if (['pd', 'pj', 'pm'].some(k => E[k] >= 0 && blank(val(r, E[k])))) c.push('dmiss'); /* منتج أو مشروع أو طريقة دفع غير محددة: أحمر فاتح (طلب المستخدم 12 ديسمبر) */ return c.length ? ` class="${c.join(' ')}"` : ''; };
+    const trC = r => { const id = String(r[E.id]), c = []; if (deP[r[E.id]]) c.push('chg'); if (tabD.sel.has(id)) c.push('dsel'); else if (ss != null && String(r[E.sup]) !== ss) c.push('doff'); if (E.tn >= 0 && /^⛔/.test(String(r[E.tn] || ''))) c.push('trerr'); if (['pd', 'pj', 'pm'].some(k => E[k] >= 0 && blank(val(r, E[k])))) c.push('dmiss'); /* منتج أو مشروع أو طريقة دفع غير محددة: أحمر فاتح (طلب المستخدم 12 ديسمبر) */ return c.length ? ` class="${c.join(' ')}"` : ''; };
     // تبويب الموردين: عمود «المنتجات» (المربوطة في SupplierProductT) وزر «ربط بمنتج» لكل مورد
     const si = t === 's' && j.lists ? hI(j, 'SupID') : -1;
     const spCell = r => { const sid = String(r[si] ?? ''), ps = (j.lists.sup[sid] || []).map(id => (j.lists.products.find(p => String(p.id) === String(id)) || {}).name || id);
       return `<td class="c-sp" data-l="المنتجات">${ps.map(n => `<span class="prchip">${esc(n)}</span>`).join('')}${sid ? `<button type="button" class="slk" data-sl="${esc(sid)}">🔗 ربط بمنتج</button>` : ''}</td>`; };
     const ncol = cols.length + (si >= 0 ? 1 : 0) + (E ? 1 : 0) || 1;
-    if (E) { const sg = JSON.stringify([q, dfMode, DF_IDS.map(dfV), tabD.sort]); if (tabD.lsg !== sg) { if (tabD.lsg != null) { tabD.lim = D_STEP; $(o.T).scrollTop = 0; } tabD.lsg = sg; } // بحث أو فلتر أو ترتيب جديد: من أول الجدول
-      if (tabD.fo != null) { const fi = R.findIndex(r => String(r[E.id]) === String(tabD.fo)); if (fi >= tabD.lim) tabD.lim = fi + 20; } } // الفاتورة المفتوحة ظاهرة دائمًا
+    if (E) { const sg = JSON.stringify([q, dfMode, DF_IDS.map(dfV), tabD.sort, tabD.cf]); if (tabD.lsg !== sg) { if (tabD.lsg != null) { tabD.lim = D_STEP; $(o.T).scrollTop = 0; } tabD.lsg = sg; } } // بحث أو فلتر أو ترتيب جديد: من أول الجدول
     const lim = E ? Math.min(tabD.lim, R.length) : 500;
-    const trs = (a, b) => R.slice(a, b).map(r => `<tr${E ? trC(r) : ''}>${E ? ckTd(r) : ''}${cols.map(i => cell(r, i)).join('')}${si >= 0 ? spCell(r) : ''}</tr>` + (E ? trnRow(r, cols.length + 1) : '') + (E && String(tabD.fo) === String(r[E.id]) ? dfPanel(j, E, r, cols.length + 1) : '')).join('');
+    const trs = (a, b) => R.slice(a, b).map(r => `<tr${E ? trC(r) + ` data-vri="${esc(r[E.id])}"` : ''}>${E ? ckTd(r) : ''}${cols.map(i => cell(r, i)).join('')}${si >= 0 ? spCell(r) : ''}</tr>` + (E ? trnRow(r, cols.length + 1) : '')).join('');
     $(o.T).innerHTML = `<table class="tt${E ? ' dt' + (cols[0] === E.id ? ' idf' : '') : ''}"><thead><tr>${ckTh}${cols.map(i => E ? thH(i) : `<th>${esc(hd(i))}</th>`).join('')}${si >= 0 ? '<th>المنتجات</th>' : ''}</tr></thead><tbody>${trs(0, lim) || `<tr><td class="tempty" colspan="${ncol}">${q ? 'لا نتائج لهذا البحث' : 'لا توجد بيانات'}</td></tr>`}${E && lim < R.length ? `<tr class="dmore"><td colspan="${ncol}"><button type="button" class="lnkb"></button></td></tr>` : ''}</tbody></table>`;
     if (t === 'd') { dMoreSet(trs, R.length); tabD.sig = dSig(); }
-    if (t === 'd') dTotals(j, E, R, q);
-    if (t === 'd') { deBar(); dSortUi(E); dBulkBar(j, E, RS); tabD.rowsShown = E ? RS.map(r => String(r[E.id])) : [];  if (E && tabD.fo != null) dfLoad(String(tabD.fo)); }
-    if (t === 'd') vrDraw(j, E);
-    if (t === 'd' && E && (nvCur === 'fin' || nvCur === 'dec') && dRep !== 't' && dRep !== 'v') dRepDraw(j, E, rows);
+    if (t === 'd') dTotals(j, E, V ? V.base : R, V); if (t === 'd' && E) dChips(j, E, V);
+    if (t === 'd') { deBar(); dSortUi(E); dBulkBar(j, E, RS); tabD.rowsShown = E ? RS.map(r => String(r[E.id])) : []; }
+    if (t === 'd') dRepUi();
+    if (t === 'd' && E && (nvCur === 'fin' || nvCur === 'dec') && dRep !== 't') dRepDraw(j, E, V.base);
   }
   // 🔎 البحث والتقارير: ملخصات حسب المورد / ربع السنة والمشروع / المنتج (من الفواتير الظاهرة حسب الفلاتر)
   let dRep = 't';
@@ -5147,18 +5160,26 @@
     const H = { s: 'المورد', q: 'ربع السنة · المشروع', p: 'المنتج' }[dRep];
     $('dT').innerHTML = `<table class="tt"><thead><tr><th>${H}</th><th>عدد الفواتير</th><th>مجموع المبالغ</th><th>مجموع الضريبة</th><th>قبل الضريبة</th></tr></thead><tbody>${L.map(([k, g]) => `<tr><td>${esc(k)}</td><td class="n">${g.n}</td><td class="n">${money(g.a)}</td><td class="n">${money(g.v)}</td><td class="n">${money(g.a - g.v)}</td></tr>`).join('') || '<tr><td class="tempty" colspan="5">لا فواتير بهذه الفلاتر</td></tr>'}</tbody>${L.length ? `<tfoot><tr><th>الإجمالي</th><th class="n">${T.n}</th><th class="n">${money(T.a)}</th><th class="n">${money(T.v)}</th><th class="n">${money(T.a - T.v)}</th></tr></tfoot>` : ''}</table>`;
     $('dSortW').innerHTML = ''; }
-  $('dRep').addEventListener('click', e => { const b = e.target.closest('[data-drep]'); if (!b) return; dRep = b.dataset.drep; $('dRep').querySelectorAll('[data-drep]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); drawTab('d'); });
-  // ---------- 🔎 مراجعة فواتير المورد في ربع محدد (نموذج وافق عليه المستخدم 29 ديسمبر) ----------
-  // الربع ← موردوه فقط في القائمة ← الإجماليات والجدول (ترتيب من العناوين) ← نافذة: ملف الفاتورة بجانب بياناتها.
+  // عرضان فقط: «الفواتير» و«الملخصات» (حسب المورد، أو الربع والمشروع، أو المنتج)
+  let dRepS = 's';
+  function dRepUi() { const sm = dRep !== 't'; $('dSec').classList.toggle('dsum', sm); $('dRep').querySelectorAll('[data-dvw]').forEach(x => x.setAttribute('aria-pressed', String((x.dataset.dvw === 's') === sm))); $('dRs').hidden = !sm; $('dRs').querySelectorAll('[data-drep]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.drep === dRep))); }
+  $('dRep').addEventListener('click', e => { const b = e.target.closest('[data-dvw]'); if (!b) return; dRep = b.dataset.dvw === 't' ? 't' : dRepS; dRepUi(); drawTab('d'); });
+  $('dRs').addEventListener('click', e => { const b = e.target.closest('[data-drep]'); if (!b) return; dRep = dRepS = b.dataset.drep; drawTab('d'); });
+  // فلاتر المراجعة فوق القائمة، والتنبيهات، والفاتورة الموجودة خارج الاختيار الحالي
+  function dChips(j, E, V) {
+    const has = E.rv >= 0, lk = V.base.filter(r => vrLock(E, r)).length;
+    $('dCf').innerHTML = [['', 'الكل', V.base.length], has && ['n', 'لم تُراجع', V.nr.length], ['m', 'ناقصة', V.mi.length]].filter(Boolean).map(([k, t, n]) => `<button type="button" data-dcf="${k}" aria-pressed="${tabD.cf === k}"${k === 'm' ? ' title="بلا منتج أو مشروع أو طريقة دفع"' : ''}>${t} ${n}</button>`).join('');
+    $('dMs').innerHTML = (has ? '' : '<p class="vrm">علامة «✓ روجعت» تظهر بعد تحديث كود الإقرار. المراجعة والتعديل يعملان الآن.</p>') + (lk ? `<p class="vrm">🔒 المُرحَّل إلى سجل المصاريف: ${vrCnt(lk)}، للعرض فقط ولا يُعدَّل من التطبيق.</p>` : '');
+    const q = V.k, inR = new Set(V.rows), O = q ? j.rows.filter(r => !inR.has(r) && (V.rows.length ? vrSame(E, r, q) : vrHit(E, r, q))) : [];
+    vrSet($('dFo'), !O.length ? '' : `<div class="vrm"><b>${V.rows.length ? 'الرقم نفسه موجود أيضًا خارج هذه القائمة:' : 'غير موجودة في هذه القائمة، لكنها هنا:'}</b>${O.slice(0, 5).map(r => { const o = vrQOf(E, r); return `<button type="button" data-dfj="${esc(r[E.id])}"><bdi dir="ltr">${esc(idT(r[E.id]))}</bdi> · فاتورة <bdi dir="ltr">${esc(r[E.no] ?? '')}</bdi> · ${esc(E.nm >= 0 && r[E.nm] || r[E.sup] || 'بلا مورد')} · ${o ? `${vrQN(o)} ${o.slice(3)}` : 'بلا تاريخ'}</button>`; }).join('')}${O.length > 5 ? `<small>و${O.length - 5} غيرها. اكتب رقمًا أطول.</small>` : ''}</div>`);
+  }
+  $('dCf').addEventListener('click', e => { const b = e.target.closest('[data-dcf]'); if (!b) return; const k = tabD.cf = b.dataset.dcf; drawTab('d'); const n = $('dCf').querySelector(`[data-dcf="${k}"]`); if (n) n.focus(); });
+  // ---------- 🔎 نافذة مراجعة الفاتورة: ملفها بجانب بياناتها، وتُفتح من أي سطر في قائمة الإقرار (دُمج التبويبان 31 ديسمبر) ----------
   // «✓ روجعت» تُحفظ في ورقة «مراجعة الفواتير» (invRev)، وتزول وحدها إن تغيّرت البيانات الأساسية بعدها. كود إقرار أقدم: كل شيء يعمل بلا العلامة
-  const VR_ALL = '*'; // «كل الموردين» (طلب المستخدم 30 ديسمبر): أول خيار في القائمة والافتراضي، ويضيف عمود «المورد» إلى الجدول
-  const vr = { q: '', fq: '', s: VR_ALL, f: false, sort: { k: 'dt', dir: 1 }, ids: [], cur: null, D: null, O: null, ask: null, err: '', busy: false, pend: new Map(), t: 0, sending: false, z: 1, zn: 1, fk: null, mk: null, hd: null, raf: 0, hdT: 0 };
-  const VR_H = [['id', 'رقم'], ['no', 'الفاتورة'], ['sup', 'المورد'], ['dt', 'التاريخ'], ['am', 'مبلغ الفاتورة'], ['vt', 'الضريبة'], ['pd', 'المنتج'], ['pj', 'المشروع'], ['pm', 'طريقة الدفع'], ['rv', 'المراجعة']];
+  const vr = { ids: [], cur: null, D: null, O: null, ask: null, err: '', busy: false, pend: new Map(), t: 0, sending: false, z: 1, zn: 1, fk: null, mk: null, hd: null, raf: 0, hdT: 0 };
   const vrQN = q => `الربع ${q[1]}`, vrQOf = (E, r) => dfQOf(String(r[E.dt] || '').slice(0, 10));
   const vrIn = () => { const j = tabD.data, E = j && j.lists ? deCols(j) : null; return { j, E }; };
   const vrRow = id => { const { j, E } = vrIn(); return E ? j.rows.find(r => String(r[E.id]) === String(id)) : null; };
-  const vrMine = (j, E) => j.rows.filter(r => vrQOf(E, r) === vr.q && vrIsS(E, r));
-  const vrIsS = (E, r) => vr.s === VR_ALL || String(r[E.sup] ?? '') === vr.s, vrWho = () => vr.s === VR_ALL ? 'كل الموردين' : 'هذا المورد';
   const vrSupN = n => n === 1 ? 'مورد واحد' : n === 2 ? 'موردان' : n < 11 ? n + ' موردين' : n + ' موردًا';
   const vrLock = (E, r) => E.tr >= 0 && !blank(r[E.tr]);
   const vrCnt = n => n === 1 ? 'فاتورة واحدة' : n === 2 ? 'فاتورتان' : n < 11 ? n + ' فواتير' : n + ' فاتورة';
@@ -5167,51 +5188,8 @@
   // بحث داخل القائمة برقم InvID أو رقم الفاتورة (طلب المستخدم 31 ديسمبر): يكفي جزء من الرقم، بلا فرق بين الأحرف الكبيرة والصغيرة ولا الشرطات والمسافات
   const vrKey = v => P.normDigits(String(v ?? '')).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
   const vrHit = (E, r, q) => [r[E.id], r[E.no]].some(v => vrKey(v).includes(q)), vrSame = (E, r, q) => [r[E.id], r[E.no]].some(v => vrKey(v) === q);
-  function vrDraw(j, E) {
-    const on = dRep === 'v', B = $('dVr'); $('dSec').classList.toggle('vrv', on); if (!on) return;
-    const none = t => { B.innerHTML = `<p class="tempty">${t}</p>`; B._ok = 0; };
-    if (!E || !(E.sup >= 0 && E.dt >= 0)) return none('حدّث كود الإقرار لعرض هذا التبويب.');
-    const QS = [...new Set(j.rows.map(r => vrQOf(E, r)).filter(Boolean))].sort((a, b) => (b.slice(3) + b[1]).localeCompare(a.slice(3) + a[1]));
-    if (!QS.length) return none('لا توجد فواتير في الإقرار.');
-    if (!QS.includes(vr.q)) vr.q = QS[0];
-    const S = new Map(); j.rows.forEach(r => { if (vrQOf(E, r) !== vr.q) return; const k = String(r[E.sup] ?? ''), g = S.get(k) || { n: 0, nm: String(E.nm >= 0 && r[E.nm] || k || 'بلا مورد') }; g.n++; S.set(k, g); });
-    const L = [...S].sort((a, b) => a[1].nm.localeCompare(b[1].nm, 'ar')); if (!S.has(vr.s)) vr.s = VR_ALL;
-    const all = vr.s === VR_ALL; if (!all && vr.sort.k === 'sup') vr.sort = { k: 'dt', dir: 1 };
-    const ix = L.findIndex(x => x[0] === vr.s), // «كل الموردين» = -1، قبل أول مورد
-      M = vrMine(j, E), has = E.rv >= 0, ok = has ? M.filter(r => !blank(r[E.rv])).length : 0, sum = (a, c) => a.reduce((s, r) => s + (dfNum(r[c]) || 0), 0);
-    const q = vrKey(vr.fq), F0 = vr.f && has ? M.filter(r => blank(r[E.rv])) : M;
-    const R = dSortRows(j, E, q ? F0.filter(r => vrHit(E, r, q)) : F0, vr.sort), lk = M.filter(r => vrLock(E, r)).length; vr.shown = R.map(r => String(r[E.id]));
-    if (!B._ok) { B.innerHTML = '<div class="vrpk"><div><small>ربع السنة</small><div id="vrQs"></div></div><div><small id="vrSn"></small><div class="vrs"><button type="button" data-vrm="-1" aria-label="المورد السابق">→</button><select id="vrSs" data-ssq aria-label="المورد"></select><button type="button" data-vrm="1" aria-label="المورد التالي">←</button></div></div></div><div class="vrt" id="vrTt"></div><div id="vrMs"></div><div class="vrfs"><label class="dq"><span aria-hidden="true">🔍</span><input type="search" id="vrFq" enterkeyhint="search" placeholder="ابحث برقم الفاتورة أو InvID" aria-label="بحث برقم الفاتورة أو InvID" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button type="button" id="vrFx" hidden>مسح البحث</button><span id="vrFn" aria-live="polite"></span></div><div id="vrFo"></div><div class="vrc" id="vrCc"></div><div id="vrTb"></div>'; B._ok = 1; }
-    vrSet($('vrQs'), QS.length <= 4 ? `<div class="vrq" role="group" aria-label="ربع السنة">${QS.map(q => `<button type="button" data-vrq="${q}" aria-pressed="${q === vr.q}">${vrQN(q)}<small>${q.slice(3)}</small></button>`).join('')}</div>` : `<select id="vrQq" aria-label="ربع السنة">${QS.map(q => `<option value="${q}"${q === vr.q ? ' selected' : ''}>${vrQN(q)} · ${q.slice(3)}</option>`).join('')}</select>`);
-    $('vrSn').textContent = `المورد (${L.length} لهم فواتير في هذا الربع، اكتب للبحث)`;
-    vrSet($('vrSs'), `<option value="${VR_ALL}"${all ? ' selected' : ''}>كل الموردين (${vrSupN(L.length)}، ${vrCnt([...S.values()].reduce((n, g) => n + g.n, 0))})</option>` + L.map(([k, g]) => `<option value="${esc(k)}"${k === vr.s ? ' selected' : ''}>${esc(g.nm)} (${vrCnt(g.n)})</option>`).join('')); if ($('vrSs').value !== vr.s) $('vrSs').value = vr.s;
-    B.querySelector('[data-vrm="-1"]').disabled = all; B.querySelector('[data-vrm="1"]').disabled = ix >= L.length - 1;
-    $('vrTt').innerHTML = `<div><small>عدد الفواتير</small><b>${M.length}</b></div><div><small>إجمالي الفواتير</small><b>${money(sum(M, E.am))}</b></div><div class="tx"><small>مبلغ الضريبة</small><b>${money(sum(M, E.vt))}</b></div>` + (has ? `<div><small>تمت مراجعة ${ok} من ${M.length}</small><div class="vrbar"><i style="width:${ok / M.length * 100}%"></i></div></div>` : '<div><small>المراجعة</small>—</div>');
-    $('vrMs').innerHTML = (has ? '' : '<p class="vrm">علامة «✓ روجعت» تظهر بعد تحديث كود الإقرار. المراجعة والتعديل يعملان الآن.</p>') + (lk ? `<p class="vrm">🔒 ${lk === M.length ? `فواتير ${vrWho()} في هذا الربع` : vrCnt(lk)} رُحِّلت إلى سجل المصاريف: للعرض فقط، ولا تُعدَّل من التطبيق.</p>` : '');
-    if ($('vrFq').value !== vr.fq) $('vrFq').value = vr.fq; $('vrFx').hidden = !q; $('vrFn').textContent = q ? `النتائج: ${R.length} من ${F0.length}` : '';
-    { // نفس الرقم خارج الاختيار الحالي (ربع أو مورد آخر، أو روجعت): زر ينقلك إليه
-      const inR = new Set(vr.shown), O = q ? j.rows.filter(r => !inR.has(String(r[E.id])) && vrQOf(E, r) && (R.length ? vrSame(E, r, q) : vrHit(E, r, q))) : [], X = O.slice(0, 5);
-      vrSet($('vrFo'), !O.length ? '' : `<div class="vrm"><b>${R.length ? 'الرقم نفسه موجود أيضًا خارج هذه القائمة:' : 'غير موجودة في هذه القائمة، لكنها هنا:'}</b>${X.map(r => { const o = vrQOf(E, r); return `<button type="button" data-vrj="${esc(r[E.id])}"><bdi dir="ltr">${esc(idT(r[E.id]))}</bdi> · فاتورة <bdi dir="ltr">${esc(r[E.no] ?? '')}</bdi> · ${esc(E.nm >= 0 && r[E.nm] || r[E.sup] || 'بلا مورد')} · ${vrQN(o)} ${o.slice(3)}</button>`; }).join('')}${O.length > 5 ? `<small>و${O.length - 5} غيرها. اكتب رقمًا أطول.</small>` : ''}</div>`); }
-    const KS = VR_H.filter(([k]) => E[k] >= 0 && (all || k !== 'sup')), so = vr.sort;
-    vrSet($('vrCc'), `<b>فواتير ${all ? 'كل الموردين' : esc(S.get(vr.s).nm)}</b>` + (has ? `<button type="button" data-vrf="" aria-pressed="${!vr.f}">الكل ${M.length}</button><button type="button" data-vrf="1" aria-pressed="${vr.f}">لم تُراجع ${M.length - ok}</button>` : '') + `<span class="vrms">ترتيب حسب <select id="vrSo" aria-label="ترتيب حسب">${KS.map(([k, t]) => `<option value="${k}"${so.k === k ? ' selected' : ''}>${t}</option>`).join('')}</select><button type="button" data-vrd aria-label="عكس الاتجاه">${so.dir === 1 ? '▲' : '▼'}</button></span>`);
-    const c = (r, k) => { const v = r[E[k]]; if (k === 'id') return `<td class="c1 o1"><bdi dir="ltr">${esc(idT(v))}</bdi>${E.tn >= 0 && /^⛔/.test(String(r[E.tn] || '')) ? '<small class="x">⛔ لم تُرحَّل</small>' : ''}</td>`; if (k === 'no') return `<td class="o3"><bdi dir="ltr">${esc(v ?? '')}</bdi></td>`; if (k === 'dt') return `<td class="o5"><bdi dir="ltr">${esc(String(v ?? '').slice(0, 10))}</bdi></td>`;
-      if (k === 'sup') return `<td class="o0">${esc(E.nm >= 0 && r[E.nm] || v || 'بلا مورد')}</td>`;
-      if (k === 'am') return `<td class="am o4"><bdi dir="ltr">${esc(money(v))}</bdi></td>`; if (k === 'vt') return `<td class="o6"><bdi dir="ltr">${esc(money(v))}</bdi>${vatOff(r[E.am], v) ? '<small class="x">⚠ ليست 15%</small>' : ''}</td>`;
-      if (k === 'rv') return `<td class="o2">${blank(v) ? '<span class="w">لم تُراجع</span>' : `<span class="y" title="${esc(v)}">✓ روجعت</span>`}</td>`;
-      const t = VR_H.find(x => x[0] === k)[1]; return `<td class="o7" data-l="${t}">${blank(v) ? `<span class="x">بلا ${t.replace(/^ال/, '')}</span>` : esc(k === 'pm' ? v : deName(j, k === 'pj', v))}</td>`; };
-    $('vrTb').innerHTML = `<table class="vrtb"><thead><tr>${KS.map(([k, t]) => `<th${so.k === k ? ` class="sorted" aria-sort="${so.dir === 1 ? 'ascending' : 'descending'}"` : ''}><button type="button" class="hb" data-vrk="${k}" title="ترتيب حسب ${t}">${t} <span class="ar" aria-hidden="true">${so.k === k ? (so.dir === 1 ? '▲' : '▼') : '⇅'}</span></button></th>`).join('')}<th></th></tr></thead><tbody>${R.map(r => `<tr data-vri="${esc(r[E.id])}">${KS.map(([k]) => c(r, k)).join('')}<td class="o8"><button type="button">${vrLock(E, r) ? 'عرض' : 'مراجعة وتعديل'}</button></td></tr>`).join('') || `<tr><td class="e" colspan="${KS.length + 1}">${q ? `لا توجد في هذه القائمة فاتورة رقمها «<bdi dir="ltr">${esc(vr.fq.trim())}</bdi>».` : `✓ راجعت كل فواتير ${vrWho()} في هذا الربع.`}</td></tr>`}</tbody>`
-      + (R.length ? `<tfoot><tr>${KS.map(([k]) => k === 'id' ? '<td>الإجمالي</td>' : k === 'am' || k === 'vt' ? `<td><bdi dir="ltr">${money(sum(R, E[k]))}</bdi></td>` : '<td class="em"></td>').join('')}<td class="em"></td></tr></tfoot>` : '') + '</table>';
-  }
-  const vrRe = () => { const { j, E } = vrIn(); if (j && curTab === 'd') vrDraw(j, E); };
-  const vrSortBy = k => { vr.sort = vr.sort.k === k ? { k, dir: -vr.sort.dir } : { k, dir: 1 }; vrRe(); };
-  $('dVr').addEventListener('click', e => { const g = s => e.target.closest(s); let b;
-    if (g('#vrFx')) { vr.fq = ''; vrRe(); $('vrFq').focus(); } else if (b = g('[data-vrj]')) { const { E } = vrIn(), r = vrRow(b.dataset.vrj); if (r) { vr.q = vrQOf(E, r); if (vr.s !== VR_ALL) vr.s = String(r[E.sup] ?? ''); vr.f = false; vrRe(); } }
-    else if (b = g('[data-vrq]')) { vr.q = b.dataset.vrq; vrRe(); } else if (b = g('[data-vrk]')) { const k = b.dataset.vrk; vrSortBy(k); const n = $('dVr').querySelector(`[data-vrk="${k}"]`); if (n) n.focus(); } else if (g('[data-vrd]')) vrSortBy(vr.sort.k);
-    else if (b = g('[data-vrf]')) { vr.f = !!b.dataset.vrf; vrRe(); } else if (b = g('[data-vrm]')) { const o = $('vrSs').options, i = $('vrSs').selectedIndex + +b.dataset.vrm; if (o[i]) { vr.s = o[i].value; vrRe(); } }
-    else if (b = g('tr[data-vri]')) { vr.ids = vr.shown.slice(); vrOpen(b.dataset.vri); } });
-  $('dVr').addEventListener('change', e => { const t = e.target; if (t.id === 'vrSs') vr.s = t.value; else if (t.id === 'vrQq') vr.q = t.value; else if (t.id === 'vrSo') vr.sort = { k: t.value, dir: 1 }; else return; vrRe(); });
-  $('dVr').addEventListener('input', e => { if (e.target.id !== 'vrFq') return; vr.fq = e.target.value; clearTimeout(vr.fqT); vr.fqT = setTimeout(vrRe, 120); });
-  $('dVr').addEventListener('keydown', e => { if (e.target.id !== 'vrFq' || e.key !== 'Enter' || e.isComposing) return; e.preventDefault(); clearTimeout(vr.fqT); vrRe(); if (vrKey(vr.fq) && vr.shown.length === 1) { vr.ids = vr.shown.slice(); vrOpen(vr.ids[0]); } else e.target.blur(); }); // نتيجة واحدة: Enter يفتحها
+  const vrRe = () => { if (tabD.data && curTab === 'd') drawTab('d'); };
+  const vrList = id => { vr.ids = (tabD.rowsShown || []).slice(); vrOpen(id); };
   // نافذة المراجعة
   const VR_F = [['no', 'رقم الفاتورة'], ['dt', 'التاريخ'], ['am', 'مبلغ الفاتورة (شامل الضريبة)'], ['vt', 'الضريبة'], ['pd', 'المنتج'], ['pj', 'المشروع'], ['pm', 'طريقة الدفع'], ['nt', 'ملاحظات']];
   const vrNum = v => { const t = n2(v); return typeof t === 'number' ? t : NaN; };
@@ -5242,7 +5220,7 @@
     const pj = (L.projects || []).filter(p => p.active && +p.id >= 0 && +p.id <= 99 || String(p.id) === D.pj).map(p => [p.id, p.name]), pm = PAYS.concat(D.pm && !PAYS.includes(D.pm) ? [D.pm] : []);
     $('vrE').innerHTML = '<div class="fw" id="vrA" aria-live="polite"></div>' + (E.ivt >= 0 ? `<div class="fw">${vatIdHtml(vrRow(vr.cur)[E.ivt], E.vid >= 0 ? vrRow(vr.cur)[E.vid] : '')}</div>` : '') + VR_F.filter(([k]) => E[k] >= 0).map(([k, t]) => { const ro = vrRo(k), dis = ro ? VR_ZK[k] ? ' readonly' : ' disabled' : '', /* خانات الزوم للقراءة فقط بدل التعطيل حتى يعمل الزوم عند الضغط عليها */ at = `id="vrF-${k}" data-vrx="${k}"${dis}`;
       const inp = k === 'dt' ? `<span class="vrdt"><input ${at} type="text" inputmode="numeric" dir="ltr" maxlength="10" autocomplete="off" placeholder="يوم/شهر/سنة" value="${esc(vrDmy(D.dt))}">${ro ? '' : `<span class="cal" title="اختر من التقويم"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2"/><rect x="7" y="13" width="4" height="4" fill="currentColor"/></svg><input type="date" id="vrDp" aria-label="اختر التاريخ من التقويم" value="${esc(vrIsD(D.dt) ? D.dt : '')}"></span>`}</span>` : k === 'pd' ? `<select ${at}>${opt(pd.map(id => [id, deName(j, false, id)]).sort((a, b) => a[1].localeCompare(b[1], 'ar')), D.pd, 'منتج')}</select>` : k === 'pj' ? `<select ${at}>${opt(pj, D.pj, 'مشروع')}</select>` : k === 'pm' ? `<select ${at}>${opt(pm.map(v => [v, v]), D.pm, 'طريقة دفع')}</select>` : `<input ${at} type="text"${k === 'nt' ? ' maxlength="300"' : ' dir="ltr"'}${k === 'am' || k === 'vt' ? ' inputmode="decimal"' : ''} autocomplete="off" value="${esc(k === 'am' || k === 'vt' ? money(D[k]) : D[k])}">`;
-      return `<label class="${k === 'nt' || k === 'pm' ? 'fw' : ''}"><span>${t}</span>${inp}<small class="was"></small></label>`; }).join('');
+      return `<label class="${k === 'nt' || k === 'pm' ? 'fw' : ''}"><span>${t}</span>${inp}<small class="was"></small></label>`; }).join('') + vrInfo(vr.cur);
     vrUi();
   }
   function vrUi() { // الرسائل والأزرار و«كانت»
@@ -5272,7 +5250,7 @@
     const r = vrRow(id), n = vrIn().E; // نحدّث السطر في الجدول فورًا، والتحديث الكامل يأتي في الخلفية
     if (r) { const p = { no, dt: D.dt, am: a, vt: t, pd: D.pd, pj: D.pj, pm: 'Payment' in inv ? D.pm : undefined, nt: 'Note' in inv ? inv.Note : undefined }; Object.keys(p).forEach(c => { if (p[c] !== undefined && n[c] >= 0) r[n[c]] = p[c]; }); if (n.src >= 0 && k.src) r[n.src] = k.src; if (n.rv >= 0) r[n.rv] = k.rev || ''; vr.seen = vrSeen(n, r); }
     vr.O = Object.assign({}, D); vr.busy = false; dNeed();
-    const q = dfQOf(D.dt); toast(q !== vr.q ? `✓ حُفظ التعديل، وانتقلت الفاتورة إلى ${vrQN(q)} · ${q.slice(3)}` : '✓ حُفظ التعديل');
+    const q = dfQOf(D.dt); toast(dfMode === 'q' && q !== dfV('dfQ') ? `✓ حُفظ التعديل، وانتقلت الفاتورة إلى ${vrQN(q)} · ${q.slice(3)}` : '✓ حُفظ التعديل');
     return true;
   }
   // العلامة وحدها تُحفظ في الخلفية دفعة واحدة، ولا توقف الانتقال إلى الفاتورة التالية
@@ -5375,8 +5353,8 @@
   $('vrSv').onclick = async () => { if (vrDirty() && await vrSave(false)) { vrForm(); vrRe(); } };
   $('vrG').onclick = async () => { const { E } = vrIn(), r = vrRow(vr.cur), rv = r && !blank(r[E.rv]);
     if (vrDirty()) { if (!await vrSave(true)) return; } else { vrMark(vr.cur, !rv); if (rv) { vrUi(); vrRe(); return; } }
-    const i = vr.ids.indexOf(vr.cur), n = vr.ids.slice(i + 1).concat(vr.ids.slice(0, i)).find(id => { const x = vrRow(id); return x && blank(x[E.rv]) && !vrLock(E, x) && vrIsS(E, x) && vrQOf(E, x) === vr.q; });
-    vrRe(); if (n != null) vrOpen(n); else { vrClose(); const { j, E: e2 } = vrIn(); if (!vrMine(j, e2).some(x => blank(x[e2.rv]))) toast(`✓ انتهت مراجعة كل فواتير ${vrWho()} في هذا الربع`); } };
+    const i = vr.ids.indexOf(vr.cur), n = vr.ids.slice(i + 1).concat(vr.ids.slice(0, i)).find(id => { const x = vrRow(id); return x && blank(x[E.rv]) && !vrLock(E, x); });
+    vrRe(); if (n != null) vrOpen(n); else { vrClose(); toast('✓ انتهت مراجعة كل الفواتير في هذا الاختيار'); } };
   { const f = e => { const t = e.target; let k = t.dataset && t.dataset.vrx; if (vr.busy) return;
     if (t.id === 'vrDp') { if (!t.value) { t.value = vrIsD(vr.D.dt) ? vr.D.dt : ''; return; } k = 'dt'; vr.D.dt = t.value; $('vrF-dt').value = vrDmy(t.value); }
     else if (!k || t.readOnly) return;
@@ -5385,7 +5363,7 @@
     vr.ask = null; vr.err = ''; vrUi(); }; $('vrE').addEventListener('input', f); $('vrE').addEventListener('change', f); }
   $('vrE').addEventListener('click', async e => { const b = e.target.closest('[data-vra]'); if (!b || vr.busy) return; const a = b.dataset.vra, f = vr.ask;
     if (a === 'vat') { vr.D.vt = (Math.round(vrNum(vr.D.am) * 15 / 115 * 100) / 100).toFixed(2); $('vrF-vt').value = money(vr.D.vt); vrUi(); }
-    else if (a === 'drop') { vr.D = Object.assign({}, vr.O); vr.ask = null; f(); } else if (a === 'save') { if (await vrSave(false)) { vrRe(); f(); } } });
+    else if (a === 'drop') { vr.D = Object.assign({}, vr.O); vr.ask = null; f(); } else if (a === 'undo') { const id = vr.cur; vrGo(() => { vrClose(); unOpen(id); }); } else if (a === 'save') { if (await vrSave(false)) { vrRe(); f(); } } });
   $('vrSup').onclick = () => { const id = vr.cur; vrGo(() => { vrClose(); ieOpen(id); }); };
   // ملف الفاتورة من مجلد الوجهة: نافذة تحت سطرها عند الضغط على رقمها (InvFileDoc، معاينة Drive)
   const driveIdOf = u => { const m = String(u || '').match(/\/d\/([\w-]{20,})/) || String(u || '').match(/[?&]id=([\w-]{20,})/); return m ? m[1] : ''; };
@@ -5421,8 +5399,8 @@
     if (j.mt) dfPut(j.fid || fid, o);
     dfCache.set(id, o); const box = dfBox(id); if (box) { delete box.dataset.done; dfLoad(id); }
   }
-  const dfBox = id => document.querySelector(`#vrDlg[open] [data-dfload="${CSS.escape(id)}"]`) || document.querySelector(`#dT [data-dfload="${CSS.escape(id)}"]`); // نافذة مراجعة المورد إن كانت مفتوحة، وإلا اللوحة تحت سطر الفاتورة
-  function dfNext(id) { const a = $('vrDlg').open ? vr.ids : tabD.rowsShown || [], i = a.indexOf(String(id)); if (i >= 0 && a[i + 1] && !dfCache.has(a[i + 1])) setTimeout(() => dfGet(a[i + 1]).catch(() => { }), 1500); } // ملف الفاتورة التالية يُجهَّز مسبقًا
+  const dfBox = id => document.querySelector(`#vrDlg[open] [data-dfload="${CSS.escape(id)}"]`);
+  function dfNext(id) { const a = vr.ids, i = a.indexOf(String(id)); if (i >= 0 && a[i + 1] && !dfCache.has(a[i + 1])) setTimeout(() => dfGet(a[i + 1]).catch(() => { }), 1500); } // ملف الفاتورة التالية يُجهَّز مسبقًا
   // كلمات صفحة PDF وأماكنها (نسبة من الصفحة) من نصها الرقمي، لإظهار مكان الخانة
   async function dfItems(pg) { try { const v = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent(); return tc.items.filter(i => i.str && i.str.trim()).map(i => { const [x, y] = v.convertToViewportPoint(i.transform[4], i.transform[5]), h = Math.hypot(i.transform[2], i.transform[3]); return { s: i.str, x: x / v.width, y: (y - h) / v.height, w: (i.width || 0) / v.width, h: h / v.height }; }); } catch (e) { return []; } }
   async function dfLoad(id) {
@@ -5447,9 +5425,9 @@
     } catch (e) { c.busy = 0; msg('⚠ ' + esc(e && e.message || e) + '<br><small>استخدم «فتح في Drive» أعلاه.</small>'); return; }
     c.busy = 0; c.node = wrap; const b2 = dfBox(id); if (b2) { b2.replaceChildren(wrap); vrShown(id); }
   }
-  function dfPanel(j, E, r, n) {
-    const g = i => i >= 0 && !blank(r[i]) ? r[i] : '', url = g(E.fu), fid = driveIdOf(url), nm = E.nm >= 0 ? r[E.nm] || g(E.sup) : g(E.sup);
-    const kv = [['رقم الملف', idT(g(E.id))], ['رقم الفاتورة', g(E.no), 1], ['المورد', nm, 0], ['الرقم الضريبي', E.vid >= 0 ? g(E.vid) : '', 0], ['التاريخ', g(E.dt), 2], ['الإجمالي', blank(g(E.am)) ? '' : money(g(E.am)), 3], ['الضريبة', blank(g(E.vt)) ? '' : money(g(E.vt)), 4], ['اسم الملف', blank(g(E.ff)) ? '' : String(g(E.ff)).split('/').pop()], ['الملف المصدر', srcName(g(E.id))], ['وقت الرفع', g(E.up)]].filter(([, v]) => v !== '');
+  function vrInfo(id) { // «تفاصيل الملف والرفع» في نافذة الفاتورة
+    const { E } = vrIn(), r = vrRow(id); if (!r) return ''; const g = i => i >= 0 && !blank(r[i]) ? r[i] : '';
+    const kv = [['اسم الملف', blank(g(E.ff)) ? '' : String(g(E.ff)).split('/').pop()], ['الملف المصدر', srcName(g(E.id))], ['وقت الرفع', g(E.up)]].filter(([, v]) => v !== '').concat(E.src >= 0 && /^1[qtam\-?]{5}$/.test(String(g(E.src))) ? [['المورد', 0], ['رقم الفاتورة', 1], ['التاريخ', 2], ['الإجمالي', 3], ['الضريبة', 4]].filter(([, i]) => /[qtam]/.test(String(g(E.src))[i + 1])).map(([k, i]) => ['مصدر ' + k, '', i]) : []);
     // مصدر البيانات في لوحة الملف أيضًا: نفس سطر الملخص وشارات الخانات وألوان نافذة التعديل (طلب المستخدم 18 ديسمبر)
     const sc = E.src >= 0 && /^1[qtam\-?]{5}$/.test(String(g(E.src))) ? String(g(E.src)) : '', sk = i => sc ? sc[i + 1] : '?';
     const chip = i => { if (i == null) return ''; const k = sk(i), L = SRC_L[k] || SRC_L['?']; return L[0] && k !== '?' ? `<em class="srcx s-${k}">${L[0]} ${L[1]}</em>` : ''; };
@@ -5459,20 +5437,8 @@
     const smsg = { m: man.length === 5 ? 'إدخال يدوي' : 'معدّلة يدويًا: ' + man.map(i => SNM[i]).join('، '), q: 'من الباركود، ولم يُعدَّل شيء يدويًا', t: 'من قالب المورد، ولم يُعدَّل شيء يدويًا', a: 'قراءة تلقائية، ولم يُعدَّل شيء يدويًا', u: 'المصدر غير مسجّل' }[kind];
     const ssub = kind === 'u' ? 'رُفعت قبل تسجيل مصدر القراءة، أو أُدخلت من خارج التطبيق.' : kind === 'm' ? `${man.length} من 5 خانات كُتبت أو عُدّلت باليد.` : 'كل الخانات كما قرأها التطبيق.';
     const ssum = kind === 'u' ? '' : `<div class="srcsum dfsrc s-${kind}"><span class="ic">${{ m: '✍️', q: '🔳', t: '📐', a: '📄', u: '—' }[kind]}</span><span><b>${esc(smsg)}</b><small>${esc(ssub)}</small></span></div>`;
-    const nav = `<div class="dfnav"><button type="button" data-dfnav="-1">→ الأحدث</button><button type="button" data-dfnav="1">الأقدم ←</button></div>`;
-    const side = `<div class="dfside">${ssum}<dl class="dfkv">${kv.map(([k, v, i]) => `<dt>${k}</dt><dd${ddc(i)}><bdi>${esc(v)}</bdi>${chip(i)}</dd>`).join('')}</dl>${nav}<button type="button" class="del dfun" data-iundo="${esc(String(r[E.id]))}">↩ التراجع عن رفع هذه الفاتورة…</button><p class="note">قارن هذه القيم بما في صورة الفاتورة. الملف يُجلب من الإقرار ويُعرض هنا، ولا يحتاج تسجيل الدخول في Google.</p></div>`;
-    const body = fid ? `<div><div class="dfbar"><b>📄 ملف الفاتورة</b>${g(E.ff) ? `<code dir="ltr">${esc(String(g(E.ff)).split('/').pop())}</code>` : ''}<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">↗ فتح في Drive</a><button type="button" data-dfx>✕ إغلاق</button></div>
-        <div class="dfv" data-dfload="${esc(String(r[E.id]))}" role="region" aria-label="ملف الفاتورة ${esc(idT(g(E.id)))}"><p class="dfmsg">⏳ جارٍ جلب ملف الفاتورة…</p></div></div>`
-      : `<div class="dfnf"><b>⚠ لا يوجد ملف مرتبط بهذه الفاتورة في الإقرار</b><small>${url ? 'الرابط في InvFileDoc ليس رابط ملف Drive: ' + esc(url) : 'عمود InvFileDoc فارغ لهذا السجل.'}</small><button type="button" data-dfx>✕ إغلاق</button></div>`;
-    return `<tr class="dfrow"><td colspan="${n}"><div class="dfp">${body}${side}</div></td></tr>`;
+    return `<details class="fw vrinf"><summary>تفاصيل الملف والرفع</summary>${ssum}${kv.length ? `<dl class="dfkv">${kv.map(([k, v, i]) => `<dt>${k}</dt><dd${ddc(i)}>${v ? `<bdi>${esc(v)}</bdi>` : ''}${chip(i)}</dd>`).join('')}</dl>` : ''}${vr.lock || vr.as ? '' : '<button type="button" class="del dfun" data-vra="undo">↩ التراجع عن رفع هذه الفاتورة…</button>'}</details>`;
   }
-  document.addEventListener('click', e => {
-    const b = e.target.closest('[data-dfid],[data-dfx],[data-dfnav]'); if (!b) return;
-    const go = id => { tabD.fo = id; drawTab('d'); const f = document.querySelector('#dT tr.dfon'); if (f) { const h = (document.querySelector('#dT thead') || {}).offsetHeight || 0; window.scrollTo({ top: window.scrollY + f.getBoundingClientRect().top - h - 12, behavior: RM ? 'auto' : 'smooth' }); } };
-    if (b.dataset.dfid) { const id = b.dataset.dfid; if (String(tabD.fo) === id) { tabD.fo = null; drawTab('d'); const x = document.querySelector(`[data-dfid="${CSS.escape(id)}"]`); if (x) x.focus(); } else go(id); return; }
-    if ('dfx' in b.dataset) { const id = tabD.fo; tabD.fo = null; drawTab('d'); const x = id != null && document.querySelector(`[data-dfid="${CSS.escape(String(id))}"]`); if (x) x.focus(); return; }
-    const L = tabD.rowsShown || [], i = L.indexOf(String(tabD.fo)), n = L[i + Number(b.dataset.dfnav)]; if (n != null) go(n);
-  });
   // ---------- تعديل مشروع/منتج فاتورة في الإقرار (يُحفظ الرقم في InvoiceT) ----------
   // ترتيب أعمدة تبويب «الإقرار» (والتصدير إلى Excel بنفس الترتيب)، محفوظ على هذا الجهاز
   // إجمالي الفواتير وإجمالي الاسترداد (الضريبة) للصفوف المعروضة حسب البحث والفلاتر (طلب المستخدم 17 ديسمبر)
@@ -5480,11 +5446,11 @@
   document.addEventListener('click', e => { const h = e.target.closest('[data-bvhide],[data-bvshow]'); if (!h) return; e.preventDefault(); e.stopPropagation();
     try { if (h.dataset.bvhide != null) localStorage.setItem(BVK, h.dataset.bvhide); else localStorage.removeItem(BVK); } catch { } drawTab('d');
     const f = document.querySelector(h.dataset.bvhide != null ? '[data-bvshow]' : '[data-bvhide]'); if (f) f.focus(); }, true);
-  function dTotals(j, E, R, q) { const w = $('dTot'); if (!w) return; if (!E || E.am < 0) { w.innerHTML = ''; if ($('dBv')) $('dBv').innerHTML = ''; return; }
+  function dTotals(j, E, R, V) { const w = $('dTot'); if (!w) return; if (!E || E.am < 0) { w.innerHTML = ''; if ($('dBv')) $('dBv').innerHTML = ''; return; }
     let am = 0, vt = 0, n = 0; R.forEach(r => { const a = n2(r[E.am]), v = E.vt >= 0 ? n2(r[E.vt]) : null; if (typeof a === 'number') am += a; if (typeof v === 'number') vt += v; n++; });
-    const flt = q || R.length !== j.rows.length, old = j.older && !tabD.all;
-    w.innerHTML = `<div class="dtc"><span>إجمالي الفواتير</span><b dir="ltr">${money(am)}</b></div>${E.vt >= 0 ? `<div class="dtc rv"><span>إجمالي الاسترداد (الضريبة)</span><b dir="ltr">${money(vt)}</b></div>` : ''}<div class="dtc nb"><span>عدد الفواتير</span><b>${n}</b></div>`
-      + `<small class="dtn">${flt ? 'حسب البحث والفلاتر الحالية' : 'كل الفواتير المعروضة'}${old ? ' — لا يشمل الفواتير الأقدم غير المحمّلة' : ''}</small>`
+    const ok = E.rv >= 0 && V ? n - V.nr.length : 0;
+    w.innerHTML = `<div class="dtc nb"><span>عدد الفواتير</span><b>${n}</b></div><div class="dtc"><span>إجمالي الفواتير</span><b dir="ltr">${money(am)}</b></div>${E.vt >= 0 ? `<div class="dtc rv"><span>مبلغ الضريبة</span><b dir="ltr">${money(vt)}</b></div>` : ''}`
+      + (E.rv >= 0 ? `<div class="dtc pg"><span>تمت مراجعة ${ok} من ${n}</span><div class="vrbar"><i style="width:${n ? ok / n * 100 : 0}%"></i></div></div>` : '')
       // قاعدة المستخدم 18 ديسمبر: تنبيه في الملخص عن كل مورد رقمه الضريبي مخالف للقواعد (يُفحص تكرارها بالرقم المسجّل، ولا تُرحَّل)
       // التنبيه يمكن إخفاؤه (طلب المستخدم 18 ديسمبر): يبقى زر «⚠ n» في الشريط يعيده، ويعود وحده إن ظهر مورد مخالف جديد
       ; const bvL = j.badVat || [], bvSig = bvL.map(o => String(o.id)).sort().join('|'); let bvHid = false; try { bvHid = !!bvSig && localStorage.getItem(BVK) === bvSig; } catch { }
@@ -5507,7 +5473,7 @@
   $('dOrdOk').onclick = () => { try { localStorage.setItem(DOK, JSON.stringify(dOrdTmp)); } catch { } $('dOrd').close(); drawTab('d'); toast('حُفظ ترتيب الأعمدة على هذا الجهاز'); };
   $('dOrdNo').onclick = () => $('dOrd').close();
   // ---------- الترتيب بالضغط على عنوان العمود (ضغطة: تصاعدي، ثانية: تنازلي، ثالثة: الافتراضي الأحدث أولًا) ----------
-  const DSORT = new Set(['id', 'no', 'dt', 'am', 'vt', 'sup', 'pd', 'pj', 'pm', 'up']);
+  const DSORT = new Set(['id', 'no', 'dt', 'am', 'vt', 'sup', 'pd', 'pj', 'pm', 'up', 'rv']), DNM = k => k === 'rv' ? 'المراجعة' : DCOL[k][0];
   tabD.sort = { k: '', dir: 1 }; tabD.sel = new Set(); tabD.selSup = null;
   function dSortRows(j, E, rows, srt = tabD.sort) {
     const k = srt.k; if (!k || !(E[k] >= 0)) return rows; const c = E[k], dir = srt.dir;
@@ -5525,10 +5491,10 @@
   }
   function dSetSort(k) { const s = tabD.sort; if (s.k === k) { if (s.dir === 1) s.dir = -1; else { s.k = ''; s.dir = 1; } } else { s.k = k; s.dir = 1; } drawTab('d'); }
   function dSortUi(E) {
-    const w = $('dSortW'); if (!E) { w.innerHTML = ''; return; } const s = tabD.sort, lbl = s.k ? DCOL[s.k][0] : '';
+    const w = $('dSortW'); if (!E) { w.innerHTML = ''; return; } const s = tabD.sort, lbl = s.k ? DNM(s.k) : '';
     const ks = [...DSORT].filter(k => E[k] >= 0);
     w.innerHTML = (s.k ? `<span class="sortchip">مرتب حسب: ${esc(lbl)} ${s.dir === 1 ? '▲ تصاعدي' : '▼ تنازلي'} <button type="button" id="dSortX" aria-label="إلغاء الترتيب">✕</button></span>` : '')
-      + `<span class="dsortm"><label for="dSortM">ترتيب حسب:</label><select id="dSortM"><option value="">الأحدث أولًا (الافتراضي)</option>${ks.map(k => `<option value="${k}"${s.k === k ? ' selected' : ''}>${esc(DCOL[k][0])}</option>`).join('')}</select><button type="button" id="dSortD" aria-label="عكس الاتجاه"${s.k ? '' : ' disabled'}>${s.dir === 1 ? '▲' : '▼'}</button></span>`;
+      + `<span class="dsortm"><label for="dSortM">ترتيب حسب:</label><select id="dSortM"><option value="">الأحدث أولًا (الافتراضي)</option>${ks.map(k => `<option value="${k}"${s.k === k ? ' selected' : ''}>${esc(DNM(k))}</option>`).join('')}</select><button type="button" id="dSortD" aria-label="عكس الاتجاه"${s.k ? '' : ' disabled'}>${s.dir === 1 ? '▲' : '▼'}</button></span>`;
   }
   $('dSortW').addEventListener('click', e => { if (e.target.closest('#dSortX')) { tabD.sort = { k: '', dir: 1 }; drawTab('d'); } else if (e.target.closest('#dSortD') && tabD.sort.k) { tabD.sort.dir *= -1; drawTab('d'); } });
   $('dSortW').addEventListener('change', e => { if (e.target.id === 'dSortM') { tabD.sort = { k: e.target.value, dir: 1 }; drawTab('d'); } });
@@ -5969,7 +5935,6 @@
   $('sPrNew').onclick = () => prOpen('add', {});
   $('dMan').onclick = $('manBtn').onclick = () => prOpen('inv', {});
   // زر «✏️» بجانب رقم كل فاتورة في صفحة الإقرار: تعديل بياناتها (نفس InvID ونفس الصف)
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-iedit]'); if (b) ieOpen(b.dataset.iedit); });
   function ieOpen(id) {
     const j = tabD.data, E = j && j.lists && deCols(j), r = E && j.rows.find(x => String(x[E.id]) === id); if (!r) return;
     if (deP[r[E.id]] || deIn.has(String(r[E.id]))) { toast('لهذه الفاتورة تعديلات لم تُحفظ بعد: احفظها أولًا'); return; }
@@ -5978,8 +5943,9 @@
   // ↩ التراجع عن رفع فاتورة (طلب المستخدم 17 ديسمبر): يُحذف سطرها من الإقرار ويُنقل ملفها إلى سلة Drive،
   // ثم إما تعود «تحت المراجعة» في هذا الجهاز بملفها وبياناتها (وتُرفع من جديد برقم جديد) أو تُحذف نهائيًا
   const UN_RSN = ['مكررة', 'ليست فاتورة'];
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-iundo]'); if (!b) return;
-    const j = tabD.data, E = j && j.lists && deCols(j), id = b.dataset.iundo, r = E && j.rows.find(x => String(x[E.id]) === id); if (!r) { toast('حدّث صفحة الإقرار ثم أعد المحاولة'); return; }
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-iundo]'); if (b) unOpen(b.dataset.iundo); });
+  function unOpen(id) {
+    const j = tabD.data, E = j && j.lists && deCols(j), r = E && j.rows.find(x => String(x[E.id]) === id); if (!r) { toast('حدّث صفحة الإقرار ثم أعد المحاولة'); return; }
     if (deP[r[E.id]] || deIn.has(String(r[E.id]))) { toast('لهذه الفاتورة تعديلات لم تُحفظ بعد: احفظها أو ألغها أولًا'); return; }
     const pd = $('prDlg'); if (pd && pd.open) pd.close();
     const g = i => i >= 0 && !blank(r[i]) ? r[i] : '', nm = E.nm >= 0 ? r[E.nm] || g(E.sup) : g(E.sup);
@@ -6008,9 +5974,9 @@
           addFiles0([f], false, 'files', undefined, true, null);
           toast(`✓ حُذفت ${idT(id)} من الإقرار، وعادت إلى «تحت المراجعة» في هذا الجهاز (تُقرأ الآن)`); }
         else toast(`✓ حُذفت الفاتورة ${idT(id)} من الإقرار${k.trashed ? '، ونُقل ملفها إلى سلة Drive' : ''}`);
-        if (String(tabD.fo) === id) tabD.fo = null; if (tabD.data) loadTab('d'); }
+        if (tabD.data) loadTab('d'); }
       catch (er) { msg.innerHTML = `<p class="err">⚠ ${esc(er.message)}</p>`; ok.disabled = false; $('unNo').disabled = false; lbl(); } };
-    d.showModal(); setTimeout(() => $('unNo').focus(), 30); });
+    d.showModal(); setTimeout(() => $('unNo').focus(), 30); }
   // تحميل القوائم مسبقًا عند فتح صفحة الإضافة أو الإقرار (لفتح نموذج الإدخال بسرعة)
   document.querySelectorAll('#topNav [data-nv=add],#topNav [data-nv=fin]').forEach(b => b.addEventListener('click', () => { if (gs && GURL && (!PR || !PR.at || Date.now() - PR.at > 300000)) prLoad().catch(() => { }); })); $('sSupNew').onclick = () => prOpen('sup', {});
   $('sPrEd').onclick = () => prOpen('edit', {});
@@ -6094,7 +6060,7 @@
   // تصدير جدول الإقرار كما يظهر (بعد البحث) إلى ملف Excel: نفس الأعمدة، والأسماء بدل الأرقام
   $('dXl').onclick = () => {
     const j = tabD.data, E = j && j.lists ? deCols(j) : null; if (!j || !j.rows.length) { toast('لا توجد بيانات للتصدير'); return; }
-    const q = tq($('dQ').value).trim(), rows = dfRows(j, E, q ? j.rows.filter(r => r.some(v => tq(v).includes(q))) : j.rows); // الصفوف الظاهرة بعد الفلاتر فقط
+    const q = tq($('dQ').value).trim(), rows = E ? dView(j, E).rows : q ? j.rows.filter(r => r.some(v => tq(v).includes(q))) : j.rows; // الصفوف الظاهرة بعد الفلاتر فقط
     const num = v => { const n = typeof v === 'number' ? v : /^-?[\d.,]+$/.test(String(v ?? '').trim()) ? +String(v).replace(/,/g, '') : NaN; return isNaN(n) ? (v ?? '') : n; };
     let head, body, widths;
     if (E) {
@@ -6121,16 +6087,18 @@
     if (ipd.pend.size) a.push(`${ipd.pend.size} ${ipd.pend.size === 1 ? 'فاتورة' : 'فواتير'} قيد الحفظ في الإقرار`);
     if (up.busy) a.push('الرفع إلى الإقرار ما زال جاريًا');
     if (deCount()) a.push(`${deCount()} ${deCount() === 1 ? 'تعديل' : 'تعديلات'} في جدول الإقرار لم تُحفظ (زر «حفظ التعديلات»)`);
-    if (vr.pend.size || vr.busy) a.push('مراجعة فواتير المورد ما زالت تُحفظ في الإقرار');
+    if (vr.pend.size || vr.busy) a.push('مراجعة الفواتير ما زالت تُحفظ في الإقرار');
     if (nq) a.push('ملفات ما زالت تُقرأ ولم تنتهِ قراءتها');
     if (fi.busy) a.push('جلب الملفات من المجلد ما زال جاريًا');
     return a; }
   $('appClose').onclick = () => { try { flushSave(); } catch { } const a = clsPend();
     $('clsL').innerHTML = a.map(t => `<li>${esc(t)}</li>`).join(''); $('clsW').hidden = !a.length; $('clsOk').hidden = !!a.length; $('clsDlg').showModal(); $('clsBack').focus(); };
   $('clsBack').onclick = () => $('clsDlg').close();
-  $('dT').addEventListener('click', e => { const n = e.target.closest('[data-nt]'); if (n) { n.classList.toggle('open'); return; } const h = e.target.closest('[data-sk]'); if (h) { dSetSort(h.dataset.sk); const x = document.querySelector(`#dT [data-sk="${h.dataset.sk}"]`); if (x) x.focus(); return; } const b = e.target.closest('[data-de]'); if (b) deOpen(b.dataset.de, b.dataset.dk); });
+  $('dT').addEventListener('click', e => { const n = e.target.closest('[data-nt]'); if (n) { n.classList.toggle('open'); return; } const h = e.target.closest('[data-sk]'); if (h) { dSetSort(h.dataset.sk); const x = document.querySelector(`#dT [data-sk="${h.dataset.sk}"]`); if (x) x.focus(); return; } const b = e.target.closest('[data-de]'); if (b) { deOpen(b.dataset.de, b.dataset.dk); return; }
+    const v = e.target.closest('tr[data-vri]'); if (v && !e.target.closest('button:not(.idb),input,select,a,label,.ck')) vrList(v.dataset.vri); }); // أي مكان آخر في السطر يفتح نافذة الفاتورة
   $('deOk').onclick = deSave; $('deNo').onclick = () => $('deDlg').close();
-  $('dQ').addEventListener('input', () => drawTab('d')); $('sQ').addEventListener('input', () => drawTab('s'));
+  $('dQ').addEventListener('input', () => drawTab('d')); $('dQ').addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault(); drawTab('d'); const L = tabD.rowsShown || []; if (dRep === 't' && $('dQ').value.trim() && L.length === 1) vrList(L[0]); else e.target.blur(); }); // نتيجة واحدة: Enter يفتحها
+  $('sQ').addEventListener('input', () => drawTab('s'));
   $('dRe').onclick = () => deIn.size ? toast('⏳ انتظر انتهاء الحفظ في الخلفية ثم حدّث') : deUnsaved() ? deLeave(() => loadTab('d', true)) : loadTab('d', true); $('sRe').onclick = () => loadTab('s', true);
   // ---------- صفحة «خطوات العمل» القديمة حُذفت 18 ديسمبر (كانت مخفية منذ 9 ديسمبر). بقي منها ما تحتاجه مزامنة الأجهزة ----------
   var hm = { devs: [], devAt: 0, devSig: '', devBusy: false };

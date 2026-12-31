@@ -1000,7 +1000,6 @@ body.tab-s main>section{scroll-margin-top:var(--navh,140px)}
 #dSec .dhd .tact{margin-inline-start:auto;flex-wrap:nowrap}#dSec .dic{min-width:48px;min-height:44px;font-size:20px;padding:2px 10px;background:#fff;border:1.5px solid var(--blue,#1838b8);border-radius:10px}
 #dFlt{background:#fff;border:1px solid #cfd5e4;border-radius:12px;padding:8px 10px;margin:10px 0 8px}#dFlt .dfr{align-items:end}
 .dftg{display:none}
-#dFlt .dfsum{background:#f3f5fa;color:var(--ink);padding:6px 12px}
 .dkp{display:flex;flex-wrap:wrap;align-items:stretch;background:#fff;border:1px solid #cfd5e4;border-radius:12px;margin:0 0 8px}
 .dkp .dtot{margin:0;gap:0;flex-wrap:nowrap}.dkp .dtc{border:0;border-inline-end:1px solid #e1e5ef;border-radius:0;background:none;padding:6px 16px;min-width:0}.dkp .dtc.rv{background:none}.dkp .dtc b{font-size:21px}
 .dkp .dtn{flex-basis:auto;align-self:center;padding:0 10px;color:var(--mute)}
@@ -1036,11 +1035,10 @@ body.tab-s main>section{scroll-margin-top:var(--navh,140px)}
 #dFlt .dfpop .dfr{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:0}#dFlt .dfpop .dfadv{margin:0}
 .dfpf{display:flex;justify-content:space-between;align-items:center;gap:10px}.dfpf .primary{min-width:90px}
 #dFlt .dfchips{display:flex;flex-wrap:wrap;gap:6px;margin:0}#dFlt .dfchips:empty{display:none}
-#dFlt .dfsum{margin:6px 0 0;padding:4px 12px;font-size:14px}#dFlt .dfsum:empty{display:none}
 .dkp{margin:6px 0 6px;align-items:center}
 .dkp .dtot{align-items:center}.dkp .dtc{display:flex;flex-direction:row;align-items:baseline;gap:8px;padding:4px 14px}.dkp .dtc span{font-size:13px}.dkp .dtc b{font-size:18px}
 #dSec .dq{max-width:none}.dkp #dNote{max-width:none;flex:1 1 300px}
-#dFlt{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}#dFlt .dfsum{margin:0;flex:1 1 auto}#dFlt:has(.dfchips:empty){margin:0}
+#dFlt{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}#dFlt:has(.dfchips:empty){margin:0}
 .dkp #dNote{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:center}
 .dkp .dtn{display:none}
 .dkp #dNote{font-size:13px;padding:4px 12px}.dkp .dstc{margin:0}.dkp .dstc .lnkb{min-height:30px}
@@ -1056,21 +1054,21 @@ body.tab-s main>section{scroll-margin-top:var(--navh,140px)}
  .dkp .dtc{flex-direction:column;gap:0;align-items:flex-start}
 }
 
-/* 🔎 مراجعة فواتير المورد في ربع محدد (نموذج وافق عليه المستخدم 29 ديسمبر) */
-#dVr{display:none}#dSec.vrv #dVr{display:block;padding:12px}
-#dSec.vrv .dq,#dSec.vrv .dftg,#dSec.vrv #dXl,#dSec.vrv #dFlt,#dSec.vrv .dkp,#dSec.vrv #dBv,#dSec.vrv #dT,#dSec.vrv #dSortW,#dSec.vrv #dBulk{display:none!important}
-.vrpk{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px 20px;align-items:end}.vrpk>div>small{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bottom:4px}
 .vrq{display:inline-flex;border:1.5px solid #a9b1c8;border-radius:10px;overflow:hidden}.vrq button{border:0;border-inline-start:1px solid #c3c9da;border-radius:0;background:#fff;min-height:46px;padding:0 14px;font:inherit;font-weight:700;line-height:1.15;cursor:pointer}.vrq button:first-child{border:0}.vrq button small{display:block;font-weight:400;font-size:12px}.vrq [aria-pressed=true]{background:var(--ink);color:#fff}
 .vrs{display:flex;gap:8px}.vrs>.ssb,.vrs>select{flex:1;min-width:0;min-height:48px;border:2px solid var(--blue,#1838b8);font-weight:700}.vrs>button:not(.ssb){flex:none;width:48px;min-height:48px;padding:0;border:1.5px solid var(--blue,#1838b8);border-radius:10px;background:#fff;color:var(--blue,#1838b8);font-size:20px;font-weight:700;cursor:pointer}#dVr button:disabled{opacity:.35;cursor:default}
-.vrt{display:grid;grid-template-columns:.7fr 1.2fr 1.2fr 1.1fr;border:1.5px solid #c3c9da;border-radius:12px;overflow:hidden;margin:12px 0}.vrt>div{padding:9px 16px;border-inline-start:1px solid #c3c9da;min-width:0}.vrt>div:first-child{border:0}.vrt small{display:block;font-size:13px;font-weight:600;color:var(--mute)}.vrt b{display:block;font:700 26px/1.3 "Readex Pro",sans-serif;direction:ltr;text-align:right;font-variant-numeric:tabular-nums}.vrt .tx b{color:var(--ok)}
 .vrbar{height:9px;border-radius:9px;background:#e1e5ef;margin-top:12px;overflow:hidden}.vrbar i{display:block;height:100%;background:var(--ok)}
-#vrFq::-webkit-search-cancel-button{display:none}.vrfs{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:8px}#dSec.vrv .vrfs .dq{display:flex!important;flex:1 1 260px;max-width:460px;order:0}.vrfs button{min-height:44px}.vrfs>span{font-size:14px;font-weight:600;color:var(--mute)}.vrm button[data-vrj]{display:block;margin:6px 0 0;padding:6px 12px;text-align:start;max-width:100%}
-.vrc{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.vrc>b{flex:1 1 200px;font-size:16px}.vrc button[data-vrf]{border:1.5px solid #a9b1c8;background:#fff;border-radius:99px;min-height:40px;padding:0 14px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}.vrc button[aria-pressed=true]{background:var(--ink);color:#fff}.vrms{display:none}
 .vrm{border:1.5px solid #8a5a00;background:#fffaf0;color:#6a4500;border-radius:10px;padding:8px 12px;margin:0 0 10px;font-size:14px;font-weight:600}.vrm.e{border-color:#b3121f;background:#fff5f5;color:#b3121f}.vrm button{margin-inline-start:8px;min-height:40px;border:1.5px solid;border-radius:8px;background:#fff;color:inherit;font:inherit;font-weight:700;padding:0 12px;cursor:pointer}
-.vrtb{width:100%;border-collapse:collapse;font-size:14px}.vrtb th{background:#1b2a6b;color:#fff;text-align:start;padding:0;font-size:13px}.vrtb thead th:last-child{padding:8px}.vrtb .hb{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:4px;align-items:center;width:100%;min-height:40px;padding:4px 8px}.vrtb .hb:hover{background:#2a3d8f}.vrtb .hb:focus-visible{outline:3px solid #ffbf00;outline-offset:-3px}.vrtb .ar{opacity:.45;font-size:12px}.vrtb .sorted{background:#0d1a4f}.vrtb .sorted .ar{opacity:1;color:#ffe600}
-.vrtb td{padding:5px 8px;border-bottom:1px solid #dfe3ee}.vrtb tbody tr{cursor:pointer}.vrtb tbody tr:hover{background:#eef2ff}.vrtb bdi{white-space:nowrap;font-variant-numeric:tabular-nums}.vrtb .c1{color:var(--blue,#1838b8);font-weight:700}.vrtb .am{font-weight:700}.vrtb .x{color:#b3121f;font-weight:600}.vrtb small.x{display:block}.vrtb .y{color:var(--ok);font-weight:700;white-space:nowrap}.vrtb .w{color:var(--mute);white-space:nowrap}
-.vrtb td button{border:1.5px solid var(--blue,#1838b8);background:#fff;color:var(--blue,#1838b8);border-radius:9px;min-height:40px;padding:0 12px;font:inherit;font-weight:700;white-space:nowrap;cursor:pointer}.vrtb tfoot td{background:var(--soft);font-weight:700;border-top:2px solid #1b2a6b;padding:10px 8px}
 .vrd{width:min(1240px,calc(100% - 24px));max-width:none;height:min(920px,calc(100dvh - 24px));max-height:none;padding:0;border:2px solid #111;border-radius:14px;overflow:hidden}.vrd[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}.vrd::backdrop{background:rgba(0,0,0,.55)}
+/* الإقرار: شاشة واحدة للعرض والمراجعة (نموذج وافق عليه المستخدم 31 ديسمبر): الربع والمورد والبحث، ثم الإجماليات، ثم قائمة واحدة */
+#dSec .drep{margin:8px 0 0;gap:4px;border-bottom:2px solid #c3c9da;flex-wrap:nowrap}#dSec .drep button{border:0;border-bottom:4px solid transparent;border-radius:8px 8px 0 0;background:none;color:var(--mute);font-weight:700;font-size:15px;min-height:44px;margin-bottom:-2px;padding:0 16px}#dSec .drep button[aria-pressed=true]{background:none;color:var(--blue,#1838b8);border-color:var(--blue,#1838b8)}
+#dSec #dFlt{margin:10px 0 0}#dFlt .dpk .vrq small{color:inherit;font-weight:400}#dFlt .vrs>.ssb,#dfS{color:var(--ink)!important}#dFlt .dpk{flex:1 0 100%;display:grid;grid-template-columns:auto minmax(0,1.25fr) minmax(0,1fr);gap:10px 14px;align-items:end;min-width:0}.dpk>div{min-width:0}.dpk small{display:block;font-size:13px;font-weight:600;color:var(--mute)}.dpk>div>small{margin-bottom:4px}.dpf>div{display:flex;gap:8px}.dpk .dq{flex:1 1 0;min-width:0;min-height:48px;box-sizing:border-box}.dpk .dq input{min-width:0;width:100%}.dpk .dftg{min-height:48px}#dFlt .vrs>.ssb,#dFlt .vrs>select{min-height:48px;font-size:16px}#dFlt .vrs>button:disabled{opacity:.35;cursor:default}.vrq button{white-space:nowrap}#dqS{min-height:48px;font-size:16px;font-weight:700}
+#dFlt.open .dfpop{top:calc(100% + 4px)}#dFo{flex:1 1 100%}#dFo:empty,#dfSt:empty,#dMs:empty{display:none}#dFo .vrm{margin:0}.vrm button[data-dfj]{display:block;margin:6px 0 0;padding:6px 12px;text-align:start;max-width:100%}#dMs{margin-top:8px}#dfSt .dstc{display:flex;flex-wrap:wrap;gap:6px 14px}
+.dkp{margin:10px 0 8px}.dkp .dtc.rv{margin:0;overflow:visible}.dsortm label{white-space:nowrap}.dkp .dtot{display:grid;align-items:stretch;grid-template-columns:.7fr 1.2fr 1.2fr 1.1fr;flex:1 0 100%;gap:0}.dkp .dtc{flex-direction:column;align-items:stretch;gap:0;padding:8px 16px}.dkp .dtc:last-of-type{border-inline-end:0}.dkp .dtc span{font-weight:600;color:var(--mute)}.dkp .dtc b{font-size:23px;line-height:1.3;text-align:right}.dkp #dNote{flex:1 0 100%;border-top:1px solid #e1e5ef}.dkp .dbvp{justify-self:start}
+.dcf{display:flex;flex-wrap:wrap;gap:8px;padding:8px}.dcf[hidden],#dSec.dsum #dCf,#dSec.dsum #dSortW,#dSec.dsum #dBulk{display:none!important}.dcf button{border:1.5px solid #a9b1c8;background:#fff;border-radius:99px;min-height:44px;padding:0 16px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}.dcf button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tt.dt tr[data-vri]{cursor:pointer}@media(hover:hover) and (min-width:601px){.tt.dt tr[data-vri]:hover td{background:#eef2ff}}.tt.dt .c-rv{white-space:nowrap;font-size:13px}.c-rv .y{color:var(--ok);font-weight:700}.c-rv .w{color:var(--mute)}
+.vrinf{border:1.5px solid #c3c9da;border-radius:10px;padding:0 12px}.vrinf summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}.vrinf summary::before{content:"▾";margin-inline-end:8px}.vrinf .dfkv{border:0;padding:0;margin:8px 0}.vrinf .dfun{margin:0 0 12px;min-height:44px}
+@media (max-width:900px){#dFlt .dpk{grid-template-columns:minmax(0,1fr)}.dkp .dtot{grid-template-columns:1fr 1fr}.dkp .dtc{border:0;padding:7px 12px}.dkp .dtc:nth-child(even){border-inline-start:1px solid #e1e5ef}.dkp .dtc:nth-child(n+3){border-top:1px solid #e1e5ef}.dkp .dtc b{font-size:19px}.vrq{display:flex}.vrq button{flex:1;padding:0 4px}}
+@media (max-width:600px){#dFlt.open .dfpop{top:auto}.tt.dt td.c-rv{order:0;grid-column:1/-1;padding-bottom:2px}.tt.dt td.c-rv::before{display:none}.tt.dt td.ck{grid-column:auto}}
 .vrh{display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid #c3c9da}.vrh>div{flex:1;min-width:0}.vrh h2{font-size:18px;margin:0}.vrh small{color:var(--mute)}.vrh button{min-height:44px;flex:none}.vrsn{display:flex;align-items:center;gap:8px}.vrsn h2{min-width:0;overflow-wrap:anywhere}#vrSup{min-width:44px;padding:0}#vrSup[hidden]{display:none}
 .vrb{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);min-height:0}.vrf{display:flex;flex-direction:column;min-height:0;min-width:0}.vrz{display:flex;gap:6px;align-items:center;padding:6px 10px;font-size:14px;font-weight:600}.vrz span{flex:1}.vrz button{width:44px;min-height:40px;padding:0;font-size:20px}.vrz .btn,.vrz #vrA1{width:auto;padding:0 12px;min-height:40px;font-size:14px}
 .vrf .dfv{flex:1;height:auto;max-height:none;min-height:0;border-radius:0;border-width:1px 0 0}.vrf .dfpages{width:calc(100%*var(--z,1));box-sizing:border-box;margin:0 auto}.dfpages .dfhd{position:absolute;inset:0;height:100%;box-shadow:none}
@@ -1078,10 +1076,7 @@ body.tab-s main>section{scroll-margin-top:var(--navh,140px)}
 .vre label>.vrdt{display:flex;gap:6px;margin:0}.vre .vrdt>input{flex:1;min-width:0;min-height:44px;font-size:16px;font-weight:600;box-sizing:border-box;border:1.5px solid #a9b1c8;border-radius:10px;background:#fff;padding:0 10px;font-family:inherit}.vrdt .cal{position:relative;flex:none;width:46px;min-height:44px;box-sizing:border-box;border:1.5px solid var(--blue);border-radius:10px;display:grid;place-items:center;color:var(--blue);overflow:hidden}.vrdt .cal:focus-within{outline:3px solid #ffbf00}.vrdt .cal input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;border:0;padding:0;cursor:pointer}.vrdt .cal input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer}
 .vre{overflow:auto;padding:12px 16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;align-content:start;border-inline-start:1px solid #c3c9da}.vre .fw{grid-column:1/-1}.vre .vrm{margin:0 0 6px}.vre label>span{display:block;font-size:14px;font-weight:600;margin-bottom:3px}.vre label>input,.vre label>select,.vre label>.ssb{width:100%;min-height:44px;font-size:16px;font-weight:600}.vre label>input{box-sizing:border-box;border:1.5px solid #a9b1c8;border-radius:10px;background:#fff;padding:0 10px;font-family:inherit}.vre input[dir=ltr]{text-align:right}.vre .ch>input,.vre .ch>.ssb{border-color:#8a5a00;background:#fff8e6}.vre .ch .vrdt>input{border-color:#8a5a00;background:#fff8e6}.vre .on input[data-vrx]{border-color:#d97800;box-shadow:0 0 0 2px #d97800}.vre .bad input[data-vrx]{border-color:#b3121f}.vre .was{display:block;min-height:0;font-size:12.5px;font-weight:600;color:#7a4e00}.vre .bad .was{color:#b3121f}.vre :disabled,.vre label input[readonly]{background:#eceef4;color:#4a5068;opacity:1}.vre .cal input:disabled{opacity:0}.vre .lnkb{justify-self:start}
 .vrn{display:flex;gap:8px;padding:10px 16px;border-top:1px solid #c3c9da}.vrn button{min-height:48px;padding:0 16px;font-weight:700}.vrn .sv{background:#111;color:#fff;border-color:#111}.vrn .go{background:var(--ok);color:#fff;border-color:var(--ok);margin-inline-start:auto}.vrn button:disabled{opacity:.4}
-@media (max-width:900px){.vrpk{grid-template-columns:minmax(0,1fr)}.vrt{grid-template-columns:1fr 1fr}.vrt>div:nth-child(3){border-inline-start:0}.vrt>div:nth-child(n+3){border-top:1px solid #c3c9da}}
-@media (max-width:700px){.vrc>b{flex-basis:100%}#dSec.vrv #dVr{padding:10px 8px}.vrq{display:flex}.vrq button{flex:1;padding:0 4px}.vrt>div{padding:7px 10px}.vrt b{font-size:20px}.vrms{display:flex;gap:6px;flex:1 1 100%;align-items:center;font-size:14px}.vrms .ssb{flex:1}.vrms>button:not(.ssb){width:44px;min-height:44px;padding:0}
-.vrtb thead{display:none}.vrtb,.vrtb tbody,.vrtb tfoot{display:block}.vrtb tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;border:1px solid #c3c9da;border-radius:11px;padding:9px 11px;margin-bottom:8px}.vrtb td{padding:0;border:0}.vrtb td.e{grid-column:1/-1;padding:14px}.vrtb .o0{order:0;grid-column:1/-1;font-weight:700}.vrtb .o1{order:1}.vrtb .o2{order:2;text-align:end}.vrtb .o3{order:3}.vrtb .o4{order:4;text-align:end;font-size:17px}.vrtb .o5{order:5}.vrtb .o6{order:6;text-align:end}.vrtb .o7{order:7;grid-column:1/-1;font-size:13.5px}.vrtb .o7::before{content:attr(data-l) ": ";color:var(--mute)}.vrtb .o6::before{content:"ضريبة ";font-size:13px;color:var(--mute)}.vrtb .o8{order:8;grid-column:1/-1}.vrtb .o8 button{width:100%;margin-top:5px}
-.vrtb tfoot tr{display:flex;justify-content:space-between;background:var(--soft);border-top:2px solid #1b2a6b;padding:9px 11px}.vrtb tfoot td{border:0;padding:0}.vrtb tfoot .em{display:none}
+@media (max-width:700px){
 .vrd{width:100%;height:100dvh;border:0;border-radius:0}.vrb{grid-template-columns:minmax(0,1fr);grid-template-rows:38% minmax(0,1fr)}.vrh{padding:8px 10px}.vrh h2{font-size:16px}.vre{padding:10px;border:0;border-top:1px solid #c3c9da}.vrn{flex-wrap:wrap;padding:8px 10px;gap:7px}.vrn .go{order:-1;flex:1 0 100%}.vrn .sv{flex:1}.vrz .btn,.vrz #vrA1{padding:0 8px}.vrz span{display:none}.vrz #vrA1{margin-inline-end:auto}.vrmk{font-size:13px;padding:5px 10px;min-height:30px}}
 
 /* الرقم الضريبي في الفاتورة مقارنًا بالمسجَّل للمورد (طلب المستخدم 31 ديسمبر) */
@@ -1187,12 +1182,13 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
     <p class="tnote">الفاتورة تُنقل إلى الإقرار (InvoiceT) تلقائيًا عند اعتمادها، وتفاصيلها الأخرى إلى ورقة «تفاصيل الفواتير». اضغط أي صف لفتحها في لوحة المراجعة.</p><div class="twrap" id="uT"></div>
   </section>
   <section class="slip tsec" id="dSec" aria-label="الإقرار">
-    <div class="thd dhd"><h2>الإقرار <span id="dN" class="dcnt"></span> <small>(InvoiceT)</small></h2><label class="dq"><span aria-hidden="true">🔍</span><input type="search" id="dQ" placeholder="بحث: رقم، مورد، مبلغ…" aria-label="بحث في الإقرار"></label><button type="button" class="dftg" id="dfTg" aria-expanded="false" aria-controls="dfPop">🎚 تصفية <b id="dfTgN"></b></button><span class="tact"><button type="button" id="dMan" class="primary">＋ إدخال يدوي</button><button type="button" id="dRe" class="dic" title="تحديث الإقرار" aria-label="تحديث الإقرار">🔄</button><button type="button" id="dXl" class="dic" title="تنزيل Excel" aria-label="تنزيل Excel">📥</button></span></div>
-    <div class="dflt" id="dFlt"><div class="dfpop" id="dfPop" role="dialog" aria-label="التصفية: الفترة والمورد والمنتج والبحث المتقدم">
-      <div class="dfr"><div><small>الفترة</small><div class="seg" id="dfM"><button type="button" data-dfm="" aria-pressed="true">الكل</button><button type="button" data-dfm="q" aria-pressed="false">ربع سنة</button><button type="button" data-dfm="r" aria-pressed="false">بين تاريخين</button></div></div>
-        <label class="f" id="dfQW" hidden><span>ربع السنة</span><select id="dfQ"></select></label>
+    <div class="thd dhd"><h2>الإقرار <span id="dN" class="dcnt"></span> <small>(InvoiceT)</small></h2><span class="tact"><button type="button" id="dMan" class="primary">＋ إدخال يدوي</button><button type="button" id="dRe" class="dic" title="تحديث الإقرار" aria-label="تحديث الإقرار">🔄</button><button type="button" id="dXl" class="dic" title="تنزيل Excel" aria-label="تنزيل Excel">📥</button></span></div>
+    <div class="drep" id="dRep" role="group" aria-label="نوع العرض"><button type="button" data-dvw="t" aria-pressed="true">📋 الفواتير</button><button type="button" data-dvw="s" aria-pressed="false">📊 الملخصات</button></div>
+    <div class="dflt" id="dFlt"><div class="dpk"><div class="dpq"><small>ربع السنة</small><div id="dQs"></div></div><div class="dps"><small>المورد (اكتب للبحث)</small><div class="vrs"><button type="button" data-dsm="-1" aria-label="المورد السابق">→</button><select id="dfS" data-ssq aria-label="المورد"><option value="">كل الموردين</option></select><button type="button" data-dsm="1" aria-label="المورد التالي">←</button></div></div><div class="dpf"><small>بحث</small><div><label class="dq"><span aria-hidden="true">🔍</span><input type="search" id="dQ" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="رقم، InvID، مورد، مبلغ…" aria-label="بحث في الإقرار"></label><button type="button" class="dftg" id="dfTg" aria-expanded="false" aria-controls="dfPop">🎚 تصفية <b id="dfTgN"></b></button></div></div></div><div class="dfpop" id="dfPop" role="dialog" aria-label="التصفية: الفترة والمنتج والبحث المتقدم">
+      <div class="dfr"><div><small>الفترة</small><div class="seg" id="dfM"><button type="button" data-dfm="r" aria-pressed="false">بين تاريخين</button></div></div>
+        <select id="dfQ" hidden aria-hidden="true"></select>
         <label class="f dfRW" hidden><span>من تاريخ</span><input type="date" id="dfD1"></label><label class="f dfRW" hidden><span>إلى تاريخ</span><input type="date" id="dfD2"></label>
-        <label class="f"><span>المورد (اكتب للبحث)</span><select id="dfS" data-ssq><option value="">كل الموردين</option></select></label>
+        
         <label class="f"><span>المنتج (اكتب للبحث)</span><select id="dfPr" data-ssq><option value="">كل المنتجات</option></select></label>
         <button type="button" id="dfAdvB" aria-expanded="false">🔎 بحث متقدم ▾</button></div>
       <div class="dfadv" id="dfAdv" hidden>
@@ -1205,9 +1201,10 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
         <label class="f"><span>مصدر الصف</span><select id="dfSrc"><option value="">الكل</option><option value="app">التطبيق</option><option value="as">AppSheet</option></select></label>
         <label class="f"><span>الناقص</span><select id="dfMiss"><option value="">لا يهم</option><option value="pj">بلا مشروع</option><option value="pr">بلا منتج</option><option value="tre">⛔ لم تُرحَّل بسبب خطأ</option><option value="st-up">✓ مرفوعة مسبقًا</option><option value="st-dx">♻ مكررة في ExpensesT</option><option value="st-no">! لم تُرفع وغير مكررة</option></select></label>
       </div>
+      <div id="dfSt"></div>
       <div class="dfpf"><button type="button" class="lnkb" data-dfx="all">مسح كل الفلاتر</button><button type="button" class="primary" id="dfDone">تم</button></div></div>
-      <div class="dfchips" id="dfCh"></div><div class="dfsum" id="dfSum"></div></div>
-    <div class="dkp"><div class="dtot" id="dTot"></div><p class="tnote" id="dNote"></p></div><div id="dBv"></div><div class="dtw"><div class="drep" id="dRep" role="group" aria-label="نوع العرض"><button type="button" data-drep="t" aria-pressed="true">📋 الفواتير</button><button type="button" data-drep="v" aria-pressed="false">🔎 مراجعة فواتير المورد</button><button type="button" data-drep="s" aria-pressed="false">🏢 ملخص حسب المورد</button><button type="button" data-drep="q" aria-pressed="false">📅 ملخص حسب ربع السنة والمشروع</button><button type="button" data-drep="p" aria-pressed="false">📦 ملخص حسب المنتج</button></div><div id="dVr"></div><div class="dsortw" id="dSortW"></div><div class="dbulk" id="dBulk" hidden><b id="dBulkN"></b><span class="dbwho" id="dBulkW"></span><button type="button" class="lnkb" id="dBulkAll"></button><span class="dbsp"></span><button type="button" data-bk="pd">📦 المنتج</button><button type="button" data-bk="pj">🏗 المشروع</button><button type="button" data-bk="pm">💳 طريقة الدفع</button><button type="button" class="dbx" id="dBulkClr">✕ إلغاء التحديد</button></div><div class="debar" id="deBar" hidden><b id="deBarT"></b><span><button type="button" id="deSaveAll" class="vgo">💾 حفظ التعديلات</button><button type="button" id="deUndoAll">تراجع عن التعديلات</button></span></div><div class="twrap" id="dT"></div></div>
+      <div class="dfchips" id="dfCh"></div><div id="dFo"></div></div>
+    <div class="dkp"><div class="dtot" id="dTot"></div><p class="tnote" id="dNote"></p></div><div id="dBv"></div><div id="dMs"></div><div class="dtw"><div class="dcf" id="dCf" role="group" aria-label="حالة المراجعة"></div><div class="dcf" id="dRs" role="group" aria-label="نوع الملخص" hidden><button type="button" data-drep="s" aria-pressed="true">🏢 حسب المورد</button><button type="button" data-drep="q" aria-pressed="false">📅 حسب الربع والمشروع</button><button type="button" data-drep="p" aria-pressed="false">📦 حسب المنتج</button></div><div class="dsortw" id="dSortW"></div><div class="dbulk" id="dBulk" hidden><b id="dBulkN"></b><span class="dbwho" id="dBulkW"></span><button type="button" class="lnkb" id="dBulkAll"></button><span class="dbsp"></span><button type="button" data-bk="pd">📦 المنتج</button><button type="button" data-bk="pj">🏗 المشروع</button><button type="button" data-bk="pm">💳 طريقة الدفع</button><button type="button" class="dbx" id="dBulkClr">✕ إلغاء التحديد</button></div><div class="debar" id="deBar" hidden><b id="deBarT"></b><span><button type="button" id="deSaveAll" class="vgo">💾 حفظ التعديلات</button><button type="button" id="deUndoAll">تراجع عن التعديلات</button></span></div><div class="twrap" id="dT"></div></div>
   </section>
   <section class="slip tsec" id="sSec" aria-label="قائمة الموردين">
     <div class="thd"><h2>قائمة الموردين <small>(SuppliersT)</small> <span id="sN"></span></h2><span class="tact"><input type="search" id="sQ" placeholder="بحث: اسم أو رقم ضريبي" aria-label="بحث"><button type="button" id="sSupNew">＋ مورد جديد</button><button type="button" id="sPrNew">＋ منتج جديد</button><button type="button" id="sPrEd">✏ تعديل منتج</button><button type="button" id="sRe">🔄 تحديث</button></span></div>
@@ -1355,7 +1352,7 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612310812'; window.APP_VERSION = V;
+(function () { var V = '202612310904'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1368,19 +1365,19 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); if (window.QR) QR.load().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612310812"></script>
-<script src="parse.js?v=202612310812"></script>
-<script src="export.js?v=202612310812"></script>
-<script src="ocr.js?v=202612310812"></script>
-<script src="digits.js?v=202612310812"></script>
-<script src="qr.js?v=202612310812"></script>
-<script src="split.js?v=202612310812"></script>
-<script src="scan.js?v=202612310812"></script>
-<script src="scan-ui.js?v=202612310812"></script>
-<script src="simple.js?v=202612310812"></script>
-<script src="closebtn.js?v=202612310812"></script>
-<script src="help.js?v=202612310812"></script>
-<script src="search-select.js?v=202612310812"></script>
+<script src="config.js?v=202612310904"></script>
+<script src="parse.js?v=202612310904"></script>
+<script src="export.js?v=202612310904"></script>
+<script src="ocr.js?v=202612310904"></script>
+<script src="digits.js?v=202612310904"></script>
+<script src="qr.js?v=202612310904"></script>
+<script src="split.js?v=202612310904"></script>
+<script src="scan.js?v=202612310904"></script>
+<script src="scan-ui.js?v=202612310904"></script>
+<script src="simple.js?v=202612310904"></script>
+<script src="closebtn.js?v=202612310904"></script>
+<script src="help.js?v=202612310904"></script>
+<script src="search-select.js?v=202612310904"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
