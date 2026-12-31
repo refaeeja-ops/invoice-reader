@@ -5202,8 +5202,8 @@
   const vrDmy = v => vrIsD(v) ? v.split('-').reverse().join('/') : v;
   const vrIso = t => { const m = P.normDigits(t).trim().match(/^(\d{1,2})\D(\d{1,2})\D(\d{4})$/); return m ? vrYmd(m[3], m[2], m[1]) : ''; };
   const vrDSl = v => { let p = P.normDigits(v).replace(/\/+/g, '/'); if (!/^[\d/]*$/.test(p)) return v; if (/^\d{2}$|^\d{1,2}\/\d{2}$/.test(p)) p += '/'; else if (/^\d{3,8}$/.test(p)) p = p.slice(0, 2) + '/' + p.slice(2, 4) + (p.length > 4 ? '/' + p.slice(4) : ''); return p; };
-  // قاعدة المستخدم 31 ديسمبر: لا تكتمل مراجعة فاتورة بلا مشروع وطريقة دفع (الحفظ والتنقل يبقيان متاحين، والمُرحَّلة للعرض فقط)
-  const vrMiss = () => { const { E } = vrIn(); return vr.lock || !E ? [] : ['pj', 'pm'].filter(k => E[k] >= 0 && blank(vr.D[k])); };
+  // قاعدة المستخدم 31 ديسمبر: لا تكتمل مراجعة فاتورة بلا منتج ومشروع وطريقة دفع (الحفظ والتنقل يبقيان متاحين، والمُرحَّلة للعرض فقط)
+  const vrMiss = () => { const { E } = vrIn(); return vr.lock || !E ? [] : ['pd', 'pj', 'pm'].filter(k => E[k] >= 0 && blank(vr.D[k])); };
   const vrDirty = () => !!(vr.cur && $('vrDlg').open && VR_F.some(f => vrCh(f[0])));
   function vrOpen(id) {
     const { E } = vrIn(), r = vrRow(id); if (!r) { toast('حدّث صفحة الإقرار ثم أعد المحاولة'); return; }
@@ -5222,19 +5222,21 @@
     const pj = (L.projects || []).filter(p => p.active && +p.id >= 0 && +p.id <= 99 || String(p.id) === D.pj).map(p => [p.id, p.name]), pm = PAYS.concat(D.pm && !PAYS.includes(D.pm) ? [D.pm] : []);
     $('vrE').innerHTML = '<div class="fw" id="vrA" aria-live="polite"></div>' + (E.ivt >= 0 ? `<div class="fw">${vatIdHtml(vrRow(vr.cur)[E.ivt], E.vid >= 0 ? vrRow(vr.cur)[E.vid] : '')}</div>` : '') + VR_F.filter(([k]) => E[k] >= 0).map(([k, t]) => { const ro = vrRo(k), dis = ro ? VR_ZK[k] ? ' readonly' : ' disabled' : '', /* خانات الزوم للقراءة فقط بدل التعطيل حتى يعمل الزوم عند الضغط عليها */ at = `id="vrF-${k}" data-vrx="${k}"${dis}`;
       const inp = k === 'dt' ? `<span class="vrdt"><input ${at} type="text" inputmode="numeric" dir="ltr" maxlength="10" autocomplete="off" placeholder="يوم/شهر/سنة" value="${esc(vrDmy(D.dt))}">${ro ? '' : `<span class="cal" title="اختر من التقويم"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2"/><rect x="7" y="13" width="4" height="4" fill="currentColor"/></svg><input type="date" id="vrDp" aria-label="اختر التاريخ من التقويم" value="${esc(vrIsD(D.dt) ? D.dt : '')}"></span>`}</span>` : k === 'pd' ? `<select ${at}>${opt(pd.map(id => [id, deName(j, false, id)]).sort((a, b) => a[1].localeCompare(b[1], 'ar')), D.pd, 'منتج')}</select>` : k === 'pj' ? `<select ${at}>${opt(pj, D.pj, 'مشروع')}</select>` : k === 'pm' ? `<select ${at}>${opt(pm.map(v => [v, v]), D.pm, 'طريقة دفع')}</select>` : `<input ${at} type="text"${k === 'nt' ? ' maxlength="300"' : ' dir="ltr"'}${k === 'am' || k === 'vt' ? ' inputmode="decimal"' : ''} autocomplete="off" value="${esc(k === 'am' || k === 'vt' ? money(D[k]) : D[k])}">`;
-      return `<label class="${k === 'nt' || k === 'pm' ? 'fw' : ''}"><span>${t}</span>${inp}<small class="was"></small></label>`; }).join('') + vrInfo(vr.cur);
+      const h = `<label class="${k === 'nt' || k === 'pm' ? 'fw' : ''}"><span>${t}</span>${inp}<small class="was"></small></label>`;
+      return k === 'pd' && !ro ? `<div>${h}<div class="vrpa" id="vrPa" hidden><button type="button" data-vra="padd">＋ منتج جديد</button><button type="button" data-vra="plink">🔗 ربط منتج موجود</button></div></div>` : h; }).join('') + vrInfo(vr.cur);
     vrUi();
   }
   function vrUi() { // الرسائل والأزرار و«كانت»
     const { j, E } = vrIn(), r = vrRow(vr.cur), D = vr.D; if (!r) return; const has = E.rv >= 0, rv = has && !blank(r[E.rv]), a = vrNum(D.am), t = vrNum(D.vt), i = vr.ids.indexOf(vr.cur), m = [], dirty = vrDirty(), ms = has ? vrMiss() : []; if (!ms.length) vr.need = false;
     if (vr.err) m.push(`<p class="vrm e" role="alert">⛔ لم يُحفظ: ${esc(vr.err)}</p>`);
-    if (vr.need) m.push(`<p class="vrm e" role="alert">⛔ لا تكتمل المراجعة قبل تحديد ${ms.map(k => k === 'pj' ? 'المشروع' : 'طريقة الدفع').join(' و')}.</p>`);
+    if (vr.need) m.push(`<p class="vrm e" role="alert">⛔ لا تكتمل المراجعة قبل تحديد ${ms.map(k => ({ pd: 'المنتج', pj: 'المشروع', pm: 'طريقة الدفع' })[k]).join(' و')}.</p>`);
     if (vr.ask) m.push('<p class="vrm">لديك تعديل لم يُحفظ. <button type="button" data-vra="save">حفظ</button><button type="button" data-vra="drop">تجاهل التعديل</button></p>');
     if (vr.lock) m.push('<p class="vrm">🔒 مُرحَّلة إلى سجل المصاريف: للعرض فقط.</p>'); else if (vr.as) m.push('<p class="vrm">أُدخلت من AppSheet: رقمها وتاريخها لا يُعدَّلان من التطبيق.</p>');
     if (E.tn >= 0 && /^⛔/.test(String(r[E.tn] || ''))) m.push(`<p class="vrm e">${esc(r[E.tn])}</p>`);
     if (a > 0 && vatOff(a, t)) m.push(`<p class="vrm e">⚠ نسبة الضريبة ${vatPct(a, t)} وليست 15%. المتوقع ${money(a * 15 / 115)}${vr.lock ? '' : ' <button type="button" data-vra="vat">استخدمها</button>'}</p>`);
     $('vrA').innerHTML = m.join('');
-    VR_F.forEach(([k]) => { const f = $('vrF-' + k); if (!f) return; const c = vrCh(k), l = f.closest('label'), o = vr.O[k]; l.classList.toggle('ch', c); l.querySelector('.was').textContent = c ? 'كانت: ' + (blank(o) ? 'فارغة' : k === 'pd' || k === 'pj' ? deName(j, k === 'pj', o) : k === 'am' || k === 'vt' ? money(o) : k === 'dt' ? vrDmy(o) : o) : ''; const rq = ms.includes(k); l.classList.toggle('req', rq); if (rq) l.querySelector('.was').textContent = 'مطلوب لإتمام المراجعة' + (c ? ' · كانت: ' + (k === 'pj' ? deName(j, true, o) : o) : ''); if (k === 'dt') { const b = c && !vrIsD(D.dt), p = $('vrDp'); l.classList.toggle('bad', b); if (b) l.querySelector('.was').textContent = 'اكتبه يوم/شهر/سنة، مثل 14/10/2026'; if (p) p.disabled = vr.busy; } f.disabled = vr.busy || vrRo(k) && !VR_ZK[k]; });
+    VR_F.forEach(([k]) => { const f = $('vrF-' + k); if (!f) return; const c = vrCh(k), l = f.closest('label'), o = vr.O[k]; l.classList.toggle('ch', c); l.querySelector('.was').textContent = c ? 'كانت: ' + (blank(o) ? 'فارغة' : k === 'pd' || k === 'pj' ? deName(j, k === 'pj', o) : k === 'am' || k === 'vt' ? money(o) : k === 'dt' ? vrDmy(o) : o) : ''; const rq = ms.includes(k); l.classList.toggle('req', rq); if (rq) l.querySelector('.was').textContent = (k === 'pd' && f.options.length < 2 ? 'لا منتجات مربوطة بهذا المورد' : 'مطلوب لإتمام المراجعة') + (c ? ' · كانت: ' + (k === 'pm' ? o : deName(j, k === 'pj', o)) : ''); if (k === 'dt') { const b = c && !vrIsD(D.dt), p = $('vrDp'); l.classList.toggle('bad', b); if (b) l.querySelector('.was').textContent = 'اكتبه يوم/شهر/سنة، مثل 14/10/2026'; if (p) p.disabled = vr.busy; } f.disabled = vr.busy || vrRo(k) && !VR_ZK[k]; });
+    if ($('vrPa')) $('vrPa').hidden = !blank(D.pd) || !vr.seen.sup; // مورد بلا منتجات: يضيفها أو يربطها من هنا بنفس نوافذ «📦 منتج»
     $('vrT').textContent = String(E.nm >= 0 && r[E.nm] || r[E.sup] || ''); $('vrSup').hidden = !!(vr.lock || vr.as); $('vrSup').disabled = !!vr.busy; $('vrS').textContent = `${idT(vr.cur)} · الفاتورة ${i + 1} من ${vr.ids.length}${rv ? ' · ✓ روجعت' : ''}`;
     $('vrP').disabled = vr.busy || i < 1; $('vrN').disabled = vr.busy || i >= vr.ids.length - 1; $('vrX').disabled = vr.busy;
     const s = $('vrSv'), g = $('vrG'); s.hidden = g.hidden = vr.lock; if (!has) g.hidden = true; s.disabled = g.disabled = vr.busy; if (!vr.busy) s.disabled = !dirty; g.classList.toggle('no', !!ms.length && (dirty || !rv));
@@ -5367,6 +5369,7 @@
     else vr.D[k] = t.value;
     vr.ask = null; vr.err = ''; vrUi(); }; $('vrE').addEventListener('input', f); $('vrE').addEventListener('change', f); }
   $('vrE').addEventListener('click', async e => { const b = e.target.closest('[data-vra]'); if (!b || vr.busy) return; const a = b.dataset.vra, f = vr.ask;
+    if (a === 'padd' || a === 'plink') { prOpen(a === 'padd' ? 'add' : 'link', { sup: String(vr.seen.sup), pid: null, inv: 1, vid: vr.cur }); return; }
     if (a === 'vat') { vr.D.vt = (Math.round(vrNum(vr.D.am) * 15 / 115 * 100) / 100).toFixed(2); $('vrF-vt').value = money(vr.D.vt); vrUi(); }
     else if (a === 'drop') { vr.D = Object.assign({}, vr.O); vr.ask = null; f(); } else if (a === 'undo') { const id = vr.cur; vrGo(() => { vrClose(); unOpen(id); }); } else if (a === 'save') { if (await vrSave(false)) { vrRe(); f(); } } });
   $('vrSup').onclick = () => { const id = vr.cur; vrGo(() => { vrClose(); ieOpen(id); }); };
@@ -5644,7 +5647,8 @@
     } catch (e) { btn.disabled = false; btn.textContent = t; throw e; }
   }
   // بعد كل تغيير: تحديث قائمة المنتج في نافذة الفاتورة (إن كانت مفتوحة) وعمود المنتجات في تبويب الموردين
-  function prAfter(k, pick) {
+  function prAfter(k, pick, vid) {
+    if ($('vrDlg').open && vr.cur && !vr.busy && tabD.data) { if (pick != null && vid === vr.cur) vr.D.pd = String(pick); vrForm(); }
     if ($('deDlg').open && tabD.data) { const cur = pick != null ? pick : $('dePd') && $('dePd').value; deFillPd($('deDlg').dataset.sup, cur); }
     if (tabS.data) drawTab('s');
   }
@@ -5676,13 +5680,13 @@
         const h = prDup(v);
         if (h) { ok.disabled = true; const linked = o.sup && PR.links.some(x => x.s === o.sup && x.p === h.id && x.a);
           M.innerHTML = `<p class="prmsg bad">الاسم مستخدم سابقًا: «${esc(h.name)}» (رقم ${h.id}).${o.sup ? (linked ? ' وهو مربوط بهذا المورد، اختره من القائمة.' : ` <button type="button" class="lnk" id="prUse">اربطه بهذا المورد بدلًا من ذلك</button>`) : ''}</p>`;
-          const u = $('prUse'); if (u) u.onclick = async () => { try { const k = await prSend({ op: 'link', sup: o.sup, pid: h.id, active: true }, u); prAfter(k, o.inv ? h.id : null); B.innerHTML = prMsg('✓ ' + k.msg + `: «${h.name}»`) + '<div class="vdb"><button type="button" data-prx>إغلاق</button></div>'; } catch (e) { M.innerHTML = prMsg('⚠ ' + e.message, 'bad'); } };
+          const u = $('prUse'); if (u) u.onclick = async () => { try { const k = await prSend({ op: 'link', sup: o.sup, pid: h.id, active: true }, u); prAfter(k, o.inv ? h.id : null, o.vid); B.innerHTML = prMsg('✓ ' + k.msg + `: «${h.name}»`) + '<div class="vdb"><button type="button" data-prx>إغلاق</button></div>'; } catch (e) { M.innerHTML = prMsg('⚠ ' + e.message, 'bad'); } };
         } else { const q = prKey(v), near = q.length >= 3 ? PR.products.filter(p => { const k = prKey(p.name); return k.includes(q) || q.includes(k); }).slice(0, 3) : [];
           if (near.length) M.innerHTML = `<p class="prmsg inf">أسماء قريبة موجودة: ${near.map(p => '«' + esc(p.name) + '»').join('، ')}. تأكد أنه منتج مختلف.</p>`; }
         return h; };
       inp.oninput = chk; inp.onkeydown = e => { if (e.key === 'Enter' && !ok.disabled) ok.click(); }; inp.focus();
       ok.onclick = async () => { if (chk()) return; const lk = o.sup && $('prLk') && $('prLk').checked;
-        try { const k = await prSend({ op: 'add', name: inp.value, linkSup: lk ? o.sup : '' }, ok); prAfter(k, lk && o.inv ? k.id : null);
+        try { const k = await prSend({ op: 'add', name: inp.value, linkSup: lk ? o.sup : '' }, ok); prAfter(k, lk && o.inv ? k.id : null, o.vid);
           B.innerHTML = prMsg('✓ ' + k.msg) + '<div class="vdb"><button type="button" data-prx>إغلاق</button></div>'; }
         catch (e) { M.innerHTML = prMsg('⚠ ' + e.message, 'bad'); } };
       return;
@@ -5710,7 +5714,7 @@
         else if (r) { ok.textContent = 'إعادة تفعيل الربط'; M.innerHTML = prMsg('يوجد ربط سابق موقوف (Active = FALSE). سيُحدَّث إلى TRUE بدل إضافة صف جديد.', 'inf'); } } };
     S.onchange = fill; Q.oninput = fill; P.onchange = upd; fill(); Q.focus();
     ok.onclick = async () => { const s = S.value, p = P.value;
-      try { const k = await prSend({ op: 'link', sup: s, pid: p, active: true }, ok); prAfter(k, o.inv ? p : null);
+      try { const k = await prSend({ op: 'link', sup: s, pid: p, active: true }, ok); prAfter(k, o.inv ? p : null, o.vid);
         $('prB').innerHTML = prMsg(`✓ ${k.msg}: «${prN(p)}» ← «${prS(s)}»`) + '<div class="vdb"><button type="button" data-prx>إغلاق</button></div>'; }
       catch (e) { M.innerHTML = prMsg('⚠ ' + e.message, 'bad'); } };
   }
