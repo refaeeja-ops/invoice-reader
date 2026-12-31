@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261262;
+const CODE_VER = 20261263;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -787,6 +787,17 @@ function ensureCol_(sh, head, name) {
 }
 
 // كل الطلبات POST من التطبيق. طلبات GET (الصفحة القديمة) أُلغيت 18 ديسمبر
+// 🕒 حماية التوقيت (طلب المستخدم 31 ديسمبر): التواريخ تُكتب عند منتصف الليل بتوقيت الكود، فإن اختلف توقيت الملف عنه ظهرت أبكر أو أبعد بيوم.
+// تعيد '' إن كان الملف والكود على توقيت الرياض (UTC+3 صيفًا وشتاءً)، وإلا رسالة توضح كيف يُصلح
+const TZ_FREE_ = /^(fiSet|fiQueueCancel|trStop|flog|zones|refExpSet)$/; // لا تكتب تواريخ فواتير: لا تتوقف
+function tzBad_(ss) {
+  const ok = z => [new Date(Date.UTC(2026, 0, 15)), new Date(Date.UTC(2026, 6, 15))].every(d => Utilities.formatDate(d, z, 'Z') === '+0300');
+  const f = ss.getSpreadsheetTimeZone(), c = Session.getScriptTimeZone();
+  if (!ok(f)) return '⛔ توقف الحفظ: توقيت ملف الإقرار ليس توقيت الرياض (الآن: ' + f + ')، فقد تُحفظ تواريخ الفواتير بفرق يوم. افتح ملف الإقرار ← ملف ← الإعدادات ← المنطقة الزمنية ← الرياض (GMT+03:00) ← حفظ، ثم أعد المحاولة';
+  if (!ok(c)) return '⛔ توقف الحفظ: توقيت كود الإقرار ليس توقيت الرياض (الآن: ' + c + ')، فقد تُحفظ تواريخ الفواتير بفرق يوم. افتح Apps Script ← إعدادات المشروع ← المنطقة الزمنية ← الرياض، ثم أعد المحاولة';
+  return '';
+}
+
 function doGet() { return json_({ ok: false, error: 'حدّث التطبيق (أعد تحميل الصفحة)' }); }
 
 function doPost(e) { T0_ = Date.now(); FI_ST_MEMO_ = null; RV_M_ = null;
@@ -846,6 +857,9 @@ function doPost(e) { T0_ = Date.now(); FI_ST_MEMO_ = null; RV_M_ = null;
     return json_({ ok: false, busy: true, fi: /^fi/.test(body.action || '') ? 1 : undefined, error: 'الإقرار مشغول بطلب آخر الآن. أعد المحاولة بعد لحظات' }); }
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const tzE = TZ_FREE_.test(body.action || '') ? '' : tzBad_(ss);
+    if (tzE) { const a = body.action || '', r = { ok: false, code: 'exp', tz: 1, error: tzE }; if (/^fi/.test(a)) r.fi = 1; if (/^tr/.test(a)) r.tr = 1; // code 'exp': يوقف التطبيق بقية الدفعة وتبقى الفواتير بانتظار الرفع
+      return json_(a === 'fiApproveMany' ? { ok: true, fi: 1, many: 1, results: [r] } : a === 'invAddMany' ? { ok: true, many: 1, results: (body.items || []).map(() => r) } : r); }
     if (/^fi(Set|Approve|Reject|Done|Undo|Queue)$/.test(body.action || '')) {
       try { const f = { fiSet: fiSet_, fiApprove: fiApprove_, fiReject: fiReject_, fiDone: fiDone_, fiUndo: fiUndo_, fiQueue: fiQueue_ }[body.action], r = f(ss, body, who);
         if (body.action === 'fiUndo' && r && r.ok && body.keep && !body.restore) flMark_(ss, [{ id: body.id, invId: r.invId, st: 'deleted', note: body.why || 'حُذفت من الإقرار' }]); // 🗂 سجل الملفات
@@ -1702,6 +1716,7 @@ function fiQueueGet_(ss, b) {
 // يشغّله المؤقت كل دقيقة: يرفع الفواتير المنتظرة واحدة واحدة حتى 4.5 دقائق، والقفل يُترك بين كل فاتورة وأخرى
 function fiQueueRun() {
   const ss = SpreadsheetApp.getActiveSpreadsheet(), t0 = Date.now(), lock = LockService.getScriptLock();
+  if (tzBad_(ss)) return; // 🕒 توقيت الملف غير الرياض: تبقى الفواتير في الطابور حتى يُصحَّح
   while (Date.now() - t0 < 270000) {
     if (!lock.tryLock(20000)) break; let more = false;
     try {
@@ -1938,6 +1953,7 @@ function invPull_(ss, b, who) {
 function setupCheck_(ss) {
   const out = [], add = (ok, t, fix) => out.push({ ok: !!ok, t, fix: fix || '' }), P = PropertiesService.getScriptProperties(), c = cfgRead_(ss);
   add(true, 'نسخة كود الخادم: ' + CODE_VER);
+  const tzE = tzBad_(ss); add(!tzE, tzE || 'توقيت ملف الإقرار: الرياض');
   let T = null; try { T = tgt_(ss); } catch (e) { add(false, e.message, 'الإعدادات ← المجلدات والملف النهائي'); }
   if (T) { const k = tgtCheck_(T);
     add(k.ok, 'الملف النهائي: ' + k.name + (k.ok ? ' (InvoiceT فيها ' + k.info.rows + ' فاتورة، والرقم الأكبر حسب معادلة AppSheet ' + k.info.maxInv + '، فالرقم التالي ' + k.info.next + ')' : '. ينقص: ' + k.miss.join('، ')), k.ok ? '' : 'أصلح الملف أو اختر ملفًا آخر من الإعدادات');
@@ -2326,6 +2342,7 @@ function trStep_(ss, ms) {
 // المؤقت: يكمل النقل في الخلفية حتى لو أُغلق التطبيق (يُترك القفل بين الخطوات حتى لا يتوقف رفع الفواتير)
 function trRun() {
   const ss = SpreadsheetApp.getActiveSpreadsheet(), t0 = Date.now(), lock = LockService.getScriptLock();
+  if (tzBad_(ss)) return; // 🕒 توقيت الملف غير الرياض: يتوقف الترحيل مؤقتًا حتى يُصحَّح
   while (Date.now() - t0 < 240000) { const J = trJob_(); if (!J || J.st !== 'run') break;
     if (!lock.tryLock(20000)) break; try { trStep_(ss, TR_STEP_MS); } finally { lock.releaseLock(); } Utilities.sleep(500); }
   const J = trJob_(); if (!J || J.st !== 'run') { try { trTrig_(false); } catch (e) { } }
