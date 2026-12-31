@@ -5111,7 +5111,7 @@
       if (E && i === E.rv) return `<td class="c-rv" data-l="المراجعة">${blank(v) ? '<span class="rvi" role="img" aria-label="لم تُراجع" title="لم تُراجع"></span>' : '<span class="rvi y" role="img" aria-label="روجعت" title="روجعت">✓</span>'}</td>`;
       if (E && i === E.sup) { const n = E.nm >= 0 ? r[E.nm] || v : v, w = E.wn >= 0 && !blank(r[E.wn]) ? String(r[E.wn]) : ''; // الاسم في الفاتورة يختلف عن المسجل: أحمر، والاسم يظهر عند المرور أو اللمس
         const vt = E.vid >= 0 && !blank(r[E.vid]) ? `<small class="supvat" dir="ltr" title="الرقم الضريبي للمورد">${esc(String(r[E.vid]))}</small>` : '';
-        if (w) return `<td class="sup c-sup" data-l="المورد"><button type="button" class="supw" data-supw="${esc(w)}" title="الاسم في الفاتورة: ${esc(w)}">${esc(n)} <span aria-hidden="true">⚠</span></button>${vt}</td>`;
+        if (w) return `<td class="sup c-sup" data-l="المورد"><button type="button" class="supw" data-supw="${esc(w)}" title="${esc(n)} · الاسم في الفاتورة: ${esc(w)}"><span class="supn">${esc(n)}</span><span class="supi" aria-hidden="true">⚠</span></button>${vt}</td>`;
         return `<td class="sup c-sup" data-l="المورد" title="${esc(n)} · SupID ${esc(v)}"><span>${esc(n)}</span>${vt}</td>`; }
       if (E && (i === E.am || i === E.vt)) { const bad = i === E.vt && vatOff(r[E.am], v); return `<td class="n ${CK[i]}${bad ? ' vbad' : ''}" data-l="${DL[i]}"${bad ? ` title="نسبة الضريبة ${vatPct(r[E.am], v)} وليست 15%"` : ''}>${esc(blank(v) ? '' : money(v))}</td>`; }
       if (E && i === E.nt) return `<td class="nt c-nt" data-l="ملاحظات">${blank(v) ? '' : `<button type="button" class="ntb" data-nt title="${esc(v)}">${esc(v)}</button>`}</td>`;
