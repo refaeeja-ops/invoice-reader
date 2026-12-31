@@ -658,6 +658,8 @@
     return m.includes(DUP_M) ? '⛔ لا يمكن اعتمادها: فاتورة أخرى بنفس المورد ونفس رقم الفاتورة. عدّل رقمها أو احذفها' + (o.length ? '، واستكمل: ' + o.join('، ') : '') : '⛔ لا يمكن اعتمادها قبل استكمال: ' + o.join('، '); };
   function issues(x) { const c = memoOf().iss; if (!c.has(x)) c.set(x, issues0(x)); return c.get(x); }
   // الضريبة بالأحمر إذا كانت نسبتها من المبلغ قبل الضريبة خارج 14%–16% (15% ± 1، طلب المستخدم 9 ديسمبر)
+  // الإقرار: الضريبة لا تطابق المحسوبة من المبلغ (فرق أقل من ريال = تقريب المورد)
+  const vatBad = (t, v) => { t = n2(t); v = n2(v); return typeof t === 'number' && t > 0 && !(typeof v === 'number' && v > 0 && Math.abs(t * 15 / 115 - v) < 1); };
   const vatOff = (t, v) => { t = n2(t); v = n2(v); return typeof t === 'number' && typeof v === 'number' && v > 0 && t > v && Math.abs(v / (t - v) - 0.15) > 0.01; };
   const vatPct = (t, v) => { t = n2(t); v = n2(v); return typeof t === 'number' && typeof v === 'number' && t > v && v > 0 ? (v / (t - v) * 100).toFixed(1) + '%' : ''; };
   function issues0(x) {
@@ -5114,7 +5116,7 @@
         const vt = E.vid >= 0 && !blank(r[E.vid]) ? `<small class="supvat" dir="ltr" title="الرقم الضريبي للمورد">${esc(String(r[E.vid]))}</small>` : '';
         if (w) return `<td class="sup c-sup" data-l="المورد"><button type="button" class="supw" data-supw="${esc(w)}" title="${esc(n)} · الاسم في الفاتورة: ${esc(w)}"><span class="supn">${esc(n)}</span><span class="supi" aria-hidden="true">⚠</span></button>${vt}</td>`;
         return `<td class="sup c-sup" data-l="المورد" title="${esc(n)} · SupID ${esc(v)}"><span>${esc(n)}</span>${vt}</td>`; }
-      if (E && (i === E.am || i === E.vt)) { const bad = i === E.vt && vatOff(r[E.am], v); return `<td class="n ${CK[i]}${bad ? ' vbad' : ''}" data-l="${DL[i]}"${bad ? ` title="نسبة الضريبة ${vatPct(r[E.am], v)} وليست 15%"` : ''}>${esc(blank(v) ? '' : money(v))}</td>`; }
+      if (E && (i === E.am || i === E.vt)) { const bad = i === E.vt && vatBad(r[E.am], v); return `<td class="n ${CK[i]}${bad ? ' vbad' : ''}" data-l="${DL[i]}"${bad ? ` title="الضريبة لا تطابق المحسوبة ${money(r[E.am] * 15 / 115)}"` : ''}>${esc(blank(v) ? '' : money(v))}</td>`; }
       if (E && i === E.nt) return `<td class="nt c-nt" data-l="ملاحظات">${blank(v) ? '' : `<button type="button" class="ntb" data-nt title="${esc(v)}">${esc(v)}</button>`}</td>`;
       if (E && (i === E.pj || i === E.pd || i === E.pm)) { const k = i === E.pj ? 'pj' : i === E.pd ? 'pd' : 'pm', nm = k === 'pm' ? String(v) : deName(j, k === 'pj', v), ch = deP[r[E.id]] && k in deP[r[E.id]];
         const L = { pj: ['المشروع', '＋ مشروع'], pd: ['المنتج', '＋ منتج'], pm: ['طريقة الدفع', '＋ طريقة الدفع'] }[k];
@@ -5241,9 +5243,9 @@
     if (vr.ask) m.push('<p class="vrm">لديك تعديل لم يُحفظ. <button type="button" data-vra="save">حفظ</button><button type="button" data-vra="drop">تجاهل التعديل</button></p>');
     if (vr.lock) m.push('<p class="vrm">🔒 مُرحَّلة إلى سجل المصاريف: للعرض فقط.</p>'); else if (vr.as) m.push('<p class="vrm">أُدخلت من AppSheet: رقمها وتاريخها لا يُعدَّلان من التطبيق.</p>');
     if (E.tn >= 0 && /^⛔/.test(String(r[E.tn] || ''))) m.push(`<p class="vrm e">${esc(r[E.tn])}</p>`);
-    if (a > 0 && vatOff(a, t)) m.push(`<p class="vrm e">⚠ نسبة الضريبة ${vatPct(a, t)} وليست 15%. المتوقع ${money(a * 15 / 115)}${vr.lock ? '' : ' <button type="button" data-vra="vat">استخدمها</button>'}</p>`);
+    const vb = vatBad(a, t); if (vb) m.push(`<p class="vrm e">⚠ الضريبة لا تطابق المحسوبة (15%): ${money(a * 15 / 115)}${vr.lock ? '' : ' <button type="button" data-vra="vat">استخدمها</button>'}</p>`);
     $('vrA').innerHTML = m.join('');
-    VR_F.forEach(([k]) => { const f = $('vrF-' + k); if (!f) return; const c = vrCh(k), l = f.closest('label'), o = vr.O[k]; l.classList.toggle('ch', c); l.querySelector('.was').textContent = c ? 'كانت: ' + (blank(o) ? 'فارغة' : k === 'pd' || k === 'pj' ? deName(j, k === 'pj', o) : k === 'am' || k === 'vt' ? money(o) : k === 'dt' ? vrDmy(o) : o) : ''; const rq = ms.includes(k); l.classList.toggle('req', rq); if (rq) l.querySelector('.was').textContent = (k === 'pd' && f.options.length < 2 ? 'لا منتجات مربوطة بهذا المورد' : 'مطلوب لإتمام المراجعة') + (c ? ' · كانت: ' + (k === 'pm' ? o : deName(j, k === 'pj', o)) : ''); if (k === 'dt') { const b = c && !vrIsD(D.dt), p = $('vrDp'); l.classList.toggle('bad', b); if (b) l.querySelector('.was').textContent = 'اكتبه يوم/شهر/سنة، مثل 14/10/2026'; } f.disabled = vrRo(k) && !VR_ZK[k]; });
+    VR_F.forEach(([k]) => { const f = $('vrF-' + k); if (!f) return; const c = vrCh(k), l = f.closest('label'), o = vr.O[k]; l.classList.toggle('ch', c); if (k === 'vt') { l.classList.toggle('vbad', vb); f.setAttribute('aria-invalid', vb); } l.querySelector('.was').textContent = c ? 'كانت: ' + (blank(o) ? 'فارغة' : k === 'pd' || k === 'pj' ? deName(j, k === 'pj', o) : k === 'am' || k === 'vt' ? money(o) : k === 'dt' ? vrDmy(o) : o) : ''; const rq = ms.includes(k); l.classList.toggle('req', rq); if (rq) l.querySelector('.was').textContent = (k === 'pd' && f.options.length < 2 ? 'لا منتجات مربوطة بهذا المورد' : 'مطلوب لإتمام المراجعة') + (c ? ' · كانت: ' + (k === 'pm' ? o : deName(j, k === 'pj', o)) : ''); if (k === 'dt') { const b = c && !vrIsD(D.dt), p = $('vrDp'); l.classList.toggle('bad', b); if (b) l.querySelector('.was').textContent = 'اكتبه يوم/شهر/سنة، مثل 14/10/2026'; } f.disabled = vrRo(k) && !VR_ZK[k]; });
     if ($('vrPa')) $('vrPa').hidden = !blank(D.pd) || !vr.seen.sup; // مورد بلا منتجات: يضيفها أو يربطها من هنا بنفس نوافذ «📦 منتج»
     $('vrT').textContent = String(E.nm >= 0 && r[E.nm] || r[E.sup] || ''); $('vrSup').hidden = !!(vr.lock || vr.as); $('vrSup').disabled = vqIn(vr.cur); $('vrS').textContent = `${idT(vr.cur)} · الفاتورة ${i + 1} من ${vr.ids.length}${rv ? ' · ✓ روجعت' : ''}`;
     $('vrP').disabled = i < 1; $('vrN').disabled = i >= vr.ids.length - 1;
