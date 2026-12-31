@@ -5202,12 +5202,14 @@
   const vrDmy = v => vrIsD(v) ? v.split('-').reverse().join('/') : v;
   const vrIso = t => { const m = P.normDigits(t).trim().match(/^(\d{1,2})\D(\d{1,2})\D(\d{4})$/); return m ? vrYmd(m[3], m[2], m[1]) : ''; };
   const vrDSl = v => { let p = P.normDigits(v).replace(/\/+/g, '/'); if (!/^[\d/]*$/.test(p)) return v; if (/^\d{2}$|^\d{1,2}\/\d{2}$/.test(p)) p += '/'; else if (/^\d{3,8}$/.test(p)) p = p.slice(0, 2) + '/' + p.slice(2, 4) + (p.length > 4 ? '/' + p.slice(4) : ''); return p; };
+  // قاعدة المستخدم 31 ديسمبر: لا تكتمل مراجعة فاتورة بلا مشروع وطريقة دفع (الحفظ والتنقل يبقيان متاحين، والمُرحَّلة للعرض فقط)
+  const vrMiss = () => { const { E } = vrIn(); return vr.lock || !E ? [] : ['pj', 'pm'].filter(k => E[k] >= 0 && blank(vr.D[k])); };
   const vrDirty = () => !!(vr.cur && $('vrDlg').open && VR_F.some(f => vrCh(f[0])));
   function vrOpen(id) {
     const { E } = vrIn(), r = vrRow(id); if (!r) { toast('حدّث صفحة الإقرار ثم أعد المحاولة'); return; }
     if (deP[r[E.id]] || deIn.has(String(r[E.id]))) { toast('لهذه الفاتورة تعديلات لم تُحفظ بعد: احفظها أولًا'); return; }
     vr.cur = String(id); vr.O = {}; VR_F.forEach(([k]) => { const v = E[k] >= 0 ? r[E[k]] ?? '' : ''; vr.O[k] = k === 'dt' ? String(v).slice(0, 10) : (k === 'am' || k === 'vt') && isFinite(dfNum(v)) && !blank(v) ? dfNum(v).toFixed(2) : String(v); });
-    vr.D = Object.assign({}, vr.O); vr.seen = vrSeen(E, r); vr.lock = vrLock(E, r); vr.as = E.by >= 0 && !/^application/i.test(String(r[E.by] || '')); vr.ask = null; vr.err = '';
+    vr.D = Object.assign({}, vr.O); vr.seen = vrSeen(E, r); vr.lock = vrLock(E, r); vr.as = E.by >= 0 && !/^application/i.test(String(r[E.by] || '')); vr.ask = null; vr.err = ''; vr.need = false;
     const d = $('vrDlg'); if (!d.open) d.showModal();
     const url = E.fu >= 0 ? String(r[E.fu] || '') : '', V = $('vrV'); $('vrL').hidden = !driveIdOf(url); if (driveIdOf(url)) $('vrL').href = url;
     vrUnmark(); vr.fk = null; vrSetZ(vr.z); vrSay(''); V.scrollTop = V.scrollLeft = 0; delete V.dataset.done; delete V.dataset.dfload;
@@ -5224,17 +5226,18 @@
     vrUi();
   }
   function vrUi() { // الرسائل والأزرار و«كانت»
-    const { j, E } = vrIn(), r = vrRow(vr.cur), D = vr.D; if (!r) return; const has = E.rv >= 0, rv = has && !blank(r[E.rv]), a = vrNum(D.am), t = vrNum(D.vt), i = vr.ids.indexOf(vr.cur), m = [], dirty = vrDirty();
+    const { j, E } = vrIn(), r = vrRow(vr.cur), D = vr.D; if (!r) return; const has = E.rv >= 0, rv = has && !blank(r[E.rv]), a = vrNum(D.am), t = vrNum(D.vt), i = vr.ids.indexOf(vr.cur), m = [], dirty = vrDirty(), ms = has ? vrMiss() : []; if (!ms.length) vr.need = false;
     if (vr.err) m.push(`<p class="vrm e" role="alert">⛔ لم يُحفظ: ${esc(vr.err)}</p>`);
+    if (vr.need) m.push(`<p class="vrm e" role="alert">⛔ لا تكتمل المراجعة قبل تحديد ${ms.map(k => k === 'pj' ? 'المشروع' : 'طريقة الدفع').join(' و')}.</p>`);
     if (vr.ask) m.push('<p class="vrm">لديك تعديل لم يُحفظ. <button type="button" data-vra="save">حفظ</button><button type="button" data-vra="drop">تجاهل التعديل</button></p>');
     if (vr.lock) m.push('<p class="vrm">🔒 مُرحَّلة إلى سجل المصاريف: للعرض فقط.</p>'); else if (vr.as) m.push('<p class="vrm">أُدخلت من AppSheet: رقمها وتاريخها لا يُعدَّلان من التطبيق.</p>');
     if (E.tn >= 0 && /^⛔/.test(String(r[E.tn] || ''))) m.push(`<p class="vrm e">${esc(r[E.tn])}</p>`);
     if (a > 0 && vatOff(a, t)) m.push(`<p class="vrm e">⚠ نسبة الضريبة ${vatPct(a, t)} وليست 15%. المتوقع ${money(a * 15 / 115)}${vr.lock ? '' : ' <button type="button" data-vra="vat">استخدمها</button>'}</p>`);
     $('vrA').innerHTML = m.join('');
-    VR_F.forEach(([k]) => { const f = $('vrF-' + k); if (!f) return; const c = vrCh(k), l = f.closest('label'), o = vr.O[k]; l.classList.toggle('ch', c); l.querySelector('.was').textContent = c ? 'كانت: ' + (blank(o) ? 'فارغة' : k === 'pd' || k === 'pj' ? deName(j, k === 'pj', o) : k === 'am' || k === 'vt' ? money(o) : k === 'dt' ? vrDmy(o) : o) : ''; if (k === 'dt') { const b = c && !vrIsD(D.dt), p = $('vrDp'); l.classList.toggle('bad', b); if (b) l.querySelector('.was').textContent = 'اكتبه يوم/شهر/سنة، مثل 14/10/2026'; if (p) p.disabled = vr.busy; } f.disabled = vr.busy || vrRo(k) && !VR_ZK[k]; });
+    VR_F.forEach(([k]) => { const f = $('vrF-' + k); if (!f) return; const c = vrCh(k), l = f.closest('label'), o = vr.O[k]; l.classList.toggle('ch', c); l.querySelector('.was').textContent = c ? 'كانت: ' + (blank(o) ? 'فارغة' : k === 'pd' || k === 'pj' ? deName(j, k === 'pj', o) : k === 'am' || k === 'vt' ? money(o) : k === 'dt' ? vrDmy(o) : o) : ''; const rq = ms.includes(k); l.classList.toggle('req', rq); if (rq) l.querySelector('.was').textContent = 'مطلوب لإتمام المراجعة' + (c ? ' · كانت: ' + (k === 'pj' ? deName(j, true, o) : o) : ''); if (k === 'dt') { const b = c && !vrIsD(D.dt), p = $('vrDp'); l.classList.toggle('bad', b); if (b) l.querySelector('.was').textContent = 'اكتبه يوم/شهر/سنة، مثل 14/10/2026'; if (p) p.disabled = vr.busy; } f.disabled = vr.busy || vrRo(k) && !VR_ZK[k]; });
     $('vrT').textContent = String(E.nm >= 0 && r[E.nm] || r[E.sup] || ''); $('vrSup').hidden = !!(vr.lock || vr.as); $('vrSup').disabled = !!vr.busy; $('vrS').textContent = `${idT(vr.cur)} · الفاتورة ${i + 1} من ${vr.ids.length}${rv ? ' · ✓ روجعت' : ''}`;
     $('vrP').disabled = vr.busy || i < 1; $('vrN').disabled = vr.busy || i >= vr.ids.length - 1; $('vrX').disabled = vr.busy;
-    const s = $('vrSv'), g = $('vrG'); s.hidden = g.hidden = vr.lock; if (!has) g.hidden = true; s.disabled = g.disabled = vr.busy; if (!vr.busy) s.disabled = !dirty;
+    const s = $('vrSv'), g = $('vrG'); s.hidden = g.hidden = vr.lock; if (!has) g.hidden = true; s.disabled = g.disabled = vr.busy; if (!vr.busy) s.disabled = !dirty; g.classList.toggle('no', !!ms.length && (dirty || !rv));
     s.textContent = vr.busy ? '⏳ جارٍ الحفظ…' : '💾 حفظ التعديل'; g.textContent = dirty ? '✓ حفظ وتمت المراجعة' : rv ? '↩ إلغاء علامة «روجعت»' : '✓ تمت المراجعة، التالية';
   }
   async function vrSave(mark) {
@@ -5249,7 +5252,8 @@
     catch (e) { vr.busy = false; vr.err = e.message; if (e.code === 'conflict') dNeed(); vrUi(); $('vrE').scrollTop = 0; return false; }
     const r = vrRow(id), n = vrIn().E; // نحدّث السطر في الجدول فورًا، والتحديث الكامل يأتي في الخلفية
     if (r) { const p = { no, dt: D.dt, am: a, vt: t, pd: D.pd, pj: D.pj, pm: 'Payment' in inv ? D.pm : undefined, nt: 'Note' in inv ? inv.Note : undefined }; Object.keys(p).forEach(c => { if (p[c] !== undefined && n[c] >= 0) r[n[c]] = p[c]; }); if (n.src >= 0 && k.src) r[n.src] = k.src; if (n.rv >= 0) r[n.rv] = k.rev || ''; vr.seen = vrSeen(n, r); }
-    vr.O = Object.assign({}, D); vr.busy = false; dNeed();
+    vr.O = Object.assign({}, D); vr.busy = false; vr.need = false; dNeed();
+    if (r && n.rv >= 0 && !blank(r[n.rv]) && vrMiss().length) vrMark(id, false); // مُسح مشروعها أو طريقة دفعها: تعود «لم تُراجع»
     const q = dfQOf(D.dt); toast(dfMode === 'q' && q !== dfV('dfQ') ? `✓ حُفظ التعديل، وانتقلت الفاتورة إلى ${vrQN(q)} · ${q.slice(3)}` : '✓ حُفظ التعديل');
     return true;
   }
@@ -5352,6 +5356,7 @@
   { let t; const f = () => { clearTimeout(t); t = setTimeout(() => { if ($('vrDlg').open && vr.mk && vr.mk.isConnected) vrFly(vr.mk, vrFit(vr.mk)); }, 120); }; if (window.visualViewport) visualViewport.addEventListener('resize', f); addEventListener('resize', f); } // ظهور لوحة المفاتيح أو تدوير الجهاز
   $('vrSv').onclick = async () => { if (vrDirty() && await vrSave(false)) { vrForm(); vrRe(); } };
   $('vrG').onclick = async () => { const { E } = vrIn(), r = vrRow(vr.cur), rv = r && !blank(r[E.rv]);
+    if (vrMiss().length && (vrDirty() || !rv)) { vr.need = true; vr.err = ''; vr.ask = null; vrUi(); const l = $('vrF-' + vrMiss()[0]).closest('label'), b = l.querySelector('.ssb') || l.querySelector('select'); $('vrE').scrollTop = 0; b.focus(); return; }
     if (vrDirty()) { if (!await vrSave(true)) return; } else { vrMark(vr.cur, !rv); if (rv) { vrUi(); vrRe(); return; } }
     const i = vr.ids.indexOf(vr.cur), n = vr.ids.slice(i + 1).concat(vr.ids.slice(0, i)).find(id => { const x = vrRow(id); return x && blank(x[E.rv]) && !vrLock(E, x); });
     vrRe(); if (n != null) vrOpen(n); else { vrClose(); toast('✓ انتهت مراجعة كل الفواتير في هذا الاختيار'); } };
