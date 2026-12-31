@@ -166,12 +166,15 @@
   if (root.addEventListener) root.addEventListener('pagehide', () => { if (n) mark(false); }); // خروج عادي من المستخدم
   // متصفح آيفون وآيباد يغلق الصفحة إذا كبرت ذاكرتها، فيكفيه عامل واحد
   const two = () => { const v = root.navigator || {}; return !crash && (v.hardwareConcurrency || 2) >= 4 && !(v.deviceMemory && v.deviceMemory <= 4) && !/iPhone|iPad|iPod/.test(v.userAgent || '') && !(/Macintosh/.test(v.userAgent || '') && v.maxTouchPoints > 1); };
+  // حالة تجهيز القارئ لمن يعرض التقدم: null إن كان جاهزًا أو لم يُطلب بعد
+  const RK = 'invoice-ocr-ready-v1';
+  function prep() { const o = W[0]; if (!o || o.up) return null; let first = false; try { first = !root.localStorage.getItem(RK); } catch (e) { } return { pc: o.dl, first }; }
   function get(i) {
     if (W[i]) return W[i]; if (typeof Worker === 'undefined' || typeof WebAssembly === 'undefined') throw new Error('no worker');
-    const o = W[i] = { w: new Worker('ocr-worker.js?v=' + (root.APP_VERSION || '')), wait: new Map(), ready: null };
-    o.w.onmessage = e => { const m = e.data; if (m.prog != null) { for (const q of o.wait.values()) if (q.prog) q.prog(m.prog); return; } const q = o.wait.get(m.id); if (!q) return; o.wait.delete(m.id); m.err ? q.no(new Error(m.err)) : q.ok(m.ok); };
+    const o = W[i] = { w: new Worker('ocr-worker.js?v=' + (root.APP_VERSION || '')), wait: new Map(), ready: null, dl: 0, up: false };
+    o.w.onmessage = e => { const m = e.data; if (m.dl != null) { o.dl = m.dl; return; } if (m.prog != null) { for (const q of o.wait.values()) if (q.prog) q.prog(m.prog); return; } const q = o.wait.get(m.id); if (!q) return; o.wait.delete(m.id); m.err ? q.no(new Error(m.err)) : q.ok(m.ok); };
     o.w.onerror = e => { kill(i, new Error(e.message || 'worker')); };
-    o.ready = ask(o, null, null, null, 120000); o.ready.catch(() => { });
+    o.ready = ask(o, null, null, null, 120000); o.ready.then(() => { o.up = true; try { root.localStorage.setItem(RK, '1'); } catch (e) { } }).catch(() => { });
     return o;
   }
   function kill(i, er) { const o = W[i]; if (!o) return; W[i] = null; o.w.terminate(); for (const q of o.wait.values()) q.no(er || new Error('stopped')); o.wait.clear(); }
@@ -209,6 +212,6 @@
   const region = async canvas => (await run(canvas, { side: Math.max(320, Math.min(1920, Math.max(canvas.width, canvas.height))), part: true }, null, 30000)).lines || [];
   const idle = ms => { if (!n && (W[0] || W[1]) && Date.now() - last > ms) stop(); };
 
-  const api = { read, region, warm, idle, toLines, logical, rows, text, wordLines, fields };
+  const api = { read, region, warm, idle, prep, toLines, logical, rows, text, wordLines, fields };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PPOcr = api;
 })(typeof self !== 'undefined' ? self : this);

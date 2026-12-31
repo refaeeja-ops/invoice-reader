@@ -7,10 +7,19 @@ ort.env.wasm.wasmPaths = { wasm: V + 'ort-wasm-simd-threaded.wasm', mjs: V + 'or
 ort.env.wasm.numThreads = 1; ort.env.logLevel = 'error';
 let S = null, keep = null, chain = Promise.resolve();
 const get = async n => { const r = await fetch(V + n); if (!r.ok) throw new Error(n + ' ' + r.status); return r; };
+// تنزيل مع إرسال النسبة إلى الصفحة. الأحجام بعد فك الضغط (تُحدَّث عند تغيير النماذج)
+const SIZE = 14848852 + 934370 + 4046168 + 6085927; let got = 0, sent = 0;
+async function bytes(n) {
+  const r = await get(n); if (!r.body || !r.body.getReader) { const b = new Uint8Array(await r.arrayBuffer()); got += b.length; return b; }
+  const rd = r.body.getReader(), a = []; let len = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; a.push(value); len += value.length; got += value.length; const p = Math.min(100, Math.floor(100 * got / SIZE)); if (p > sent) { sent = p; postMessage({ dl: p }); } }
+  const out = new Uint8Array(len); let i = 0; for (const c of a) { out.set(c, i); i += c.length; } return out;
+}
 function load() {
   if (!S) S = (async () => {
-    const dict = await (await get('dict.json')).json(), mk = async n => ort.InferenceSession.create(new Uint8Array(await (await get(n)).arrayBuffer()), { executionProviders: ['wasm'], graphOptimizationLevel: 'all', enableCpuMemArena: false, enableMemPattern: false, logSeverityLevel: 3 });
-    const det = await mk('det.onnx'), ar = await mk('rec-ar.onnx'), la = await mk('rec-latin.onnx');
+    got = sent = 0; ort.env.wasm.wasmBinary = (await bytes('ort-wasm-simd-threaded.wasm')).buffer;
+    const dict = await (await get('dict.json')).json(), mk = async n => ort.InferenceSession.create(await bytes(n), { executionProviders: ['wasm'], graphOptimizationLevel: 'all', enableCpuMemArena: false, enableMemPattern: false, logSeverityLevel: 3 });
+    const det = await mk('det.onnx'), ar = await mk('rec-ar.onnx'), la = await mk('rec-latin.onnx'); ort.env.wasm.wasmBinary = undefined; // لا نُبقي نسخة ثانية في الذاكرة
     return { det, ar: { s: ar, d: [...dict.ar] }, la: { s: la, d: [...dict.latin] } };
   })().catch(e => { S = null; throw e; });
   return S;
