@@ -5510,7 +5510,10 @@
   function dSelPrune(j, E) { // بعد التحديث من الإقرار: تُزال المحددة التي لم تعد موجودة
     const have = new Set(j.rows.map(r => String(r[E.id]))); [...tabD.sel].forEach(id => { if (!have.has(id)) tabD.sel.delete(id); });
     if (!tabD.sel.size) tabD.selSup = null; }
-  function dBulkBar(j, E, RS) {
+  // ارتفاع القائمة = ما تبقى من الشاشة تحت الجزء العلوي (طلب المستخدم 31 ديسمبر)
+  const dFit = () => { const t = $('dT'); if (!t || !t.offsetParent) return; const v = Math.round(t.getBoundingClientRect().top + scrollY + (document.body.classList.contains('dbon') ? 78 : 10)) + 'px'; if (t.style.getPropertyValue('--dtop') !== v) t.style.setProperty('--dtop', v); };
+  if (window.ResizeObserver) { const o = new ResizeObserver(dFit); [$('topNav'), $('offBar'), $('dFlt'), $('dTot').parentNode, $('dBv'), $('dMs'), $('deBar'), $('dSortW')].forEach(e => { if (e) o.observe(e); }); } addEventListener('resize', dFit);
+  function dBulkBar(j, E, RS) { requestAnimationFrame(dFit);
     const b = $('dBulk'), n = E ? tabD.sel.size : 0; b.hidden = !n; document.body.classList.toggle('dbon', !!n); if (!n) return;
     const ss = tabD.selSup, r0 = j.rows.find(r => String(r[E.sup]) === ss), nm = r0 ? (E.nm >= 0 ? r0[E.nm] || ss : ss) : ss;
     $('dBulkN').textContent = '✓ ' + (n === 1 ? 'فاتورة واحدة محددة' : n === 2 ? 'فاتورتان محددتان' : n + ' فواتير محددة');
