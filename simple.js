@@ -5109,7 +5109,7 @@
   // الربع ← موردوه فقط في القائمة ← الإجماليات والجدول (ترتيب من العناوين) ← نافذة: ملف الفاتورة بجانب بياناتها.
   // «✓ روجعت» تُحفظ في ورقة «مراجعة الفواتير» (invRev)، وتزول وحدها إن تغيّرت البيانات الأساسية بعدها. كود إقرار أقدم: كل شيء يعمل بلا العلامة
   const VR_ALL = '*'; // «كل الموردين» (طلب المستخدم 30 ديسمبر): أول خيار في القائمة والافتراضي، ويضيف عمود «المورد» إلى الجدول
-  const vr = { q: '', s: VR_ALL, f: false, sort: { k: 'dt', dir: 1 }, ids: [], cur: null, D: null, O: null, ask: null, err: '', busy: false, pend: new Map(), t: 0, sending: false, z: 1 };
+  const vr = { q: '', s: VR_ALL, f: false, sort: { k: 'dt', dir: 1 }, ids: [], cur: null, D: null, O: null, ask: null, err: '', busy: false, pend: new Map(), t: 0, sending: false, z: 1, zn: 1, fk: null, mk: null, hd: null, raf: 0, hdT: 0 };
   const VR_H = [['id', 'رقم'], ['no', 'الفاتورة'], ['sup', 'المورد'], ['dt', 'التاريخ'], ['am', 'مبلغ الفاتورة'], ['vt', 'الضريبة'], ['pd', 'المنتج'], ['pj', 'المشروع'], ['pm', 'طريقة الدفع'], ['rv', 'المراجعة']];
   const vrQN = q => `الربع ${q[1]}`, vrQOf = (E, r) => dfQOf(String(r[E.dt] || '').slice(0, 10));
   const vrIn = () => { const j = tabD.data, E = j && j.lists ? deCols(j) : null; return { j, E }; };
@@ -5162,6 +5162,14 @@
   const VR_F = [['no', 'رقم الفاتورة'], ['dt', 'التاريخ'], ['am', 'مبلغ الفاتورة (شامل الضريبة)'], ['vt', 'الضريبة'], ['pd', 'المنتج'], ['pj', 'المشروع'], ['pm', 'طريقة الدفع'], ['nt', 'ملاحظات']];
   const vrNum = v => { const t = P.normDigits(String(v ?? '')).replace(/[,\s]/g, ''); return t && !isNaN(+t) ? +t : NaN; };
   const vrCh = k => k === 'am' || k === 'vt' ? !(vrNum(vr.D[k]) === vrNum(vr.O[k]) || String(vr.D[k]) === String(vr.O[k])) : String(vr.D[k]).trim() !== String(vr.O[k]).trim();
+  const VR_ZK = { no: 'invoice_number', dt: 'invoice_date', am: 'total', vt: 'tax_amount' }; // الخانات التي لها مكان على الفاتورة
+  const vrRo = k => vr.lock || vr.as && (k === 'no' || k === 'dt');
+  // التاريخ يُكتب يوم/شهر/سنة ويُحفظ yyyy-mm-dd، والتقويم يفتح من الأيقونة فقط (طلب المستخدم 31 ديسمبر)
+  const vrYmd = (y, m, d) => { const t = new Date(Date.UTC(+y, m - 1, +d)); return +y > 1999 && +y < 2100 && t.getUTCDate() === +d && t.getUTCMonth() === m - 1 ? t.toISOString().slice(0, 10) : ''; };
+  const vrIsD = v => { const m = String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/); return !!(m && vrYmd(m[1], m[2], m[3])); };
+  const vrDmy = v => vrIsD(v) ? v.split('-').reverse().join('/') : v;
+  const vrIso = t => { const m = P.normDigits(t).trim().match(/^(\d{1,2})\D(\d{1,2})\D(\d{4})$/); return m ? vrYmd(m[3], m[2], m[1]) : ''; };
+  const vrDSl = v => { let p = P.normDigits(v).replace(/\/+/g, '/'); if (!/^[\d/]*$/.test(p)) return v; if (/^\d{2}$|^\d{1,2}\/\d{2}$/.test(p)) p += '/'; else if (/^\d{3,8}$/.test(p)) p = p.slice(0, 2) + '/' + p.slice(2, 4) + (p.length > 4 ? '/' + p.slice(4) : ''); return p; };
   const vrDirty = () => !!(vr.cur && $('vrDlg').open && VR_F.some(f => vrCh(f[0])));
   function vrOpen(id) {
     const { E } = vrIn(), r = vrRow(id); if (!r) { toast('حدّث صفحة الإقرار ثم أعد المحاولة'); return; }
@@ -5170,7 +5178,7 @@
     vr.D = Object.assign({}, vr.O); vr.seen = vrSeen(E, r); vr.lock = vrLock(E, r); vr.as = E.by >= 0 && !/^application/i.test(String(r[E.by] || '')); vr.ask = null; vr.err = '';
     const d = $('vrDlg'); if (!d.open) d.showModal();
     const url = E.fu >= 0 ? String(r[E.fu] || '') : '', V = $('vrV'); $('vrL').hidden = !driveIdOf(url); if (driveIdOf(url)) $('vrL').href = url;
-    V.scrollTop = V.scrollLeft = 0; delete V.dataset.done; delete V.dataset.dfload;
+    vrUnmark(); vr.fk = null; vrSetZ(vr.z); vrSay(''); V.scrollTop = V.scrollLeft = 0; delete V.dataset.done; delete V.dataset.dfload;
     if (driveIdOf(url)) { V.dataset.dfload = vr.cur; V.innerHTML = '<p class="dfmsg">⏳ جارٍ جلب ملف الفاتورة…</p>'; dfLoad(vr.cur); } else V.innerHTML = '<p class="dfmsg">⚠ لا يوجد ملف مرتبط بهذه الفاتورة في الإقرار</p>';
     vrForm(); $('vrE').scrollTop = 0;
   }
@@ -5178,8 +5186,8 @@
     const { j, E } = vrIn(), D = vr.D, L = j.lists, sid = vr.seen.sup, opt = (a, v, t) => `<option value="">بدون ${t}</option>` + a.map(([id, n]) => `<option value="${esc(id)}"${String(id) === String(v) ? ' selected' : ''}>${esc(n)}</option>`).join('');
     const pd = (L.sup[sid] || L.sup[sid.toLowerCase()] || []).map(String); if (D.pd && !pd.includes(D.pd)) pd.push(D.pd);
     const pj = (L.projects || []).filter(p => p.active && +p.id >= 0 && +p.id <= 99 || String(p.id) === D.pj).map(p => [p.id, p.name]), pm = PAYS.concat(D.pm && !PAYS.includes(D.pm) ? [D.pm] : []);
-    $('vrE').innerHTML = '<div class="fw" id="vrA" aria-live="polite"></div>' + VR_F.filter(([k]) => E[k] >= 0).map(([k, t]) => { const dis = vr.lock || vr.as && (k === 'no' || k === 'dt') ? ' disabled' : '', at = `id="vrF-${k}" data-vrx="${k}"${dis}`;
-      const inp = k === 'pd' ? `<select ${at}>${opt(pd.map(id => [id, deName(j, false, id)]).sort((a, b) => a[1].localeCompare(b[1], 'ar')), D.pd, 'منتج')}</select>` : k === 'pj' ? `<select ${at}>${opt(pj, D.pj, 'مشروع')}</select>` : k === 'pm' ? `<select ${at}>${opt(pm.map(v => [v, v]), D.pm, 'طريقة دفع')}</select>` : `<input ${at} type="${k === 'dt' ? 'date' : 'text'}"${k === 'nt' ? ' maxlength="300"' : ' dir="ltr"'}${k === 'am' || k === 'vt' ? ' inputmode="decimal"' : ''} autocomplete="off" value="${esc(D[k])}">`;
+    $('vrE').innerHTML = '<div class="fw" id="vrA" aria-live="polite"></div>' + VR_F.filter(([k]) => E[k] >= 0).map(([k, t]) => { const ro = vrRo(k), dis = ro ? VR_ZK[k] ? ' readonly' : ' disabled' : '', /* خانات الزوم للقراءة فقط بدل التعطيل حتى يعمل الزوم عند الضغط عليها */ at = `id="vrF-${k}" data-vrx="${k}"${dis}`;
+      const inp = k === 'dt' ? `<span class="vrdt"><input ${at} type="text" inputmode="numeric" dir="ltr" maxlength="10" autocomplete="off" placeholder="يوم/شهر/سنة" value="${esc(vrDmy(D.dt))}">${ro ? '' : `<span class="cal" title="اختر من التقويم"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2"/><rect x="7" y="13" width="4" height="4" fill="currentColor"/></svg><input type="date" id="vrDp" aria-label="اختر التاريخ من التقويم" value="${esc(vrIsD(D.dt) ? D.dt : '')}"></span>`}</span>` : k === 'pd' ? `<select ${at}>${opt(pd.map(id => [id, deName(j, false, id)]).sort((a, b) => a[1].localeCompare(b[1], 'ar')), D.pd, 'منتج')}</select>` : k === 'pj' ? `<select ${at}>${opt(pj, D.pj, 'مشروع')}</select>` : k === 'pm' ? `<select ${at}>${opt(pm.map(v => [v, v]), D.pm, 'طريقة دفع')}</select>` : `<input ${at} type="text"${k === 'nt' ? ' maxlength="300"' : ' dir="ltr"'}${k === 'am' || k === 'vt' ? ' inputmode="decimal"' : ''} autocomplete="off" value="${esc(D[k])}">`;
       return `<label class="${k === 'nt' || k === 'pm' ? 'fw' : ''}"><span>${t}</span>${inp}<small class="was"></small></label>`; }).join('') + (vr.lock || vr.as ? '' : '<button type="button" class="lnkb fw" data-vra="sup">✏️ المورد غير صحيح؟ غيّره من نافذة التعديل</button>');
     vrUi();
   }
@@ -5191,7 +5199,7 @@
     if (E.tn >= 0 && /^⛔/.test(String(r[E.tn] || ''))) m.push(`<p class="vrm e">${esc(r[E.tn])}</p>`);
     if (a > 0 && vatOff(a, t)) m.push(`<p class="vrm e">⚠ نسبة الضريبة ${vatPct(a, t)} وليست 15%. المتوقع ${money(a * 15 / 115)}${vr.lock ? '' : ' <button type="button" data-vra="vat">استخدمها</button>'}</p>`);
     $('vrA').innerHTML = m.join('');
-    VR_F.forEach(([k]) => { const f = $('vrF-' + k); if (!f) return; const c = vrCh(k), l = f.closest('label'), o = vr.O[k]; l.classList.toggle('ch', c); l.querySelector('.was').textContent = c ? 'كانت: ' + (blank(o) ? 'فارغة' : k === 'pd' || k === 'pj' ? deName(j, k === 'pj', o) : k === 'am' || k === 'vt' ? money(o) : o) : ''; f.disabled = vr.busy || vr.lock || vr.as && (k === 'no' || k === 'dt'); });
+    VR_F.forEach(([k]) => { const f = $('vrF-' + k); if (!f) return; const c = vrCh(k), l = f.closest('label'), o = vr.O[k]; l.classList.toggle('ch', c); l.querySelector('.was').textContent = c ? 'كانت: ' + (blank(o) ? 'فارغة' : k === 'pd' || k === 'pj' ? deName(j, k === 'pj', o) : k === 'am' || k === 'vt' ? money(o) : k === 'dt' ? vrDmy(o) : o) : ''; if (k === 'dt') { const b = c && !vrIsD(D.dt), p = $('vrDp'); l.classList.toggle('bad', b); if (b) l.querySelector('.was').textContent = 'اكتبه يوم/شهر/سنة، مثل 14/10/2026'; if (p) p.disabled = vr.busy; } f.disabled = vr.busy || vrRo(k) && !VR_ZK[k]; });
     $('vrT').textContent = String(E.nm >= 0 && r[E.nm] || r[E.sup] || ''); $('vrS').textContent = `${idT(vr.cur)} · الفاتورة ${i + 1} من ${vr.ids.length}${rv ? ' · ✓ روجعت' : ''}`;
     $('vrP').disabled = vr.busy || i < 1; $('vrN').disabled = vr.busy || i >= vr.ids.length - 1; $('vrX').disabled = vr.busy;
     const s = $('vrSv'), g = $('vrG'); s.hidden = g.hidden = vr.lock; if (!has) g.hidden = true; s.disabled = g.disabled = vr.busy; if (!vr.busy) s.disabled = !dirty;
@@ -5199,7 +5207,7 @@
   }
   async function vrSave(mark) {
     const D = vr.D, id = vr.cur, a = vrNum(D.am), t = vrNum(D.vt), no = P.normDigits(D.no).trim(), { E } = vrIn();
-    const bad = !no ? ['no', 'اكتب رقم الفاتورة.'] : !/^\d{4}-\d{2}-\d{2}$/.test(D.dt) ? ['dt', 'اختر التاريخ.'] : !(a > 0) ? ['am', 'اكتب مبلغًا أكبر من صفر.'] : !(t > 0) ? ['vt', 'اكتب ضريبة أكبر من صفر.'] : t >= a ? ['vt', 'الضريبة أكبر من مبلغ الفاتورة أو تساويه.'] : null;
+    const bad = !no ? ['no', 'اكتب رقم الفاتورة.'] : !vrIsD(D.dt) ? ['dt', 'اكتب التاريخ يوم/شهر/سنة، أو اختره من أيقونة التقويم.'] : !(a > 0) ? ['am', 'اكتب مبلغًا أكبر من صفر.'] : !(t > 0) ? ['vt', 'اكتب ضريبة أكبر من صفر.'] : t >= a ? ['vt', 'الضريبة أكبر من مبلغ الفاتورة أو تساويه.'] : null;
     if (bad) { vr.err = bad[1]; vr.ask = null; vrUi(); $('vrE').scrollTop = 0; $('vrF-' + bad[0]).focus(); return false; }
     const r0 = vrRow(id), was = E.rv >= 0 && r0 && !blank(r0[E.rv]), inv = { SupID: vr.seen.sup, InvoiceNo: no, Date: D.dt, Total: a, Vat: t, Product: D.pd, Project: D.pj };
     if (vrCh('pm')) inv.Payment = D.pm; if (vrCh('nt')) inv.Note = D.nt.trim();
@@ -5225,18 +5233,102 @@
     vr.sending = false; if (bad) toast(`⚠ لم تُحفظ علامة «روجعت» لـ ${vrCnt(bad)}: ${msg}`);
     if (vr.pend.size) vr.t = setTimeout(vrFlush, 300); if (bad) { vrRe(); if ($('vrDlg').open) vrUi(); }
   }
-  const vrClose = () => { vr.ask = null; vr.cur = null; $('vrDlg').close(); vrRe(); };
+  const vrClose = () => { vrUnmark(); vr.fk = null; vr.ask = null; vr.cur = null; $('vrDlg').close(); vrRe(); };
   const vrGo = f => { if (vr.busy) return; if (vrDirty()) { vr.ask = f; vrUi(); $('vrE').scrollTop = 0; } else f(); };
   const vrStep = n => () => { const id = vr.ids[vr.ids.indexOf(vr.cur) + n]; if (id != null) vrOpen(id); };
   $('vrX').onclick = () => vrGo(vrClose); $('vrDlg').addEventListener('cancel', e => { e.preventDefault(); vrGo(vrClose); });
   $('vrP').onclick = () => vrGo(vrStep(-1)); $('vrN').onclick = () => vrGo(vrStep(1));
-  const vrZ = d => { vr.z = Math.min(3, Math.max(1, vr.z + d)); $('vrV').style.setProperty('--z', vr.z); }; $('vrI').onclick = () => vrZ(.5); $('vrO').onclick = () => vrZ(-.5);
+  // ---------- الزوم على مكان الخانة: من نص ملف PDF أولًا، ثم من قالب المورد. لا يُقرأ الملف من جديد ولا يُرسل شيء ----------
+  const VR_LB = { no: /فاتور|invoice|inv\b|رقم|bill|receipt|no\b|#/i, dt: /تاريخ|date/i, am: /[إا]جمالي|total|المستحق|المبلغ|الصافي|amount|due/i, vt: /ضريب|vat|tax/i }, VR_MO = 'janfebmaraprmayjunjulaugsepoctnovdec';
+  const vrNo = t => P.normDigits(t).toUpperCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  // هل في النص s قيمة الخانة k؟ (val = null: أي تاريخ أو مبلغ، حين تختلف القيمة المسجلة عن المكتوب في الفاتورة)
+  function vrHas(k, s, val) {
+    s = P.normDigits(s); if (!/\d/.test(s)) return false;
+    if (val === null) return k === 'dt' ? /(?:^|\D)(?:\d{4}[/.\-]\d{1,2}[/.\-]\d{1,2}|\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}|\d{1,2}[\s\-/.]*[a-z]{3,9}[\s\-/.,]*\d{2,4})(?!\d)/i.test(s) : k !== 'no' && /\d\.\d{2}(?!\d)/.test(s);
+    if (k === 'no') { const v = vrNo(val); return !!v && (vrNo(s) === v || s.split(/[\s:#]+/).some(t => vrNo(t) === v)); }
+    if (k === 'dt') { const y2 = y => y.length === 2 ? '20' + y : y;
+      for (const m of s.matchAll(/(?:^|\D)(\d{4})\s?[/.\-]\s?(\d{1,2})\s?[/.\-]\s?(\d{1,2})(?!\d)/g)) if (vrYmd(m[1], m[2], m[3]) === val || vrYmd(m[1], m[3], m[2]) === val) return true;
+      for (const m of s.matchAll(/(?:^|\D)(\d{1,2})\s?[/.\-]\s?(\d{1,2})\s?[/.\-]\s?(\d{4}|\d{2})(?!\d)/g)) { const y = y2(m[3]); if (vrYmd(y, m[2], m[1]) === val || vrYmd(y, m[1], m[2]) === val) return true; }
+      for (const m of s.matchAll(/(\d{1,2})[\s\-/.]*([a-z]{3})[a-z]*[\s\-/.,]*(\d{4}|\d{2})(?!\d)|([a-z]{3})[a-z]*[\s.]*(\d{1,2})[\s,]+(\d{4})/gi)) { const i = VR_MO.indexOf((m[2] || m[4]).toLowerCase()); if (i >= 0 && i % 3 === 0 && vrYmd(y2(m[3] || m[6]), i / 3 + 1, m[1] || m[5]) === val) return true; }
+      return false; }
+    const v = vrNum(val); return v > 0 && (s.match(/\d[\d,]*(?:\.\d+)?/g) || []).some(t => Math.abs(+t.replace(/,/g, '') - v) < .005);
+  }
+  // مكان القيمة في نص الصفحات. near = مكان الخانة في القالب إن وُجد
+  function vrFindTxt(S, k, val, near) {
+    let best = null; const top = k === 'no' || k === 'dt', short = k === 'no' && vrNo(val).length < 4;
+    S.forEach((g, pi) => { const ar = g.canvas.height / g.canvas.width, LN = wLines(g.items || []).map(l => l.sort((a, b) => a.x - b.x)), TX = LN.map(l => (l.map(w => w.s).join(' ') + '\n' + l.slice().reverse().map(w => w.s).join('')).normalize('NFKC')), /* بعض ملفات PDF تكتب العربية حرفًا حرفًا */ lb = i => i >= 0 && VR_LB[k].test(TX[i]) && !(k === 'vt' && /شامل|incl/i.test(TX[i]));
+      LN.forEach((l, li) => { for (let i = 0; i < l.length; i++) for (let j = i, t = ''; j < Math.min(l.length, i + 24); j++) {
+        const gap = j > i ? l[j].x - (l[j - 1].x + l[j - 1].w) : 0, hw = l[j].h * ar; if (j > i && gap > hw * 1.2) break; t += (gap > hw * .15 ? ' ' : '') + l[j].s;
+        if (!vrHas(k, t, val)) continue;
+        const L0 = lb(li), L1 = lb(li - 1); if (short && !L0 && !L1 || val === null && !L0) break; // رقم قصير بلا تسمية بجانبه قد يكون كمية أو سعرًا
+        let a = i; while (a < j && vrHas(k, l.slice(a + 1, j + 1).map(w => w.s).join(''), val)) a++;
+        const b = spanBox(l.slice(a, j + 1)); let sc = (L0 ? 2 : 0) + (L1 ? 1 : 0) + (top ? -b.y - pi * 2 : b.y + pi * .5) + (!top && /\.\d/.test(P.normDigits(t)) ? 1 : 0) - (b.w > .6 ? 1 : 0);
+        if (near && near.i === pi) sc += 2.5 - 5 * Math.hypot(b.x + b.w / 2 - near.x - near.w / 2, b.y + b.h / 2 - near.y - near.h / 2);
+        if (!best || sc > best.sc) best = { i: pi, x: b.x, y: b.y, w: b.w, h: b.h, sc }; break; } }); });
+    return best;
+  }
+  function vrTpl(E, r, k) { // خانة القالب لمورد الفاتورة: بالرقم الضريبي (كاملًا أو مختصرًا) ثم بالاسم
+    const vat = E.vid >= 0 ? String(r[E.vid] ?? '') : '', s = vatShort(vat), key = zoneFor({ vendor_tax_number: vat }) || s && Object.keys(zones).find(q => q.startsWith('vat:' + s)) || zoneFor({ vendor_name: E.nm >= 0 ? String(r[E.nm] ?? '') : '' });
+    const z = key && zones[key].fields && zones[key].fields[VR_ZK[k]]; return z && z.w > 0 && z.h > 0 ? z : null;
+  }
+  async function vrPlace(k, N) { // يعيد {i, x, y, w, h, sure} (نسبة من الصفحة) أو null
+    const { E } = vrIn(), r = vrRow(vr.cur); if (!r) return null;
+    const S = N._src, z = vrTpl(E, r, k), zi = z ? pgIndex(z.pg, N._n) : -1; let near = zi >= 0 && N.children[zi] && N.children[zi].className === 'dfpg' ? { i: zi, x: z.x, y: z.y, w: z.w, h: z.h } : null;
+    if (S) { const g = near && S[near.i];
+      if (g && z.a && g.items.length) try { const a = await anchorRect(g, z); if (a) near = { i: near.i, x: a.r.x, y: a.r.y, w: a.r.w, h: a.r.h }; } catch (e) { console.warn(e); }
+      for (const v of [vr.D[k], vr.O[k]]) if (!blank(v)) { const t = vrFindTxt(S, k, String(v), near); if (t) return Object.assign(t, { sure: 1 }); }
+      if (!near) return vrFindTxt(S, k, null, null); }
+    return near;
+  }
+  const vrNode = () => { const N = $('vrV').querySelector('.dfpages'); return N && N.firstChild && N.firstChild.clientHeight ? N : null; };
+  const vrSetZ = z => { vr.zn = z; $('vrV').style.setProperty('--z', z); };
+  const vrVis = () => { const V = $('vrV'), w = window.visualViewport, b = V.getBoundingClientRect(), h = w ? Math.min(b.bottom, w.offsetTop + w.height) - b.top : b.height; return Math.max(90, Math.min(V.clientHeight, h)); }; // الجزء الظاهر من الملف فوق لوحة المفاتيح
+  function vrFly(el, to, top) { // تكبير متحرك ينتهي والعنصر في منتصف الجزء الظاهر
+    cancelAnimationFrame(vr.raf); const V = $('vrV'), vis = vrVis(), pad = V.clientHeight - vis; V.style.paddingBottom = pad > 1 ? pad + 'px' : '';
+    const at = () => { const a = el.getBoundingClientRect(), b = V.getBoundingClientRect(); return [a.left + a.width / 2 - b.left, (top ? a.top : a.top + a.height / 2) - b.top]; };
+    const g = [V.clientWidth / 2, top ? 10 : vis / 2], p = at(), z0 = vr.zn, t0 = performance.now(), ms = matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 320;
+    const f = t => { const u = ms ? Math.min(1, Math.max(0, (t - t0) / ms)) : 1, e = 1 - (1 - u) ** 3; vrSetZ(z0 + (to - z0) * e); const q = at(); V.scrollLeft += q[0] - (p[0] + (g[0] - p[0]) * e); V.scrollTop += q[1] - (p[1] + (g[1] - p[1]) * e); if (u < 1) vr.raf = requestAnimationFrame(f); };
+    if (ms) vr.raf = requestAnimationFrame(f); else f(0);
+  }
+  const vrSay = (t, w) => { const m = $('vrM'); m.textContent = t; m.className = 'vrmk' + (w ? ' w' : ''); };
+  function vrUnmark() { cancelAnimationFrame(vr.raf); clearTimeout(vr.hdT); if (vr.mk) vr.mk.remove(); vr.mk = null; if (vr.hd) { vr.hd.width = vr.hd.height = 0; vr.hd.remove(); vr.hd = null; } $('vrE').querySelectorAll('.on').forEach(l => l.classList.remove('on')); $('vrV').style.paddingBottom = ''; }
+  const vrFit = m => { const b = m.getBoundingClientRect(); return Math.max(1, Math.min(2.4, vr.zn * Math.min(.8 * $('vrV').clientWidth / b.width, .5 * vrVis() / b.height))); };
+  async function vrZoom(k) {
+    vr.fk = k; const N = vrNode(), id = vr.cur; if (!N) return; // الملف لم يصل بعد: يُطبَّق الزوم عند ظهوره
+    const nm = VR_F.find(f => f[0] === k)[1].replace(/ \(.*/, ''), b = await vrPlace(k, N).catch(e => { console.warn(e); return null; });
+    if (vr.cur !== id || vr.fk !== k || vrNode() !== N) return; vrUnmark(); const l = $('vrF-' + k); if (l) l.closest('label').classList.add('on');
+    if (!b) { vrFly(N.firstChild, 1, 1); vrSay(`مكان «${nm}» غير معروف في هذه الفاتورة، ابحث عنه في الصفحة.`, 1); return; }
+    const pg = N.children[b.i], m = vr.mk = document.createElement('div'), px = b.sure ? .012 : .02, py = px * pg.clientWidth / pg.clientHeight, x = Math.max(0, b.x - px), y = Math.max(0, b.y - py);
+    m.className = 'dfmk' + (b.sure ? '' : ' q'); Object.assign(m.style, { left: x * 100 + '%', top: y * 100 + '%', width: (Math.min(1, b.x + b.w + px) - x) * 100 + '%', height: (Math.min(1, b.y + b.h + py) - y) * 100 + '%' }); pg.appendChild(m);
+    vrFly(m, vrFit(m)); vrSay(b.sure ? `${nm}: هذا مكانه في الفاتورة.` : `${nm}: هذا مكانه المتوقع، قارنه بالقيمة المسجلة.`); vr.hdT = setTimeout(() => vrSharp(id, N, b.i), 450);
+  }
+  // بعد استقرار الزوم تُرسم صفحة PDF المكبَّرة وحدها بدقة أعلى فوق الأصل، وتُحذف عند الانتقال
+  async function vrSharp(id, N, i) {
+    const c = dfCache.get(id), pg = N.children[i], old = pg && pg.querySelector('canvas'), mk = vr.mk; if (!N._src || !old || !mk || !c || !c.bytes) return;
+    const W = Math.min(2400, Math.round(pg.clientWidth * Math.min(window.devicePixelRatio || 1, 2))); if (W < old.width * 1.2) return; let doc, cv;
+    try { doc = await pdfjsLib.getDocument({ data: c.bytes.slice() }).promise; const p = await doc.getPage(i + 1), vp = p.getViewport({ scale: W / p.getViewport({ scale: 1 }).width }); if (vr.mk === mk) { cv = document.createElement('canvas'); cv.className = 'dfhd'; cv.width = vp.width; cv.height = vp.height; await p.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise; }
+      if (cv && vr.mk === mk && mk.parentNode === pg) { pg.insertBefore(cv, mk); vr.hd = cv; cv = null; } } catch (e) { console.warn(e); }
+    if (cv) cv.width = cv.height = 0; if (doc) doc.destroy();
+  }
+  function vrShown(id) { // ظهر الملف (أو استُبدل)
+    if (!$('vrDlg').open || vr.cur !== String(id) || !vrNode()) return; const k = vr.fk; vrUnmark(); vrSetZ(vr.z); $('vrV').scrollTop = $('vrV').scrollLeft = 0;
+    vrSay('اختر رقم الفاتورة أو التاريخ أو المبلغ أو الضريبة ليظهر مكانها.'); if (k) vrZoom(k); }
+  const vrZ = d => { const z = Math.min(3, Math.max(1, vr.zn + d)); if (vr.mk) return vrFly(vr.mk, z); cancelAnimationFrame(vr.raf); vr.z = z; vrSetZ(z); }; $('vrI').onclick = () => vrZ(.5); $('vrO').onclick = () => vrZ(-.5);
+  $('vrA1').onclick = () => { const N = vrNode(); if (!N) return; const pg = vr.mk ? vr.mk.parentNode : N.firstChild; vrUnmark(); vr.fk = null; vr.z = 1; vrFly(pg, Math.min(1, ($('vrV').clientHeight - 20) * vr.zn / pg.clientHeight), 1); vrSay('الصفحة كاملة. اختر خانة ليظهر مكانها.'); };
+  $('vrE').addEventListener('focusin', e => { const k = e.target.dataset && e.target.dataset.vrx; if (VR_ZK[k]) vrZoom(k); });
+  $('vrE').addEventListener('click', e => { const k = e.target.dataset && e.target.dataset.vrx; if (VR_ZK[k] && vr.fk !== k) vrZoom(k); }); // الخانة نشطة أصلًا والضغط عليها ثانية بعد «الصفحة كاملة»
+  { let t; const f = () => { clearTimeout(t); t = setTimeout(() => { if ($('vrDlg').open && vr.mk && vr.mk.isConnected) vrFly(vr.mk, vrFit(vr.mk)); }, 120); }; if (window.visualViewport) visualViewport.addEventListener('resize', f); addEventListener('resize', f); } // ظهور لوحة المفاتيح أو تدوير الجهاز
   $('vrSv').onclick = async () => { if (vrDirty() && await vrSave(false)) { vrForm(); vrRe(); } };
   $('vrG').onclick = async () => { const { E } = vrIn(), r = vrRow(vr.cur), rv = r && !blank(r[E.rv]);
     if (vrDirty()) { if (!await vrSave(true)) return; } else { vrMark(vr.cur, !rv); if (rv) { vrUi(); vrRe(); return; } }
     const i = vr.ids.indexOf(vr.cur), n = vr.ids.slice(i + 1).concat(vr.ids.slice(0, i)).find(id => { const x = vrRow(id); return x && blank(x[E.rv]) && !vrLock(E, x) && vrIsS(E, x) && vrQOf(E, x) === vr.q; });
     vrRe(); if (n != null) vrOpen(n); else { vrClose(); const { j, E: e2 } = vrIn(); if (!vrMine(j, e2).some(x => blank(x[e2.rv]))) toast(`✓ انتهت مراجعة كل فواتير ${vrWho()} في هذا الربع`); } };
-  { const f = e => { const k = e.target.dataset && e.target.dataset.vrx; if (!k || vr.busy) return; vr.D[k] = e.target.value; vr.ask = null; vr.err = ''; vrUi(); }; $('vrE').addEventListener('input', f); $('vrE').addEventListener('change', f); }
+  { const f = e => { const t = e.target; let k = t.dataset && t.dataset.vrx; if (vr.busy) return;
+    if (t.id === 'vrDp') { if (!t.value) { t.value = vrIsD(vr.D.dt) ? vr.D.dt : ''; return; } k = 'dt'; vr.D.dt = t.value; $('vrF-dt').value = vrDmy(t.value); }
+    else if (!k || t.readOnly) return;
+    else if (k === 'dt') { if (e.type === 'input' && !/^delete/.test(e.inputType || '') && t.selectionStart === t.value.length) t.value = vrDSl(t.value); vr.D.dt = vrIso(t.value) || t.value; const p = $('vrDp'); if (p && vrIsD(vr.D.dt)) p.value = vr.D.dt; }
+    else vr.D[k] = t.value;
+    vr.ask = null; vr.err = ''; vrUi(); }; $('vrE').addEventListener('input', f); $('vrE').addEventListener('change', f); }
   $('vrE').addEventListener('click', async e => { const b = e.target.closest('[data-vra]'); if (!b || vr.busy) return; const a = b.dataset.vra, f = vr.ask;
     if (a === 'vat') { vr.D.vt = (Math.round(vrNum(vr.D.am) * 15 / 115 * 100) / 100).toFixed(2); $('vrF-vt').value = vr.D.vt; vrUi(); }
     else if (a === 'drop') { vr.D = Object.assign({}, vr.O); vr.ask = null; f(); } else if (a === 'save') { if (await vrSave(false)) { vrRe(); f(); } }
@@ -5277,27 +5369,29 @@
   }
   const dfBox = id => document.querySelector(`#vrDlg[open] [data-dfload="${CSS.escape(id)}"]`) || document.querySelector(`#dT [data-dfload="${CSS.escape(id)}"]`); // نافذة مراجعة المورد إن كانت مفتوحة، وإلا اللوحة تحت سطر الفاتورة
   function dfNext(id) { const a = $('vrDlg').open ? vr.ids : tabD.rowsShown || [], i = a.indexOf(String(id)); if (i >= 0 && a[i + 1] && !dfCache.has(a[i + 1])) setTimeout(() => dfGet(a[i + 1]).catch(() => { }), 1500); } // ملف الفاتورة التالية يُجهَّز مسبقًا
+  // كلمات صفحة PDF وأماكنها (نسبة من الصفحة) من نصها الرقمي، لإظهار مكان الخانة
+  async function dfItems(pg) { try { const v = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent(); return tc.items.filter(i => i.str && i.str.trim()).map(i => { const [x, y] = v.convertToViewportPoint(i.transform[4], i.transform[5]), h = Math.hypot(i.transform[2], i.transform[3]); return { s: i.str, x: x / v.width, y: (y - h) / v.height, w: (i.width || 0) / v.width, h: h / v.height }; }); } catch (e) { return []; } }
   async function dfLoad(id) {
     if (!dfBox(id)) return;
     const c = await dfGet(id), box = dfBox(id); if (!box || box.dataset.done) return; box.dataset.done = 1; dfNext(id);
-    if (c.node) { box.replaceChildren(c.node); return; }
+    if (c.node) { box.replaceChildren(c.node); vrShown(id); return; }
     if (c.busy) return; // العرض جارٍ: سيوضع في الصندوق الحالي عند انتهائه
     const msg = t => { box.innerHTML = `<p class="dfmsg">${t}</p>`; };
     if (c.err) { msg('⚠ ' + esc(c.err) + '<br><small>استخدم «فتح في Drive» أعلاه.</small>'); return; }
-    const wrap = document.createElement('div'); wrap.className = 'dfpages'; c.busy = 1;
+    const wrap = document.createElement('div'); wrap.className = 'dfpages'; c.busy = 1; const page = n => { const d = document.createElement('div'); d.className = 'dfpg'; d.appendChild(n); wrap.appendChild(d); };
     try {
       if (/pdf/i.test(c.mime) || /\.pdf$/i.test(c.name || '')) {
         if (!window.pdfjsLib) throw new Error('قارئ PDF غير محمّل');
         msg('⏳ جارٍ عرض الصفحات…');
-        const doc = await pdfjsLib.getDocument({ data: c.bytes.slice() }).promise, n = Math.min(doc.numPages, 15), W = Math.max(box.clientWidth - 20, 300), dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const doc = await pdfjsLib.getDocument({ data: c.bytes.slice() }).promise, n = Math.min(doc.numPages, 15), W = Math.max(box.clientWidth - 20, 300), dpr = Math.min(window.devicePixelRatio || 1, 2); wrap._src = []; wrap._n = doc.numPages;
         for (let i = 1; i <= n; i++) { const pg = await doc.getPage(i), v0 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: W / v0.width * dpr }), cv = document.createElement('canvas');
-          cv.width = vp.width; cv.height = vp.height; cv.setAttribute('aria-label', 'صفحة ' + i); await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise; wrap.appendChild(cv); }
+          cv.width = vp.width; cv.height = vp.height; cv.setAttribute('aria-label', 'صفحة ' + i); await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise; page(cv); wrap._src.push({ canvas: cv, items: await dfItems(pg) }); }
         if (doc.numPages > n) { const p = document.createElement('p'); p.className = 'dfmsg'; p.textContent = `تُعرض أول ${n} صفحة من ${doc.numPages}. افتح الملف في Drive لرؤية الباقي.`; wrap.appendChild(p); }
         doc.destroy();
-      } else if (/^image\//i.test(c.mime)) { const im = document.createElement('img'); im.alt = 'ملف الفاتورة'; im.src = URL.createObjectURL(new Blob([c.bytes], { type: c.mime })); wrap.appendChild(im); }
+      } else if (/^image\//i.test(c.mime)) { const im = document.createElement('img'); im.alt = 'ملف الفاتورة'; im.src = URL.createObjectURL(new Blob([c.bytes], { type: c.mime })); wrap._n = 1; im.onload = () => vrShown(id); page(im); }
       else throw new Error('نوع الملف (' + (c.mime || '?') + ') لا يُعرض هنا');
     } catch (e) { c.busy = 0; msg('⚠ ' + esc(e && e.message || e) + '<br><small>استخدم «فتح في Drive» أعلاه.</small>'); return; }
-    c.busy = 0; c.node = wrap; const b2 = dfBox(id); if (b2) b2.replaceChildren(wrap);
+    c.busy = 0; c.node = wrap; const b2 = dfBox(id); if (b2) { b2.replaceChildren(wrap); vrShown(id); }
   }
   function dfPanel(j, E, r, n) {
     const g = i => i >= 0 && !blank(r[i]) ? r[i] : '', url = g(E.fu), fid = driveIdOf(url), nm = E.nm >= 0 ? r[E.nm] || g(E.sup) : g(E.sup);
