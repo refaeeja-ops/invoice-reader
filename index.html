@@ -1082,6 +1082,7 @@ body.tab-d .topnav::after{content:"";margin-inline-start:auto;width:84px;height:
 @media (min-width:601px){.tt.dt .supw{min-height:0}.tt.dt .deb.empty{margin:0}#dSec .dtw #dT{max-height:max(320px,calc(100dvh - var(--dtop,300px)))}}
 .tt.dt .c-sup .supw{display:flex;align-items:center;gap:6px;max-width:100%}.tt.dt .c-sup .supi{flex:none;overflow:visible}
 @media (min-width:601px){.tt.dt th,.tt.dt th.ck{vertical-align:middle}.tt.dt th .hb{min-height:40px}.tt.dt td.c-id,.tt.dt td.de{padding-inline:6px}.tt.dt .c-sup .supn{max-width:none;white-space:normal}}
+#vqBar .vrm{margin:6px}.vqn{margin:6px 10px;font-size:13px;font-weight:700;color:#6a4500}.vrh small.vqn{margin:0;color:#6a4500}#vrQf .vrm{margin:8px 16px 0}#vrQf .vrm:last-child{margin-bottom:8px}#vrQf{max-height:30dvh;overflow:auto}.vrd[open]{grid-template-rows:auto auto minmax(0,1fr) auto}
 @media (min-width:1100px){.tt.dt{font-size:14.5px}.tt.dt th.srt{white-space:nowrap}.tt.dt td.c-sup{max-width:none}.tt.dt .c-sup .supn{max-width:clamp(260px,24vw,330px);white-space:nowrap}.tt.dt .c-dt,.tt.dt .ntb{font-size:14px}.tt.dt .idb,.tt.dt .deb{font-size:13.5px}.tt.dt .deb{max-width:150px}.tt.dt .c-sup>span:first-child{max-width:clamp(260px,24vw,330px)}#dT .tt:not(.dt){font-size:15px}}
 @media (min-width:601px){#dSortW:not(:has(.sortchip)){display:none}}
 @media (min-width:601px) and (max-width:900px){#dFlt .dpk{grid-template-columns:auto minmax(0,1fr)}.dpk .dps{order:3;grid-column:1/-1}#dFlt .vrq button{padding:0 10px}.dkp .dtc.pg{flex:1}}
@@ -1223,14 +1224,14 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
       <div id="dfSt"></div>
       <div class="dfpf"><button type="button" class="lnkb" data-dfx="all">مسح كل الفلاتر</button><button type="button" class="primary" id="dfDone">تم</button></div></div>
       <div class="dfchips" id="dfCh"></div><div id="dFo"></div></div>
-    <div class="dkp"><div class="dtot" id="dTot"></div><div class="dcf" id="dCf" role="group" aria-label="حالة المراجعة"></div><div class="dcf" id="dRs" role="group" aria-label="نوع الملخص" hidden><button type="button" data-drep="s" aria-pressed="true">🏢 حسب المورد</button><button type="button" data-drep="q" aria-pressed="false">📅 حسب الربع والمشروع</button><button type="button" data-drep="p" aria-pressed="false">📦 حسب المنتج</button></div><p class="tnote" id="dNote"></p></div><div id="dBv"></div><div id="dMs"></div><div class="dtw"><div class="dsortw" id="dSortW"></div><div class="dbulk" id="dBulk" hidden><b id="dBulkN"></b><span class="dbwho" id="dBulkW"></span><button type="button" class="lnkb" id="dBulkAll"></button><span class="dbsp"></span><button type="button" id="dBulkEd">✏️ تعديل المحددة</button><button type="button" class="dbx" id="dBulkClr">✕ إلغاء التحديد</button></div><div class="debar" id="deBar" hidden><b id="deBarT"></b><span><button type="button" id="deSaveAll" class="vgo">💾 حفظ التعديلات</button><button type="button" id="deUndoAll">تراجع عن التعديلات</button></span></div><div class="twrap" id="dT"></div></div>
+    <div class="dkp"><div class="dtot" id="dTot"></div><div class="dcf" id="dCf" role="group" aria-label="حالة المراجعة"></div><div class="dcf" id="dRs" role="group" aria-label="نوع الملخص" hidden><button type="button" data-drep="s" aria-pressed="true">🏢 حسب المورد</button><button type="button" data-drep="q" aria-pressed="false">📅 حسب الربع والمشروع</button><button type="button" data-drep="p" aria-pressed="false">📦 حسب المنتج</button></div><p class="tnote" id="dNote"></p></div><div id="dBv"></div><div id="vqBar" aria-live="polite"></div><div id="dMs"></div><div class="dtw"><div class="dsortw" id="dSortW"></div><div class="dbulk" id="dBulk" hidden><b id="dBulkN"></b><span class="dbwho" id="dBulkW"></span><button type="button" class="lnkb" id="dBulkAll"></button><span class="dbsp"></span><button type="button" id="dBulkEd">✏️ تعديل المحددة</button><button type="button" class="dbx" id="dBulkClr">✕ إلغاء التحديد</button></div><div class="debar" id="deBar" hidden><b id="deBarT"></b><span><button type="button" id="deSaveAll" class="vgo">💾 حفظ التعديلات</button><button type="button" id="deUndoAll">تراجع عن التعديلات</button></span></div><div class="twrap" id="dT"></div></div>
   </section>
   <section class="slip tsec" id="sSec" aria-label="قائمة الموردين">
     <div class="thd"><h2>قائمة الموردين <small>(SuppliersT)</small> <span id="sN"></span></h2><span class="tact"><input type="search" id="sQ" placeholder="بحث: اسم أو رقم ضريبي" aria-label="بحث"><button type="button" id="sSupNew">＋ مورد جديد</button><button type="button" id="sPrNew">＋ منتج جديد</button><button type="button" id="sPrEd">✏ تعديل منتج</button><button type="button" id="sRe">🔄 تحديث</button></span></div>
     <p class="tnote" id="sNote"></p><div class="twrap" id="sT"></div>
   </section>
 </main>
-<dialog class="vrd" id="vrDlg" aria-labelledby="vrT"><div class="vrh"><div><div class="vrsn"><h2 id="vrT"></h2><button type="button" id="vrSup" title="تغيير المورد" aria-label="تغيير المورد">✏️</button></div><small id="vrS"></small></div><button type="button" id="vrX" autofocus>✕ إغلاق</button></div>
+<dialog class="vrd" id="vrDlg" aria-labelledby="vrT"><div class="vrh"><div><div class="vrsn"><h2 id="vrT"></h2><button type="button" id="vrSup" title="تغيير المورد" aria-label="تغيير المورد">✏️</button></div><small id="vrS"></small> <small id="vrQn" class="vqn" aria-live="polite"></small></div><button type="button" id="vrX" autofocus>✕ إغلاق</button></div><div id="vrQf"></div>
   <div class="vrb"><div class="vrf"><div class="vrz"><span>ملف الفاتورة</span><button type="button" id="vrO" aria-label="تصغير">−</button><button type="button" id="vrI" aria-label="تكبير">+</button><button type="button" id="vrA1">الصفحة كاملة</button><a class="btn" id="vrL" target="_blank" rel="noopener">↗ فتح في Drive</a></div><div class="dfv" id="vrV" role="region" aria-label="ملف الفاتورة"></div><p class="vrmk" id="vrM" aria-live="polite"></p></div><div class="vre" id="vrE"></div></div>
   <div class="vrn"><button type="button" id="vrP">السابقة</button><button type="button" id="vrN">التالية</button><button type="button" class="sv" id="vrSv">💾 حفظ التعديل</button><button type="button" class="go" id="vrG"></button></div></dialog>
 <div class="rwd" id="rw" hidden role="dialog" aria-modal="true" aria-labelledby="rwT">
@@ -1371,7 +1372,7 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612311220'; window.APP_VERSION = V;
+(function () { var V = '202612311537'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1384,19 +1385,19 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); if (window.QR) QR.load().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612311220"></script>
-<script src="parse.js?v=202612311220"></script>
-<script src="export.js?v=202612311220"></script>
-<script src="ocr.js?v=202612311220"></script>
-<script src="digits.js?v=202612311220"></script>
-<script src="qr.js?v=202612311220"></script>
-<script src="split.js?v=202612311220"></script>
-<script src="scan.js?v=202612311220"></script>
-<script src="scan-ui.js?v=202612311220"></script>
-<script src="simple.js?v=202612311220"></script>
-<script src="closebtn.js?v=202612311220"></script>
-<script src="help.js?v=202612311220"></script>
-<script src="search-select.js?v=202612311220"></script>
+<script src="config.js?v=202612311537"></script>
+<script src="parse.js?v=202612311537"></script>
+<script src="export.js?v=202612311537"></script>
+<script src="ocr.js?v=202612311537"></script>
+<script src="digits.js?v=202612311537"></script>
+<script src="qr.js?v=202612311537"></script>
+<script src="split.js?v=202612311537"></script>
+<script src="scan.js?v=202612311537"></script>
+<script src="scan-ui.js?v=202612311537"></script>
+<script src="simple.js?v=202612311537"></script>
+<script src="closebtn.js?v=202612311537"></script>
+<script src="help.js?v=202612311537"></script>
+<script src="search-select.js?v=202612311537"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

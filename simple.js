@@ -5052,7 +5052,7 @@
     if (tabD.lim > D_STEP || !a || a.some((v, i) => v !== b[i])) { tabD.lim = D_STEP; drawTab('d'); } else { flQuiet(); dStLoad(); }
     dChk(); }
   // لا نبدّل بيانات الجدول أثناء تعديل أو حفظ أو نافذة مفتوحة: القيم المحمّلة هي التي تحمي تعديل جهاز آخر من الكتابة فوقه
-  const dHold = () => deIn.size || vr.pend.size || vr.busy || deUnsaved() || document.querySelector('dialog[open]') || $('dFlt').classList.contains('open');
+  const dHold = () => deIn.size || vr.pend.size || vqN() || deUnsaved() || document.querySelector('dialog[open]') || $('dFlt').classList.contains('open');
   let dChkT = 0;
   function dNeed() { tabD.need = true; tabD.chkAt = 0; clearTimeout(dChkT); dChkT = setTimeout(dChk, 3000); } // بعد رفع فواتير إلى الإقرار
   async function dChk() {
@@ -5081,6 +5081,7 @@
     b.onclick = more; if (window.IntersectionObserver) { dMoreIO = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) more(); }, { root: box, rootMargin: '600px 0px' }); dMoreIO.observe(tr); }
   }
   function drawTab(t) {
+    if (t === 'd' && vq.size) vqLay();
     const o = t === 'd' ? tabD : tabS, j = o.data; if (!j) return;
     const q = tq($(o.Q).value).trim(); let V = null, rows = q ? j.rows.filter(r => r.some(v => tq(v).includes(q))) : j.rows;
     { const E0 = t === 'd' && j.lists ? deCols(j) : null; if (E0) { dfFill(j, E0); V = dView(j, E0); rows = V.rows; dfUi(); } }
@@ -5176,7 +5177,7 @@
   $('dCf').addEventListener('click', e => { const b = e.target.closest('[data-dcf]'); if (!b) return; const k = tabD.cf = b.dataset.dcf; drawTab('d'); const n = $('dCf').querySelector(`[data-dcf="${k}"]`); if (n) n.focus(); });
   // ---------- 🔎 نافذة مراجعة الفاتورة: ملفها بجانب بياناتها، وتُفتح من أي سطر في قائمة الإقرار (دُمج التبويبان 31 ديسمبر) ----------
   // «✓ روجعت» تُحفظ في ورقة «مراجعة الفواتير» (invRev)، وتزول وحدها إن تغيّرت البيانات الأساسية بعدها. كود إقرار أقدم: كل شيء يعمل بلا العلامة
-  const vr = { ids: [], cur: null, D: null, O: null, ask: null, err: '', busy: false, pend: new Map(), t: 0, sending: false, z: 1, zn: 1, fk: null, mk: null, hd: null, raf: 0, hdT: 0 };
+  const vr = { ids: [], cur: null, D: null, O: null, ask: null, err: '', get busy() { return vqIn(this.cur); }, pend: new Map(), t: 0, sending: false, z: 1, zn: 1, fk: null, mk: null, hd: null, raf: 0, hdT: 0 };
   const vrQN = q => `الربع ${q[1]}`, vrQOf = (E, r) => dfQOf(String(r[E.dt] || '').slice(0, 10));
   const vrIn = () => { const j = tabD.data, E = j && j.lists ? deCols(j) : null; return { j, E }; };
   const vrRow = id => { const { j, E } = vrIn(); return E ? j.rows.find(r => String(r[E.id]) === String(id)) : null; };
@@ -5188,6 +5189,9 @@
   // بحث داخل القائمة برقم InvID أو رقم الفاتورة (طلب المستخدم 31 ديسمبر): يكفي جزء من الرقم، بلا فرق بين الأحرف الكبيرة والصغيرة ولا الشرطات والمسافات
   const vrKey = v => P.normDigits(String(v ?? '')).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
   const vrHit = (E, r, q) => [r[E.id], r[E.no]].some(v => vrKey(v).includes(q)), vrSame = (E, r, q) => [r[E.id], r[E.no]].some(v => vrKey(v) === q);
+  // حفظ تعديلات نافذة المراجعة في الخلفية (طلب المستخدم 31 ديسمبر): invId → { D, ch, inv, seen, rev, st: 'wait' | 'run' | 'fail', … }
+  // كل تعديل محفوظ أيضًا على الجهاز حتى يؤكد الإقرار حفظه، فلا يضيع إن أُغلقت الصفحة، والفاشل يبقى ظاهرًا حتى يُحفظ أو يُتجاهل
+  const vq = new Map(), VQK = 'invoice-revq:', vqIn = id => { const o = vq.get(String(id)); return !!o && o.st !== 'fail'; }, vqN = st => [...vq.values()].filter(o => (o.st === 'fail') === (st === 'fail')).length;
   const vrRe = () => { if (tabD.data && curTab === 'd') drawTab('d'); };
   const vrList = id => { vr.ids = (tabD.rowsShown || []).slice(); vrOpen(id); };
   // نافذة المراجعة
@@ -5207,14 +5211,18 @@
   const vrDirty = () => !!(vr.cur && $('vrDlg').open && VR_F.some(f => vrCh(f[0])));
   function vrOpen(id) {
     const { E } = vrIn(), r = vrRow(id); if (!r) { toast('حدّث صفحة الإقرار ثم أعد المحاولة'); return; }
-    if (deP[r[E.id]] || deIn.has(String(r[E.id]))) { toast('لهذه الفاتورة تعديلات لم تُحفظ بعد: احفظها أولًا'); return; }
-    vr.cur = String(id); vr.O = {}; VR_F.forEach(([k]) => { const v = E[k] >= 0 ? r[E[k]] ?? '' : ''; vr.O[k] = k === 'dt' ? String(v).slice(0, 10) : (k === 'am' || k === 'vt') && isFinite(dfNum(v)) && !blank(v) ? dfNum(v).toFixed(2) : String(v); });
-    vr.D = Object.assign({}, vr.O); vr.seen = vrSeen(E, r); vr.lock = vrLock(E, r); vr.as = E.by >= 0 && !/^application/i.test(String(r[E.by] || '')); vr.ask = null; vr.err = ''; vr.need = false;
-    const d = $('vrDlg'); if (!d.open) d.showModal();
+    if (deP[r[E.id]] || deIn.has(String(r[E.id])) && !vqIn(id)) { toast('لهذه الفاتورة تعديلات لم تُحفظ بعد: احفظها أولًا'); return; }
+    vr.cur = String(id); vr.need = false; vr.ask = null; const d = $('vrDlg'); if (!d.open) d.showModal();
     const url = E.fu >= 0 ? String(r[E.fu] || '') : '', V = $('vrV'); $('vrL').hidden = !driveIdOf(url); if (driveIdOf(url)) $('vrL').href = url;
     vrUnmark(); vr.fk = null; vrSetZ(vr.z); vrSay(''); V.scrollTop = V.scrollLeft = 0; delete V.dataset.done; delete V.dataset.dfload;
     if (driveIdOf(url)) { V.dataset.dfload = vr.cur; V.innerHTML = '<p class="dfmsg">⏳ جارٍ جلب ملف الفاتورة…</p>'; dfLoad(vr.cur); } else V.innerHTML = '<p class="dfmsg">⚠ لا يوجد ملف مرتبط بهذه الفاتورة في الإقرار</p>';
-    vrForm(); $('vrE').scrollTop = 0;
+    vrLoad(); $('vrE').scrollTop = 0;
+  }
+  function vrLoad() { // بيانات السطر إلى الخانات (الملف لا يُعاد تحميله)
+    const { E } = vrIn(), r = vrRow(vr.cur); if (!r) return; vr.O = {}; VR_F.forEach(([k]) => { const v = E[k] >= 0 ? r[E[k]] ?? '' : ''; vr.O[k] = k === 'dt' ? String(v).slice(0, 10) : (k === 'am' || k === 'vt') && isFinite(dfNum(v)) && !blank(v) ? dfNum(v).toFixed(2) : String(v); });
+    vr.D = Object.assign({}, vr.O); vr.seen = vrSeen(E, r); vr.lock = vrLock(E, r); vr.as = E.by >= 0 && !/^application/i.test(String(r[E.by] || '')); vr.ask = null; vr.err = '';
+    const o = vq.get(vr.cur); if (o && o.st === 'fail') { o.ch.forEach(k => { if (!vrRo(k)) vr.D[k] = o.D[k]; }); if (VR_F.some(f => vrCh(f[0]))) vr.err = o.err; else vqDel(o); }
+    vrForm(); vqDraw();
   }
   function vrForm() {
     const { j, E } = vrIn(), D = vr.D, L = j.lists, sid = vr.seen.sup, opt = (a, v, t) => `<option value="">بدون ${t}</option>` + a.map(([id, n]) => `<option value="${esc(id)}"${String(id) === String(v) ? ' selected' : ''}>${esc(n)}</option>`).join('');
@@ -5238,27 +5246,86 @@
     VR_F.forEach(([k]) => { const f = $('vrF-' + k); if (!f) return; const c = vrCh(k), l = f.closest('label'), o = vr.O[k]; l.classList.toggle('ch', c); l.querySelector('.was').textContent = c ? 'كانت: ' + (blank(o) ? 'فارغة' : k === 'pd' || k === 'pj' ? deName(j, k === 'pj', o) : k === 'am' || k === 'vt' ? money(o) : k === 'dt' ? vrDmy(o) : o) : ''; const rq = ms.includes(k); l.classList.toggle('req', rq); if (rq) l.querySelector('.was').textContent = (k === 'pd' && f.options.length < 2 ? 'لا منتجات مربوطة بهذا المورد' : 'مطلوب لإتمام المراجعة') + (c ? ' · كانت: ' + (k === 'pm' ? o : deName(j, k === 'pj', o)) : ''); if (k === 'dt') { const b = c && !vrIsD(D.dt), p = $('vrDp'); l.classList.toggle('bad', b); if (b) l.querySelector('.was').textContent = 'اكتبه يوم/شهر/سنة، مثل 14/10/2026'; if (p) p.disabled = vr.busy; } f.disabled = vr.busy || vrRo(k) && !VR_ZK[k]; });
     if ($('vrPa')) $('vrPa').hidden = !blank(D.pd) || !vr.seen.sup; // مورد بلا منتجات: يضيفها أو يربطها من هنا بنفس نوافذ «📦 منتج»
     $('vrT').textContent = String(E.nm >= 0 && r[E.nm] || r[E.sup] || ''); $('vrSup').hidden = !!(vr.lock || vr.as); $('vrSup').disabled = !!vr.busy; $('vrS').textContent = `${idT(vr.cur)} · الفاتورة ${i + 1} من ${vr.ids.length}${rv ? ' · ✓ روجعت' : ''}`;
-    $('vrP').disabled = vr.busy || i < 1; $('vrN').disabled = vr.busy || i >= vr.ids.length - 1; $('vrX').disabled = vr.busy;
+    $('vrP').disabled = i < 1; $('vrN').disabled = i >= vr.ids.length - 1;
     const s = $('vrSv'), g = $('vrG'); s.hidden = g.hidden = vr.lock; if (!has) g.hidden = true; s.disabled = g.disabled = vr.busy; if (!vr.busy) s.disabled = !dirty; g.classList.toggle('no', !!ms.length && (dirty || !rv));
-    s.textContent = vr.busy ? '⏳ جارٍ الحفظ…' : '💾 حفظ التعديل'; g.textContent = dirty ? '✓ حفظ وتمت المراجعة' : rv ? '↩ إلغاء علامة «روجعت»' : '✓ تمت المراجعة، التالية';
+    s.textContent = vr.busy ? '⏳ يُحفظ في الخلفية' : '💾 حفظ التعديل'; g.textContent = dirty ? '✓ حفظ وتمت المراجعة' : rv ? '↩ إلغاء علامة «روجعت»' : '✓ تمت المراجعة، التالية';
   }
-  async function vrSave(mark) {
-    const D = vr.D, id = vr.cur, a = vrNum(D.am), t = vrNum(D.vt), no = P.normDigits(D.no).trim(), { E } = vrIn();
+  function vrSave(mark) { // يتحقق فورًا، ثم يُرسل في الخلفية ولا يوقف الانتقال
+    const D = vr.D, id = vr.cur, a = vrNum(D.am), t = vrNum(D.vt), no = P.normDigits(D.no).trim(), { E } = vrIn(), r = vrRow(id);
     const bad = !no ? ['no', 'اكتب رقم الفاتورة.'] : !vrIsD(D.dt) ? ['dt', 'اكتب التاريخ يوم/شهر/سنة، أو اختره من أيقونة التقويم.'] : !(a > 0) ? ['am', 'اكتب مبلغًا أكبر من صفر.'] : !(t > 0) ? ['vt', 'اكتب ضريبة أكبر من صفر.'] : t >= a ? ['vt', 'الضريبة أكبر من مبلغ الفاتورة أو تساويه.'] : null;
-    if (bad) { vr.err = bad[1]; vr.ask = null; vrUi(); $('vrE').scrollTop = 0; $('vrF-' + bad[0]).focus(); return false; }
-    const r0 = vrRow(id), was = E.rv >= 0 && r0 && !blank(r0[E.rv]), inv = { SupID: vr.seen.sup, InvoiceNo: no, Date: D.dt, Total: a, Vat: t, Product: D.pd, Project: D.pj };
+    if (bad || !r) { vr.err = bad ? bad[1] : 'حدّث صفحة الإقرار ثم أعد المحاولة'; vr.ask = null; vrUi(); $('vrE').scrollTop = 0; if (bad) $('vrF-' + bad[0]).focus(); return false; }
+    const was = E.rv >= 0 && !blank(r[E.rv]), inv = { SupID: vr.seen.sup, InvoiceNo: no, Date: D.dt, Total: a, Vat: t, Product: D.pd, Project: D.pj };
     if (vrCh('pm')) inv.Payment = D.pm; if (vrCh('nt')) inv.Note = D.nt.trim();
-    vr.busy = true; vr.err = ''; vr.ask = null; vrUi(); let k;
-    try { k = await gsPost({ action: 'invEdit', invId: id, inv, seen: vr.seen, rev: mark || was ? 1 : 0 }, { ms: 120000, noRetry: true });
-      if (!k || !('ok' in k) || (k.error && /غير معروف/.test(k.error))) throw new Error(PR_OLD); if (!k.ok) throw Object.assign(new Error(k.error || 'تعذّر الحفظ'), { code: k.code }); }
-    catch (e) { vr.busy = false; vr.err = e.message; if (e.code === 'conflict') dNeed(); vrUi(); $('vrE').scrollTop = 0; return false; }
-    const r = vrRow(id), n = vrIn().E; // نحدّث السطر في الجدول فورًا، والتحديث الكامل يأتي في الخلفية
-    if (r) { const p = { no, dt: D.dt, am: a, vt: t, pd: D.pd, pj: D.pj, pm: 'Payment' in inv ? D.pm : undefined, nt: 'Note' in inv ? inv.Note : undefined }; Object.keys(p).forEach(c => { if (p[c] !== undefined && n[c] >= 0) r[n[c]] = p[c]; }); if (n.src >= 0 && k.src) r[n.src] = k.src; if (n.rv >= 0) r[n.rv] = k.rev || ''; vr.seen = vrSeen(n, r); }
-    vr.O = Object.assign({}, D); vr.busy = false; vr.need = false; dNeed();
-    if (r && n.rv >= 0 && !blank(r[n.rv]) && vrMiss().length) vrMark(id, false); // مُسح مشروعها أو طريقة دفعها: تعود «لم تُراجع»
-    const q = dfQOf(D.dt); toast(dfMode === 'q' && q !== dfV('dfQ') ? `✓ حُفظ التعديل، وانتقلت الفاتورة إلى ${vrQN(q)} · ${q.slice(3)}` : '✓ حُفظ التعديل');
+    const p = { no, dt: D.dt, am: a, vt: t, pd: D.pd, pj: D.pj }; if ('Payment' in inv) p.pm = D.pm; if ('Note' in inv) p.nt = inv.Note;
+    const o = { id, t: Date.now() + '-' + Math.random().toString(36).slice(2, 8), who: gs && gs.email || '', nm: String(E.nm >= 0 && r[E.nm] || ''), D: Object.assign({}, D), ch: VR_F.map(f => f[0]).filter(vrCh), inv, seen: vr.seen, p, rev: mark || was ? 1 : 0, miss: vrMiss().length ? 1 : 0, st: 'wait', n: 0 };
+    const w = vr.pend.get(id); if (w && (w.on || ['no', 'dt', 'am', 'vt'].some(k => o.ch.includes(k)))) { vr.pend.delete(id); if (E.rv >= 0) o.rv0 = w.prev; } // العلامة تُرسل مع التعديل نفسه
+    vq.set(id, o); vqPut(o); deIn.add(id); vqLay(); vr.O = Object.assign({}, D); vr.seen = vrSeen(E, r); vr.err = ''; vr.ask = null; vr.need = false; vqDraw(); vqRun();
+    const q = dfQOf(D.dt); if (dfMode === 'q' && q !== dfV('dfQ')) toast(`تنتقل الفاتورة ${idT(id)} إلى ${vrQN(q)} · ${q.slice(3)}`);
     return true;
   }
+  const vqPut = o => { o.at = Date.now(); try { localStorage.setItem(VQK + o.id, JSON.stringify(Object.assign({}, o, { on: undefined, old: undefined }))); } catch { } };
+  const vqGet = id => { try { return JSON.parse(localStorage.getItem(VQK + id) || 'null'); } catch { return null; } };
+  const vqDel = o => { if (vq.get(o.id) === o) vq.delete(o.id); const x = vqGet(o.id); if (!x || x.t === o.t) try { localStorage.removeItem(VQK + o.id); } catch { } };
+  function vqLay() { // القيم الجديدة تظهر في الجدول فورًا، وتبقى القديمة لإعادتها إن فشل الحفظ
+    const { j, E } = vrIn(); if (!E) return;
+    vq.forEach(o => { if (o.st === 'fail' || o.on === j) return; const r = vrRow(o.id); if (!r) return; o.on = j; o.old = {};
+      Object.keys(o.p).concat('rv').forEach(c => { if (E[c] < 0) return; o.old[c] = c === 'rv' && o.rv0 !== undefined ? o.rv0 : r[E[c]]; r[E[c]] = c === 'rv' ? (o.rev ? r[E.rv] || '1' : '') : o.p[c]; }); });
+  }
+  const vqSame = (E, r, p) => Object.keys(p).every(k => { if (!(E[k] >= 0)) return true; const v = r[E[k]] ?? ''; return k === 'am' || k === 'vt' ? Math.abs(dfNum(v) - p[k]) < .005 : (k === 'dt' ? String(v).slice(0, 10) : String(v).trim()) === String(p[k]).trim(); });
+  async function vqCheck(o) { // رفض «تغيّرت بعد التحميل»: قد يكون تعديلنا نفسه وصل وضاع رده. نقرأ السطر من الإقرار ونقارن
+    const k = await gsPost({ action: 'tabData', kind: 'decl' }, { ms: 120000, noRetry: true }), F = k && k.ok && k.lists && deCols(k), n = F && k.rows.find(r => String(r[F.id]) === o.id); if (!n) return null;
+    const { j } = vrIn(), r = vrRow(o.id); if (r && j.head.join('|') === k.head.join('|')) { r.splice(0, r.length, ...n); o.old = null; } else dNeed();
+    return vqSame(F, n, o.p) ? { ok: true, rev: F.rv >= 0 ? n[F.rv] || '' : '' } : false;
+  }
+  // كود الإقرار 20261264 فأحدث: تُرسل الخانات المتغيرة فقط، فتُكتب وحدها. الكود الأقدم يحتاج الخانات كلها ولا يكتب إلا المختلف
+  const VQ_N = { no: 'InvoiceNo', dt: 'Date', am: 'Total', vt: 'Vat', pd: 'Product', pj: 'Project', pm: 'Payment', nt: 'Note' }, vqPart = o => { const p = {}; o.ch.forEach(k => { p[VQ_N[k]] = o.inv[VQ_N[k]]; }); return p; };
+  let vqBusy = false, vqT = 0, vqDone = 0;
+  async function vqRun() {
+    if (vqBusy || !GURL || !gs) return; vqBusy = true; clearTimeout(vqT); let wait = 0;
+    try { for (;;) {
+      const o = [...vq.values()].find(x => x.st !== 'fail' && x.who === gs.email); if (!o) break;
+      if (!navigator.onLine) break; // يُستأنف عند عودة الاتصال
+      const x = vqGet(o.id); if (o.n && (!x || x.t !== o.t)) { vqDel(o); deIn.delete(o.id); dNeed(); vqAfter(o); continue; } // أكملته صفحة أخرى للتطبيق
+      o.st = 'run'; o.n++; vqPut(o); vqDraw(); let k, net = '';
+      try { k = await gsPost(Object.assign({ action: 'invEdit', invId: o.id, inv: o.inv, seen: o.seen, rev: o.rev }, srv.ver >= 20261264 ? { part: 1, inv: vqPart(o) } : {}), { ms: 120000, noRetry: true });
+        if (!k || k.busy) net = k && k.error || 'الإقرار مشغول الآن'; else if (!('ok' in k) || (k.error && /غير معروف/.test(k.error))) k = { ok: false, error: PR_OLD };
+        else if (k.code === 'conflict') { const c = await vqCheck(o); if (c) k = c; else if (c === null) net = k.error; } }
+      catch (e) { net = e.message || 'تعذّر الاتصال بالإقرار'; }
+      if (net) { if (!navigator.onLine) { o.st = 'wait'; o.n--; break; } if (o.n < 3) { o.st = 'wait'; wait = o.n * 5000; break; } }
+      if (!net && k.ok) vqOk(o, k); else vqFail(o, net || k.error || 'تعذّر الحفظ', !!net, k && k.code);
+    } } finally { vqBusy = false; }
+    if (wait) vqT = setTimeout(vqRun, wait); else if (vqDone && !vqN()) { if (!vqN('fail') && !$('vrDlg').open) toast(vqDone === 1 ? '✓ حُفظ التعديل في الإقرار' : `✓ حُفظت تعديلات ${vrCnt(vqDone)} في الإقرار`); vqDone = 0; }
+    vqDraw();
+  }
+  function vqOk(o, k) {
+    const { E } = vrIn(), r = vrRow(o.id); vqDel(o); deIn.delete(o.id); vqDone++;
+    if (r) { if (E.src >= 0 && k.src) r[E.src] = k.src; if (E.rv >= 0) { r[E.rv] = k.rev || ''; if (o.rev && o.miss) vrMark(o.id, false); else if (o.rev && !k.rev) vrMark(o.id, true); } } // مُسح مشروعها أو منتجها أو طريقة دفعها: تعود «لم تُراجع»
+    dNeed(); vqAfter(o);
+  }
+  function vqFail(o, err, net, code) {
+    const { j, E } = vrIn(), r = vrRow(o.id); if (r && o.old && o.on === j) Object.keys(o.old).forEach(c => { r[E[c]] = o.old[c]; });
+    Object.assign(o, { st: 'fail', err, net, n: 0, on: null, old: null }); vqPut(o); deIn.delete(o.id); if (code === 'conflict') dNeed();
+    if (vr.cur !== o.id || !$('vrDlg').open) toast(`⛔ لم يُحفظ تعديل الفاتورة ${idT(o.id)}: ${err}`); vqAfter(o);
+  }
+  function vqAfter(o) { vqDraw(); vrRe(); if ($('vrDlg').open && vr.cur === o.id) vrLoad(); }
+  function vqDraw() { // «يُحفظ في الخلفية» والتنبيه الدائم لما لم يُحفظ، في صفحة الإقرار وداخل النافذة
+    const n = vqN(), F = [...vq.values()].filter(o => o.st === 'fail'), off = !navigator.onLine;
+    const h = c => F.filter(o => o.id !== c).map(o => `<p class="vrm e" role="alert">⛔ لم يُحفظ تعديل ${esc(idT(o.id))}${o.nm ? ' · ' + esc(o.nm) : ''}: ${esc(o.err)} <button type="button" data-vqo="${esc(o.id)}">افتحها</button>${o.net ? `<button type="button" data-vqr="${esc(o.id)}">أعد المحاولة</button>` : ''}</p>`).join('');
+    const t = n ? `⏳ ${off ? 'بانتظار الاتصال لحفظ' : 'يُحفظ في الخلفية:'} ${vrCnt(n)}` : '';
+    vrSet($('vqBar'), h('') + (t ? `<p class="vqn">${t}</p>` : '')); vrSet($('vrQf'), $('vrDlg').open ? h(vr.cur) : ''); $('vrQn').textContent = t; if ($('vrDlg').open && vr.cur) vrUi(); deBar();
+  }
+  const vqClick = e => { const b = e.target.closest('[data-vqo],[data-vqr]'); if (!b) return; const id = b.dataset.vqo || b.dataset.vqr, o = vq.get(id); if (!o) { vqDraw(); return; }
+    if (b.dataset.vqr) { o.st = 'wait'; o.n = 0; o.t = Date.now() + '-r'; vqPut(o); deIn.add(id); vqLay(); vqDraw(); vrRe(); vqRun(); return; }
+    const go = () => { if (!vr.ids.includes(id)) vr.ids = (tabD.rowsShown || []).includes(id) ? tabD.rowsShown.slice() : [id]; vrOpen(id); }; if ($('vrDlg').open) vrGo(go); else { vr.ids = (tabD.rowsShown || []).slice(); go(); } };
+  $('vqBar').onclick = $('vrQf').onclick = vqClick;
+  // ما بقي من جلسة سابقة: الفاشل يظهر فورًا، وغير المؤكد يُرسل بعد 3 دقائق من آخر محاولة (قد تكون صفحة أخرى للتطبيق ترسله الآن)، والإقرار يرفض الكتابة فوق أي تغيير أحدث
+  function vqResume() {
+    let next = 0; try { Object.keys(localStorage).filter(k => k.startsWith(VQK)).forEach(k => { const o = vqGet(k.slice(VQK.length)); if (!o || !o.id || vq.has(o.id) || !gs || o.who !== gs.email) return;
+      const left = o.st === 'fail' ? 0 : o.at + 180000 - Date.now(); if (left > 0) { next = Math.max(next, left); return; } if (deP[o.id]) return; if (o.st !== 'fail') { o.st = 'wait'; o.n = 0; deIn.add(o.id); } vq.set(o.id, o); }); } catch (e) { console.warn(e); }
+    if (vq.size) { vqLay(); vqDraw(); vrRe(); vqRun(); } if (next) setTimeout(vqResume, next + 1000);
+  }
+  setTimeout(vqResume, 1500); addEventListener('online', () => { vqDraw(); vqRun(); }); addEventListener('offline', vqDraw);
+  addEventListener('storage', e => { if (!e.key || !e.key.startsWith(VQK) || e.newValue) return; const o = vq.get(e.key.slice(VQK.length)); if (o && o.st === 'fail') { vq.delete(o.id); vqDraw(); } });
   // العلامة وحدها تُحفظ في الخلفية دفعة واحدة، ولا توقف الانتقال إلى الفاتورة التالية
   function vrMark(id, on) { const { E } = vrIn(), r = vrRow(id); if (!r) return; const o = vr.pend.get(id); vr.pend.set(id, { on, seen: vrSeen(E, r), prev: o ? o.prev : r[E.rv] ?? '' }); r[E.rv] = on ? '1' : ''; clearTimeout(vr.t); vr.t = setTimeout(vrFlush, 1200); }
   async function vrFlush() {
@@ -5266,13 +5333,13 @@
     try { const k = await gsPost({ action: 'invRev', items: M.map(([invId, o]) => ({ invId, on: o.on, seen: o.seen })) }, { ms: 120000 }); if (!k || !k.ok || !k.results) throw new Error(k && k.error || 'رد غير متوقع من الإقرار'); k.results.forEach(x => { res[x.invId] = x; }); } catch (e) { err = e.message; }
     let bad = 0, msg = err; M.forEach(([id, o]) => { const x = res[id], good = !err && x && x.ok, nw = vr.pend.get(id), r = vrRow(id), { E } = vrIn();
       if (!good) { bad++; msg = msg || x && x.error || ''; if (x && x.code === 'conflict') dNeed(); }
-      if (nw !== o) { if (good) nw.prev = o.on ? '1' : ''; return; } // تغيّرت أثناء الإرسال: تُرسل من جديد
+      if (nw !== o) { if (good && nw) nw.prev = o.on ? '1' : ''; return; } // تغيّرت أثناء الإرسال: تُرسل من جديد
       vr.pend.delete(id); if (r && E.rv >= 0) r[E.rv] = good ? (o.on ? r[E.rv] || '1' : '') : o.prev; });
     vr.sending = false; if (bad) toast(`⚠ لم تُحفظ علامة «روجعت» لـ ${vrCnt(bad)}: ${msg}`);
     if (vr.pend.size) vr.t = setTimeout(vrFlush, 300); if (bad) { vrRe(); if ($('vrDlg').open) vrUi(); }
   }
   const vrClose = () => { vrUnmark(); vr.fk = null; vr.ask = null; vr.cur = null; $('vrDlg').close(); vrRe(); };
-  const vrGo = f => { if (vr.busy) return; if (vrDirty()) { vr.ask = f; vrUi(); $('vrE').scrollTop = 0; } else f(); };
+  const vrGo = f => { if (vrDirty()) { vr.ask = f; vrUi(); $('vrE').scrollTop = 0; } else f(); };
   const vrStep = n => () => { const id = vr.ids[vr.ids.indexOf(vr.cur) + n]; if (id != null) vrOpen(id); };
   $('vrX').onclick = () => vrGo(vrClose); $('vrDlg').addEventListener('cancel', e => { e.preventDefault(); vrGo(vrClose); });
   $('vrP').onclick = () => vrGo(vrStep(-1)); $('vrN').onclick = () => vrGo(vrStep(1));
@@ -5356,10 +5423,10 @@
   $('vrE').addEventListener('focusin', e => { const k = e.target.dataset && e.target.dataset.vrx; if (VR_ZK[k]) vrZoom(k); });
   $('vrE').addEventListener('click', e => { const k = e.target.dataset && e.target.dataset.vrx; if (VR_ZK[k] && vr.fk !== k) vrZoom(k); }); // الخانة نشطة أصلًا والضغط عليها ثانية بعد «الصفحة كاملة»
   { let t; const f = () => { clearTimeout(t); t = setTimeout(() => { if ($('vrDlg').open && vr.mk && vr.mk.isConnected) vrFly(vr.mk, vrFit(vr.mk)); }, 120); }; if (window.visualViewport) visualViewport.addEventListener('resize', f); addEventListener('resize', f); } // ظهور لوحة المفاتيح أو تدوير الجهاز
-  $('vrSv').onclick = async () => { if (vrDirty() && await vrSave(false)) { vrForm(); vrRe(); } };
-  $('vrG').onclick = async () => { const { E } = vrIn(), r = vrRow(vr.cur), rv = r && !blank(r[E.rv]);
+  $('vrSv').onclick = () => { if (vrDirty() && vrSave(false)) { vrForm(); vrRe(); } };
+  $('vrG').onclick = () => { const { E } = vrIn(), r = vrRow(vr.cur), rv = r && !blank(r[E.rv]);
     if (vrMiss().length && (vrDirty() || !rv)) { vr.need = true; vr.err = ''; vr.ask = null; vrUi(); const l = $('vrF-' + vrMiss()[0]).closest('label'), b = l.querySelector('.ssb') || l.querySelector('select'); $('vrE').scrollTop = 0; b.focus(); return; }
-    if (vrDirty()) { if (!await vrSave(true)) return; } else { vrMark(vr.cur, !rv); if (rv) { vrUi(); vrRe(); return; } }
+    if (vrDirty()) { if (!vrSave(true)) return; } else { vrMark(vr.cur, !rv); if (rv) { vrUi(); vrRe(); return; } }
     const i = vr.ids.indexOf(vr.cur), n = vr.ids.slice(i + 1).concat(vr.ids.slice(0, i)).find(id => { const x = vrRow(id); return x && blank(x[E.rv]) && !vrLock(E, x); });
     vrRe(); if (n != null) vrOpen(n); else { vrClose(); toast('✓ انتهت مراجعة كل الفواتير في هذا الاختيار'); } };
   { const f = e => { const t = e.target; let k = t.dataset && t.dataset.vrx; if (vr.busy) return;
@@ -5368,10 +5435,10 @@
     else if (k === 'dt') { if (e.type === 'input' && !/^delete/.test(e.inputType || '') && t.selectionStart === t.value.length) t.value = vrDSl(t.value); vr.D.dt = vrIso(t.value) || t.value; const p = $('vrDp'); if (p && vrIsD(vr.D.dt)) p.value = vr.D.dt; }
     else vr.D[k] = t.value;
     vr.ask = null; vr.err = ''; vrUi(); }; $('vrE').addEventListener('input', f); $('vrE').addEventListener('change', f); }
-  $('vrE').addEventListener('click', async e => { const b = e.target.closest('[data-vra]'); if (!b || vr.busy) return; const a = b.dataset.vra, f = vr.ask;
+  $('vrE').addEventListener('click', e => { const b = e.target.closest('[data-vra]'); if (!b || vr.busy) return; const a = b.dataset.vra, f = vr.ask;
     if (a === 'padd' || a === 'plink') { prOpen(a === 'padd' ? 'add' : 'link', { sup: String(vr.seen.sup), pid: null, inv: 1, vid: vr.cur }); return; }
     if (a === 'vat') { vr.D.vt = (Math.round(vrNum(vr.D.am) * 15 / 115 * 100) / 100).toFixed(2); $('vrF-vt').value = money(vr.D.vt); vrUi(); }
-    else if (a === 'drop') { vr.D = Object.assign({}, vr.O); vr.ask = null; f(); } else if (a === 'undo') { const id = vr.cur; vrGo(() => { vrClose(); unOpen(id); }); } else if (a === 'save') { if (await vrSave(false)) { vrRe(); f(); } } });
+    else if (a === 'drop') { const o = vq.get(vr.cur); if (o && o.st === 'fail') vqDel(o); vr.D = Object.assign({}, vr.O); vr.ask = null; vr.err = ''; vqDraw(); f(); } else if (a === 'undo') { const id = vr.cur; vrGo(() => { vrClose(); unOpen(id); }); } else if (a === 'save') { if (vrSave(false)) { vrRe(); f(); } } });
   $('vrSup').onclick = () => { const id = vr.cur; vrGo(() => { vrClose(); ieOpen(id); }); };
   // ملف الفاتورة من مجلد الوجهة: نافذة تحت سطرها عند الضغط على رقمها (InvFileDoc، معاينة Drive)
   const driveIdOf = u => { const m = String(u || '').match(/\/d\/([\w-]{20,})/) || String(u || '').match(/[?&]id=([\w-]{20,})/); return m ? m[1] : ''; };
@@ -5512,7 +5579,7 @@
     if (!tabD.sel.size) tabD.selSup = null; }
   // ارتفاع القائمة = ما تبقى من الشاشة تحت الجزء العلوي (طلب المستخدم 31 ديسمبر)
   const dFit = () => { const t = $('dT'); if (!t || !t.offsetParent) return; const v = Math.round(t.getBoundingClientRect().top + scrollY + (document.body.classList.contains('dbon') ? 78 : 10)) + 'px'; if (t.style.getPropertyValue('--dtop') !== v) t.style.setProperty('--dtop', v); };
-  if (window.ResizeObserver) { const o = new ResizeObserver(dFit); [$('topNav'), $('offBar'), $('dFlt'), $('dTot').parentNode, $('dBv'), $('dMs'), $('deBar'), $('dSortW')].forEach(e => { if (e) o.observe(e); }); } addEventListener('resize', dFit);
+  if (window.ResizeObserver) { const o = new ResizeObserver(dFit); [$('topNav'), $('offBar'), $('dFlt'), $('dTot').parentNode, $('dBv'), $('vqBar'), $('dMs'), $('deBar'), $('dSortW')].forEach(e => { if (e) o.observe(e); }); } addEventListener('resize', dFit);
   function dBulkBar(j, E, RS) { requestAnimationFrame(dFit);
     const b = $('dBulk'), n = E ? tabD.sel.size : 0; b.hidden = !n; document.body.classList.toggle('dbon', !!n); if (!n) return;
     const ss = tabD.selSup, r0 = j.rows.find(r => String(r[E.sup]) === ss), nm = r0 ? (E.nm >= 0 ? r0[E.nm] || ss : ss) : ss;
@@ -6103,7 +6170,7 @@
     toast(`جارٍ تنزيل ملف Excel (${body.length} ${body.length === 1 ? 'صف' : 'صفوف'})${deCount() ? '. التعديلات غير المحفوظة ليست فيه' : ''}`);
   };
   $('deUndoAll').onclick = () => { Object.keys(deP).forEach(k => { if (!deIn.has(k)) delete deP[k]; }); drawTab('d'); toast('أُلغيت التعديلات غير المحفوظة'); };
-  addEventListener('beforeunload', e => { if (deCount() || vr.pend.size || vr.busy || vrDirty()) { e.preventDefault(); e.returnValue = ''; } });
+  addEventListener('beforeunload', e => { if (deCount() || vr.pend.size || vqN() || vrDirty()) { e.preventDefault(); e.returnValue = ''; } });
   // زر «⏻ إغلاق» (18 ديسمبر): المتصفح لا يسمح بإغلاق صفحة فتحها المستخدم (iPad/iPhone وتطبيق الشاشة الرئيسية)،
   // فالزر (اختيار المستخدم): نافذة تشرح طريقة الإغلاق، وتنبّه أولًا إن كان شيء لم يُحفظ بعد
   function clsPend() { const a = [], nq = queue.length + (busy ? 1 : 0);
@@ -6111,7 +6178,8 @@
     if (ipd.pend.size) a.push(`${ipd.pend.size} ${ipd.pend.size === 1 ? 'فاتورة' : 'فواتير'} قيد الحفظ في الإقرار`);
     if (up.busy) a.push('الرفع إلى الإقرار ما زال جاريًا');
     if (deCount()) a.push(`${deCount()} ${deCount() === 1 ? 'تعديل' : 'تعديلات'} في جدول الإقرار لم تُحفظ (زر «حفظ التعديلات»)`);
-    if (vr.pend.size || vr.busy) a.push('مراجعة الفواتير ما زالت تُحفظ في الإقرار');
+    if (vr.pend.size || vqN()) a.push('مراجعة الفواتير ما زالت تُحفظ في الإقرار');
+    if (vqN('fail')) a.push(`تعديل ${vrCnt(vqN('fail'))} لم يُحفظ في الإقرار: افتح صفحة «الإقرار» لإكماله`);
     if (nq) a.push('ملفات ما زالت تُقرأ ولم تنتهِ قراءتها');
     if (fi.busy) a.push('جلب الملفات من المجلد ما زال جاريًا');
     return a; }

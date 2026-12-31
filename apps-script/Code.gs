@@ -12,7 +12,7 @@
  */
 
 // رقم نسخة هذا الكود: التطبيق يقارنه بما يحتاجه، فإن كان أقدم يوقف الرفع والدمج ويطلب لصق Code.gs الجديد ونشر New version
-const CODE_VER = 20261263;
+const CODE_VER = 20261264;
 // طرق الدفع المسموحة في Paymethod (قاعدة المستخدم 10 ديسمبر): لا يُكتب غيرها
 const PAYS_ = ['حوالة', 'بطاقة', 'مدين', 'دائن (مقدم)', 'نقدي'];
 const payOk_ = v => { const t = String(v == null ? '' : v).trim(); return PAYS_.indexOf(t) >= 0 ? t : ''; };
@@ -1877,25 +1877,28 @@ function manRefBad_(T, sid, pj, pd) {
 }
 // تعديل بيانات فاتورة موجودة في الملف النهائي (من صفحة «الملف النهائي»): نفس InvID ونفس الصف دائمًا، مع فحص البيانات الأساسية والتكرار. لا يُعاد تسمية ملفها
 function invEdit_(ss, b, who) {
-  const T = tgt_(ss), id = idS_(b.invId), inv = b.inv || {}; if (!idOk_(id)) return { ok: false, error: 'رقم InvID غير صحيح' };
+  const T = tgt_(ss), id = idS_(b.invId); let inv = b.inv || {}; if (!idOk_(id)) return { ok: false, error: 'رقم InvID غير صحيح' };
   const sh = sheet_(T, 'InvoiceT'), v = values_(sh); if (!v.length) return { ok: false, error: 'لا توجد ورقة InvoiceT في الملف النهائي' };
   const h = v[0].map(str_), c = n => hIdx_(h, n), ci = c('InvID'), ri = v.findIndex((r, i) => i > 0 && idEq_(r[ci], id));
   if (ri < 0) return { ok: false, error: 'لم أجد الفاتورة ' + idTxt_(id) + ' في InvoiceT بالملف النهائي' };
   if (trLocked_(h, v[ri])) return { ok: false, code: 'moved', error: TR_LOCK_MSG_ };
   if (b.seen && revSeen_(b.seen) !== revRow_(h, v[ri])) return { ok: false, code: 'conflict', error: 'عدّل جهاز آخر هذه الفاتورة بعد تحميل الجدول، فلم يُكتب فوق تعديله. حدّث الجدول وراجعها' };
+  // part (طلب المستخدم 31 ديسمبر): inv فيها الخانات المتغيرة فقط. الباقي يؤخذ من السطر نفسه فلا يُكتب، والموردون والقوائم والتكرار تُفحص عند الحاجة فقط (أسرع)
+  const has = n => !b.part || n in (b.inv || {});
+  if (b.part) { const g = n => { const i = c(n); return i >= 0 ? v[ri][i] : ''; }; inv = Object.assign({ InvoiceNo: str_(g('InvoiceNo')), SupID: str_(g('SupID')), Date: dKey_(g('InvDate')), Total: g('Invamount'), Vat: g('InvVat'), Product: str_(g('Product')), Project: str_(g('ProjectID')) }, inv); }
   const no = str_(inv.InvoiceNo).trim(), sid = str_(inv.SupID), d = str_(inv.Date), tot = Number(inv.Total), vat = Number(inv.Vat);
   const miss = [!no && 'رقم الفاتورة', !/^\d{4}-\d{2}-\d{2}$/.test(d) && 'التاريخ', !(tot > 0) && 'مبلغ الفاتورة', !(vat > 0) && 'الضريبة', !sid && 'المورد'].filter(Boolean);
   if (miss.length) return { ok: false, error: 'ناقص أو غير صحيح: ' + miss.join('، ') };
   if (vat >= tot) return { ok: false, field: 'vat', error: 'الضريبة أكبر من مبلغ الفاتورة أو تساويه' };
-  const sv = refVals_(T, 'SuppliersT'), sh0 = sv.length ? sv[0].map(str_) : [], cs = hIdx_(sh0, 'SupID'), cn = hIdx_(sh0, 'SupfName');
-  const s = sv.find((r, i) => i > 0 && str_(r[cs]) === sid); if (!s) return { ok: false, field: 'sup', error: 'المورد غير موجود في SuppliersT' };
-  const L = declLists_(T), pj = str_(inv.Project), pd = str_(inv.Product);
-  if (pj && !L.projects.some(p => String(p.id) === pj)) return { ok: false, field: 'proj', error: 'المشروع غير موجود في ProjectsT' };
-  if (pd && (L.sup[idKey_(sid)] || []).map(String).indexOf(idKey_(pd)) < 0 && pd !== str_(v[ri][c('Product')])) return { ok: false, field: 'prod', error: 'المنتج ليس من منتجات هذا المورد. اربطه أولًا' };
+  const key = has('InvoiceNo') || has('SupID'), sv = key ? refVals_(T, 'SuppliersT') : [], sh0 = sv.length ? sv[0].map(str_) : [], cs = hIdx_(sh0, 'SupID'), cn = hIdx_(sh0, 'SupfName');
+  const s = sv.find((r, i) => i > 0 && str_(r[cs]) === sid); if (key && !s) return { ok: false, field: 'sup', error: 'المورد غير موجود في SuppliersT' };
+  const pj = str_(inv.Project), pd = str_(inv.Product), L = !b.part || has('Project') && pj || has('Product') && pd ? declLists_(T) : null;
+  if (L && has('Project') && pj && !L.projects.some(p => String(p.id) === pj)) return { ok: false, field: 'proj', error: 'المشروع غير موجود في ProjectsT' };
+  if (L && has('Product') && pd && (L.sup[idKey_(sid)] || []).map(String).indexOf(idKey_(pd)) < 0 && pd !== str_(v[ri][c('Product')])) return { ok: false, field: 'prod', error: 'المنتج ليس من منتجات هذا المورد. اربطه أولًا' };
   // التكرار بالرقم الضريبي (كل أرقام SupID التي لها نفس الرقم الضريبي المختصر)، لا برقم المورد وحده
-  const cvat = hIdx_(sh0, 'VATID'), vs = cvat >= 0 ? vatShort_(s[cvat]) : null, sids = {}; sids[sid] = 1;
+  const cvat = hIdx_(sh0, 'VATID'), vs = s && cvat >= 0 ? vatShort_(s[cvat]) : null, sids = {}; sids[sid] = 1;
   if (vs !== null) sv.slice(1).forEach(r => { if (vatShort_(r[cvat]) === vs) sids[str_(r[cs])] = 1; });
-  const k = invKey_(no), dup = v.find((r, i) => i > 0 && i !== ri && sids[str_(r[c('SupID')])] && invKey_(r[c('InvoiceNo')]) === k);
+  const k = invKey_(no), dup = key && v.find((r, i) => i > 0 && i !== ri && sids[str_(r[c('SupID')])] && invKey_(r[c('InvoiceNo')]) === k);
   if (dup) return { ok: false, code: 'dup', error: 'مكررة: لهذا المورد فاتورة بنفس الرقم برقم InvID ' + idTxt_(str_(dup[ci])) };
   rowGuard_(sh, ci, id, ri + 1);
   // قرار المستخدم 10 ديسمبر: رقم الفاتورة والمورد والتاريخ يُعدَّلون بعد الرفع في صفوف التطبيق فقط، لا في صفوف AppSheet
@@ -1903,8 +1906,8 @@ function invEdit_(ss, b, who) {
     if (str_(o[c('InvoiceNo')]) !== no || str_(o[c('SupID')]) !== sid || dKey_(o[c('InvDate')]) !== d)
       return { ok: false, code: 'appsheet', error: 'هذه الفاتورة أُدخلت من AppSheet: لا يتغير رقمها ولا موردها ولا تاريخها من التطبيق (عدّلها في AppSheet). يمكن تعديل المبلغ والضريبة والمشروع والمنتج والدفع والملاحظات' }; }
   const old = v[ri], ch = [], put = (n, x) => { const i = c(n); if (i < 0) return; const o = old[i]; if (dKey_(o) === dKey_(x) && str_(o) === str_(x)) return; sh.getRange(ri + 1, i + 1).setValue(x); ch.push(n); };
-  put('InvoiceNo', safe_(no)); put('SupID', idOut_(sid) || sid); put('InvDate', new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)));
-  put('Invamount', tot); put('InvVat', vat); put('ProjectID', pj === '' ? '' : Number(pj)); put('Product', pd === '' ? '' : idOut_(pd) || pd);
+  if (has('InvoiceNo')) put('InvoiceNo', safe_(no)); if (has('SupID')) put('SupID', idOut_(sid) || sid); if (has('Date')) put('InvDate', new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)));
+  if (has('Total')) put('Invamount', tot); if (has('Vat')) put('InvVat', vat); if (has('Project')) put('ProjectID', pj === '' ? '' : Number(pj)); if (has('Product')) put('Product', pd === '' ? '' : idOut_(pd) || pd);
   if ('Payment' in inv) { const pv = str_(inv.Payment).trim(); if (pv && !payOk_(pv)) return { ok: false, field: 'pay', error: 'طريقة الدفع غير صحيحة: الخيارات ' + PAYS_.join('، ') }; put('Paymethod', pv); } if ('Note' in inv) put('InvNote', safe_(str_(inv.Note)));
   if (ch.length) { const rv = c('Revdate'); if (rv >= 0) sh.getRange(ri + 1, rv + 1).setValue(new Date()); log_(ss, [['تعديل فاتورة (الملف النهائي)', 'InvID ' + id + ': ' + ch.join('، ') + ' · ' + who]], 0, 0); }
   // تغيّر التاريخ إلى ربع آخر: يُنقل ملف الفاتورة إلى مجلد ربعه ويُحدَّث InvFile (بلا إعادة تسمية: قاعدة 8 ديسمبر)
@@ -1914,7 +1917,7 @@ function invEdit_(ss, b, who) {
       if (S.df && (!p || p.getName() !== q)) { const qf = subFolder_(S.df, q).f; f.moveTo(qf); moved = q; invFileSet_(T, ri + 1, q + '/' + f.getName(), f.getUrl()); } } } catch (e) { moved = ''; } }
   let src = ''; try { src = srcEdit_(ss, id, ch); } catch (e) { }
   let rev = ''; if (b.rev) { try { rev = str_(Utilities.formatDate(revPut_(ss, [{ id, fp: revFp_(no, idOut_(sid) || sid, d, tot, vat) }], who), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm')); } catch (e) { } } // «حفظ وتمت المراجعة» في طلب واحد
-  return { ok: true, invId: id, changed: ch, supName: cn >= 0 ? str_(s[cn]) : '', moved, src, rev };
+  return { ok: true, invId: id, changed: ch, supName: s && cn >= 0 ? str_(s[cn]) : '', moved, src, rev };
 }
 // ↩ التراجع عن رفع فاتورة (طلب المستخدم 17 ديسمبر): يُحذف سطرها من InvoiceT ويُنقل ملفها من مجلد الوجهة إلى سلة Drive.
 // mode 'back': يُعاد ملفها وبياناتها إلى التطبيق لتعود «تحت المراجعة» ثم تُرفع من جديد برقم جديد. mode 'del': حذف نهائي.
