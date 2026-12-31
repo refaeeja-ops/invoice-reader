@@ -1204,7 +1204,7 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
       <div id="dfSt"></div>
       <div class="dfpf"><button type="button" class="lnkb" data-dfx="all">مسح كل الفلاتر</button><button type="button" class="primary" id="dfDone">تم</button></div></div>
       <div class="dfchips" id="dfCh"></div><div id="dFo"></div></div>
-    <div class="dkp"><div class="dtot" id="dTot"></div><p class="tnote" id="dNote"></p></div><div id="dBv"></div><div id="dMs"></div><div class="dtw"><div class="dcf" id="dCf" role="group" aria-label="حالة المراجعة"></div><div class="dcf" id="dRs" role="group" aria-label="نوع الملخص" hidden><button type="button" data-drep="s" aria-pressed="true">🏢 حسب المورد</button><button type="button" data-drep="q" aria-pressed="false">📅 حسب الربع والمشروع</button><button type="button" data-drep="p" aria-pressed="false">📦 حسب المنتج</button></div><div class="dsortw" id="dSortW"></div><div class="dbulk" id="dBulk" hidden><b id="dBulkN"></b><span class="dbwho" id="dBulkW"></span><button type="button" class="lnkb" id="dBulkAll"></button><span class="dbsp"></span><button type="button" data-bk="pd">📦 المنتج</button><button type="button" data-bk="pj">🏗 المشروع</button><button type="button" data-bk="pm">💳 طريقة الدفع</button><button type="button" class="dbx" id="dBulkClr">✕ إلغاء التحديد</button></div><div class="debar" id="deBar" hidden><b id="deBarT"></b><span><button type="button" id="deSaveAll" class="vgo">💾 حفظ التعديلات</button><button type="button" id="deUndoAll">تراجع عن التعديلات</button></span></div><div class="twrap" id="dT"></div></div>
+    <div class="dkp"><div class="dtot" id="dTot"></div><p class="tnote" id="dNote"></p></div><div id="dBv"></div><div id="dMs"></div><div class="dtw"><div class="dcf" id="dCf" role="group" aria-label="حالة المراجعة"></div><div class="dcf" id="dRs" role="group" aria-label="نوع الملخص" hidden><button type="button" data-drep="s" aria-pressed="true">🏢 حسب المورد</button><button type="button" data-drep="q" aria-pressed="false">📅 حسب الربع والمشروع</button><button type="button" data-drep="p" aria-pressed="false">📦 حسب المنتج</button></div><div class="dsortw" id="dSortW"></div><div class="dbulk" id="dBulk" hidden><b id="dBulkN"></b><span class="dbwho" id="dBulkW"></span><button type="button" class="lnkb" id="dBulkAll"></button><span class="dbsp"></span><button type="button" id="dBulkEd">✏️ تعديل المحددة</button><button type="button" class="dbx" id="dBulkClr">✕ إلغاء التحديد</button></div><div class="debar" id="deBar" hidden><b id="deBarT"></b><span><button type="button" id="deSaveAll" class="vgo">💾 حفظ التعديلات</button><button type="button" id="deUndoAll">تراجع عن التعديلات</button></span></div><div class="twrap" id="dT"></div></div>
   </section>
   <section class="slip tsec" id="sSec" aria-label="قائمة الموردين">
     <div class="thd"><h2>قائمة الموردين <small>(SuppliersT)</small> <span id="sN"></span></h2><span class="tact"><input type="search" id="sQ" placeholder="بحث: اسم أو رقم ضريبي" aria-label="بحث"><button type="button" id="sSupNew">＋ مورد جديد</button><button type="button" id="sPrNew">＋ منتج جديد</button><button type="button" id="sPrEd">✏ تعديل منتج</button><button type="button" id="sRe">🔄 تحديث</button></span></div>
@@ -1352,7 +1352,7 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612311004'; window.APP_VERSION = V;
+(function () { var V = '202612311012'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1365,19 +1365,19 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); if (window.QR) QR.load().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612311004"></script>
-<script src="parse.js?v=202612311004"></script>
-<script src="export.js?v=202612311004"></script>
-<script src="ocr.js?v=202612311004"></script>
-<script src="digits.js?v=202612311004"></script>
-<script src="qr.js?v=202612311004"></script>
-<script src="split.js?v=202612311004"></script>
-<script src="scan.js?v=202612311004"></script>
-<script src="scan-ui.js?v=202612311004"></script>
-<script src="simple.js?v=202612311004"></script>
-<script src="closebtn.js?v=202612311004"></script>
-<script src="help.js?v=202612311004"></script>
-<script src="search-select.js?v=202612311004"></script>
+<script src="config.js?v=202612311012"></script>
+<script src="parse.js?v=202612311012"></script>
+<script src="export.js?v=202612311012"></script>
+<script src="ocr.js?v=202612311012"></script>
+<script src="digits.js?v=202612311012"></script>
+<script src="qr.js?v=202612311012"></script>
+<script src="split.js?v=202612311012"></script>
+<script src="scan.js?v=202612311012"></script>
+<script src="scan-ui.js?v=202612311012"></script>
+<script src="simple.js?v=202612311012"></script>
+<script src="closebtn.js?v=202612311012"></script>
+<script src="help.js?v=202612311012"></script>
+<script src="search-select.js?v=202612311012"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

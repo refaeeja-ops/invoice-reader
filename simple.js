@@ -5517,7 +5517,6 @@
     $('dBulkW').textContent = nm; $('dBulkW').title = nm;
     const more = RS.filter(r => String(r[E.sup]) === ss && !deIn.has(String(r[E.id])) && !tabD.sel.has(String(r[E.id]))).length;
     const a = $('dBulkAll'); a.hidden = !more; a.textContent = `تحديد كل فواتير هذا المورد الظاهرة (+${more})`;
-    b.querySelectorAll('[data-bk]').forEach(x => { x.hidden = !(E[x.dataset.bk] >= 0); });
   }
   function dSelSet(ids, on) { const j = tabD.data, E = deCols(j); ids.forEach(id => { id = String(id); if (on) { if (deIn.has(id)) return; const r = j.rows.find(x => String(x[E.id]) === id); if (!r) return; const sp = String(r[E.sup]);
       if (tabD.selSup == null) tabD.selSup = sp; if (sp !== tabD.selSup) return; tabD.sel.add(id); } else tabD.sel.delete(id); });
@@ -5529,23 +5528,22 @@
       dSelSet(ids, c.checked); } });
   $('dBulkAll').onclick = () => { const j = tabD.data, E = deCols(j); dSelSet((tabD.rowsShown || []).filter(id => { const r = j.rows.find(x => String(x[E.id]) === id); return r && String(r[E.sup]) === tabD.selSup; }), true); };
   $('dBulkClr').onclick = () => { tabD.sel.clear(); tabD.selSup = null; drawTab('d'); };
-  let dbK = '';
-  $('dBulk').addEventListener('click', e => { const b = e.target.closest('[data-bk]'); if (b) dbOpen(b.dataset.bk); });
-  // نافذة واحدة للمنتج والمشروع وطريقة الدفع معًا (طلب المستخدم 12 ديسمبر): كل خانة «بدون تغيير» افتراضيًا، والزر المضغوط يحدد الخانة الأولى
+  $('dBulkEd').onclick = () => dbOpen();
+  // نافذة واحدة للمنتج والمشروع وطريقة الدفع معًا (طلب المستخدم 12 ديسمبر)، يفتحها زر واحد «✏️ تعديل المحددة» (31 ديسمبر): كل خانة «بدون تغيير» افتراضيًا
   const DBK = [['pd', '📦 المنتج'], ['pj', '🏗 المشروع'], ['pm', '💳 طريقة الدفع']];
   function dbOpts(j, E, k, sid) { const L = j.lists;
     if (k === 'pd') { const mine = (L.sup[sid] || []).map(String); return L.products.filter(p => mine.includes(String(p.id))).map(p => [String(p.id), p.name]); }
     if (k === 'pj') return L.projects.filter(p => p.active && p.id >= 0 && p.id <= 99).sort((a, b) => a.id - b.id).map(p => [String(p.id), p.name]);
     return PAYS.map(x => [x, x]); }
-  function dbOpen(k) {
-    const j = tabD.data, E = j && deCols(j); if (!E || !tabD.sel.size) return; dbK = k; const sid = tabD.selSup;
+  function dbOpen() {
+    const j = tabD.data, E = j && deCols(j); if (!E || !tabD.sel.size) return; const sid = tabD.selSup;
     const ids = [...tabD.sel].filter(id => !deIn.has(id)); if (!ids.length) { toast('⏳ الفواتير المحددة قيد الحفظ، انتظر حتى ينتهي'); return; }
     const r0 = j.rows.find(r => String(r[E.sup]) === sid), nm = r0 ? (E.nm >= 0 ? r0[E.nm] || sid : sid) : sid;
     $('dbT').textContent = '✎ تحديث بيانات ' + (ids.length === 1 ? 'فاتورة واحدة' : ids.length === 2 ? 'فاتورتين' : ids.length + ' فواتير');
     const fs = DBK.filter(([f]) => E[f] >= 0).map(([f, t]) => { const o = dbOpts(j, E, f, sid);
-      return `<label class="f"><span>${t}${f === 'pd' ? ' <small>(منتجات هذا المورد فقط)</small>' : ''}</span><select data-dbf="${f}"${o.length ? '' : ' disabled'}><option value="">— بدون تغيير —</option>${o.map(([v, x]) => `<option value="${esc(v)}">${esc(x)}</option>`).join('')}<option value="__clr">🧹 إفراغ الخانة</option></select>${f === 'pd' && !o.length ? '<small class="bad">لا توجد منتجات مربوطة بهذا المورد. اربط منتجًا من نافذة تعديل فاتورة واحدة أو من تبويب «الموردون والقوالب».</small>' : ''}</label>`; }).join('');
+      return `<label class="f"><span>${t}${f === 'pd' ? ' <small>(منتجات هذا المورد فقط)</small>' : ''}</span><select data-dbf="${f}"${o.length ? '' : ' disabled'}><option value="">— بدون تغيير —</option>${o.map(([v, x]) => `<option value="${esc(v)}">${esc(x)}</option>`).join('')}<option value="__clr">🧹 إفراغ الخانة</option></select>${f === 'pd' && !o.length ? '<small class="bad">لا توجد منتجات مربوطة بهذا المورد. اضغط أي فاتورة له، ثم «＋ منتج جديد» أو «🔗 ربط منتج موجود» تحت خانة المنتج.</small>' : ''}</label>`; }).join('');
     $('dbB').innerHTML = `<p class="vdv"><b>${esc(nm)}</b></p><div class="dbfs">${fs}</div><div class="dbprev" id="dbP"></div><p class="denote" id="dbN"></p>`;
-    $('dbB').onchange = dbPrev; dbPrev(); $('dbDlg').showModal(); const f0 = $('dbB').querySelector(`[data-dbf="${k}"]:not([disabled])`) || $('dbB').querySelector('select:not([disabled])'); if (f0) f0.focus();
+    $('dbB').onchange = dbPrev; dbPrev(); $('dbDlg').showModal(); const f0 = $('dbB').querySelector('select:not([disabled])'); if (f0) f0.focus();
   }
   const dbVals = () => [...document.querySelectorAll('#dbB [data-dbf]')].filter(x => x.value).map(x => [x.dataset.dbf, x.value === '__clr' ? '' : x.value]);
   function dbCur(r, E, k) { const p = deP[r[E.id]]; return p && k in p ? p[k] : r[E[k]]; }
