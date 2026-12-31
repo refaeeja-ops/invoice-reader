@@ -1082,7 +1082,7 @@ body.tab-d .topnav::after{content:"";margin-inline-start:auto;width:84px;height:
 @media (min-width:601px){.tt.dt .supw{min-height:0}.tt.dt .deb.empty{margin:0}#dSec .dtw #dT{max-height:max(320px,calc(100dvh - var(--dtop,300px)))}}
 .tt.dt .c-sup .supw{display:flex;align-items:center;gap:6px;max-width:100%}.tt.dt .c-sup .supi{flex:none;overflow:visible}
 @media (min-width:601px){.tt.dt th,.tt.dt th.ck{vertical-align:middle}.tt.dt th .hb{min-height:40px}.tt.dt td.c-id,.tt.dt td.de{padding-inline:6px}.tt.dt .c-sup .supn{max-width:none;white-space:normal}}
-#vqBar .vrm{margin:6px}.vqn{margin:6px 10px;font-size:13px;font-weight:700;color:#6a4500}.vrh small.vqn{margin:0;color:#6a4500}#vrQf .vrm{margin:8px 16px 0}#vrQf .vrm:last-child{margin-bottom:8px}#vrQf{max-height:30dvh;overflow:auto}.vrd[open]{grid-template-rows:auto auto minmax(0,1fr) auto}
+#vqBar .vrm{margin:6px}.vqn{margin:6px 10px;font-size:13px;font-weight:700;color:#6a4500}.vrh small.vqn{margin:0;color:#6a4500;font-size:14px}.vrh small.vqn.ok{color:var(--ok)}.vqn.ok{color:var(--ok)}.vrn .sv.off{background:#e3e6ee;color:#4a5068;border-color:#a9b1c8}#vrQf .vrm{margin:8px 16px 0}#vrQf .vrm:last-child{margin-bottom:8px}#vrQf{max-height:30dvh;overflow:auto}.vrd[open]{grid-template-rows:auto auto minmax(0,1fr) auto}
 @media (min-width:1100px){.tt.dt{font-size:14.5px}.tt.dt th.srt{white-space:nowrap}.tt.dt td.c-sup{max-width:none}.tt.dt .c-sup .supn{max-width:clamp(260px,24vw,330px);white-space:nowrap}.tt.dt .c-dt,.tt.dt .ntb{font-size:14px}.tt.dt .idb,.tt.dt .deb{font-size:13.5px}.tt.dt .deb{max-width:150px}.tt.dt .c-sup>span:first-child{max-width:clamp(260px,24vw,330px)}#dT .tt:not(.dt){font-size:15px}}
 @media (min-width:601px){#dSortW:not(:has(.sortchip)){display:none}}
 @media (min-width:601px) and (max-width:900px){#dFlt .dpk{grid-template-columns:auto minmax(0,1fr)}.dpk .dps{order:3;grid-column:1/-1}#dFlt .vrq button{padding:0 10px}.dkp .dtc.pg{flex:1}}
@@ -1374,7 +1374,7 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612311751'; window.APP_VERSION = V;
+(function () { var V = '202612311935'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1387,19 +1387,19 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); if (window.QR) QR.load().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612311751"></script>
-<script src="parse.js?v=202612311751"></script>
-<script src="export.js?v=202612311751"></script>
-<script src="ocr.js?v=202612311751"></script>
-<script src="digits.js?v=202612311751"></script>
-<script src="qr.js?v=202612311751"></script>
-<script src="split.js?v=202612311751"></script>
-<script src="scan.js?v=202612311751"></script>
-<script src="scan-ui.js?v=202612311751"></script>
-<script src="simple.js?v=202612311751"></script>
-<script src="closebtn.js?v=202612311751"></script>
-<script src="help.js?v=202612311751"></script>
-<script src="search-select.js?v=202612311751"></script>
+<script src="config.js?v=202612311935"></script>
+<script src="parse.js?v=202612311935"></script>
+<script src="export.js?v=202612311935"></script>
+<script src="ocr.js?v=202612311935"></script>
+<script src="digits.js?v=202612311935"></script>
+<script src="qr.js?v=202612311935"></script>
+<script src="split.js?v=202612311935"></script>
+<script src="scan.js?v=202612311935"></script>
+<script src="scan-ui.js?v=202612311935"></script>
+<script src="simple.js?v=202612311935"></script>
+<script src="closebtn.js?v=202612311935"></script>
+<script src="help.js?v=202612311935"></script>
+<script src="search-select.js?v=202612311935"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
