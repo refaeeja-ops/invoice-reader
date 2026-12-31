@@ -5218,7 +5218,7 @@
     const { j, E } = vrIn(), D = vr.D, L = j.lists, sid = vr.seen.sup, opt = (a, v, t) => `<option value="">بدون ${t}</option>` + a.map(([id, n]) => `<option value="${esc(id)}"${String(id) === String(v) ? ' selected' : ''}>${esc(n)}</option>`).join('');
     const pd = (L.sup[sid] || L.sup[sid.toLowerCase()] || []).map(String); if (D.pd && !pd.includes(D.pd)) pd.push(D.pd);
     const pj = (L.projects || []).filter(p => p.active && +p.id >= 0 && +p.id <= 99 || String(p.id) === D.pj).map(p => [p.id, p.name]), pm = PAYS.concat(D.pm && !PAYS.includes(D.pm) ? [D.pm] : []);
-    $('vrE').innerHTML = '<div class="fw" id="vrA" aria-live="polite"></div>' + VR_F.filter(([k]) => E[k] >= 0).map(([k, t]) => { const ro = vrRo(k), dis = ro ? VR_ZK[k] ? ' readonly' : ' disabled' : '', /* خانات الزوم للقراءة فقط بدل التعطيل حتى يعمل الزوم عند الضغط عليها */ at = `id="vrF-${k}" data-vrx="${k}"${dis}`;
+    $('vrE').innerHTML = '<div class="fw" id="vrA" aria-live="polite"></div>' + (E.ivt >= 0 ? `<div class="fw">${vatIdHtml(vrRow(vr.cur)[E.ivt], E.vid >= 0 ? vrRow(vr.cur)[E.vid] : '')}</div>` : '') + VR_F.filter(([k]) => E[k] >= 0).map(([k, t]) => { const ro = vrRo(k), dis = ro ? VR_ZK[k] ? ' readonly' : ' disabled' : '', /* خانات الزوم للقراءة فقط بدل التعطيل حتى يعمل الزوم عند الضغط عليها */ at = `id="vrF-${k}" data-vrx="${k}"${dis}`;
       const inp = k === 'dt' ? `<span class="vrdt"><input ${at} type="text" inputmode="numeric" dir="ltr" maxlength="10" autocomplete="off" placeholder="يوم/شهر/سنة" value="${esc(vrDmy(D.dt))}">${ro ? '' : `<span class="cal" title="اختر من التقويم"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2"/><rect x="7" y="13" width="4" height="4" fill="currentColor"/></svg><input type="date" id="vrDp" aria-label="اختر التاريخ من التقويم" value="${esc(vrIsD(D.dt) ? D.dt : '')}"></span>`}</span>` : k === 'pd' ? `<select ${at}>${opt(pd.map(id => [id, deName(j, false, id)]).sort((a, b) => a[1].localeCompare(b[1], 'ar')), D.pd, 'منتج')}</select>` : k === 'pj' ? `<select ${at}>${opt(pj, D.pj, 'مشروع')}</select>` : k === 'pm' ? `<select ${at}>${opt(pm.map(v => [v, v]), D.pm, 'طريقة دفع')}</select>` : `<input ${at} type="text"${k === 'nt' ? ' maxlength="300"' : ' dir="ltr"'}${k === 'am' || k === 'vt' ? ' inputmode="decimal"' : ''} autocomplete="off" value="${esc(D[k])}">`;
       return `<label class="${k === 'nt' || k === 'pm' ? 'fw' : ''}"><span>${t}</span>${inp}<small class="was"></small></label>`; }).join('') + (vr.lock || vr.as ? '' : '<button type="button" class="lnkb fw" data-vra="sup">✏️ المورد غير صحيح؟ غيّره من نافذة التعديل</button>');
     vrUi();
@@ -5576,7 +5576,7 @@
     $('dbDlg').close(); drawTab('d'); toast(`طُبّق على ${n} ${n === 1 ? 'فاتورة' : 'فواتير'}. اضغط «💾 حفظ التعديلات» للحفظ في الإقرار`);
   };
   const hI = (j, n) => j.head.findIndex(h => String(h).toLowerCase() === n.toLowerCase());
-  function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); const dt = hI(j, 'InvDate') >= 0 ? hI(j, 'InvDate') : hI(j, 'Date'); return id < 0 ? null : { id, pj, pd, dt, am: hI(j, 'Invamount'), vt: hI(j, 'invVat'), nt: hI(j, 'InvNote'), sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد'), wn: hI(j, 'الاسم في الفاتورة'), vid: hI(j, 'الرقم الضريبي للمورد') >= 0 ? hI(j, 'الرقم الضريبي للمورد') : hI(j, 'VATID'), pm: hI(j, 'Paymethod'), up: hI(j, 'InvEnteryDate') >= 0 ? hI(j, 'InvEnteryDate') : hI(j, 'UploadedAt') >= 0 ? hI(j, 'UploadedAt') : hI(j, 'RevDate'), fu: hI(j, 'InvFileDoc') >= 0 ? hI(j, 'InvFileDoc') : hI(j, 'InvFileUrl'), ff: hI(j, 'InvFile'), tn: hI(j, 'TransferNote'), src: hI(j, 'مصدر البيانات'), rv: hI(j, 'روجعت'), tr: hI(j, 'TransferredAt'), by: hI(j, 'EnteredBy'), sf: j.head.length }; } // sf = «الملف المصدر»: عمود افتراضي من سجل الملفات (FileName) بحسب InvID
+  function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); const dt = hI(j, 'InvDate') >= 0 ? hI(j, 'InvDate') : hI(j, 'Date'); return id < 0 ? null : { id, pj, pd, dt, am: hI(j, 'Invamount'), vt: hI(j, 'invVat'), nt: hI(j, 'InvNote'), sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد'), wn: hI(j, 'الاسم في الفاتورة'), vid: hI(j, 'الرقم الضريبي للمورد') >= 0 ? hI(j, 'الرقم الضريبي للمورد') : hI(j, 'VATID'), ivt: hI(j, 'VATID'), pm: hI(j, 'Paymethod'), up: hI(j, 'InvEnteryDate') >= 0 ? hI(j, 'InvEnteryDate') : hI(j, 'UploadedAt') >= 0 ? hI(j, 'UploadedAt') : hI(j, 'RevDate'), fu: hI(j, 'InvFileDoc') >= 0 ? hI(j, 'InvFileDoc') : hI(j, 'InvFileUrl'), ff: hI(j, 'InvFile'), tn: hI(j, 'TransferNote'), src: hI(j, 'مصدر البيانات'), rv: hI(j, 'روجعت'), tr: hI(j, 'TransferredAt'), by: hI(j, 'EnteredBy'), sf: j.head.length }; } // sf = «الملف المصدر»: عمود افتراضي من سجل الملفات (FileName) بحسب InvID
   // اسم الملف المصدر الذي رُفع (من سجل الملفات): يُقرأ مرة واحدة في الخلفية (قراءة فقط) ثم يُعاد رسم الجدول
   function srcName(id) { if (!fl.rows || blank(id)) return ''; const k = String(id).toUpperCase(); let b = null; fl.rows.forEach(r => { if (String(r.InvID || '').toUpperCase() === k && r.FileName && (!b || String(r.AddedAt) > String(b.AddedAt))) b = r; }); return b ? String(b.FileName) : ''; }
   function flQuiet() { if (fl.rows || fl.qb || !GURL || !gs || fl.qErrAt && Date.now() - fl.qErrAt < BG_WAIT) return; fl.qb = 1; gsPost({ action: 'flogList' }, { ms: 90000, noRetry: true }).then(j => { if (j && j.flog && j.ok) { fl.rows = j.rows.map(r => Object.assign(r, { stuck: flStuck(r) })); fl.devs = j.devs || []; fl.at = Date.now(); fl.old = false; } fl.qb = 0; fl.qErrAt = fl.rows ? 0 : Date.now(); if (fl.rows || dBgT) dBgDraw(); }).catch(() => { fl.qb = 0; fl.qErrAt = Date.now(); if (dBgT) dBgDraw(); }); }
@@ -5857,11 +5857,18 @@
       sum.className = 'srcsum s-' + kind; sum.innerHTML = `<span class="ic">${{ m: '✍️', q: '🔳', t: '📐', a: '📄', u: '—' }[kind]}</span><span><b>${esc(msg)}</b><small>${esc(sub)}</small></span>`; };
     draw(); $('prB').addEventListener('input', draw); $('prB').addEventListener('change', draw);
   }
+  // الرقم الضريبي المحفوظ مع الفاتورة مقارنًا بالمسجَّل لموردها (طلب المستخدم 31 ديسمبر): أحمر مع ملاحظة عند الاختلاف.
+  // المقارنة بأول 10 أرقام، لأن سجل الموردين يحفظ الرقم المختصر. للعرض فقط: لا يُحفظ شيء من هنا
+  function vatIdHtml(inv, reg) {
+    const dg = v => P.normDigits(String(v ?? '')).trim().replace(/\.0+$/, '').replace(/\D/g, ''), a = dg(inv), b = dg(reg), n = v => `<bdi dir="ltr">${esc(v)}</bdi>`, off = !!a && !!b && a.slice(0, 10) !== b.slice(0, 10);
+    const t = off ? `⚠ يختلف عن الرقم المسجَّل لهذا المورد: ${n(b)}` : a && b ? '✓ مطابق للمسجَّل لهذا المورد' : a ? 'لا يوجد رقم ضريبي مسجَّل لهذا المورد للمقارنة' : b ? `لم يُحفظ رقم ضريبي مع هذه الفاتورة. المسجَّل للمورد: ${n(b)}` : 'لا يوجد رقم ضريبي للفاتورة ولا للمورد';
+    return `<div class="vid${off ? ' off' : a && b ? ' ok' : ''}"><span>الرقم الضريبي في الفاتورة</span><b>${a ? n(a) : '—'}</b><small>${t}</small></div>`;
+  }
   function manInv(B, o) {
     const ed = o.edit || null, L = PR.lists || {}, pjs = (L.projects || []).filter(p => (p.active && +p.id >= 0 && +p.id <= 99) || (ed && String(p.id) === String(ed.Project))), sups = PR.sups.slice().sort((a, b) => a.name.localeCompare(b.name, 'ar'));
     const pays = ed && ed.Payment && !PAYS.includes(ed.Payment) ? [ed.Payment, ...PAYS] : PAYS;
     B.innerHTML = (ed ? `<p class="tnote">تعديل الفاتورة InvID <b>${esc(idT(ed.invId))}</b> في الإقرار: يبقى رقمها وصفها كما هما، ولا يتغير اسم ملفها.</p>` : manTabs('inv')) + `<div class="mang">
-      <label class="f mw"><span>المورد *</span><div class="sc" id="miSB"></div></label>
+      <label class="f mw"><span>المورد *</span><div class="sc" id="miSB"></div></label>${ed ? '<div class="mw" id="miVid" aria-live="polite"></div>' : ''}
       <label class="f"><span>رقم الفاتورة *</span><input type="text" id="miNo" dir="ltr" autocomplete="off"></label>
       <label class="f"><span>التاريخ *</span><input type="date" id="miD"></label>
       <label class="f"><span>مبلغ الفاتورة (شامل الضريبة) *</span><input type="text" id="miT" dir="ltr" inputmode="decimal" autocomplete="off"></label>
@@ -5877,7 +5884,9 @@
     const fillP = keep => { const sid = $('miS').value, mine = PR.links.filter(x => x.s === sid && x.a).map(x => x.p), cur = keep != null ? String(keep) : PD.value;
       const ps = PR.products.filter(p => mine.includes(p.id) || (ed && String(p.id) === cur));
       PD.innerHTML = !sid ? '<option value="">اختر المورد أولًا</option>' : `<option value="">بدون منتج</option>${ps.sort((a, b) => a.name.localeCompare(b.name, 'ar')).map(p => `<option value="${p.id}"${String(p.id) === cur ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}` + (!ps.length ? '<option value="" disabled>لا منتجات مربوطة بهذا المورد</option>' : ''); if (!ed) manLive('inv'); };
-    const SC = supCombo($('miSB'), sups, ed ? ed.SupID : o.sup, () => fillP());
+    const SC = supCombo($('miSB'), sups, ed ? ed.SupID : o.sup, () => { fillP(); vidUi(); });
+    const vidUi = () => { if (!ed) return; const sid = $('miS').value, z = sups.find(x => String(x.id) === sid); $('miVid').innerHTML = sid ? vatIdHtml(ed.VatId, z && z.vat || (sid === String(ed.SupID) ? ed.SupVat : '')) : ''; }; // يتغير فورًا عند تغيير المورد
+    vidUi();
     // الضريبة الافتراضية = المبلغ × 15 ÷ 115، ما لم تعدّلها بنفسك
     let vatMan = !!ed; const num = v => { const t = P.normDigits(String(v || '')).replace(/[,\s]/g, ''); return t && !isNaN(+t) ? +t : NaN; };
     $('miT').oninput = () => { const t = num($('miT').value); if (!vatMan) $('miV').value = t > 0 ? (Math.round(t * 15 / 115 * 100) / 100).toFixed(2) : ''; };
@@ -5943,7 +5952,7 @@
     const j = tabD.data, E = j && j.lists && deCols(j), r = E && j.rows.find(x => String(x[E.id]) === id); if (!r) return;
     if (deP[r[E.id]] || deIn.has(String(r[E.id]))) { toast('لهذه الفاتورة تعديلات لم تُحفظ بعد: احفظها أولًا'); return; }
     const g = i => i >= 0 ? (r[i] ?? '') : '';
-    prOpen('inv', { edit: { invId: r[E.id], InvoiceNo: String(g(E.no)), SupID: String(g(E.sup)), Date: String(g(E.dt)).slice(0, 10), Total: g(E.am), Vat: g(E.vt), Product: String(g(E.pd)), Project: String(g(E.pj)), Payment: String(g(E.pm)), Note: String(g(E.nt)), Src: String(g(E.src)) } }); }
+    prOpen('inv', { edit: { invId: r[E.id], InvoiceNo: String(g(E.no)), SupID: String(g(E.sup)), Date: String(g(E.dt)).slice(0, 10), Total: g(E.am), Vat: g(E.vt), Product: String(g(E.pd)), Project: String(g(E.pj)), Payment: String(g(E.pm)), Note: String(g(E.nt)), Src: String(g(E.src)), VatId: String(g(E.ivt)), SupVat: String(g(E.vid)) } }); }
   // ↩ التراجع عن رفع فاتورة (طلب المستخدم 17 ديسمبر): يُحذف سطرها من الإقرار ويُنقل ملفها إلى سلة Drive،
   // ثم إما تعود «تحت المراجعة» في هذا الجهاز بملفها وبياناتها (وتُرفع من جديد برقم جديد) أو تُحذف نهائيًا
   const UN_RSN = ['مكررة', 'ليست فاتورة'];
