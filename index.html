@@ -562,9 +562,14 @@ body:not(.tab-u) #uSec,body:not(.tab-d) #dSec,body:not(.tab-s) #sSec{display:non
 .dbulk{display:flex;position:sticky;top:0;z-index:4;background:#1b2a6b;color:#fff;border-radius:10px;padding:8px 12px;margin-bottom:8px;gap:8px;align-items:center;flex-wrap:wrap;box-shadow:0 4px 12px rgba(0,0,0,.2)}.dbulk[hidden]{display:none}
 .dbulk .dbwho{background:#fff;color:#1b2a6b;border-radius:999px;padding:2px 10px;font-weight:700;font-size:14px;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dbulk .dbsp{flex:1}
 .dbulk button{min-height:42px;background:#fff;border-color:#fff;color:#1b2a6b;font-weight:700}.dbulk .dbx{background:transparent;color:#fff}.dbulk .lnkb{all:unset;cursor:pointer;text-decoration:underline;font-size:14px}.dbulk .lnkb[hidden]{display:none}
-.dbprev{margin-top:10px;border:1px solid var(--line);border-radius:8px;max-height:240px;overflow:auto;font-size:14px}.dbprev div{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;border-bottom:1px solid var(--cardline)}
-.dbprev .old{color:var(--stamp,#b3121f);text-decoration:line-through}.dbprev .nw{color:var(--ok);font-weight:700}.dbprev .same{color:var(--mute)}
-.dbfs{display:grid;gap:8px}.dbfs .f{margin:0}.dbrow{display:grid!important;gap:4px}.dbch{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}.dbrow small{color:var(--mute)}
+/* تعديل المحددة: مجموعات */
+#dbDlg{width:min(980px,calc(100% - 24px));max-width:none;height:min(760px,calc(100dvh - 24px));max-height:none;padding:0;border:2px solid #111;border-radius:14px;overflow:hidden}#dbDlg[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}#dbDlg::backdrop{background:rgba(0,0,0,.45)}
+#dbDlg button{min-height:44px}.dbh{display:flex;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid #c3c9da}.dbh div{flex:1;min-width:0}.dbh h2{margin:0;font-size:20px}.dbh small{color:var(--mute);font-size:14px}
+.dbm{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);min-height:0}.dbf{padding:14px 16px;border-inline-end:1px solid #c3c9da;overflow:auto;display:grid;gap:12px;align-content:start}.dbf h3{margin:0;font-size:16px}.dbf #dbB{display:grid;gap:12px}.dbf .f{margin:0;min-width:0}#dbDlg #dbNx{background:var(--blue);border-color:var(--blue);color:#fff;min-height:50px;font-weight:700}#dbHn{margin:0;font-size:14px;color:var(--mute)}
+.dbl{display:flex;flex-direction:column;min-height:0;min-width:0}.dbq{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 12px;border-bottom:1px solid #c3c9da;background:#f4f6fc}.dbq b{flex:1 1 90px;font-size:15px}.dbq button{font-size:14px;padding:2px 12px}#dbP{overflow:auto;flex:1}
+.dbr{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:2px 10px;padding:9px 12px;border-bottom:1px solid #dfe3ee;cursor:pointer;align-items:center;margin:0;content-visibility:auto;contain-intrinsic-size:auto 74px}.dbr.t{background:#e2e8ff}.dbr.c:not(.t){background:#f1faf4}.dbr input{width:24px;height:24px;margin:0;accent-color:#1b2765}.dbr small{color:var(--mute);font-size:14px;font-weight:400}.dbr .rt{display:flex;gap:6px;align-items:center}.dbr .tg{font-size:13px;font-weight:700;color:#fff;background:var(--ok);border-radius:99px;padding:1px 10px;white-space:nowrap}.dbch{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px;color:var(--mute)}.dbch .old{color:#a81420;text-decoration:line-through}.dbch .nw{color:var(--ok);font-weight:700}.dbch .em{color:#a81420;font-weight:600}
+.dbe{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;border-top:1px solid #c3c9da}.dbe span{flex:1 1 200px;font-size:14px;color:var(--mute)}#dbDlg #dbOk{background:#111;border-color:#111;color:#fff;min-height:48px;padding:0 22px;font-weight:700}#dbDlg button:disabled{opacity:.4}
+@media(max-width:760px){#dbDlg{width:100%;height:100dvh;border:0;border-radius:0}.dbm{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.dbf{border:0;border-bottom:1px solid #c3c9da;padding:8px 12px;gap:6px}.dbf h3,.dbf #dbHn{display:none}.dbf #dbB{gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}.dbf #dbB .f:first-child{grid-column:1/-1}.dbh,.dbe{padding:8px 12px}.dbh h2{font-size:17px}.dbe span{flex-basis:100%}.dbe #dbOk{flex:1}.dbq b{font-size:14px}}
 #dbB select{font:inherit;font-size:16px;min-height:46px;width:100%}
 @media (max-width:600px){.dsortm{display:flex}.dsortw .sortchip{display:none}.tt.dt td.ck{order:0;grid-column:1/-1;flex-direction:row;align-items:center;gap:8px}.tt.dt td.ck::before{content:'تحديد للتعديل الجماعي';font-size:13px}
 .dbulk{position:fixed;top:auto;bottom:0;left:0;right:0;border-radius:14px 14px 0 0;margin:0;z-index:20}.dbulk .dbsp{display:none}.dbulk .dbwho{max-width:55%}.dbulk button:not(.lnkb){flex:1 1 22%;font-size:14px;padding:4px 6px}
@@ -1343,7 +1348,7 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
 <dialog id="vDlg" class="vdlg" aria-labelledby="vDlgT"><h2 id="vDlgT"></h2><div id="vDlgB"></div><div class="vdb"><button type="button" id="vDlgOk"></button><button type="button" id="vDlgNo">إلغاء</button></div></dialog>
 <dialog id="prDlg" class="vdlg" aria-labelledby="prT"><h2 id="prT"></h2><button type="button" class="hlpd" data-hlp="" aria-label="مساعدة: دليل الاستخدام">❓ مساعدة</button><div id="prB"></div><div id="manQ" class="manq"></div></dialog>
 <button type="button" class="manpill" id="manPill" hidden></button>
-<dialog id="dbDlg" class="vdlg" aria-labelledby="dbT"><h2 id="dbT"></h2><div id="dbB"></div><div class="vdb"><button type="button" id="dbOk" class="vgo">تطبيق على المحددة</button><button type="button" id="dbNo">إلغاء</button></div></dialog>
+<dialog id="dbDlg" aria-labelledby="dbT"><div class="dbh"><div><h2 id="dbT"></h2><small id="dbW"></small></div><button type="button" id="dbX">✕ إغلاق</button></div><div class="dbm"><div class="dbf"><h3 id="dbH"></h3><div id="dbB"></div><button type="button" id="dbNx"></button><p id="dbHn"></p></div><div class="dbl"><div class="dbq"><b id="dbC" aria-live="polite"></b><button type="button" id="dbAll">الكل</button><button type="button" id="dbNone">لا شيء</button><button type="button" id="dbRest">الباقي</button></div><div id="dbP"></div></div></div><div class="dbe"><span id="dbN"></span><button type="button" id="dbOk"></button><button type="button" id="dbNo">إلغاء</button></div></dialog>
 <dialog id="deDlg" class="vdlg" aria-labelledby="deT"><h2 id="deT"></h2><div id="deB"></div><div class="vdb"><button type="button" id="deOk" class="vgo"></button><button type="button" id="deNo">إلغاء</button></div></dialog>
 <dialog id="dOrd" class="vdlg" aria-labelledby="dOrdH"><h2 id="dOrdH">ترتيب أعمدة الإقرار</h2><p class="denote">حرّك العمود بالسهمين. نفس الترتيب يُستعمل في الجدول وفي ملف Excel، ويُحفظ على هذا الجهاز.</p><ol class="dord" id="dOrdL"></ol><div class="vdb"><button type="button" id="dOrdOk" class="vgo">حفظ الترتيب</button><button type="button" id="dOrdReset">الترتيب الافتراضي</button><button type="button" id="dOrdNo">إلغاء</button></div></dialog>
 <dialog id="deLv" class="vdlg" aria-labelledby="deLvH"><h2 id="deLvH">حفظ التعديلات قبل الخروج؟</h2><p id="deLvT"></p><div class="vdb"><button type="button" id="deLvSave" class="vgo">💾 احفظ ثم اخرج</button><button type="button" id="deLvDrop" class="del">اخرج دون حفظ</button><button type="button" id="deLvStay">ابقَ هنا</button></div></dialog>
@@ -1352,7 +1357,7 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202612311012'; window.APP_VERSION = V;
+(function () { var V = '202612311021'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1365,19 +1370,19 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); if (window.QR) QR.load().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202612311012"></script>
-<script src="parse.js?v=202612311012"></script>
-<script src="export.js?v=202612311012"></script>
-<script src="ocr.js?v=202612311012"></script>
-<script src="digits.js?v=202612311012"></script>
-<script src="qr.js?v=202612311012"></script>
-<script src="split.js?v=202612311012"></script>
-<script src="scan.js?v=202612311012"></script>
-<script src="scan-ui.js?v=202612311012"></script>
-<script src="simple.js?v=202612311012"></script>
-<script src="closebtn.js?v=202612311012"></script>
-<script src="help.js?v=202612311012"></script>
-<script src="search-select.js?v=202612311012"></script>
+<script src="config.js?v=202612311021"></script>
+<script src="parse.js?v=202612311021"></script>
+<script src="export.js?v=202612311021"></script>
+<script src="ocr.js?v=202612311021"></script>
+<script src="digits.js?v=202612311021"></script>
+<script src="qr.js?v=202612311021"></script>
+<script src="split.js?v=202612311021"></script>
+<script src="scan.js?v=202612311021"></script>
+<script src="scan-ui.js?v=202612311021"></script>
+<script src="simple.js?v=202612311021"></script>
+<script src="closebtn.js?v=202612311021"></script>
+<script src="help.js?v=202612311021"></script>
+<script src="search-select.js?v=202612311021"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

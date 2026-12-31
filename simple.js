@@ -5535,39 +5535,53 @@
     if (k === 'pd') { const mine = (L.sup[sid] || []).map(String); return L.products.filter(p => mine.includes(String(p.id))).map(p => [String(p.id), p.name]); }
     if (k === 'pj') return L.projects.filter(p => p.active && p.id >= 0 && p.id <= 99).sort((a, b) => a.id - b.id).map(p => [String(p.id), p.name]);
     return PAYS.map(x => [x, x]); }
+  // تغييرات مختلفة لمجموعات من المحدد (طلب المستخدم 31 ديسمبر): علّم بعضها وطبّق، ثم يُعلَّم الباقي وحده. لا شيء يصل إلى deP قبل «تم»، والحفظ كما هو بـ«حفظ التعديلات»
+  let dbR = [], dbG = 0; // [{id, r, t: معلَّمة, s: طُبّق عليها, g: رقم التغيير, ch: {pd, pj, pm}}]
+  const dbCnt = n => n === 1 ? 'فاتورة واحدة' : n === 2 ? 'فاتورتين' : n < 11 ? n + ' فواتير' : n + ' فاتورة';
   function dbOpen() {
     const j = tabD.data, E = j && deCols(j); if (!E || !tabD.sel.size) return; const sid = tabD.selSup;
     const ids = [...tabD.sel].filter(id => !deIn.has(id)); if (!ids.length) { toast('⏳ الفواتير المحددة قيد الحفظ، انتظر حتى ينتهي'); return; }
-    const r0 = j.rows.find(r => String(r[E.sup]) === sid), nm = r0 ? (E.nm >= 0 ? r0[E.nm] || sid : sid) : sid;
-    $('dbT').textContent = '✎ تحديث بيانات ' + (ids.length === 1 ? 'فاتورة واحدة' : ids.length === 2 ? 'فاتورتين' : ids.length + ' فواتير');
-    const fs = DBK.filter(([f]) => E[f] >= 0).map(([f, t]) => { const o = dbOpts(j, E, f, sid);
-      return `<label class="f"><span>${t}${f === 'pd' ? ' <small>(منتجات هذا المورد فقط)</small>' : ''}</span><select data-dbf="${f}"${o.length ? '' : ' disabled'}><option value="">— بدون تغيير —</option>${o.map(([v, x]) => `<option value="${esc(v)}">${esc(x)}</option>`).join('')}<option value="__clr">🧹 إفراغ الخانة</option></select>${f === 'pd' && !o.length ? '<small class="bad">لا توجد منتجات مربوطة بهذا المورد. اضغط أي فاتورة له، ثم «＋ منتج جديد» أو «🔗 ربط منتج موجود» تحت خانة المنتج.</small>' : ''}</label>`; }).join('');
-    $('dbB').innerHTML = `<p class="vdv"><b>${esc(nm)}</b></p><div class="dbfs">${fs}</div><div class="dbprev" id="dbP"></div><p class="denote" id="dbN"></p>`;
-    $('dbB').onchange = dbPrev; dbPrev(); $('dbDlg').showModal(); const f0 = $('dbB').querySelector('select:not([disabled])'); if (f0) f0.focus();
+    const by = new Map(j.rows.map(r => [String(r[E.id]), r])), pos = new Map((tabD.rowsShown || []).map((id, i) => [id, i]));
+    dbR = ids.map(id => ({ id, r: by.get(id), t: true, s: false, g: 0, ch: {} })).filter(x => x.r).sort((a, b) => (pos.get(a.id) ?? 1e9) - (pos.get(b.id) ?? 1e9)); dbG = 0; if (!dbR.length) return;
+    const r0 = dbR[0].r; $('dbT').textContent = '✏️ تعديل ' + dbCnt(dbR.length); $('dbW').textContent = String(E.nm >= 0 && r0[E.nm] || sid);
+    dbFields(); dbPrev(); $('dbDlg').showModal(); $('dbP').scrollTop = 0; const f0 = $('dbB').querySelector('select:not([disabled])'); if (f0) f0.focus();
   }
+  function dbFields() { const j = tabD.data, E = deCols(j);
+    $('dbB').innerHTML = DBK.filter(([f]) => E[f] >= 0).map(([f, t]) => { const o = dbOpts(j, E, f, tabD.selSup);
+      return `<label class="f"><span>${t}${f === 'pd' ? ' <small>(منتجات هذا المورد فقط)</small>' : ''}</span><select data-dbf="${f}"${o.length ? '' : ' disabled'}><option value="">— بدون تغيير —</option>${o.map(([v, x]) => `<option value="${esc(v)}">${esc(x)}</option>`).join('')}<option value="__clr">🧹 إفراغ الخانة</option></select>${f === 'pd' && !o.length ? '<small class="bad">لا توجد منتجات مربوطة بهذا المورد. اضغط أي فاتورة له، ثم «＋ منتج جديد» أو «🔗 ربط منتج موجود» تحت خانة المنتج.</small>' : ''}</label>`; }).join(''); }
   const dbVals = () => [...document.querySelectorAll('#dbB [data-dbf]')].filter(x => x.value).map(x => [x.dataset.dbf, x.value === '__clr' ? '' : x.value]);
-  function dbCur(r, E, k) { const p = deP[r[E.id]]; return p && k in p ? p[k] : r[E[k]]; }
+  function dbCur(r, E, k) { const p = deP[r[E.id]], v = p && k in p ? p[k] : r[E[k]]; return blank(v) ? '' : String(v); }
   function dbNm(j, k, v) { return blank(v) ? '' : k === 'pm' ? String(v) : deName(j, k === 'pj', v); }
   function dbPrev() {
-    const j = tabD.data, E = deCols(j), ch = dbVals(), lab = Object.fromEntries(DBK.map(([f, t]) => [f, t.replace(/^\S+ /, '')]));
-    const rs = [...tabD.sel].filter(id => !deIn.has(id)).map(id => j.rows.find(r => String(r[E.id]) === id)).filter(Boolean);
-    let rep = 0;
-    $('dbP').innerHTML = rs.map(r => { const hd = `<b>فاتورة <bdi dir="ltr">${esc(E.no >= 0 ? r[E.no] : '')}</bdi></b> <small>${esc(E.dt >= 0 ? r[E.dt] : '')}${E.am >= 0 && !blank(r[E.am]) ? ' · ' + esc(money(r[E.am])) : ''}</small>`;
-      const L = (ch.length ? ch : DBK.filter(([f]) => E[f] >= 0).map(([f]) => [f, null])).map(([f, nv]) => { const c = dbCur(r, E, f), cs = blank(c) ? '' : String(c), cn = dbNm(j, f, c) || 'فارغ';
-        if (nv == null) return `<span class="same">${lab[f]}: ${esc(cn)}</span>`;
-        if (cs === nv) return `<span class="same">${lab[f]}: ${esc(cn)} (بدون تغيير)</span>`;
-        if (cs) rep++; return `<span>${lab[f]}: ${cs ? `<span class="old">${esc(cn)}</span> ← ` : ''}<span class="nw">${esc(dbNm(j, f, nv) || 'فارغ')}</span></span>`; });
-      return `<div class="dbrow"><span>${hd}</span><span class="dbch">${L.join('')}</span></div>`; }).join('');
-    $('dbOk').disabled = !ch.length;
-    $('dbN').textContent = (rep ? `⚠ ${rep} قيمة موجودة ستُستبدل. ` : '') + 'التغيير يظهر بالأصفر ولا يُحفظ في الإقرار إلا بعد «💾 حفظ التعديلات».';
+    const j = tabD.data, E = deCols(j), v = Object.fromEntries(dbVals()), nv = Object.keys(v).length, t = dbR.filter(x => x.t).length, rest = dbR.filter(x => !x.t && !x.s).length;
+    const lab = { pd: 'المنتج', pj: 'المشروع', pm: 'الدفع' }, ks = DBK.map(([f]) => f).filter(f => E[f] >= 0), now = (x, k) => x.t && k in v ? v[k] : k in x.ch ? x.ch[k] : dbCur(x.r, E, k);
+    let will = 0, rep = 0;
+    $('dbP').innerHTML = dbR.map((x, i) => { const r = x.r; let c = 0;
+      const L = ks.map(k => { const o = dbCur(r, E, k), n = now(x, k), on = dbNm(j, k, o); if (n === o) return `<span>${lab[k]}: ${o ? esc(on) : '<span class="em">فارغ</span>'}</span>`;
+        c = 1; if (o) rep++; return `<span>${lab[k]}: ${o ? `<span class="old">${esc(on)}</span> ← ` : ''}<span class="nw">${esc(dbNm(j, k, n) || 'فارغ')}</span></span>`; }).join(''); will += c;
+      return `<label class="dbr${x.t ? ' t' : ''}${x.g ? ' c' : ''}"><input type="checkbox" data-dbi="${i}"${x.t ? ' checked' : ''}><span class="n"><b>فاتورة <bdi dir="ltr">${esc(E.no >= 0 ? r[E.no] : '')}</bdi></b> <small><bdi dir="ltr">${esc(E.dt >= 0 ? String(r[E.dt] ?? '').slice(0, 10) : '')}</bdi>${E.am >= 0 && !blank(r[E.am]) ? ' · ' + esc(money(r[E.am])) : ''}</small></span><span class="rt">${x.g ? `<span class="tg">✓ التغيير ${x.g}</span><button type="button" data-dbu="${i}" aria-label="تراجع عن تغيير الفاتورة ${esc(E.no >= 0 ? r[E.no] : '')}">↩</button>` : ''}</span><span class="dbch">${L}</span></label>`; }).join('');
+    $('dbH').textContent = t ? 'غيّر ' + dbCnt(t) : 'علّم الفواتير أولًا'; $('dbC').textContent = t ? '✓ المعلَّم: ' + vrCnt(t) : 'لم تُعلَّم أي فاتورة';
+    $('dbNx').textContent = rest ? `طبّق، ثم الباقي (${rest}) ←` : 'طبّق على المعلَّم'; $('dbNx').disabled = !nv || !t;
+    $('dbHn').textContent = rest ? 'بعد التطبيق تُعلَّم الفواتير الباقية وحدها لتعطيها تغييرًا آخر.' : 'لتغيير بعض الفواتير فقط: أزل علامة ما لا تريده من القائمة.';
+    $('dbOk').disabled = !will; $('dbOk').textContent = will ? `تم (${will})` : 'تم';
+    $('dbN').textContent = will ? `ستتغير ${vrCnt(will)}.${rep ? ` ⚠ قيم موجودة ستُستبدل: ${rep}.` : ''} لا يُحفظ شيء في الإقرار قبل «💾 حفظ التعديلات».` : 'اختر ما تريد تغييره؛ وما تتركه «بدون تغيير» يبقى كما هو.';
   }
-  $('dbNo').onclick = () => $('dbDlg').close();
+  const dbKeep = f => { const y = $('dbP').scrollTop; f(); dbPrev(); $('dbP').scrollTop = y; };
+  function dbApply() { const E = deCols(tabD.data), v = dbVals(), T = dbR.filter(x => x.t); if (!v.length || !T.length) return; dbG++;
+    T.forEach(x => { v.forEach(([k, n]) => { if (n === dbCur(x.r, E, k)) delete x.ch[k]; else x.ch[k] = n; }); x.g = Object.keys(x.ch).length ? dbG : 0; x.s = true; x.t = false; }); }
+  $('dbB').addEventListener('change', () => dbKeep(() => { }));
+  $('dbP').addEventListener('change', e => { const i = e.target.dataset.dbi; if (i == null) return; dbKeep(() => { dbR[i].t = e.target.checked; }); $('dbP').querySelector(`[data-dbi="${i}"]`).focus({ preventScroll: true }); });
+  $('dbP').addEventListener('click', e => { const b = e.target.closest('[data-dbu]'); if (!b) return; e.preventDefault(); dbKeep(() => Object.assign(dbR[b.dataset.dbu], { ch: {}, g: 0, s: false })); });
+  [['dbAll', () => true], ['dbNone', () => false], ['dbRest', x => !x.s]].forEach(([id, f]) => { $(id).onclick = () => dbKeep(() => dbR.forEach(x => { x.t = f(x); })); });
+  $('dbNx').onclick = () => { dbApply(); dbR.forEach(x => { x.t = !x.s; }); dbFields(); dbPrev(); const f = $('dbP').querySelector('.dbr.t'); $('dbP').scrollTop = f ? f.offsetTop - $('dbP').offsetTop : 0; };
+  $('dbNo').onclick = $('dbX').onclick = () => $('dbDlg').close();
+  $('dbDlg').addEventListener('cancel', e => { if (dbG) e.preventDefault(); }); // زر Esc لا يضيّع تغييرات طُبّقت في النافذة
   $('dbOk').onclick = () => {
-    const j = tabD.data, E = deCols(j), ch = dbVals(); if (!ch.length) return; let n = 0;
-    [...tabD.sel].forEach(id => { if (deIn.has(id)) return; const r = j.rows.find(x => String(x[E.id]) === id); if (!r) return; const p = Object.assign({}, deP[r[E.id]]);
+    const j = tabD.data, E = deCols(j); dbApply(); let n = 0;
+    dbR.forEach(x => { const ch = Object.entries(x.ch); if (!ch.length || deIn.has(x.id)) return; const r = j.rows.find(y => String(y[E.id]) === x.id); if (!r) return; const p = Object.assign({}, deP[r[E.id]]);
       ch.forEach(([k, nv]) => { if (nv === String(r[E[k]] ?? '')) delete p[k]; else p[k] = nv === '' ? '' : k === 'pm' || k === 'pd' ? nv : +nv; }); // نفس طريقة التعديل الفردي
       if (Object.keys(p).length) deP[r[E.id]] = p; else delete deP[r[E.id]]; n++; });
-    $('dbDlg').close(); drawTab('d'); toast(`طُبّق على ${n} ${n === 1 ? 'فاتورة' : 'فواتير'}. اضغط «💾 حفظ التعديلات» للحفظ في الإقرار`);
+    $('dbDlg').close(); drawTab('d'); toast(`طُبّق على ${dbCnt(n)}. اضغط «💾 حفظ التعديلات» للحفظ في الإقرار`);
   };
   const hI = (j, n) => j.head.findIndex(h => String(h).toLowerCase() === n.toLowerCase());
   function deCols(j) { const id = hI(j, 'InvID'), pj = hI(j, 'ProjectID'); let pd = hI(j, 'Product'); if (pd < 0) pd = hI(j, 'ProductID'); const dt = hI(j, 'InvDate') >= 0 ? hI(j, 'InvDate') : hI(j, 'Date'); return id < 0 ? null : { id, pj, pd, dt, am: hI(j, 'Invamount'), vt: hI(j, 'invVat'), nt: hI(j, 'InvNote'), sup: hI(j, 'SupID'), no: hI(j, 'InvoiceNo'), nm: hI(j, 'اسم المورد'), wn: hI(j, 'الاسم في الفاتورة'), vid: hI(j, 'الرقم الضريبي للمورد') >= 0 ? hI(j, 'الرقم الضريبي للمورد') : hI(j, 'VATID'), ivt: hI(j, 'VATID'), pm: hI(j, 'Paymethod'), up: hI(j, 'InvEnteryDate') >= 0 ? hI(j, 'InvEnteryDate') : hI(j, 'UploadedAt') >= 0 ? hI(j, 'UploadedAt') : hI(j, 'RevDate'), fu: hI(j, 'InvFileDoc') >= 0 ? hI(j, 'InvFileDoc') : hI(j, 'InvFileUrl'), ff: hI(j, 'InvFile'), tn: hI(j, 'TransferNote'), src: hI(j, 'مصدر البيانات'), rv: hI(j, 'روجعت'), tr: hI(j, 'TransferredAt'), by: hI(j, 'EnteredBy'), sf: j.head.length }; } // sf = «الملف المصدر»: عمود افتراضي من سجل الملفات (FileName) بحسب InvID
