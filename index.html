@@ -995,6 +995,11 @@ body.tab-s main>section{scroll-margin-top:var(--navh,140px)}
   #ipd .ipf .f{grid-template-columns:7em minmax(0,1fr)}
   #ipd .ipbrw div{grid-template-columns:7.2em minmax(0,1fr) 12px}
   .ipact .ipnav small{display:none}
+  /* الجوال: لا أزرار فوق بعض. اختيار الفاتورة والتصفية في سطر، وأدوات الصورة في سطر، والاعتماد بين السابقة والتالية في سطر */
+  .ipctx .ipven{display:contents}.ipctx .ipven .ivi{flex:1 1 50%}.ipctx>.ssb{flex:1 1 34%;min-width:0}.ipctx .ivar,.ipctx .ivi .ivf>span{display:none}
+  #ipdV .rvtb{flex-wrap:nowrap;gap:4px;padding-inline:6px}#ipdV .rvtb button{min-width:36px;padding-inline:5px;font-size:14px;white-space:nowrap}#ipdV .rvtb .zl{min-width:3em;font-size:14px}#ipdV .rvtb .cap{display:none}
+  .ipact{grid-template-columns:80px minmax(0,1fr) 80px;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}.ipact #ipdPrev{grid-column:1;grid-row:1}.ipact #ipdNx{grid-column:3;grid-row:1}.ipact .okb,.ipact .pkdone,.ipact #ipdUnv{grid-column:2;grid-row:1;min-height:54px;margin:0}
+  .ipact .ipnav{padding:0 4px;font-size:14px}.ipact .okb,.ipact .okb.warn,.ipact .okb.arm{font-size:15px;padding-inline:8px;box-shadow:none}.ippos{display:none}.ipapp{padding-bottom:calc(82px + env(safe-area-inset-bottom))}
 }
 
 /* ترتيب تبويب الإقرار (نموذج وافق عليه المستخدم 18 ديسمبر) */
@@ -1374,7 +1379,7 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202701010553'; window.APP_VERSION = V;
+(function () { var V = '202701010608'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1387,20 +1392,20 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); if (window.QR) QR.load().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202701010553"></script>
-<script src="parse.js?v=202701010553"></script>
-<script src="export.js?v=202701010553"></script>
-<script src="ocr.js?v=202701010553"></script>
-<script src="digits.js?v=202701010553"></script>
-<script src="qr.js?v=202701010553"></script>
-<script src="split.js?v=202701010553"></script>
-<script src="scan.js?v=202701010553"></script>
-<script src="scan-ui.js?v=202701010553"></script>
-<script src="capture-review.js?v=202701010553"></script>
-<script src="simple.js?v=202701010553"></script>
-<script src="closebtn.js?v=202701010553"></script>
-<script src="help.js?v=202701010553"></script>
-<script src="search-select.js?v=202701010553"></script>
+<script src="config.js?v=202701010608"></script>
+<script src="parse.js?v=202701010608"></script>
+<script src="export.js?v=202701010608"></script>
+<script src="ocr.js?v=202701010608"></script>
+<script src="digits.js?v=202701010608"></script>
+<script src="qr.js?v=202701010608"></script>
+<script src="split.js?v=202701010608"></script>
+<script src="scan.js?v=202701010608"></script>
+<script src="scan-ui.js?v=202701010608"></script>
+<script src="capture-review.js?v=202701010608"></script>
+<script src="simple.js?v=202701010608"></script>
+<script src="closebtn.js?v=202701010608"></script>
+<script src="help.js?v=202701010608"></script>
+<script src="search-select.js?v=202701010608"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

@@ -3,7 +3,8 @@
    القيم المسجّلة تبقى أسفل الصورة للمقارنة، وضغط أي خانة يسمح بتحديث مكانها. يُحفظ المكان في قالب المورد عند الاعتماد فقط.
    لا تغيّر أي شاشة أخرى. simple.js يمرر لها ما تحتاجه عبر init(api)، ولا تعمل بدونه.
      CaptureReview.wait()   بعد إرسال المسح للقراءة: شاشة انتظار
-     CaptureReview.show(x)  بعد قراءة فاتورة من الكاميرا */
+     CaptureReview.show(x)  بعد قراءة فاتورة من الكاميرا
+     CaptureReview.browse(x) «مراجعة» على الجوال: الشاشة نفسها مع السابقة والتالية و⋯ للحذف وبقية الخيارات */
 (function () {
   'use strict';
   const K = { invoice_number: ['رقم الفاتورة', 'رقم الفاتورة'], invoice_date: ['التاريخ', 'التاريخ'], total: ['المبلغ شامل الضريبة', 'المبلغ'], tax_amount: ['ضريبة القيمة المضافة', 'الضريبة'], vendor_name: ['اسم المورد', 'المورد'], vendor_tax_number: ['الرقم الضريبي للمورد', 'الرقم الضريبي'] };
@@ -30,9 +31,11 @@
 #cuR{flex:none;background:#fff;padding:12px 16px;border-top:3px solid var(--blue)}#cuR p{margin:0;font-size:15px;font-weight:600;display:flex;gap:12px}#cuR2{color:var(--stamp)}#cuR strong{display:block;font-size:36px;line-height:1.3;margin:2px 0 10px;text-align:right;overflow-wrap:anywhere}#cuR.no{border-color:var(--stamp)}#cuR.no strong{font-size:17px;color:var(--stamp)}#cuRb{display:flex;gap:8px}#capU #cuRb button{flex:1;min-height:50px}#capU #cuA{flex:1.8}
 #cuF{flex:none;display:flex;gap:10px;padding:10px 14px max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--cardline);background:#fff}#capU #cuF button{min-height:56px;display:block}#capU #cuNx{flex:1;font-size:15px;padding:0 8px;line-height:1.35}#capU #cuOk{flex:1.7;font-size:17px;line-height:1.3}#cuOk small{display:block;font-size:13px;font-weight:400}#capU .cpG{background:var(--ok);border-color:var(--ok);color:#fff}#capU #cuOk.wt{background:#fff;color:var(--stamp);border-color:var(--stamp)}
 #capU.t1 #cuI,#capU.t2 #cuD{display:none}#capU.sp #cuT,#capU.sp #cuC{display:none}#capU.sp #cuI{display:flex}#capU.sp #cuD{display:block;flex:0 0 42%;max-width:520px;border-inline-end:1px solid var(--cardline)}#capU.sp #cuF{justify-content:flex-end}#capU.sp #cuNx,#capU.sp #cuOk{flex:0 0 240px}
+#capU .cpH{position:relative}#capU #cuO{flex:none;width:48px;padding:0;font-size:24px}#cuOm{position:absolute;top:calc(100% - 4px);inset-inline-end:16px;z-index:5;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:8px;display:grid;gap:8px;width:230px;box-shadow:0 8px 24px rgba(0,0,0,.25)}#capU #cuDel,#capU #cuDy{color:var(--stamp);border-color:var(--stamp)}
+#capU .cpV{flex:0 0 76px;padding:0 4px;font-size:14px;line-height:1.25}#cuDl{position:absolute;inset:0;z-index:6;background:rgba(15,18,34,.5);display:flex;align-items:flex-end}#cuDl>div{width:100%;max-height:90%;overflow:auto;background:#fff;border-radius:18px 18px 0 0;padding:18px 16px max(18px,env(safe-area-inset-bottom))}#cuDl h3{margin:0 0 10px;color:var(--stamp)}#cuDl .rsn{display:grid;gap:8px}#cuDl .rsn label{min-height:46px;border:1.5px solid var(--cardline);border-radius:10px;padding:0 12px;display:flex;align-items:center;gap:8px}#cuRw{width:100%;height:48px;border:1.5px solid var(--line);border-radius:10px;padding:0 12px;font:inherit;margin-top:8px}.cpY{display:flex;gap:10px;margin-top:14px}#capU .cpY button{flex:1;min-height:52px}#capU #cuDy:not(:disabled){background:var(--stamp);color:#fff}
 #capU #gBusy{display:none!important}#capU .toast{bottom:96px;width:max-content;pointer-events:none}
 @media(prefers-reduced-motion:reduce){#capU *{animation:none!important}}`;
-  const html = `<div class="cpH"><div><h2 id="cuH"></h2><small id="cuHs"></small></div><button type="button" id="cuX">✕ إغلاق</button></div>
+  const html = `<div class="cpH"><div><h2 id="cuH"></h2><small id="cuHs"></small></div><button type="button" id="cuO" aria-haspopup="true" aria-expanded="false" aria-label="خيارات أخرى للفاتورة" hidden>⋯</button><button type="button" id="cuX">✕ إغلاق</button><div id="cuOm" hidden><button type="button" id="cuAll">كل خيارات المراجعة</button><button type="button" id="cuDel">🗑 حذف الفاتورة…</button></div></div>
 <div id="cuW" role="status"><i></i><b>جارٍ قراءة الفاتورة</b><small id="cuWs"></small></div>
 <div id="cuT" role="tablist"><button type="button" role="tab" id="cuT1" aria-controls="cuD">البيانات <span id="cuN"></span></button><button type="button" role="tab" id="cuT2" aria-controls="cuI">الصورة</button></div>
 <div id="cuB"><div id="cuD" role="tabpanel" aria-label="البيانات"></div>
@@ -40,10 +43,12 @@
 <div id="cuV" tabindex="0" aria-label="صورة الفاتورة"><div id="cuP"><img id="cuG" alt="صورة الفاتورة"></div></div>
 <div id="cuC"><div id="cuS"><p><small><span id="cuS1"></span><b id="cuS3"></b></small><strong id="cuS2"></strong></p><button type="button" id="cuSo" hidden>صحيح</button></div><div id="cuL" aria-label="القيم المسجّلة"></div></div>
 <div id="cuR" hidden aria-live="polite"><p><span id="cuR1"></span><b id="cuR2"></b></p><strong id="cuR3"></strong><div id="cuRb"><button type="button" id="cuA" class="cpG">طبّق القراءة المحدثة</button><button type="button" id="cuI2">تجاهل</button></div></div></div></div>
-<div id="cuF"><button type="button" id="cuNx">صوّر التالية<br>وراجع لاحقًا</button><button type="button" id="cuOk"></button></div>`;
+<div id="cuDl" hidden><div role="dialog" aria-modal="true" aria-labelledby="cuDh"><h3 id="cuDh">🗑 حذف الفاتورة؟</h3><div id="cuDb"></div><div class="cpY"><button type="button" id="cuDn">إلغاء، لا تحذف</button><button type="button" id="cuDy" disabled>احذف الفاتورة</button></div></div></div>
+<div id="cuF"><button type="button" id="cuPv" class="cpV" hidden>→<br>السابقة</button><button type="button" id="cuNx">صوّر التالية<br>وراجع لاحقًا</button><button type="button" id="cuOk"></button><button type="button" id="cuNv" class="cpV" hidden>←<br>التالية</button></div>`;
   const X = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="5.5"/><path d="M10 0v6M10 14v6M0 10h6M14 10h6"/></svg>';
   const $ = i => document.getElementById(i), tick = ms => new Promise(r => setTimeout(r, ms));
   let A = null, D = null, x = null, pend = [], timer = 0, sig = '', top = [];
+  let br = false, rt = 0; // br: فُتحت من «مراجعة» لا من الكاميرا
   let sel = '', pk = '', from = 1, got = null, tok = 0, dr = null, z = 1, pg = 0, conf = {}, cmp = {}, ps = null, anch = null;
   const blank = v => v === '' || v == null, isAmt = k => k === 'total' || k === 'tax_amount';
   const disp = (k, v) => blank(v) ? '' : isAmt(k) ? A.money(v) : k === 'invoice_date' ? String(v).replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1') : String(v);
@@ -70,14 +75,20 @@
   }
   const left = () => FORM.filter(k => /miss|bad|doubt/.test(st(k)));
   const cnt = n => n === 1 ? 'خانة واحدة' : n === 2 ? 'خانتان' : n + ' خانات';
-  const setSig = () => JSON.stringify([FORM.map(k => x[k]), x.mis || 0, x.project || '', x.payment_method || '']);
+  const setSig = () => JSON.stringify([br ? A.order().length : 0, FORM.map(k => x[k]), x.mis || 0, x.project || '', x.payment_method || '']);
 
   function build() {
     if (D) return;
     const s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
     D = document.createElement('dialog'); D.id = 'capU'; D.setAttribute('aria-labelledby', 'cuH'); D.innerHTML = html; document.body.appendChild(D);
     new ResizeObserver(() => D.classList.toggle('sp', D.clientWidth >= 900)).observe(D);
-    D.addEventListener('cancel', e => { e.preventDefault(); if (pk) cancelPick(); else close(); });
+    D.addEventListener('cancel', e => { e.preventDefault(); if (!$('cuDl').hidden) $('cuDl').hidden = true; else if (!$('cuOm').hidden) menu(false); else if (pk) cancelPick(); else close(); });
+    $('cuO').onclick = () => menu($('cuOm').hidden); D.addEventListener('click', e => { if (!e.target.closest('#cuO,#cuOm')) menu(false); });
+    $('cuPv').onclick = () => go(-1); $('cuNv').onclick = () => go(1); $('cuAll').onclick = () => { const y = x; close(); A.full(y); };
+    $('cuDel').onclick = () => { menu(false); blur(); $('cuDb').innerHTML = A.delHtml(x); $('cuDy').disabled = true; $('cuDl').hidden = false; };
+    $('cuDn').onclick = () => { $('cuDl').hidden = true; };
+    const why = () => { $('cuDy').disabled = !$('cuRw').value.trim(); }; $('cuDl').addEventListener('input', why); $('cuDl').addEventListener('change', () => setTimeout(why, 0));
+    $('cuDy').onclick = () => { const w = $('cuRw').value.trim(), y = x; if (!w || !y) return; const n = after(y); if (!A.del(y, w)) return; $('cuDl').hidden = true; n ? review(n, true) : close(); if (D.open && $('undo')) D.append($('undo')); }; // «تراجع» يظهر فوق الشاشة
     $('cuX').onclick = close; $('cuT1').onclick = () => { if (pk) endPick(); tab(1); }; $('cuT2').onclick = () => { blur(); tab(2); if (!pk) card(sel); };
     $('cuNx').onclick = () => { blur(); const t = 'الفاتورة في «تحت المراجعة»'; close(); A.toast(t); next(true); };
     $('cuOk').onclick = save; $('cuZi').onclick = () => zoom(z * 1.4); $('cuZo').onclick = () => zoom(z / 1.4);
@@ -94,6 +105,11 @@
     d.addEventListener('focusin', e => { const k = e.target.dataset && e.target.dataset.mk; if (!k) return; sel = k; cards(); if (D.classList.contains('sp') && !pk) locate(k); });
     viewer();
   }
+  const menu = on => { $('cuOm').hidden = !on; $('cuO').setAttribute('aria-expanded', on); };
+  // التنقل في «مراجعة»: كل ما لم يُعتمد بعد، بترتيب القائمة
+  const after = y => { const o = A.order(), i = o.indexOf(y); return o[i + 1] || o[i - 1] || null; };
+  function go(d) { blur(); const o = A.order(), n = o[o.indexOf(x) + d]; if (n) review(n, true); }
+  function nav() { const o = br && x ? A.order() : [], i = o.indexOf(x); $('cuPv').disabled = i < 1; $('cuNv').disabled = i < 0 || i >= o.length - 1; ['cuO'].forEach(k => { $(k).hidden = !br || !x; }); ['cuPv', 'cuNv'].forEach(k => { $(k).hidden = !br || o.length < 2; }); $('cuNx').hidden = br; return o.length > 1 ? `${i + 1} من ${o.length} · ` : ''; }
   const blur = () => { const a = document.activeElement; if (a && D.contains(a) && a.matches('input,select')) a.blur(); };
   function slash(t, e) { if (/^delete/.test(e.inputType || '') || t.selectionStart !== t.value.length) return; let p = A.P.normDigits(t.value);
     if (/^\d{2}$|^\d{1,2}\/\d{2}$/.test(p)) p += '/'; else if (/^\d{3,8}$/.test(p)) p = p.slice(0, 2) + '/' + p.slice(2, 4) + (p.length > 4 ? '/' + p.slice(4) : ''); t.value = p; }
@@ -108,7 +124,7 @@
   function marks() {
     FORM.forEach(k => { const f = $('cub-' + k), s = st(k), t = note(k, s), m = f.querySelector('.cpM'); ['miss', 'bad', 'doubt', 'man', 'pick', 'conf', 'ok'].forEach(c => f.classList.toggle(c, c === s)); m.hidden = !t; m.innerHTML = `<span></span>${s === 'doubt' ? `<button type="button" data-cc="${k}">صحيح</button>` : ''}`; m.firstChild.textContent = t; });
     const n = left().length; $('cuN').textContent = n; $('cuN').hidden = !n; $('cuOk').className = n ? 'wt' : 'cpG'; $('cuOk').innerHTML = n ? `اعتماد وحفظ<small>باقي ${cnt(n)}</small>` : '✓ اعتماد وحفظ';
-    $('cuH').textContent = x.vendor_name || 'فاتورة جديدة'; $('cuHs').textContent = n ? `راجع ${cnt(n).replace('خانتان', 'خانتين')} ثم احفظ` : 'البيانات مكتملة، ويمكنك الحفظ'; cards(); sig = setSig();
+    $('cuH').textContent = x.vendor_name || 'فاتورة جديدة'; $('cuHs').textContent = nav() + (n ? `راجع ${cnt(n).replace('خانتان', 'خانتين')} ثم احفظ` : 'البيانات مكتملة، ويمكنك الحفظ'); cards(); sig = setSig();
   }
   function cards() {
     const l = left(), o = [...l, ...KS.filter(k => !l.includes(k))]; sel = sel || o[0];
@@ -217,17 +233,17 @@
 
   // ---------- فتح وإغلاق وحفظ ----------
   function openD() { build(); if (!D.open) D.showModal(); D.classList.toggle('sp', D.clientWidth >= 900); document.body.style.overflow = 'hidden'; clearInterval(timer); timer = setInterval(poll, 700); }
-  function close() { blur(); clearInterval(timer); tok++; if (x) { pk = ''; x = null; } if (D && D.open) D.close(); document.body.style.overflow = ''; A.draw(); }
+  function close() { blur(); clearInterval(timer); tok++; if (x) { pk = ''; x = null; } if (D && $('undo') && D.contains($('undo'))) document.body.append($('undo')); if (D && D.open) D.close(); document.body.style.overflow = ''; rt++; A.draw(); A.closed(); }
   function poll() {
     if (!D || !D.open) { clearInterval(timer); return; }
     if (!x) { $('cuWs').textContent = A.status(); if (!A.camBusy()) close(); return; } // حُذف الملف من قائمة القراءة
     if (!A.alive(x)) { close(); return; }
     const a = document.activeElement; if (sig !== setSig() && !(a && D.contains(a) && a.matches('input,select'))) { FORM.forEach(fill); marks(); } // ملأها الذكاء الاصطناعي في الخلفية
   }
-  async function review(y) {
-    openD(); view(false); x = null; const rec = await A.getRec(y.id, y).catch(() => null); let pages = (rec && rec.pages) || [];
+  async function review(y, b) {
+    br = !!b; openD(); menu(false); $('cuDl').hidden = true; if (!b) view(false); x = null; const t = ++rt; const rec = await A.getRec(y.id, y).catch(() => null); let pages = (rec && rec.pages) || [];
     if (!pages.length && rec && rec.blob && /^image\//.test(rec.blob.type || '')) pages = [URL.createObjectURL(rec.blob)];
-    if (!D.open) return; x = y; ps = { rec, pages, src: [], pdf: null }; conf = {}; cmp = {}; sel = ''; anch = null; z = 1; $('cuP').style.setProperty('--z', 1);
+    if (!D.open || t !== rt) return; x = y; ps = { rec, pages, src: [], pdf: null }; conf = {}; cmp = {}; sel = ''; anch = null; z = 1; $('cuP').style.setProperty('--z', 1);
     top = left(); const rest = FORM.filter(k => !top.includes(k)), pays = A.pays;
     $('cuD').innerHTML = (top.length ? `<h3>تحتاج مراجعتك</h3>${top.map(box).join('')}` : '') + (rest.length ? `<h3>${top.length ? 'قُرئت بوضوح' : 'كل الخانات قُرئت بوضوح'}</h3>${rest.map(box).join('')}` : '')
       + `<details class="cpO"><summary>المشروع وطريقة الدفع (اختياري)</summary>${A.projHtml(x)}<label>طريقة الدفع<select id="cuPay"><option value="">بدون</option>${pays.map(p => `<option${p === x.payment_method ? ' selected' : ''}>${p}</option>`).join('')}</select></label></details>`;
@@ -239,13 +255,14 @@
   async function save() {
     blur(); await tick(0); if (!x || !D.open) return; const l = left();
     if (l.length) { back(l[0]); A.toast(`راجع «${K[l[0]][1]}» قبل الحفظ`); return; }
-    const b = $('cuOk'), y = x; if (b.disabled) return; b.disabled = true; b.textContent = 'جارٍ الحفظ…';
+    const b = $('cuOk'), y = x, nx = br ? after(y) : null; if (b.disabled) return; b.disabled = true; b.textContent = 'جارٍ الحفظ…';
     try { if (anch) await Promise.race([anch, tick(4000)]); if (x !== y || !A.alive(y)) return; const e = A.approve(y); if (e) { A.toast(e); return; } } finally { b.disabled = false; if (x) marks(); }
+    if (br) { const n = nx; n && A.alive(n) ? review(n, true) : close(); A.toast('✓ اعتُمدت الفاتورة' + (y.invoice_number ? ' ' + y.invoice_number : '')); return; }
     close(); A.toast('✓ اعتُمدت الفاتورة' + (y.invoice_number ? ' ' + y.invoice_number : '')); next();
   }
-  function wait() { pend = pend.filter(y => A.alive(y)); if (pend.length) { review(pend.shift()); return; } build(); x = null; openD(); view(false); $('cuH').textContent = 'فاتورة من الكاميرا'; $('cuHs').textContent = ''; $('cuWs').textContent = ''; }
+  function wait() { pend = pend.filter(y => A.alive(y)); if (pend.length) { review(pend.shift()); return; } build(); br = false; rt++; x = null; openD(); view(false); nav(); menu(false); $('cuDl').hidden = true; $('cuH').textContent = 'فاتورة من الكاميرا'; $('cuHs').textContent = ''; $('cuWs').textContent = ''; }
   function show(y) { // فاتورة من الكاميرا انتهت قراءتها
     if (D && D.open) { if (!x) review(y); else pend.push(y); return; }
     if (A.scanning()) { pend.push(y); return; } if (A.idle()) review(y); }
-  window.CaptureReview = { init(api) { A = api; }, wait() { if (A) wait(); }, show(y) { if (A) show(y); } };
+  window.CaptureReview = { init(api) { A = api; }, wait() { if (A) wait(); }, show(y) { if (A) show(y); }, browse(y) { if (A) review(y, true); }, get open() { return !!D && D.open; } };
 })();
