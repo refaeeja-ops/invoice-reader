@@ -2845,11 +2845,11 @@
     const vp = host.querySelector('.rvvp'), paper = host.querySelector('.rvpaper'), img = paper.querySelector('img'), pad = paper.querySelector('.rvpad');
     const zl = host.querySelector('.zl'), pgl = host.querySelector('.pg'), cap = host.querySelector('.cap'), bPrev = host.querySelector('[data-p="-1"]'), bNext = host.querySelector('[data-p="1"]');
     const bFit = host.querySelector('[data-fit]'), bAuto = host.querySelector('[data-auto]'), bFull = host.querySelector('[data-full]'), thumbs = host.querySelector('.rvthumbs');
-    let pages = [], box = null;
-    const prefLbl = () => { bFit.textContent = vpref.fit === 'w' ? '⬚ كاملة' : '↔ العرض'; bAuto.setAttribute('aria-pressed', !!vpref.auto); };
-    prefLbl();
+    let pages = [], box = null; const me = {};
+    const isW = () => me.fitOv === 'p' && st.zoom <= 1.01 && !box; // شاشة واحدة: زر «الصفحة كاملة» واحد، ويصير «العرض» حين تكون كاملة
+    const prefLbl = () => { if (me && me.whole) { bFit.textContent = isW() ? '↔ العرض' : 'الصفحة كاملة'; return; } bFit.textContent = vpref.fit === 'w' ? '⬚ كاملة' : '↔ العرض'; bAuto.setAttribute('aria-pressed', !!vpref.auto); };
     const fitW = () => { const a = (img.naturalWidth || 1) / (img.naturalHeight || 1.3), w = vp.clientWidth - 24; return Math.max(160, (me.fitOv || vpref.fit) === 'w' ? w : Math.min(w, (vp.clientHeight - 24) * a)); };
-    const zBtns = z => { zl.textContent = Math.round(z * 100) + '%'; host.querySelector('[data-z="-"]').disabled = z <= 1; host.querySelector('[data-z="+"]').disabled = z >= 8; };
+    const zBtns = z => { zl.textContent = Math.round(z * 100) + '%'; host.querySelector('[data-z="-"]').disabled = z <= 1; host.querySelector('[data-z="+"]').disabled = z >= 8; if (me.whole) prefLbl(); };
     function setZoom(z, cx, cy) {
       z = Math.max(1, Math.min(8, z)); const a = paper.getBoundingClientRect();
       if (cx == null) { const v = vp.getBoundingClientRect(); cx = v.left + v.width / 2; cy = v.top + v.height / 2; }
@@ -2882,7 +2882,7 @@
     function zoomToBox() {
       const bx = vbox(); if (!bx || !img.naturalWidth) return scrollToBox();
       const W = fitW(), H = W * img.naturalHeight / img.naturalWidth;
-      const ip = host.id === 'ipdV' || host.id === 'mfV', z = Math.max(1, Math.min(ip ? 2.6 : 4, (vp.clientWidth * (ip ? .5 : .7)) / (W * Math.max(bx.w, .05)), (vp.clientHeight * (ip ? .28 : .33)) / (H * Math.max(bx.h, .01)))); // في صفحة المراجعة تكبير أخف يُبقي ما حول الخانة ظاهرًا
+      const ip = host.id === 'ipdV' || host.id === 'mfV', z = me.whole ? Math.max(1, Math.min(5, Math.max(1.6, vp.clientWidth * 1.12 / W), vp.clientWidth * .85 / (W * Math.max(bx.w, .05)))) : Math.max(1, Math.min(ip ? 2.6 : 4, (vp.clientWidth * (ip ? .5 : .7)) / (W * Math.max(bx.w, .05)), (vp.clientHeight * (ip ? .28 : .33)) / (H * Math.max(bx.h, .01)))); // في صفحة المراجعة تكبير أخف يُبقي ما حول الخانة ظاهرًا
       cancelAnimationFrame(za); setZoom(z); zBtns(z); scrollToBox(true);
     }
     function drawThumbs() {
@@ -2900,16 +2900,18 @@
           drawBox(); if (keep) { vp.scrollLeft = st.l; vp.scrollTop = st.t; } else if (after) after(); else { vp.scrollTop = 0; scrollToBox(); } ok(); }; img.onerror = ok;
         if (img.getAttribute('src') === src && img.complete) img.onload(); else img.src = src; }));
     }
-    const me = {
+    Object.assign(me, {
       marks(ks) { mks = ks; drawBox(); },
       focus(k, force) {
         box = boxFor(x, k, pages.length); if (box) box.k = k;
-        cap.textContent = !k ? '' : box ? `المكان المظلل: ${label(k)}` : host.id === 'ipdV' ? `مكان «${label(k)}» غير معروف في هذا الملف. اكتبها، أو حدد مكانها من «تحديث القراءة يدوي».` : `مكان «${label(k)}» غير معروف بعد. استخدم زر التحديد ⌖ بجانب الخانة.`;
+        cap.textContent = !k ? '' : me.whole ? (box ? '' : `مكان «${label(k)}» غير معروف في هذا الملف. اكتبها، أو حدّدها بالزر الذي بجانبها.`) : box ? `المكان المظلل: ${label(k)}` : host.id === 'ipdV' ? `مكان «${label(k)}» غير معروف في هذا الملف. اكتبها، أو حدد مكانها من «تحديث القراءة يدوي».` : `مكان «${label(k)}» غير معروف بعد. استخدم زر التحديد ⌖ بجانب الخانة.`;
         if (!pages.length) return;
         const go = () => { drawBox(); if (force || vpref.auto) zoomToBox(); else scrollToBox(); };
         if (box && box.pg !== st.pg) showPg(box.pg, false, go); else go();
       }
-    };
+    }); prefLbl();
+    me.frame = b0 => { paper.querySelectorAll('.rvdr').forEach(e => e.remove()); if (!b0) return; const b = rotBox(b0, st.rot), d = document.createElement('div'); d.className = 'rvdr'; Object.assign(d.style, { left: b.x * 100 + '%', top: b.y * 100 + '%', width: b.w * 100 + '%', height: b.h * 100 + '%' }); paper.insertBefore(d, pad); };
+    me.page = () => st.pg;
     // الصفحة الأولى (أو الحالية) كاملة أو بعرضها، بلا تكبير، مع إطارات الخانات ks إن وُجدت
     me.reset = (ks, first, fit) => { me.fitOv = fit || null; box = null; mks = ks || null; cap.textContent = '';
       if (!pages.length) { if (first) st.pg = 0; st.zoom = 1; st.l = st.t = 0; return; }
@@ -2930,6 +2932,7 @@
       if (b.dataset.z) anim(b.dataset.z === '+' ? st.zoom * 1.4 : b.dataset.z === '-' ? st.zoom / 1.4 : 1);
       if (b.dataset.p) { showPg(st.pg + +b.dataset.p); if (me.onPage) me.onPage(); }
       if (b.dataset.tp) { showPg(+b.dataset.tp); if (me.onPage) me.onPage(); }
+      if (b.dataset.fit !== undefined && me.whole) { if (isW()) { me.fitOv = 'w'; st.zoom = 1; paper.style.width = fitW() + 'px'; zBtns(1); vp.scrollTop = 0; } else { if (document.activeElement) document.activeElement.blur(); me.whole(); } return; }
       if (b.dataset.fit !== undefined) { vpref.fit = vpref.fit === 'w' ? 'p' : 'w'; saveVpref(); prefLbl(); st.zoom = 1; paper.style.width = fitW() + 'px'; zBtns(1); vp.scrollTop = 0; drawBox(); }
       if (b.dataset.rot) { if (rotBusy) return; rotBusy = true; b.disabled = true; st.rot = (st.rot + 90) % 360; rotSave(id, st.rot); st.zoom = 1; drawThumbs(); const done = () => { rotBusy = false; b.disabled = false; }; showPg(st.pg, false).then(done, done); setTimeout(done, 4000); }
       if (b.dataset.auto !== undefined) { vpref.auto = !vpref.auto; saveVpref(); prefLbl(); if (vpref.auto && vbox()) zoomToBox(); }
@@ -2944,25 +2947,29 @@
       else if (e.key === 'PageDown') { e.preventDefault(); showPg(st.pg + 1); if (me.onPage) me.onPage(); } else if (e.key === 'PageUp') { e.preventDefault(); showPg(st.pg - 1); if (me.onPage) me.onPage(); } });
     me.ro = new ResizeObserver(() => { if (img.naturalWidth) paper.style.width = fitW() * st.zoom + 'px'; }); me.ro.observe(vp);
     // سحب للتحريك، وإصبعان للتكبير، ونقرتان للتكبير السريع، مع انزلاق خفيف بعد الإفلات
+    let drw = null; const drRect = () => { const a = paper.getBoundingClientRect(), c = (v, l, w) => Math.max(0, Math.min(1, (v - l) / w)), l = c(Math.min(drw.x, drw.X), a.left, a.width), t = c(Math.min(drw.y, drw.Y), a.top, a.height), r = c(Math.max(drw.x, drw.X), a.left, a.width), b = c(Math.max(drw.y, drw.Y), a.top, a.height); return rotBox({ x: l, y: t, w: r - l, h: b - t }, (360 - st.rot) % 360); };
     const pts = new Map(); let pan = null, pinch = null, hold = false, lastTap = null;
     const two = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
     vp.addEventListener('pointerdown', e => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       if (e.target.closest('.rvnone')) return;
       cancelAnimationFrame(gl); cancelAnimationFrame(za); vp.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pts.size === 2) { pan = null; const t = two(); pinch = { d: t.d || 1, z: st.zoom, x: t.x, y: t.y }; hold = true; lastTap = null; return; }
+      if (pts.size === 2) { if (drw) { drw = null; me.frame(null); } pan = null; const t = two(); pinch = { d: t.d || 1, z: st.zoom, x: t.x, y: t.y }; hold = true; lastTap = null; return; }
       if (pts.size > 2 || hold) return; e.preventDefault();
+      if (me.draw) { drw = { x: e.clientX, y: e.clientY, X: e.clientX, Y: e.clientY }; return; } // تحديد المكان: إصبع واحد يرسم، وإصبعان يكبّران ويحرّكان
       pan = { x: e.clientX, y: e.clientY, l: vp.scrollLeft, t: vp.scrollTop, t0: e.timeStamp, h: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }] };
     });
     vp.addEventListener('pointermove', e => {
       if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pinch && pts.size === 2) { const t = two(); setZoom(pinch.z * t.d / pinch.d, t.x, t.y); vp.scrollLeft -= t.x - pinch.x; vp.scrollTop -= t.y - pinch.y; pinch.x = t.x; pinch.y = t.y; return; }
+      if (drw) { drw.X = e.clientX; drw.Y = e.clientY; if (Math.hypot(drw.X - drw.x, drw.Y - drw.y) > 10) me.frame(drRect()); return; }
       if (pan) { pan.h.push({ x: e.clientX, y: e.clientY, t: e.timeStamp }); if (pan.h.length > 6) pan.h.shift(); vp.scrollLeft = pan.l - (e.clientX - pan.x); vp.scrollTop = pan.t - (e.clientY - pan.y); }
     });
     const end = e => {
       pts.delete(e.pointerId);
       if (pinch) { if (pts.size < 2) pinch = null; if (!pts.size) hold = false; return; }
       if (!pts.size) hold = false;
+      if (drw) { const d = drw, r = drRect(), tap = Math.hypot(d.X - d.x, d.Y - d.y) < 11; drw = null; if (e.type !== 'pointerup' || !me.draw) { me.frame(null); return; } if (tap) me.draw(r, true, st.pg); else if (r.w > .008 && r.h > .004) me.draw(r, false, st.pg); else me.frame(null); return; }
       if (!pan) return; const h = pan.h, a = h[0], b = h[h.length - 1], dt = b.t - a.t, p0 = pan; pan = null;
       // نقرة سريعة: نقرتان متتاليتان تكبّران عند الموضع أو ترجعان للملاءمة
       if (e.type === 'pointerup' && Math.hypot(e.clientX - p0.x, e.clientY - p0.y) < 10 && e.timeStamp - p0.t0 < 300) {
@@ -3400,7 +3407,7 @@
     const cp = '';
     const sc = ipdSrc(x, k), zb = sc ? `<em class="sic" title="${{ 's-doc': 'من الفاتورة', 's-tpl': 'من قالب المورد', 's-man': 'عدّلتها أنت' }[sc]}">${{ 's-doc': '📄', 's-tpl': '📐', 's-man': '✍️' }[sc]}</em>` : '';
     const ac = sc === 's-tpl' && zoneFor(x) ? accOf(zoneFor(x), k) : null, zw = ac && ac[1] >= 3 && ac[0] / ac[1] < 0.9 ? `<em class="sacc" title="قُرئت هذه الخانة صحيحة ${ac[0]} من ${ac[1]} مرات بقالب المورد: راجعها بعناية">⚠ ${ac[0]}/${ac[1]}</em>` : '';
-    const has = tplHas(x, k), pk = k === 'project' ? '' : locked(x, k) ? '<span class="pkw lk">🔒 مرفوعة في الإقرار: لا تُصحَّح</span>' : `<button type="button" class="pkw" data-pick="${esc(x.id)}" data-pk="${k}" aria-label="حدّد مكان ${esc(lb)} على صورة الفاتورة وحدّث قالب المورد">⌖ حدّد على الصورة <small title="${has ? 'مكانها محفوظ في قالب المورد' : 'مكانها غير محفوظ في القالب'}">${has ? '✓' : '○'}</small></button>`;
+    const has = tplHas(x, k), pk = one() ? (k === 'project' || locked(x, k) || x.verified ? '' : `<button type="button" class="pk1" data-pk1="${k}" aria-pressed="${ipd.p1 === k}" aria-label="حدّد مكان ${esc(lb)} على الصورة" title="حدّد مكانها على الصورة">${P1_ICON}</button>`) + wasHtml(x, k) : k === 'project' ? '' : locked(x, k) ? '<span class="pkw lk">🔒 مرفوعة في الإقرار: لا تُصحَّح</span>' : `<button type="button" class="pkw" data-pick="${esc(x.id)}" data-pk="${k}" aria-label="حدّد مكان ${esc(lb)} على صورة الفاتورة وحدّث قالب المورد">⌖ حدّد على الصورة <small title="${has ? 'مكانها محفوظ في قالب المورد' : 'مكانها غير محفوظ في القالب'}">${has ? '✓' : '○'}</small></button>`;
     return `<div class="f${k === 'vendor_name' || k === 'vendor_tax_number' ? ' w' : ''} ${sc}${x.mis && x.mis[k] ? ' mis' : ''}${k === 'tax_amount' && vatOff(x.total, x.tax_amount) ? ' vbad' : ''}"><span class="fl"><label for="ipf-${k}">${esc(lb)}</label>${zb}${zw}<span class="fsp"></span>${cp}</span>${inp}${k === 'tax_amount' && !x.verified && !locked(x, k) && taxSug(x) ? `<small class="taxsug">المقترحة 15%: <b dir="ltr">${taxSug(x)}</b> <button type="button" data-taxsug="${esc(x.id)}">استخدمها</button></small>` : ''}${misHtml(x, k)}${pk}</div>`;
   }
   function ipdVendors(G, x) { // شريط علوي: قائمة منسدلة للموردين وبجانبها قائمة منسدلة لفواتير المورد المختار
@@ -3428,7 +3435,7 @@
     $('ipdUnv').hidden = true; // التراجع عن الاعتماد صار داخل «✏️ تعديل الفاتورة»
     { // «⋯ المزيد»: المكان الوحيد للحذف في صفحة المراجعة (بعيدًا عن زر الاعتماد)
       const id = esc(x.id), canDel = !x.verified && !ipd.pend.has(x.id), canRr = !x.verified && !upl(x);
-      const h = (canRr && vatShort(x.vendor_tax_number) && !noSup(x) ? `<button type="button" data-spk="${id}">🏷 غيّر المورد</button>` : '') + (canRr ? `<button type="button" data-tw="${id}">📐 ${zoneFor(x) ? 'تعديل قالب هذا المورد' : 'إنشاء قالب لهذا المورد'}</button>` : '') + (canRr ? `<button type="button" data-reread="${id}"${live[x.id] ? ' disabled' : ''}>🔄 إعادة القراءة من الملف</button>` : '') + (canDel ? (canRr ? '<hr>' : '') + '<button type="button" class="del" id="ipdRej">🗑 حذف الفاتورة…</button>' : '');
+      const h = (canRr && vatShort(x.vendor_tax_number) && !noSup(x) ? `<button type="button" data-spk="${id}">🏷 غيّر المورد</button>` : '') + (canRr ? `<button type="button" data-tw="${id}">📐 ${zoneFor(x) ? 'تعديل قالب هذا المورد' : 'إنشاء قالب لهذا المورد'}</button>` : '') + (canRr ? `<button type="button" data-reread="${id}"${live[x.id] ? ' disabled' : ''}>🔄 إعادة القراءة من الملف</button>` : '') + (one() && canRr && zoneFor(x) ? '<button type="button" data-aitpl="1">✨ تحديث أماكن القالب بالذكاء</button>' : '') + (canDel ? (canRr ? '<hr>' : '') + '<button type="button" class="del" id="ipdRej">🗑 حذف الفاتورة…</button>' : '');
       const m = $('ipdMore'); if ($('ipdMoreP').dataset.h !== h) { $('ipdMoreP').innerHTML = h; $('ipdMoreP').dataset.h = h; } m.hidden = !h; if (!h) m.open = false; }
     const rj = ipd.rej === x.id; $('ipdDel').hidden = !rj; $('ipd').classList.toggle('rejon', rj);
     if (rj) { if (!$('ipdDelB').firstChild || $('ipdDelB').dataset.id !== x.id) { $('ipdDelB').innerHTML = delHtml(x); $('ipdDelB').dataset.id = x.id; } } else if ($('ipdDelB').firstChild) { $('ipdDelB').innerHTML = ''; $('ipdDelB').dataset.id = ''; }
@@ -3478,26 +3485,28 @@
     const dirty = ipd.fid === x.id ? [...$('ipdF').querySelectorAll('input[data-ik]')].filter(i => !i.readOnly && i.value !== i.defaultValue).map(i => [i.id, i.value, i.defaultValue, i.selectionStart, i.selectionEnd]) : []; // ما كتبته ولم يُحفظ بعد لا يضيع
     const g = G.find(z => z.k === (vKey(x) || '?')), bad = ipdBad(x), act = document.activeElement && document.activeElement.id && document.activeElement.id.startsWith('ipf-') ? document.activeElement.id : '';
     const Fx = Object.fromEntries(F.map(f => [f[0], f])), many = g.xs.length > 1, f1 = k => ipdField(x, k === 'project' ? ['project', 'المشروع', 'proj'] : Fx[k], bad, many);
-    $('ipdF').innerHTML = (x.srvMiss && upl(x) ? missNote(x) : '') + (!x.verified && upl(x) && !x.srvMiss ? `<p class="edt ipro">☁ هذه الفاتورة مرفوعة في الإقرار${upId(x) ? ' برقم ' + esc(idT(upId(x))) : ''}، ثم أُلغي اعتمادها للتعديل. سجلها باقٍ في الإقرار كما هو حتى تضغط «اعتمد البيانات؟» فيُحدَّث نفس السجل. رقم الفاتورة والمورد وتاريخها لا تتغير بعد الرفع. ${wdBtn(x)}</p>` : '') + (x.verified ? (pendUp(x) ? `<p class="edt ipro">✓ معتمدة · بانتظار الرفع إلى الإقرار. <button type="button" data-ver="${esc(x.id)}" data-v="0">↩ تراجع عن الاعتماد للتعديل</button></p>` : x.srvMiss ? '' : `<p class="edt ipro">☁ مرفوعة في الإقرار${upId(x) ? ' برقم ' + esc(idT(upId(x))) : ''}: خاناتها للقراءة فقط. <button type="button" data-ipedit="${esc(x.id)}">✏️ تعديل الفاتورة</button> ${wdBtn(x)}</p>`) + '<fieldset class="ro" disabled>' : '') + f1('vendor_name') + f1('vendor_tax_number') + f1('invoice_number') + f1('invoice_date') + f1('total') + f1('tax_amount') + f1('payment_method') + f1('project') + (x.verified ? '</fieldset>' : '') + (many && !x.verified ? `<p class="cpline"><button type="button" data-ipcpall="1">⧉ نسخ المورد والدفع والمشروع لكل فواتير المورد</button></p>` : '');
+    $('ipdF').innerHTML = (x.srvMiss && upl(x) ? missNote(x) : '') + (!x.verified && upl(x) && !x.srvMiss ? `<p class="edt ipro">☁ هذه الفاتورة مرفوعة في الإقرار${upId(x) ? ' برقم ' + esc(idT(upId(x))) : ''}، ثم أُلغي اعتمادها للتعديل. سجلها باقٍ في الإقرار كما هو حتى تضغط «اعتمد البيانات؟» فيُحدَّث نفس السجل. رقم الفاتورة والمورد وتاريخها لا تتغير بعد الرفع. ${wdBtn(x)}</p>` : '') + (x.verified ? (pendUp(x) ? `<p class="edt ipro">✓ معتمدة · بانتظار الرفع إلى الإقرار. <button type="button" data-ver="${esc(x.id)}" data-v="0">${one() ? '✏️ تعديل الفاتورة' : '↩ تراجع عن الاعتماد للتعديل'}</button></p>` : x.srvMiss ? '' : `<p class="edt ipro">☁ مرفوعة في الإقرار${upId(x) ? ' برقم ' + esc(idT(upId(x))) : ''}: خاناتها للقراءة فقط. <button type="button" data-ipedit="${esc(x.id)}">✏️ تعديل الفاتورة</button> ${wdBtn(x)}</p>`) + '<fieldset class="ro" disabled>' : '') + f1('vendor_name') + f1('vendor_tax_number') + f1('invoice_number') + f1('invoice_date') + f1('total') + f1('tax_amount') + f1('payment_method') + f1('project') + (x.verified ? '</fieldset>' : '') + (many && !x.verified ? `<p class="cpline"><button type="button" data-ipcpall="1">⧉ نسخ المورد والدفع والمشروع لكل فواتير المورد</button></p>` : '');
     ipd.fid = x.id; dirty.forEach(([id, v, d0, a, b]) => { const el = $(id); if (el && el.defaultValue === d0) { el.value = v; } });
     ipdInfo(x, g);
     accDraw(x);
     { const ks = mfKeys(x); $('ipdMf').innerHTML = (!x.verified && ks.length ? `<button type="button" class="mfgo" id="mfGo">✍️ أكمل الخانات الناقصة (${ks.length})</button>` : '')
-      + (!x.verified && !upl(x) ? `<span class="ipas">${gs && GURL ? `<button type="button" class="aigo" id="aiGo" title="اقرأها بالذكاء الاصطناعي: للفاتورة الصعبة فقط"${ai1.has(x.id) ? ' disabled' : ''}>${ai1.has(x.id) ? '⏳ جارٍ القراءة…' : '✨ بالذكاء'}</button>` : ''}<button type="button" class="twgo" data-tw="${esc(x.id)}">${zoneFor(x) ? '📐 تعديل القالب<small>لهذا المورد قالب محفوظ</small>' : '📐 إنشاء قالب<small>لا يوجد قالب لهذا المورد</small>'}</button></span>` : ''); }
+      + (!x.verified && !upl(x) && !one() ? `<span class="ipas">${gs && GURL ? `<button type="button" class="aigo" id="aiGo" title="اقرأها بالذكاء الاصطناعي: للفاتورة الصعبة فقط"${ai1.has(x.id) ? ' disabled' : ''}>${ai1.has(x.id) ? '⏳ جارٍ القراءة…' : '✨ بالذكاء'}</button>` : ''}<button type="button" class="twgo" data-tw="${esc(x.id)}">${zoneFor(x) ? '📐 تعديل القالب<small>لهذا المورد قالب محفوظ</small>' : '📐 إنشاء قالب<small>لا يوجد قالب لهذا المورد</small>'}</button></span>` : ''); }
+    $('ipdAi1').innerHTML = one() && !x.verified && !upl(x) && gs && GURL ? `<button type="button" class="aigo" id="aiGo" title="اقرأها بالذكاء الاصطناعي: للفاتورة الصعبة فقط"${ai1.has(x.id) ? ' disabled' : ''}>${ai1.has(x.id) ? '⏳ جارٍ القراءة…' : '✨ بالذكاء'}</button>` : '';
+    $('ipd').classList.toggle('ro1', one() && !!x.verified); if (one()) $('ipdHd').textContent = x.verified ? 'اضغط أي قيمة لترى مكانها في الفاتورة' : 'اضغط خانة لترى مكانها وتصحّحها، أو زر التحديد بجانبها لقراءتها من الصورة';
     { const n = F.filter(([k]) => tplHas(x, k)).length, s = $('ipdTcS'); $('ipdTcN').textContent = `(${n}/${F.length})`;
       s.textContent = n ? `✓ يعرف التطبيق مكان ${n} من ${F.length} خانات لهذا المورد، وتُقرأ بها فواتيره القادمة.` : 'لا يعرف التطبيق بعد أماكن الخانات لهذا المورد. استخدم «تصحيح» أو «اقتراح ذكي».'; s.className = 'iptst' + (n ? '' : ' no');
       $('ipdTcC').innerHTML = F.map(([k, lb]) => `<span class="${tplHas(x, k) ? 'y' : ''}">${tplHas(x, k) ? '✓' : '○'} ${esc(lb)}</span>`).join(''); }
     ipdPane();
-    if (ipd.vid !== x.id) { if (ipd.v) ipd.v.ro.disconnect(); ipd.vid = x.id; if (ipd.k) rv.cur[x.id] = ipd.k; else delete rv.cur[x.id];
+    if (ipd.vid !== x.id) { p1End(); if (ipd.v) ipd.v.ro.disconnect(); ipd.vid = x.id; if (ipd.k) rv.cur[x.id] = ipd.k; else delete rv.cur[x.id];
       const fnEl = $('ipdFn'); $('ipdMain').querySelector('.iphd').prepend(fnEl); // اسم الملف يُنقل إلى شريط أدوات الصورة (يُعاد قبل إعادة بنائه حتى لا يضيع)
-      ipd.v = makeViewer($('ipdV'), x); { const tb = $('ipdV').querySelector('.rvtb'); if (tb) tb.prepend(fnEl); }
-      ipd.v.onTap = ipdTapK; ipd.v.onPage = () => { if (ipd.mode !== 'brw') ipdMode('brw'); else ipd.v.reset(null, false, 'p'); }; // التنقل بين الصفحات يعيد «تصفح» والصفحة كاملة
-      if (ipd.mode === 'brw') ipd.v.reset(null, true, 'p'); else if (!ipd.k) ipd.v.reset(ipd.mode === 'chk' || ipd.mode === 'fix' ? F.map(([k]) => k) : null, true); }
+      ipd.v = makeViewer($('ipdV'), x); if (one()) { ipd.v.whole = ipdShowAll; ipd.v.fitOv = 'p'; } { const tb = $('ipdV').querySelector('.rvtb'); if (tb) tb.prepend(fnEl); }
+      ipd.v.onTap = ipdTapK; ipd.v.onPage = () => { if (one()) { if (!ipd.p1) ipdShowAll(); } else if (ipd.mode !== 'brw') ipdMode('brw'); else ipd.v.reset(null, false, 'p'); }; // التنقل بين الصفحات يعيد «تصفح» والصفحة كاملة
+      if (ipd.mode === 'brw') ipd.v.reset(null, true, 'p'); else if (!ipd.k) ipd.v.reset(ipd.mode === 'chk' || ipd.mode === 'fix' ? F.map(([k]) => k) : null, true, one() ? 'p' : ''); }
     $('ipdAll').hidden = ipd.mode !== 'chk' || !ipd.k;
-    { const bd = ipdBad(x), SRC_T = { 's-doc': 'من الفاتورة', 's-tpl': 'من القالب', 's-man': 'عدّلتها أنت' }, Pv = (k, v, lt, opt) => { const sc = blank(v) ? '' : ipdSrc(x, k), ac = sc === 's-tpl' && zoneFor(x) ? accOf(zoneFor(x), k) : null, wk = ac && ac[1] >= 3 && ac[0] / ac[1] < 0.9 ? ` · ⚠ ${ac[0]}/${ac[1]}` : ''; return `<div class="${blank(v) ? (opt ? 'emp' : 'mis') : bd.has(k) ? 'chk' : ''}"><span>${esc(label(k) || k)}${wk ? ` <i class="bacc">${wk.slice(3)}</i>` : ''}</span>${sc ? `<i class="bsrc ${sc}" title="${SRC_T[sc]}" aria-label="${SRC_T[sc]}"></i>` : '<i class="bsrc"></i>'}<b${lt ? ' dir="ltr" class="num"' : ' dir="auto"'}>${esc(blank(v) ? (opt ? '—' : 'لم تُقرأ') : v)}</b></div>`; }; // ملخص واضح للقراءة فقط في وضع «تصفح»: عنوان كل خانة وقيمتها كاملة، والناقصة بالأحمر
+    { const bd = ipdBad(x), SRC_T = { 's-doc': 'من الفاتورة', 's-tpl': 'من القالب', 's-man': 'عدّلتها أنت' }, Pv = (k, v, lt, opt) => { const sc = blank(v) ? '' : ipdSrc(x, k), ac = sc === 's-tpl' && zoneFor(x) ? accOf(zoneFor(x), k) : null, wk = ac && ac[1] >= 3 && ac[0] / ac[1] < 0.9 ? ` · ⚠ ${ac[0]}/${ac[1]}` : ''; return `<div class="${blank(v) ? (opt ? 'emp' : 'mis') : bd.has(k) ? 'chk' : ''}"${one() ? ` role="button" tabindex="0" data-see="${k}"` : ''}><span>${esc(label(k) || k)}${wk ? ` <i class="bacc">${wk.slice(3)}</i>` : ''}</span>${sc ? `<i class="bsrc ${sc}" title="${SRC_T[sc]}" aria-label="${SRC_T[sc]}"></i>` : '<i class="bsrc"></i>'}<b${lt ? ' dir="ltr" class="num"' : ' dir="auto"'}>${esc(blank(v) ? (opt ? '—' : 'لم تُقرأ') : v)}</b></div>`; }; // ملخص واضح للقراءة فقط في وضع «تصفح»: عنوان كل خانة وقيمتها كاملة، والناقصة بالأحمر
       const dt = /^\d{4}-\d{2}-\d{2}$/.test(x.invoice_date || '') ? x.invoice_date.split('-').reverse().join('/') : x.invoice_date;
       $('ipdBrw').innerHTML = Pv('vendor_name', x.vendor_name) + Pv('vendor_tax_number', x.vendor_tax_number, 1) + Pv('invoice_number', x.invoice_number, 1) + Pv('invoice_date', dt, 1) + Pv('total', blank(x.total) ? '' : money(x.total), 1) + Pv('tax_amount', blank(x.tax_amount) ? '' : money(x.tax_amount), 1) + Pv('payment_method', x.payment_method, 0, 1) + `<div class="${x.project ? '' : 'emp'}"><span>المشروع</span><b dir="auto">${esc(x.project ? projLabel(x.project) : '—')}</b><i class="bsrc"></i></div><p class="iplg ipbl"><span><i class="bsrc s-doc"></i>من الفاتورة</span><span><i class="bsrc s-tpl"></i>من القالب</span><span><i class="bsrc s-man"></i>عدّلتها أنت</span></p>`; }
-    ipdMarks();
+    if (one()) ipdK1(); ipdMarks();
     if (act && $(act)) { ipd.refocus = true; $(act).focus({ preventScroll: true }); ipd.refocus = false; const t = dirty.find(z => z[0] === act); if (t && t[3] != null) try { $(act).setSelectionRange(t[3], t[4]); } catch (e) { } } // إعادة التركيز بعد إعادة الرسم لا تحرّك الصورة ولا تغيّر تكبيرها
     const cur = $('ipdVl').querySelector('[aria-current]'); if (cur) cur.scrollIntoView({ block: 'nearest' });
   }
@@ -3689,6 +3698,9 @@
   function ipdPane(p) { if (p) ipd.pane = p; $('ipd').querySelectorAll('[data-ippane]').forEach(d => { d.hidden = d.dataset.ippane === 't' && ipd.mode !== 'fix'; }); }
   // الأوضاع الثلاثة أعلى الصفحة: brw تصفح (الصفحة كاملة بلا تظليل) / chk تدقيق وإدخال يدوي / fix تحديث القراءة يدوي (تحديد مكان الخانة)
   function ipdMode(m, first) {
+    if (one()) { // شاشة واحدة على الآيباد والكمبيوتر (1 يناير 2027): لا أوضاع. طلب أي وضع = الصفحة كاملة والخانات بجانبها
+      ipd.mode = 'chk'; ipd.pick = false; const e1 = $('ipd'); e1.classList.add('one', 'm-chk'); e1.classList.remove('m-brw', 'm-fix', 'pick', 'typing'); $('ipm-chk').checked = true; $('ipdAll').hidden = true; ipdPane();
+      p1End(); ipd.k = ''; if (ipd.cur) delete rv.cur[ipd.cur]; ipdK1(); if (ipd.v) ipd.v.reset(F.map(([k]) => k), first, 'p'); return; }
     ipd.mode = m; const r = $('ipm-' + m); if (r) r.checked = true; const el = $('ipd');
     ['brw', 'chk', 'fix'].forEach(z => el.classList.toggle('m-' + z, z === m)); el.classList.remove('typing');
     if (m !== 'chk' || first) { ipd.k = ''; if (ipd.cur) delete rv.cur[ipd.cur]; }
@@ -3698,19 +3710,56 @@
     else if (m === 'chk' && ipd.k) { ipd.v.fitOv = null; ipd.v.marks(null); ipd.v.focus(ipd.k, true); }
     else ipd.v.reset(F.map(([k]) => k), m === 'chk' || first);
   }
-  function ipdShowAll() { ipd.k = ''; if (ipd.cur) delete rv.cur[ipd.cur]; $('ipd').classList.remove('typing'); $('ipdAll').hidden = true; if (ipd.mode === 'chk' && ipd.v) ipd.v.reset(F.map(([k]) => k), true); }
+  function ipdShowAll() { ipd.k = ''; if (ipd.cur) delete rv.cur[ipd.cur]; $('ipd').classList.remove('typing'); $('ipdAll').hidden = true; if (one()) { ipdK1(); if (ipd.v) ipd.v.reset(F.map(([k]) => k), false, 'p'); return; } if (ipd.mode === 'chk' && ipd.v) ipd.v.reset(F.map(([k]) => k), true); }
   // الضغط على مكان خانة في الصورة: في التدقيق ينتقل التركيز إلى خانتها، وفي تحديث القراءة يفتح تحديد مكانها
-  function ipdTapK(k) { if (ipd.mode === 'chk') { const el = $('ipf-' + k); if (el) el.focus(); } else if (ipd.mode === 'fix') { const b = $('ipdF').querySelector(`[data-pick][data-pk="${k}"]`); if (b) b.click(); } }
+  function ipdTapK(k) { if (one()) { const x = list.find(y => y.id === ipd.cur), el = $('ipf-' + k); if (x && !x.verified && el && el.tagName === 'INPUT') el.focus(); else ipdSee(k); return; } if (ipd.mode === 'chk') { const el = $('ipf-' + k); if (el) el.focus(); } else if (ipd.mode === 'fix') { const b = $('ipdF').querySelector(`[data-pick][data-pk="${k}"]`); if (b) b.click(); } }
+  // ---------- شاشة واحدة على الآيباد والكمبيوتر (نموذج وافق عليه المستخدم 1 يناير 2027) ----------
+  // الضغط على خانة يكبّر مكانها وتكتب مباشرة، وزر التحديد بجانبها يقرأ قيمتها من الصورة. لا رسم على الصورة قبل زر التحديد. الجوال لا يتغير
+  const one = () => !isPhone() && !!window.CaptureReview;
+  const P1_ICON = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6"/></svg>';
+  const ipdK1 = () => { $('ipd').querySelectorAll('.ipf .f,#ipdBrw [data-see]').forEach(f => f.classList.toggle('on1', !!ipd.k && (f.dataset.see === ipd.k || !!f.querySelector('#ipf-' + ipd.k)))); $('ipd').querySelectorAll('.pk1').forEach(b => b.setAttribute('aria-pressed', b.dataset.pk1 === ipd.p1)); };
+  function ipdSee(k) { ipd.k = k; rv.cur[ipd.cur] = k; ipdK1(); if (!ipd.v) return; if (!F.some(f => f[0] === k)) { ipd.v.reset(F.map(([z]) => z), false, 'p'); return; } const x = list.find(y => y.id === ipd.cur); ipd.v.marks(null);
+    if (x && !boxFor(x, k, 99)) ipd.v.reset(null, false, 'p'); ipd.v.fitOv = 'p'; ipd.v.focus(k, true); }
+  // القيمة قبل التعديل في هذه الجلسة: تظهر تحت الخانة مع «أرجعها» (بديل الحماية التي كان يعطيها «تصفح»)
+  const was = {};
+  function wasKeep(x, k) { const w = was[x.id] = was[x.id] || {}; if (k in w) return; w[k] = { v: x[k], e: !!(x.edited && x.edited[k]), z: x.zsrc && x.zsrc[k], m: x.mis && x.mis[k], r: x.zrect && x.zrect[k], c: x.capPos && x.capPos[k] }; }
+  const wasShow = (k, v) => k === 'total' || k === 'tax_amount' ? money(v) : k === 'invoice_date' ? String(v).replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1') : String(v);
+  function wasHtml(x, k) { const w = !x.verified && was[x.id] && was[x.id][k]; if (!w || blank(w.v) || String(w.v) === String(x[k] ?? '') || locked(x, k)) return ''; return `<div class="was1"><span>كانت: <bdi>${esc(wasShow(k, w.v))}</bdi></span><button type="button" data-was="${k}" aria-label="أرجع ${esc(label(k))} كما كانت">↩ أرجعها</button></div>`; }
+  function wasBack(x, k) { const w = was[x.id] && was[x.id][k]; if (!w || locked(x, k)) return; x[k] = w.v; const put = (o, v) => { if (v != null) (x[o] = x[o] || {})[k] = v; else if (x[o]) { delete x[o][k]; if (!Object.keys(x[o]).length) delete x[o]; } };
+    put('edited', w.e ? 1 : null); put('zsrc', w.z); put('mis', w.m); put('zrect', w.r); put('capPos', w.c); delete was[x.id][k]; save(); ipdDraw(); ipdSee(k); }
+  // تحديد مكان الخانة على الصورة
+  function p1End() { if (ipd.v) { ipd.v.draw = null; ipd.v.frame(null); } ipd.p1 = ''; ipd.p1t = (ipd.p1t || 0) + 1; ipd.p1g = null; $('ipd').classList.remove('p1on'); $('p1B').hidden = $('p1R').hidden = true; ipdK1(); }
+  function p1Stop() { const k = ipd.p1; p1End(); if (k) ipdSee(k); }
+  function p1Start(k) { const x = list.find(y => y.id === ipd.cur); if (!x || x.verified || !ipd.v) return; if (locked(x, k)) { toast(lockMsg(x)); return; } const a = document.activeElement; if (a && a !== document.body && $('ipdF').contains(a) && !a.matches('button')) a.blur(); p1End();
+    ipd.p1 = k; $('ipd').classList.add('p1on'); $('p1T').textContent = `ارسم حول «${label(k)}» على الصورة، أو اضغط عليها`; $('p1B').hidden = false; ipdSee(k); ipd.v.draw = (r, tap, pg) => p1Read(x, k, r, tap, pg); }
+  async function p1Read(x, k, r, tap, pg) {
+    const t = ipd.p1t = (ipd.p1t || 0) + 1, v = ipd.v, R = $('p1R'), live1 = () => t === ipd.p1t && ipd.p1 === k && ipd.cur === x.id && ipd.v === v; ipd.p1g = null;
+    v.frame(tap ? { x: r.x - .01, y: r.y - .006, w: .02, h: .012 } : r); R.hidden = false; R.className = 'p1r'; R.innerHTML = '<p>⏳ جارٍ القراءة…</p>';
+    let f = null, s = null, n = 0; try { const rec = await getRec(x.id, x), pages = (rec && rec.pages) || []; n = pages.length; if (!ipd.p1s || ipd.p1s.id !== x.id) ipd.p1s = { id: x.id, rec, pages, src: [], pdf: null }; s = await loadSrc(ipd.p1s, pg); if (live1()) f = await CaptureReview.readAt(k, s, r, tap); } catch (e) { console.warn(e); }
+    if (!live1()) return;
+    if (!f || k === 'payment_method' && !PAYS.includes(f.v)) { R.className = 'p1r diff'; R.innerHTML = `<p><em>لم تُقرأ «${esc(label(k))}» هنا</em>حدّد القيمة وحدها مرة أخرى</p>`; return; }
+    const pos = { pg, r: f.r }, eq = !blank(x[k]) && CaptureReview.same(k, f.v, x[k]), val = CaptureReview.disp(k, f.v); v.frame(CaptureReview.grow(f.r));
+    if (eq) { ipd.anch = CaptureReview.placeOn(x, k, pos, s, n); CaptureReview.took(k, x); ipdDraw(); }
+    ipd.p1g = { k, v: f.v, pos, s, n, eq }; R.className = 'p1r ' + (eq ? 'same' : 'diff');
+    R.innerHTML = `<p>${esc(label(k))}<strong dir="${/vendor_name|payment/.test(k) ? 'auto' : 'ltr'}">${esc(val)}</strong><em>${eq ? '✓ مطابق' : blank(x[k]) ? 'الخانة فارغة الآن' : 'يوجد اختلاف'}</em></p><div>${eq ? '<button type="button" class="ok1" data-p1="x">تم</button>' : '<button type="button" class="ok1" data-p1="y">طبّق القراءة المحدثة</button><button type="button" data-p1="x">تجاهل</button>'}</div>`;
+  }
+  function p1Apply() { const g = ipd.p1g, x = list.find(y => y.id === ipd.cur); if (!g || !x) return; setFld(x, g.k, String(g.v)); if (!CaptureReview.same(g.k, x[g.k], g.v)) return; (x.zsrc = x.zsrc || {})[g.k] = 'pick'; ipd.anch = CaptureReview.placeOn(x, g.k, g.pos, g.s, g.n); save(); ipdDraw(); p1Stop(); }
+  $('ipd').addEventListener('click', e => { const q = s => e.target.closest(s); if (!one()) return; const x = list.find(y => y.id === ipd.cur); if (!x) return; let b;
+    if ((b = q('[data-pk1]'))) { ipd.p1 === b.dataset.pk1 ? p1Stop() : p1Start(b.dataset.pk1); } else if ((b = q('[data-p1]'))) { b.dataset.p1 === 'y' ? p1Apply() : p1Stop(); }
+    else if ((b = q('#ipdF [data-acy]'))) { CaptureReview.agree(b.dataset.acy, x); ipdDraw(); } else if ((b = q('[data-was]'))) wasBack(x, b.dataset.was); else if ((b = q('[data-see]'))) ipdSee(b.dataset.see);
+    else if (q('[data-aitpl]')) { $('ipdMore').open = false; $('ipdAiTpl').click(); } });
+  $('ipdBrw').addEventListener('keydown', e => { const b = e.target.closest('[data-see]'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); ipdSee(b.dataset.see); } });
   // «مراجعة» على الجوال تفتح شاشة البيانات/الصورة (طلب المستخدم 1 يناير 2027). الآيباد والكمبيوتر والمعتمدة وما سبق رفعه: صفحة المراجعة كما هي
   const isPhone = () => Math.min(screen.width, screen.height) <= 500, revList = () => list.filter(y => !y.verified && !upl(y));
   // لا اعتماد من أي مكان قبل قبول القراءات غير المحققة وتصحيح الضريبة (قاعدة المستخدم 1 يناير 2027). القواعد في capture-review.js.
   // الجوال: تُفتح شاشة البيانات/الصورة. الآيباد والكمبيوتر: قائمة «تحتاج تأكيدك» في صفحة المراجعة. المرفوعة سابقًا: تُفحص ضريبتها فقط
   const accNeed = x => !x || x.verified || !window.CaptureReview ? [] : CaptureReview.doubts(x).filter(d => !upl(x) || d.k === 'tax_amount');
   function accDraw(x) {
-    const d = accNeed(x), e = $('ipdAcc'); e.hidden = !d.length; if (!d.length) { e.innerHTML = ''; return; }
+    const d = accNeed(x), e = $('ipdAcc'); if (one()) { e.hidden = true; d.forEach(o => { const i = $('ipf-' + o.k), f = i && i.closest('.f'); if (!f) return; f.classList.add('q1'); f.insertAdjacentHTML('beforeend', `<div class="acn"><span>${esc(o.t)}</span><button type="button" data-acy="${o.k}" aria-label="${esc(o.n)}: صحيح">صحيح</button></div>`); }); return; }
+    e.hidden = !d.length; if (!d.length) { e.innerHTML = ''; return; }
     e.innerHTML = `<b>تحتاج تأكيدك (${d.length})</b>` + d.map(o => `<div><button type="button" class="ackv" data-ack="${o.k}" title="عرض مكانها في الصورة"><small>${esc(o.n)}</small><bdi>${esc(o.v)}</bdi><span>${esc(o.t)}</span></button><button type="button" data-acy="${o.k}" aria-label="${esc(o.n)}: صحيح">صحيح</button></div>`).join('');
   }
-  function accFlash() { const e = $('ipdAcc'); e.scrollIntoView({ block: 'center' }); e.classList.remove('fl'); void e.offsetWidth; e.classList.add('fl'); }
+  function accFlash() { if (one()) { const x = list.find(y => y.id === ipd.cur), d = accNeed(x)[0], i = d && $('ipf-' + d.k); if (i) { ipdSee(d.k); const f = i.closest('.f'); f.scrollIntoView({ block: 'center' }); f.classList.add('fl1'); setTimeout(() => f.classList.remove('fl1'), 1200); } return; } const e = $('ipdAcc'); e.scrollIntoView({ block: 'center' }); e.classList.remove('fl'); void e.offsetWidth; e.classList.add('fl'); }
   function capGate(x) {
     if (!window.CaptureReview || x.verified) return false;
     if (isPhone() && !upl(x)) { if (!CaptureReview.left(x).length) return false; if (ipd.open) ipdClose(); CaptureReview.browse(x); toast('راجع الخانات المعلّمة قبل الاعتماد'); return true; }
@@ -3746,6 +3795,7 @@
     Object.assign(t, { name: x.vendor_name || t.name || '', vat: vatOf(x) || t.vat || '', nameKey: nameKey(x.vendor_name) || t.nameKey || '', at: new Date().toISOString() });
     Object.keys(ps).forEach(k => { const r = ps[k], f = t.fields[k] = { pg: r.pg, x: +r.x.toFixed(4), y: +r.y.toFixed(4), w: +r.w.toFixed(4), h: +r.h.toFixed(4) }; if (r.a) f.a = r.a; if (t.meta && t.meta.acc && t.meta.acc[k]) delete t.meta.acc[k]; });
     saveZones(); zMark(key);
+    if (one() && list.some(y => y !== x && zoneFor(y) === key)) rrS[x.id] = { state: 'offer', key, ks: Object.keys(ps) }; // عرض إعادة قراءة بقية فواتير المورد، في بطاقة الفاتورة كما كان
   }
   function ipdVerify(xs, msg, fresh) {
     xs.forEach(x => { try { accRec(x); } catch (e) { } try { capPosSave(x); } catch (e) { console.warn(e); } x.verified = true; x.vNote = ''; drvSent(x); }); save();
@@ -3799,6 +3849,7 @@
     if (b.id === 'ipdAiTpl') { if (ipd.cur && !b.dataset.busy) { b.dataset.busy = 1; Promise.resolve(aiTplUpdate(ipd.cur, b.querySelector('b'))).finally(() => { delete b.dataset.busy; }); } return; }
     if (b.id === 'ipdOk') {
       const x = list.find(y => y.id === ipd.cur); if (!x || ipd.busy) return;
+      if (one()) { p1End(); if (ipd.anch && !x.verified) { const a = ipd.anch; b.disabled = true; Promise.race([a, new Promise(r => setTimeout(r, 4000))]).then(() => { if (ipd.anch === a) ipd.anch = null; b.disabled = false; if (ipd.open && ipd.cur === x.id) b.click(); }); return; } } // ننتظر حفظ المكان الجديد كاملًا قبل الاعتماد
       if (!x.verified) {
         if (capGate(x)) return;
         const w = issues(x), mm = must(x);
@@ -3853,7 +3904,7 @@
       if ((m = d.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/))) v = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
       else if ((m = d.match(/^(\d{4})[\/.\-](\d{1,2})[\/.\-](\d{1,2})$/))) v = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`; }
     if (String(x[k] ?? '') === String(v ?? '')) return;
-    const old = x[k], oe = !!(x.edited && x.edited[k]), ov = !!x.verified, on = x.vNote || '', oz = x.zsrc && x.zsrc[k];
+    const old = x[k], oe = !!(x.edited && x.edited[k]), ov = !!x.verified, on = x.vNote || '', oz = x.zsrc && x.zsrc[k]; if (one() && !ov) wasKeep(x, k);
     x[k] = v; (x.edited = x.edited || {})[k] = 1; if (x.zsrc) delete x.zsrc[k]; if (x.mis && x.mis[k]) { delete x.mis[k]; if (!Object.keys(x.mis).length) delete x.mis; }
     if (ov) { x.verified = false; x.vNote = 'عُدّلت بعد الاعتماد، فرجعت «غير معتمدة». اعتمدها من جديد.'; }
     save();
@@ -3863,6 +3914,7 @@
   $('ipd').addEventListener('input', e => { if (e.target.id === 'ipdRejW') { const k = $('ipdRejOk'); if (k) k.disabled = !e.target.value.trim(); } });
   $('ipd').addEventListener('change', e => { if (e.target.id === 'ipdIs') { ipdSel(e.target.value); return; } if (e.target.id !== 'ipdVs') return; const g = ipdGroups().find(z => z.k === e.target.value); if (!g) return; const a = g.shown.length ? g.shown : g.xs; ipdSel((a.find(y => !y.verified) || a[0]).id); });
   $('ipd').addEventListener('focusin', e => { const el = e.target; if (!el.closest('#ipdF')) return; if (ipd.mode === 'chk' && el.matches('input[data-ik]')) $('ipd').classList.add('typing'); if (ipd.refocus) return; const k = el.dataset.ik || (el.dataset.proj ? 'project' : ''); if (!k || !ipd.v || ipd.mode === 'brw') return;
+    if (one()) { if (ipd.p1 && ipd.p1 !== k) p1End(); ipdSee(k); return; }
     ipd.k = k; rv.cur[ipd.cur] = k; $('ipdAll').hidden = ipd.mode !== 'chk'; ipd.v.marks(null); ipd.v.focus(k, ipd.mode === 'chk'); if (ipd.mode === 'fix') ipdMarks(); });
   $('ipd').addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement; if (!a || !a.closest || !a.closest('#ipdF')) $('ipd').classList.remove('typing'); }, 150));
   // Enter ينقل إلى الخانة التالية (ومعها تظليل مكانها)، و Esc يعرض كل الخانات
@@ -3871,7 +3923,7 @@
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); el.blur(); ipdShowAll(); return; }
     if (e.key !== 'Enter' || el.tagName !== 'INPUT') return; e.preventDefault();
     const a = [...$('ipdF').querySelectorAll('input[data-ik]:not([readonly]),select[data-ik],select[data-proj]')].filter(z => z.offsetParent && !z.disabled), n = a[a.indexOf(el) + 1];
-    if (n) { n.focus(); if (n.select) n.select(); } else { el.blur(); ipdShowAll(); } });
+    if (n) { const nid = n.id; n.focus(); if (n.select) n.select(); if (one() && !n.isConnected && $(nid)) { $(nid).focus(); if ($(nid).select) $(nid).select(); } } else { el.blur(); ipdShowAll(); } }); // حفظ الخانة يعيد رسم الخانات، فننتقل إلى الخانة التالية الجديدة
   $('ipdAll').onclick = () => { if (document.activeElement) document.activeElement.blur(); ipdShowAll(); };
   // شريط فوق لوحة المفاتيح في الجوال: السابقة / التالية / تم (لا يأخذ التركيز من الخانة)
   $('ipdKb').addEventListener('pointerdown', e => { if (e.target.closest('[data-kb]') && e.target.closest('[data-kb]').dataset.kb !== '0') e.preventDefault(); });
@@ -3881,7 +3933,7 @@
     if (n) { n.focus(); if (n.select) n.select(); } });
   $('ipdSub').addEventListener('change', e => { ipd.filt = e.target.value; const x = list.find(y => y.id === ipd.cur); if (x && !ipdShown(x)) ipd.cur = null; ipdDraw(); });
   $('ipdQ').addEventListener('input', e => { ipd.q = e.target.value.trim(); const x = list.find(y => y.id === ipd.cur); if (x && !ipdShown(x)) ipd.cur = null; ipdDraw(); });
-  document.addEventListener('keydown', e => { if (ipd.open && ipd.rej) { if (e.key === 'Escape') { e.preventDefault(); ipd.rej = null; ipdDraw(); } return; } if (ipd.open && e.key === 'Escape' && $('ipdMore').open) { $('ipdMore').open = false; return; } if (!ipd.open || e.target.closest('input,select,textarea') || !$('pj').hidden) return; if (e.key === 'Escape') ipdClose(); else if (e.key === 'ArrowDown') { e.preventDefault(); ipdGo(1); } else if (e.key === 'ArrowUp') { e.preventDefault(); ipdGo(-1); } });
+  document.addEventListener('keydown', e => { if (ipd.open && ipd.p1 && !ipd.rej && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); p1Stop(); return; } if (ipd.open && ipd.rej) { if (e.key === 'Escape') { e.preventDefault(); ipd.rej = null; ipdDraw(); } return; } if (ipd.open && e.key === 'Escape' && $('ipdMore').open) { $('ipdMore').open = false; return; } if (!ipd.open || e.target.closest('input,select,textarea') || !$('pj').hidden) return; if (e.key === 'Escape') ipdClose(); else if (e.key === 'ArrowDown') { e.preventDefault(); ipdGo(1); } else if (e.key === 'ArrowUp') { e.preventDefault(); ipdGo(-1); } });
   if (location.hash === '#review') setTimeout(() => revGo(), 0);
 
   // ---------- «رفع جديد»: فواتير من مجلد في Google Drive (عن طريق سكربت الإقرار) ----------

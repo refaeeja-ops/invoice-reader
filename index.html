@@ -1130,6 +1130,28 @@ label.srcr input,label.srcr select,label.srcr .sc input{border-color:#8fcca6!imp
 label.srcu .sc input{border-color:var(--line)!important;background:#fff!important}
 /* Safari على الآيفون يكبّر الصفحة وحده عند لمس خانة خطها أصغر من 16px، فتبقى مزاحة وأطرافها مقصوصة */
 @supports (-webkit-touch-callout:none){input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea{font-size:max(16px,1em)!important}#mfW input,#mfW select{font-size:20px!important}}
+
+/* 2027-01-01 شاشة واحدة للمراجعة على الآيباد والكمبيوتر (#ipd.one). الجوال (#ipd بلا one) كما هو */
+#ipd.one .ipmrow,#ipd.one .rvtb [data-auto],#ipd.one .rvdr~.rvbox{display:none}
+#ipd.one .ipapp{grid-template-rows:auto minmax(0,1fr)}
+#ipd.one.m-chk .iphd span:last-child::after{content:""}
+#ipd.one #ipdMf:empty{display:none}#ipd.one .ipf .sic,#ipd.one .rvtb .cap:empty{display:none}body:has(#ipd.p1on:not([hidden])) .toast{bottom:190px}
+.iph #ipdAi1{order:1}.iph #ipdAi1:empty{display:none}#ipdAi1 .aigo{width:auto;min-height:44px;font-size:14px;padding:0 12px;border-radius:10px;background:#fff;color:#5b2bb0;border:1.5px solid #5b2bb0}
+#ipd.one .ipf .f{grid-template-columns:7em minmax(0,1fr) 46px;column-gap:8px;padding:4px 6px;border-radius:9px}
+#ipd.one .ipf .f>.fl{grid-row:1}#ipd.one .ipf .f>:is(input,select,.dtw,.ssb){grid-column:2;grid-row:1}#ipd.one .ipf .f>.pk1{grid-column:3;grid-row:1}
+#ipd.one .ipf .f>:is(small,div){grid-column:1/-1}
+.pk1{width:46px;min-height:46px;padding:0;display:grid;place-items:center;color:var(--blue);border:1.5px solid var(--blue);border-radius:9px;background:#fff}.pk1[aria-pressed=true]{background:#ffdf70;color:var(--ink);border-color:var(--ink)}
+#ipd.one .f.q1{background:#fff3d6}#ipd.one .f.q1 input{border-color:#c98200}#ipd.one .f.on1,#ipdBrw .on1{box-shadow:0 0 0 2.5px var(--blue);border-radius:9px}#ipd.one .fl1{animation:accf 1.2s}
+.acn,.was1{display:flex;gap:8px;align-items:center;font-size:14px;padding-top:3px}.acn span,.was1 span{flex:1;overflow-wrap:anywhere}.acn span{color:#7a4700;font-weight:700}.was1{color:var(--mute)}.acn button,.was1 button{min-height:44px;font-weight:700}.acn button{border-color:#c98200;padding:0 18px}
+.p1b{display:flex;gap:10px;align-items:center;background:#ffdf70;padding:8px 12px;font-weight:700;font-size:17px}.p1b[hidden],.p1r[hidden]{display:none}.p1b span{flex:1}.p1b button{min-height:44px;background:#fff}
+#ipd.p1on #ipdSib,#ipd.p1on .iphd{display:none}#ipd.p1on #ipdV .rvvp{cursor:crosshair}#ipd.p1on #ipdV .rvpaper{user-select:none;-webkit-user-select:none}
+#ipd.p1on.m-chk #ipdV .rvbox{background:none;outline:2px solid rgba(179,18,31,.35)}
+.rvdr{position:absolute;pointer-events:none;border-radius:4px;background:rgba(24,56,184,.13);box-shadow:0 0 0 2px var(--blue)}
+.p1r{background:#fff;border-top:4px solid var(--blue);padding:8px 16px 10px;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center}.p1r p{margin:0;flex:1 1 240px}.p1r strong{display:block;font-size:30px;line-height:1.3;text-align:right;overflow-wrap:anywhere}.p1r em{display:block;font-style:normal;font-weight:700;font-size:18px}.p1r div{display:flex;gap:8px}.p1r button{min-height:50px;font-weight:700}.p1r .ok1{background:var(--ok);border-color:var(--ok);color:#fff}.p1r.same{border-color:var(--ok)}.p1r.same em{color:var(--ok)}.p1r.diff{border-color:var(--stamp)}.p1r.diff em{color:var(--stamp)}
+#ipd.one.ro1 .ipbrw{display:grid;order:1}#ipd.one.ro1 .ipf fieldset.ro,#ipd.one.ro1 .iplg:not(.ipbl){display:none}#ipd.one [data-see]{cursor:pointer}
+@media (max-width:1100px){#ipd.one .ipf .f{grid-template-columns:minmax(0,1fr) 46px}#ipd.one .ipf .f>.fl{grid-column:1/-1}#ipd.one .ipf .f>:is(input,select,.dtw,.ssb){grid-column:1;grid-row:2}#ipd.one .ipf .f>.pk1{grid-column:2;grid-row:2}}
+@media (max-width:900px){#ipd.one .ipapp{grid-template-rows:auto minmax(0,50%) minmax(0,50%)}}
+@media (prefers-reduced-motion:reduce){#ipd.one .fl1{animation:none;outline:4px solid #ffbf00}}
 </style>
 </head>
 <body>
@@ -1325,9 +1347,9 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
     <select id="ipdSub" aria-label="تصفية"></select></div>
     <div class="ipmrow"><div class="ipmbox"><span>وضع المراجعة</span><div class="ipmode" role="radiogroup" aria-label="وضع المراجعة"><input type="radio" name="ipm" id="ipm-brw" value="brw"><label for="ipm-brw"><i></i>👁 تصفح</label><input type="radio" name="ipm" id="ipm-chk" value="chk" checked><label for="ipm-chk"><i></i>✍️ تدقيق وإدخال<b class="ipml"> يدوي</b></label><input type="radio" name="ipm" id="ipm-fix" value="fix"><label for="ipm-fix"><i></i>⌖ تحديث القراءة<b class="ipml"> يدوي</b> <span id="ipdTcN"></span></label><button type="button" id="ipdAll" hidden>▦ كل الخانات</button></div></div></div>
     <p class="iempty" id="ipdNone" hidden></p>
-    <section class="ipmid" aria-label="صورة الفاتورة" id="ipdMain"><div class="ipsteps" role="status"><b>📐 وضع التصحيح</b><span>اضغط «⌖ حدّد على الصورة» تحت الخانة الخطأ، ثم ارسم حول قيمتها الصحيحة واضغط «حفظ التعديلات».</span></div><div class="iphd"><span id="ipdFn"></span><span>اضغط أي خانة لتظليل مكانها في الفاتورة</span></div><div class="ipsib" id="ipdSib" hidden></div><div class="rvh ipv" id="ipdV"></div><div class="ipkb" id="ipdKb"><button type="button" data-kb="-1">↑ السابقة</button><button type="button" data-kb="1" class="pri">التالية ↓</button><button type="button" data-kb="0">✓ تم</button></div></section>
+    <section class="ipmid" aria-label="صورة الفاتورة" id="ipdMain"><div class="ipsteps" role="status"><b>📐 وضع التصحيح</b><span>اضغط «⌖ حدّد على الصورة» تحت الخانة الخطأ، ثم ارسم حول قيمتها الصحيحة واضغط «حفظ التعديلات».</span></div><div class="iphd"><span id="ipdFn"></span><span id="ipdHd">اضغط أي خانة لتظليل مكانها في الفاتورة</span></div><div class="ipsib" id="ipdSib" hidden></div><div class="p1b" id="p1B" role="status" hidden><span id="p1T"></span><button type="button" data-p1="x">إلغاء</button></div><div class="rvh ipv" id="ipdV"></div><div class="p1r" id="p1R" role="status" aria-live="polite" hidden></div><div class="ipkb" id="ipdKb"><button type="button" data-kb="-1">↑ السابقة</button><button type="button" data-kb="1" class="pri">التالية ↓</button><button type="button" data-kb="0">✓ تم</button></div></section>
     <section class="ipform" aria-label="بيانات الفاتورة">
-      <div class="iph"><h3 id="ipdT"></h3><span id="ipdSt"></span><details class="more ipmore" id="ipdMore"><summary class="btn" aria-label="خيارات أخرى للفاتورة">⋯</summary><div class="pop" id="ipdMoreP"></div></details></div>
+      <div class="iph"><h3 id="ipdT"></h3><span id="ipdSt"></span><span id="ipdAi1"></span><details class="more ipmore" id="ipdMore"><summary class="btn" aria-label="خيارات أخرى للفاتورة">⋯</summary><div class="pop" id="ipdMoreP"></div></details></div>
       <div class="ipsum" id="ipdSum"></div>
       <div class="ipscr" id="ipdScr">
       <div id="ipdAcc" hidden></div>
@@ -1381,7 +1403,7 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202701010635'; window.APP_VERSION = V;
+(function () { var V = '202701010810'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1394,20 +1416,20 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); if (window.QR) QR.load().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202701010635"></script>
-<script src="parse.js?v=202701010635"></script>
-<script src="export.js?v=202701010635"></script>
-<script src="ocr.js?v=202701010635"></script>
-<script src="digits.js?v=202701010635"></script>
-<script src="qr.js?v=202701010635"></script>
-<script src="split.js?v=202701010635"></script>
-<script src="scan.js?v=202701010635"></script>
-<script src="scan-ui.js?v=202701010635"></script>
-<script src="capture-review.js?v=202701010635"></script>
-<script src="simple.js?v=202701010635"></script>
-<script src="closebtn.js?v=202701010635"></script>
-<script src="help.js?v=202701010635"></script>
-<script src="search-select.js?v=202701010635"></script>
+<script src="config.js?v=202701010810"></script>
+<script src="parse.js?v=202701010810"></script>
+<script src="export.js?v=202701010810"></script>
+<script src="ocr.js?v=202701010810"></script>
+<script src="digits.js?v=202701010810"></script>
+<script src="qr.js?v=202701010810"></script>
+<script src="split.js?v=202701010810"></script>
+<script src="scan.js?v=202701010810"></script>
+<script src="scan-ui.js?v=202701010810"></script>
+<script src="capture-review.js?v=202701010810"></script>
+<script src="simple.js?v=202701010810"></script>
+<script src="closebtn.js?v=202701010810"></script>
+<script src="help.js?v=202701010810"></script>
+<script src="search-select.js?v=202701010810"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>

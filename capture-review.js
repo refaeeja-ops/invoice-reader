@@ -236,9 +236,10 @@
   function apply() { if (!got) return; const g = got, k = g.k, f = from; put(k, String(g.v)); (x.zsrc = x.zsrc || {})[k] = 'pick'; place(k, g.pos, g.s); cmp[k] = { v: x[k], r: 1 }; fill(k); marks(); if (f === 1 && !D.classList.contains('sp')) back(k); else done(k); }
   function done(k) { endPick(); sel = k; marks(); locate(k).then(() => { if (sel === k && !pk && !D.classList.contains('sp')) $('cuZ').textContent = 'يُحفظ المكان للمورد عند الاعتماد'; }); }
   // المكان الجديد: يظهر لهذه الفاتورة فورًا، ويُحفظ في قالب المورد عند اعتمادها (capPosSave في simple.js)
-  function place(k, pos, s) {
-    const r = grow(pos.r), X0 = x, n = ps.pages.length, q = { pg: A.pgFor(k, pos.pg, n), x: r.x, y: r.y, w: r.w, h: r.h }; (x.zrect = x.zrect || {})[k] = q; const c = (x.capPos = x.capPos || {})[k] = Object.assign({}, q); A.save();
-    anch = (async () => { try { const up = Math.max(4 * r.h, .06), ws = await A.regionWords(s, { x: 0, y: r.y - up, w: 1, h: r.h + up + r.h * .5 }), a = A.pickAnchor(ws, r, s.canvas.height / s.canvas.width); if (a && X0.capPos && X0.capPos[k] === c) { c.a = a; A.save(); } } catch (e) { console.warn(e); } })();
+  function place(k, pos, s) { anch = placeOn(x, k, pos, s, ps.pages.length); }
+  function placeOn(X0, k, pos, s, n) {
+    const r = grow(pos.r), q = { pg: A.pgFor(k, pos.pg, n), x: r.x, y: r.y, w: r.w, h: r.h }; (X0.zrect = X0.zrect || {})[k] = q; const c = (X0.capPos = X0.capPos || {})[k] = Object.assign({}, q); A.save();
+    return (async () => { try { const up = Math.max(4 * r.h, .06), ws = await A.regionWords(s, { x: 0, y: r.y - up, w: 1, h: r.h + up + r.h * .5 }), a = A.pickAnchor(ws, r, s.canvas.height / s.canvas.width); if (a && X0.capPos && X0.capPos[k] === c) { c.a = a; A.save(); } } catch (e) { console.warn(e); } })();
   }
   function viewer() {
     const V = $('cuV'); let pn = null;
@@ -288,5 +289,8 @@
     if (D && D.open) { if (!x) review(y); else pend.push(y); return; }
     if (A.scanning()) { pend.push(y); return; } if (A.idle()) review(y); }
   window.CaptureReview = { init(api) { A = api; }, wait() { if (A) wait(); }, show(y) { if (A) show(y); }, browse(y) { if (A) review(y, true); }, left(y) { return A ? left(y) : []; }, agree(k, y) { agree(k, y); },
+    // لصفحة المراجعة على الآيباد والكمبيوتر (شاشة واحدة): نفس القراءة والمقارنة وحفظ المكان
+    readAt: (k, s, r, tap) => tap ? findTap(k, s, r) : findBox(k, s, r), same: (k, a, b) => same(k, a, b), disp: (k, v) => disp(k, v), placeOn: (y, k, pos, s, n) => placeOn(y, k, pos, s, n), grow: r => grow(r),
+    took(k, y) { if (k !== 'tax_amount' && !(k === 'invoice_date' && dOdd(y[k])) && !(y.mis && y.mis[k])) { accept(k, y); A.save(); } },
     doubts(y) { return A ? FORM.filter(k => st(k, y) === 'doubt').map(k => ({ k, n: K[k][0], v: disp(k, y[k]), t: note(k, 'doubt', y) })) : []; }, get open() { return !!D && D.open; } };
 })();
