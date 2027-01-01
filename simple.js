@@ -924,7 +924,7 @@
       const b = document.querySelector(`[data-ver="${CSS.escape(x.id)}"]`); if (b) { b.disabled = true; b.textContent = '⏳ جارٍ النسخ…'; }
       const r = await drvApproveAll([x]);
       if (r.ok.length) ipdVerify(r.ok, r.msg || 'اعتُمدت الفاتورة', r.fresh); else if (r.err && !r.dup) toast('⚠ لم تُعتمد الفاتورة: ' + r.err); draw(); return; }
-    if (v) try { accRec(x); } catch (e) { console.warn(e); }
+    if (v) try { accRec(x); capPosSave(x); } catch (e) { console.warn(e); }
     setVerified(x, v); // اعتماد محلي فوري: الرفع إلى الإقرار خطوة مستقلة
     if (v && x.verified && !upl(x)) upWarnCheck([x]);
   }
@@ -1793,6 +1793,7 @@
   }
   // التبسيط (10 ديسمبر): أول فاتورة تُقرأ تُفتح وحدها في صفحة المراجعة، وبعد «✓ اعتمد» تُفتح التالية (ipdNext)، فلا حاجة للانتقال يدويًا
   function autoRev(x) { try { if (document.hidden || curTab !== 'i' || document.querySelector('dialog[open]')) return; if (!ipd.open) { ipdOpen(); ipdSel(x.id); } else if (!ipd.cur) ipdSel(x.id); } catch (e) { console.warn(e); } }
+  const isCam = j => !!(window.CaptureReview && j && !j.reread && j.batch && j.batch.kind === 'cam');
   async function pump() {
     if (busy) return; busy = true; if (window.PPOcr && !aiAuto() && queue.length) PPOcr.warm();
     aiWarned = false;
@@ -1862,13 +1863,13 @@
         x.loc = Object.assign({}, d._loc || {}, locAll(x, plines)); if (d._via) { x.via = d._via; x.viaTier = d._tier; }
         await IMG.put(job.id, { pages, blob: job.file.size < 25e6 ? job.file : null }); // قبل ظهورها في القائمة حتى تظهر صورتها فورًا
         list.unshift(x); save(); if (!x.invoice_number && blank(x.total) && blank(x.tax_amount) && !x.vendor_name && !x.vendor_tax_number) bBad(job, NODATA); else bOk(job);
-        autoRev(x); aiMissQ(x);
+        if (isCam(job)) CaptureReview.show(x); else autoRev(x); aiMissQ(x);
       } catch (e) {
         console.error(e);
         if (job.cancel) { delete live[job.id]; drawBg(); continue; }
         const x = { id: job.id, at: new Date().toISOString(), file: live[job.id].file, sig: job.sig0 || sig(job.file), fkey: job.fkey0 || fkeyOf(job.file), invoice_number: '', invoice_date: '', total: '', tax_amount: '', vendor_name: '', vendor_tax_number: '', payment_method: '', note: 'تعذّرت قراءة الملف تلقائيًا: أدخل البيانات يدويًا', rdErr: errWhy(e) };
         drvTag(x, job); if (job.spl) x.spl = job.spl; x.noQr = 1; pullApply(x, job.pre);
-        list.unshift(x); save(); IMG.put(job.id, { pages: [], blob: job.file }); bBad(job, errWhy(e));
+        list.unshift(x); save(); const put0 = IMG.put(job.id, { pages: [], blob: job.file }); bBad(job, errWhy(e)); if (isCam(job)) Promise.resolve(put0).catch(() => { }).then(() => CaptureReview.show(x));
       }
       delete live[job.id]; done++; drawBg();
     }
@@ -1879,7 +1880,8 @@
   $('pick').addEventListener('change', e => { const fs = [...(e.target.files || [])]; e.target.value = ''; if (fs.length > 1) fvAsk(fs, 'files'); else if (fs.length) addFiles(fs, false, 'files'); });
   $('dir').addEventListener('change', e => { const n = e.target.files ? e.target.files.length : 0; if (!n) toast('لم يصل أي ملف من المجلد. إن لم يسمح جهازك باختيار مجلد: «📄 رفع ملف فاتورة واحدة» ← افتح المجلد ← «تحديد» ← اختر كل الملفات'); else fvAsk(e.target.files); e.target.value = ''; const m = $('filesMenu'); if (m) { m.hidden = true; $('filesBtn').setAttribute('aria-expanded', 'false'); } });
   // «📷 مسح فاتورة»: ماسح مستندات (اكتشاف الحواف + قص + تصحيح الميل + تبييض الورقة، وعدة صفحات = فاتورة واحدة PDF)
-  const scanDone = fs => addFiles(fs, true);
+  // بعد المسح تظهر شاشة المراجعة بعد التصوير (capture-review.js)
+  const scanDone = fs => { addFiles(fs, true); if (window.CaptureReview && fs && fs.length) CaptureReview.wait(); };
   $('scanBtn').addEventListener('click', () => { if (window.DocScanUI && window.DocScan) DocScanUI.open(scanDone); else $('cam').click(); });
   // كاميرا الجهاز تُفتح فقط إن تعذّرت الكاميرا داخل الصفحة، والصورة تمر أيضًا بالماسح
   $('cam').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (window.DocScanUI && window.DocScan) DocScanUI.addFile(f, scanDone); else addFiles([f], true); });
@@ -3459,6 +3461,7 @@
     if (s.dataset.h !== h) { s.innerHTML = h; s.dataset.h = h; }
   }
   function ipdDraw(bg) {
+    if (ipd.mute) return; // تعديل خانة من شاشة المراجعة بعد التصوير: صفحة المراجعة مغلقة فلا تُرسم
     ipdTabsDraw();
     if (ipd.cur && !list.some(x => x.id === ipd.cur)) ipd.cur = null;
     if (!ipd.cur) { const o = ipdOrder(); const n = o.find(x => !x.verified) || o[0]; ipd.cur = n ? n.id : null; ipd.k = ''; }
@@ -3712,8 +3715,17 @@
     ipdClose(); window.scrollTo({ top: 0, behavior: RM ? 'auto' : 'smooth' });
     toast('تمت معالجة كل الفواتير ✓'); return true;
   }
+  // أماكن حُدّدت في شاشة المراجعة بعد التصوير: تُحفظ في قالب المورد عند اعتماد الفاتورة فقط
+  function capPosSave(x) {
+    const ps = x && x.capPos; if (!ps) return; delete x.capPos; const oldKey = zoneFor(x), key = vendorKey(x) || oldKey; if (!key) return;
+    if (oldKey && oldKey !== key && zones[oldKey]) { zones[key] = { ...zones[oldKey], fields: { ...zones[oldKey].fields, ...((zones[key] || {}).fields || {}) } }; delete zones[oldKey]; zMark(oldKey); }
+    const t = zones[key] = zones[key] || { fields: {} }; t.fields = t.fields || {};
+    Object.assign(t, { name: x.vendor_name || t.name || '', vat: vatOf(x) || t.vat || '', nameKey: nameKey(x.vendor_name) || t.nameKey || '', at: new Date().toISOString() });
+    Object.keys(ps).forEach(k => { const r = ps[k], f = t.fields[k] = { pg: r.pg, x: +r.x.toFixed(4), y: +r.y.toFixed(4), w: +r.w.toFixed(4), h: +r.h.toFixed(4) }; if (r.a) f.a = r.a; if (t.meta && t.meta.acc && t.meta.acc[k]) delete t.meta.acc[k]; });
+    saveZones(); zMark(key);
+  }
   function ipdVerify(xs, msg, fresh) {
-    xs.forEach(x => { try { accRec(x); } catch (e) { } x.verified = true; x.vNote = ''; drvSent(x); }); save();
+    xs.forEach(x => { try { accRec(x); } catch (e) { } try { capPosSave(x); } catch (e) { console.warn(e); } x.verified = true; x.vNote = ''; drvSent(x); }); save();
     toast(msg); // قرار المستخدم 18 ديسمبر: لا زر «تراجع» بعد الاعتماد. التراجع بعد الرفع من «📊 الإقرار» ← «↩ التراجع عن الرفع»
   }
   $('ipdOpen').onclick = ipdOpen;
@@ -6951,6 +6963,11 @@
   // شريط «دون اتصال»: ما يعمل وما ينتظر عودة الإنترنت
   const offBar = () => { const b = $('offBar'); if (b) b.hidden = navigator.onLine; };
   addEventListener('online', () => { offBar(); toast('عاد الاتصال بالإنترنت: يُستأنف الرفع والتحديث تلقائيًا'); }); addEventListener('offline', offBar); offBar();
+  if (window.CaptureReview) CaptureReview.init({ P, money, n2, nmKey, misSame, vatOff, twinsOf, noSup, invNameDiff, regName, boxFor, pgFor, extract, readRegion, regionWords, pickAnchor, loadSrc, getRec, projHtml, pays: PAYS, toast, save, draw, set: (x, k, v) => { ipd.mute = true; try { setFld(x, k, v); } finally { ipd.mute = false; } },
+    status: () => rdNow.m, alive: x => list.includes(x) && !x.verified, camBusy: () => queue.some(isCam) || (busy && isCam(curJob) && !curJob.cancel && !!live[curJob.id]),
+    scanning: () => { const u = $('dsU'); return !!u && u.classList.contains('on'); }, idle: () => !document.hidden && curTab === 'i' && !ipd.open && !document.querySelector('dialog[open]'),
+    scan: () => $('scanBtn').click(),
+    approve: x => { const m = must(x); if (m.length) return mustMsg(m); x.verAt = new Date().toISOString(); upKeep(); ipdVerify([x], '✓ اعتُمدت الفاتورة'); upWarnCheck([x]); return ''; } });
   draw();
   window.__invoiceApp = { addFiles, zones: () => zones, rr: rrS, tpl: { pickAnchor, readZone, regionWords, anchorRect, loadSrc, getRec }, redraw: () => draw(), extract, get busy() { return busy || queue.length > 0; }, get list() { return list; } };
 })();
