@@ -49,33 +49,55 @@
   const $ = i => document.getElementById(i), tick = ms => new Promise(r => setTimeout(r, ms));
   let A = null, D = null, x = null, pend = [], timer = 0, sig = '', top = [];
   let br = false, rt = 0; // br: فُتحت من «مراجعة» لا من الكاميرا
-  let sel = '', pk = '', from = 1, got = null, tok = 0, dr = null, z = 1, pg = 0, conf = {}, cmp = {}, ps = null, anch = null;
+  let sel = '', pk = '', from = 1, got = null, tok = 0, dr = null, z = 1, pg = 0, cmp = {}, ps = null, anch = null;
   const blank = v => v === '' || v == null, isAmt = k => k === 'total' || k === 'tax_amount';
   const disp = (k, v) => blank(v) ? '' : isAmt(k) ? A.money(v) : k === 'invoice_date' ? String(v).replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1') : String(v);
   const same = (k, a, b) => k === 'vendor_name' ? A.nmKey(a) === A.nmKey(b) : A.misSame(k, a, b);
-  const sure = () => String(x.total) + '|' + String(x.tax_amount);
-  // حالة كل خانة. الشروط الأساسية هي نفسها شروط الاعتماد في التطبيق (must)، ويزيد هنا تأكيد الضريبة إن لم تكن 15%
-  function st(k) {
-    const v = x[k]; if (blank(v) || !String(v).trim()) return 'miss';
-    if (k === 'vendor_tax_number' && !/^3\d{13}3$/.test(A.P.normDigits(String(v)).replace(/\D/g, '')) || k === 'vendor_tax_number' && A.P.blockedVat(v)) return 'bad';
+  // حالة كل خانة. الشروط الأساسية هي نفسها شروط الاعتماد في التطبيق (must).
+  // قاعدة المستخدم (1 يناير 2027): لا اعتماد قبل قبول كل قراءة غير محققة، ولا مع خطأ في حساب الضريبة، حتى تُصحَّح أو يُضغط «صحيح»
+  // القبول مربوط بالقيمة نفسها ويُحفظ مع الفاتورة (y.capOk)، فإن تغيّرت القيمة يُطلب من جديد
+  const due = y => Math.round(+A.n2(y.total) * 15 / 115 * 100) / 100;
+  const taxOff = y => +A.n2(y.total) > 0 && +A.n2(y.tax_amount) > 0 && Math.abs(due(y) - +A.n2(y.tax_amount)) > .1; // عشر هللات: تقريب المورد
+  const okv = (k, y) => k === 'tax_amount' ? y.total + '|' + y.tax_amount : String(y[k]);
+  const yes = (k, y) => !!y.capOk && y.capOk[k] === okv(k, y);
+  const accept = (k, y) => { (y.capOk = y.capOk || {})[k] = okv(k, y); };
+  const dOdd = v => { const n = (Date.parse(v) - Date.now()) / 864e5; return n > 1 ? 2 : n < -365 ? 1 : 0; };
+  // ما الذي يثبت القراءة؟ الباركود، أو قالب المورد، أو سجل الموردين، أو حساب 15%، أو أنك كتبتها أو أخذتها من الصورة
+  function proven(k, y) {
+    const e = f => !!(y.edited && y.edited[f]), q = f => !e(f) && !y.noQr && (!y.qrF || !!y.qrF[f]), src = f => y.zsrc && y.zsrc[f];
+    if (k === 'tax_amount') return true; // تُفحص بالحساب
+    if (e(k) || q(k)) return true;
+    if (k === 'vendor_name' || k === 'vendor_tax_number') return A.supOk(y);
+    if (src(k) === 'tpl') return true;
+    if (k === 'total') return !y.taxCalc && !blank(y.tax_amount) && (!e('tax_amount') || src('tax_amount') === 'pick'); // ضريبة مقروءة وحدها تطابق 15% من المبلغ
+    return false;
+  }
+  function st(k, y) {
+    y = y || x; const v = y[k]; if (blank(v) || !String(v).trim()) return 'miss';
+    if (k === 'vendor_tax_number' && (!/^3\d{13}3$/.test(A.P.normDigits(String(v)).replace(/\D/g, '')) || A.P.blockedVat(v))) return 'bad';
     if (k === 'invoice_date' && (!/^\d{4}-\d{2}-\d{2}$/.test(v) || isNaN(new Date(v + 'T00:00:00').getTime()))) return 'bad';
-    if (isAmt(k) && !(+A.n2(v) > 0) || k === 'tax_amount' && +A.n2(x.total) > 0 && +A.n2(v) >= +A.n2(x.total)) return 'bad';
-    if (k === 'invoice_number' && A.twinsOf(x).length) return 'bad';
-    if (x.mis && x.mis[k]) return 'doubt';
-    if (k === 'tax_amount' && A.vatOff(x.total, v) && conf.tax !== sure()) return 'doubt';
-    if (conf[k] || k === 'tax_amount' && conf.tax === sure()) return 'conf';
-    return x.edited && x.edited[k] ? (x.zsrc && x.zsrc[k] === 'pick' ? 'pick' : 'man') : 'ok';
+    if (isAmt(k) && !(+A.n2(v) > 0) || k === 'tax_amount' && +A.n2(y.total) > 0 && +A.n2(v) >= +A.n2(y.total)) return 'bad';
+    if (k === 'invoice_number' && A.twinsOf(y).length) return 'bad';
+    if (y.mis && y.mis[k]) return 'doubt';
+    if (!yes(k, y)) { if (k === 'tax_amount' && taxOff(y) || k === 'invoice_date' && dOdd(v) || !proven(k, y)) return 'doubt'; } else return 'conf';
+    return y.edited && y.edited[k] ? (y.zsrc && y.zsrc[k] === 'pick' ? 'pick' : 'man') : 'ok';
   }
   const BAD = { vendor_tax_number: 'الرقم الضريبي 15 خانة، ويبدأ وينتهي بالرقم 3', invoice_date: 'اكتب التاريخ هكذا: يوم/شهر/سنة', total: 'اكتب مبلغًا أكبر من صفر', tax_amount: 'اكتب ضريبة أكبر من صفر وأقل من المبلغ', invoice_number: 'مكررة: فاتورة أخرى في التطبيق بنفس المورد والرقم' };
   function note(k, s) {
     if (s === 'miss') return 'لم تُقرأ. اكتبها أو حدّدها على الصورة'; if (s === 'bad') return k === 'vendor_tax_number' && A.P.blockedVat(x[k]) ? 'هذا رقمنا كمشترٍ. اكتب رقم المورد' : BAD[k];
-    if (s === 'doubt') return x.mis && x.mis[k] ? 'قراءتان مختلفتان: ' + [x.mis[k].tpl, x.mis[k].ai].filter(v => !blank(v)).map(v => '\u2066' + disp(k, v) + '\u2069').join(' أو ') : 'لا تساوي 15%. صحّحها أو اضغط «صحيح»';
+    if (s === 'doubt') {
+      if (x.mis && x.mis[k]) return 'قراءتان مختلفتان: ' + [x.mis[k].tpl, x.mis[k].ai].filter(v => !blank(v)).map(v => '\u2066' + disp(k, v) + '\u2069').join(' أو ');
+      if (k === 'tax_amount') return `لا تساوي 15%. المحسوبة \u2066${A.money(due(x))}\u2069`;
+      if (k === 'invoice_date' && dOdd(x[k])) return dOdd(x[k]) === 2 ? 'تاريخ لم يأتِ بعد. تأكد منه' : 'مضى عليه أكثر من سنة. تأكد من السنة';
+      if (/vendor/.test(k) && A.noSup(x)) return k === 'vendor_name' ? 'مورد جديد. تأكد من الاسم' : 'مورد جديد. تأكد من الرقم';
+      return 'قراءة غير محققة. قارنها بالصورة';
+    }
     if (k === 'vendor_tax_number' && A.noSup(x)) return 'مورد جديد، يُضاف عند الرفع'; if (k === 'vendor_name' && A.invNameDiff(x)) return 'الاسم في الفاتورة: ' + A.invNameDiff(x);
     return s === 'man' ? '✓ كتبتها أنت' : s === 'pick' ? '✓ أُخذت من الصورة' : s === 'conf' ? '✓ أكدت أنها صحيحة' : '';
   }
-  const left = () => FORM.filter(k => /miss|bad|doubt/.test(st(k)));
+  const left = y => FORM.filter(k => /miss|bad|doubt/.test(st(k, y)));
   const cnt = n => n === 1 ? 'خانة واحدة' : n === 2 ? 'خانتان' : n + ' خانات';
-  const setSig = () => JSON.stringify([br ? A.order().length : 0, FORM.map(k => x[k]), x.mis || 0, x.project || '', x.payment_method || '']);
+  const setSig = () => JSON.stringify([br ? A.order().length : 0, FORM.map(k => x[k]), x.mis || 0, x.capOk || 0, A.supOk(x), x.project || '', x.payment_method || '']);
 
   function build() {
     if (D) return;
@@ -114,9 +136,9 @@
   function slash(t, e) { if (/^delete/.test(e.inputType || '') || t.selectionStart !== t.value.length) return; let p = A.P.normDigits(t.value);
     if (/^\d{2}$|^\d{1,2}\/\d{2}$/.test(p)) p += '/'; else if (/^\d{3,8}$/.test(p)) p = p.slice(0, 2) + '/' + p.slice(2, 4) + (p.length > 4 ? '/' + p.slice(4) : ''); t.value = p; }
   // كل تعديل يمر بنفس معالج صفحة المراجعة (setFld) فيُحفظ ويُعلَّم بنفس الطريقة
-  function put(k, v) { const o = x[k]; A.set(x, k, v); if (String(o ?? '') !== String(x[k] ?? '')) { delete conf[k]; delete cmp[k]; if (k === 'vendor_tax_number' && A.regName(x)) { A.save(); fill('vendor_name'); } } marks(); }
+  function put(k, v) { const o = x[k]; A.set(x, k, v); if (String(o ?? '') !== String(x[k] ?? '')) { delete cmp[k]; if (k === 'vendor_tax_number' && A.regName(x)) { A.save(); fill('vendor_name'); } } marks(); }
   const fill = k => { const i = $('cu-' + k); if (i) i.value = disp(k, x[k]); if (k === 'invoice_date') $('cuDp').value = /^\d{4}-\d{2}-\d{2}$/.test(x[k] || '') ? x[k] : ''; };
-  function sureOf(k) { if (x.mis && x.mis[k]) { delete x.mis[k]; if (!Object.keys(x.mis).length) delete x.mis; conf[k] = 1; A.save(); } if (k === 'tax_amount') conf.tax = sure(); marks(); }
+  function sureOf(k) { if (x.mis && x.mis[k]) { delete x.mis[k]; if (!Object.keys(x.mis).length) delete x.mis; } accept(k, x); A.save(); marks(); }
 
   function box(k) {
     return `<div class="cpF" id="cub-${k}"><label for="cu-${k}">${K[k][0]}</label><div class="cpR"><input id="cu-${k}" data-mk="${k}" type="text" autocomplete="off" ${k === 'vendor_name' ? '' : 'dir="ltr"'} ${isAmt(k) ? 'inputmode="decimal"' : /tax_number|date/.test(k) ? 'inputmode="numeric"' : ''} ${k === 'invoice_date' ? 'placeholder="يوم/شهر/سنة" maxlength="10"' : ''}>${k === 'invoice_date' ? '<span class="cpC"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="4" width="18" height="16" rx="2"/><path d="M2 9h18M7 1v5M15 1v5"/></svg><input id="cuDp" type="date" aria-label="اختيار التاريخ من التقويم"></span>' : ''}<button type="button" class="cpP" data-cp="${k}" aria-label="حدّد ${K[k][0]} على الصورة">${X}${top.includes(k) ? 'من الصورة' : ''}</button></div><div class="cpM"></div></div>`;
@@ -207,10 +229,10 @@
     if (t !== tok || x !== X0 || pk !== k) return;
     if (!f) { $('cuR').className = 'no'; e.style.fontSize = ''; e.textContent = 'لم تُقرأ، حدّد مرة أخرى'; return; }
     const pos = { pg, r: f.r }; frame(grow(f.r));
-    if (!blank(x[k]) && same(k, f.v, x[k])) { place(k, pos, s); cmp[k] = { v: x[k], r: 1 }; done(k); return; }
+    if (!blank(x[k]) && same(k, f.v, x[k])) { place(k, pos, s); if (k !== 'tax_amount' && !(k === 'invoice_date' && dOdd(x[k])) && !(x.mis && x.mis[k])) { accept(k, x); A.save(); } cmp[k] = { v: x[k], r: 1 }; done(k); return; }
     got = { k, v: f.v, pos, s }; const v = disp(k, f.v); $('cuR2').textContent = blank(x[k]) ? '' : 'يوجد اختلاف'; e.dir = k === 'vendor_name' ? 'auto' : 'ltr'; e.style.fontSize = v.length > 17 ? '24px' : v.length > 13 ? '29px' : ''; e.textContent = v; $('cuRb').hidden = false;
   }
-  function apply() { if (!got) return; const g = got, k = g.k, f = from; put(k, String(g.v)); (x.zsrc = x.zsrc || {})[k] = 'pick'; place(k, g.pos, g.s); cmp[k] = { v: x[k], r: 1 }; if (k === 'tax_amount') delete conf.tax; fill(k); marks(); if (f === 1 && !D.classList.contains('sp')) back(k); else done(k); }
+  function apply() { if (!got) return; const g = got, k = g.k, f = from; put(k, String(g.v)); (x.zsrc = x.zsrc || {})[k] = 'pick'; place(k, g.pos, g.s); cmp[k] = { v: x[k], r: 1 }; fill(k); marks(); if (f === 1 && !D.classList.contains('sp')) back(k); else done(k); }
   function done(k) { endPick(); sel = k; marks(); locate(k).then(() => { if (sel === k && !pk && !D.classList.contains('sp')) $('cuZ').textContent = 'يُحفظ المكان للمورد عند الاعتماد'; }); }
   // المكان الجديد: يظهر لهذه الفاتورة فورًا، ويُحفظ في قالب المورد عند اعتمادها (capPosSave في simple.js)
   function place(k, pos, s) {
@@ -243,9 +265,9 @@
   async function review(y, b) {
     br = !!b; openD(); menu(false); $('cuDl').hidden = true; if (!b) view(false); x = null; const t = ++rt; const rec = await A.getRec(y.id, y).catch(() => null); let pages = (rec && rec.pages) || [];
     if (!pages.length && rec && rec.blob && /^image\//.test(rec.blob.type || '')) pages = [URL.createObjectURL(rec.blob)];
-    if (!D.open || t !== rt) return; x = y; ps = { rec, pages, src: [], pdf: null }; conf = {}; cmp = {}; sel = ''; anch = null; z = 1; $('cuP').style.setProperty('--z', 1);
+    if (!D.open || t !== rt) return; x = y; ps = { rec, pages, src: [], pdf: null }; cmp = {}; sel = ''; anch = null; z = 1; $('cuP').style.setProperty('--z', 1);
     top = left(); const rest = FORM.filter(k => !top.includes(k)), pays = A.pays;
-    $('cuD').innerHTML = (top.length ? `<h3>تحتاج مراجعتك</h3>${top.map(box).join('')}` : '') + (rest.length ? `<h3>${top.length ? 'قُرئت بوضوح' : 'كل الخانات قُرئت بوضوح'}</h3>${rest.map(box).join('')}` : '')
+    $('cuD').innerHTML = (top.length ? `<h3>تحتاج مراجعتك</h3>${top.map(box).join('')}` : '') + (rest.length ? `<h3>${top.length ? 'قراءات محققة' : 'كل القراءات محققة'}</h3>${rest.map(box).join('')}` : '')
       + `<details class="cpO"><summary>المشروع وطريقة الدفع (اختياري)</summary>${A.projHtml(x)}<label>طريقة الدفع<select id="cuPay"><option value="">بدون</option>${pays.map(p => `<option${p === x.payment_method ? ' selected' : ''}>${p}</option>`).join('')}</select></label></details>`;
     view(true); endPick(); FORM.forEach(fill); tab(1); marks(); $('cuD').scrollTop = 0; page(0);
   }
@@ -256,7 +278,7 @@
     blur(); await tick(0); if (!x || !D.open) return; const l = left();
     if (l.length) { back(l[0]); A.toast(`راجع «${K[l[0]][1]}» قبل الحفظ`); return; }
     const b = $('cuOk'), y = x, nx = br ? after(y) : null; if (b.disabled) return; b.disabled = true; b.textContent = 'جارٍ الحفظ…';
-    try { if (anch) await Promise.race([anch, tick(4000)]); if (x !== y || !A.alive(y)) return; const e = A.approve(y); if (e) { A.toast(e); return; } } finally { b.disabled = false; if (x) marks(); }
+    try { if (anch) await Promise.race([anch, tick(4000)]); if (x !== y || !A.alive(y)) return; if (left().length) { marks(); return; } const e = A.approve(y); if (e) { A.toast(e); return; } } finally { b.disabled = false; if (x) marks(); }
     if (br) { const n = nx; n && A.alive(n) ? review(n, true) : close(); A.toast('✓ اعتُمدت الفاتورة' + (y.invoice_number ? ' ' + y.invoice_number : '')); return; }
     close(); A.toast('✓ اعتُمدت الفاتورة' + (y.invoice_number ? ' ' + y.invoice_number : '')); next();
   }
@@ -264,5 +286,5 @@
   function show(y) { // فاتورة من الكاميرا انتهت قراءتها
     if (D && D.open) { if (!x) review(y); else pend.push(y); return; }
     if (A.scanning()) { pend.push(y); return; } if (A.idle()) review(y); }
-  window.CaptureReview = { init(api) { A = api; }, wait() { if (A) wait(); }, show(y) { if (A) show(y); }, browse(y) { if (A) review(y, true); }, get open() { return !!D && D.open; } };
+  window.CaptureReview = { init(api) { A = api; }, wait() { if (A) wait(); }, show(y) { if (A) show(y); }, browse(y) { if (A) review(y, true); }, left(y) { return A ? left(y) : []; }, get open() { return !!D && D.open; } };
 })();

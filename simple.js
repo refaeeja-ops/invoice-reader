@@ -919,6 +919,7 @@
     d.showModal(); $('vDlgNo').focus();
   }
   async function verDo(x, v) {
+    if (v && capGate(x)) return;
     if (v && must(x).length) { toast(mustMsg(must(x))); return; }
     if (v && !x.verified && upl(x)) { if (!srvOn()) { fiNeed(); return; } // مرفوعة سابقًا: يُحدَّث صفها في الإقرار وملفها مباشرة
       const b = document.querySelector(`[data-ver="${CSS.escape(x.id)}"]`); if (b) { b.disabled = true; b.textContent = '⏳ جارٍ النسخ…'; }
@@ -1855,7 +1856,7 @@
         const x = { id: job.id, at: new Date().toISOString(), file: d.file, file_name: d.file_name, sig: job.sig0 || sig(job.file), fkey: job.fkey0 || fkeyOf(job.file),
           invoice_number: d.invoice_number || '', invoice_date: d.invoice_date || '', total: d.total ?? '', tax_amount: d.tax_amount ?? '',
           vendor_name: d.vendor_name || '', vendor_tax_number: d.vendor_tax_number || '', payment_method: payNorm(d.payment_method), note: '' };
-        drvTag(x, job); if (job.spl) x.spl = job.spl; if (!d._qr) x.noQr = 1;
+        drvTag(x, job); if (job.spl) x.spl = job.spl; if (!d._qr) x.noQr = 1; else try { const qx = P.parseInvoice('', d._qr); x.qrF = {}; ['vendor_name', 'vendor_tax_number', 'invoice_date', 'total', 'tax_amount'].forEach(k => { if (!blank(qx[k]) && (k === 'vendor_name' ? nmKey(qx[k]) === nmKey(x[k]) : misSame(k, qx[k], x[k]))) x.qrF[k] = 1; }); } catch (e) { console.warn(e); } // ما أثبته الباركود
         const tm = aiTemplate(x, d, src.length); if (tm) aiTpl[tm]++;
         try { if (job.vk) await vkApply(x, job.vk, d, src); else if (!d._qr) { say('جارٍ البحث عن بصمة المورد…'); const fk = await fpFind(d, src); if (fk) fpApply(x, fk); } } catch (e) { console.warn(e); }
         if (zoneFor(x)) { say('جارٍ تطبيق قالب المورد…'); try { await applyZones(x, src, plines, d._via === 'ai'); } catch (e) { console.warn(e); } }
@@ -3701,6 +3702,11 @@
   function ipdTapK(k) { if (ipd.mode === 'chk') { const el = $('ipf-' + k); if (el) el.focus(); } else if (ipd.mode === 'fix') { const b = $('ipdF').querySelector(`[data-pick][data-pk="${k}"]`); if (b) b.click(); } }
   // «مراجعة» على الجوال تفتح شاشة البيانات/الصورة (طلب المستخدم 1 يناير 2027). الآيباد والكمبيوتر والمعتمدة وما سبق رفعه: صفحة المراجعة كما هي
   const isPhone = () => Math.min(screen.width, screen.height) <= 500, revList = () => list.filter(y => !y.verified && !upl(y));
+  // الجوال: لا اعتماد من أي مكان قبل قبول القراءات غير المحققة وتصحيح الضريبة، فتُفتح شاشة المراجعة عليها
+  function capGate(x) {
+    if (!isPhone() || !window.CaptureReview || x.verified || upl(x) || !CaptureReview.left(x).length) return false;
+    if (ipd.open) ipdClose(); CaptureReview.browse(x); toast('راجع الخانات المعلّمة قبل الاعتماد'); return true;
+  }
   function revGo(id) {
     if (isPhone() && window.CaptureReview && !ipd.open) { const o = revList(), y = id ? o.find(z => z.id === id) : isVerTab() ? null : o[0]; if (y) { if (location.hash === '#review') history.replaceState(null, '', location.pathname + location.search); CaptureReview.browse(y); return; } }
     ipdOpen(); if (id) ipdSel(id);
@@ -3783,6 +3789,7 @@
     if (b.id === 'ipdOk') {
       const x = list.find(y => y.id === ipd.cur); if (!x || ipd.busy) return;
       if (!x.verified) {
+        if (capGate(x)) return;
         const w = issues(x), mm = must(x);
         if (mm.length) { toast(mustMsg(mm)); const k = { [DUP_M]: 'invoice_number', 'رقم الفاتورة': 'invoice_number', 'تاريخ الفاتورة': 'invoice_date', 'مبلغ الفاتورة': 'total', 'اسم المورد': 'vendor_name' }[mm[0]] || (/الضريبة/.test(mm[0]) ? 'tax_amount' : 'vendor_tax_number'); const f = $('ipf-' + k); if (f) f.focus(); return; }
         if (w.length && !ipd.armed) { ipd.armed = true; b.classList.add('arm'); b.textContent = '⚠ اضغط مرة أخرى لاعتمادها رغم الملاحظات'; return; }
@@ -6969,13 +6976,13 @@
   // شريط «دون اتصال»: ما يعمل وما ينتظر عودة الإنترنت
   const offBar = () => { const b = $('offBar'); if (b) b.hidden = navigator.onLine; };
   addEventListener('online', () => { offBar(); toast('عاد الاتصال بالإنترنت: يُستأنف الرفع والتحديث تلقائيًا'); }); addEventListener('offline', offBar); offBar();
-  if (window.CaptureReview) CaptureReview.init({ P, money, n2, nmKey, misSame, vatOff, twinsOf, noSup, invNameDiff, regName, boxFor, pgFor, extract, readRegion, regionWords, pickAnchor, loadSrc, getRec, projHtml, pays: PAYS, toast, save, draw, set: (x, k, v) => { ipd.mute = true; try { setFld(x, k, v); } finally { ipd.mute = false; } },
+  if (window.CaptureReview) CaptureReview.init({ P, money, n2, nmKey, misSame, twinsOf, noSup, supOk: x => !!supVats && !!vatShort(x.vendor_tax_number) && supVats.has(vatShort(x.vendor_tax_number)), invNameDiff, regName, boxFor, pgFor, extract, readRegion, regionWords, pickAnchor, loadSrc, getRec, projHtml, pays: PAYS, toast, save, draw, set: (x, k, v) => { ipd.mute = true; try { setFld(x, k, v); } finally { ipd.mute = false; } },
     status: () => rdNow.m, alive: x => list.includes(x) && !x.verified, camBusy: () => queue.some(isCam) || (busy && isCam(curJob) && !curJob.cancel && !!live[curJob.id]),
     scanning: () => { const u = $('dsU'); return !!u && u.classList.contains('on'); }, idle: () => !document.hidden && curTab === 'i' && !ipd.open && !document.querySelector('dialog[open]'),
     scan: () => $('scanBtn').click(), order: revList, full: x => { ipdOpen(); ipdSel(x.id); }, closed: () => { if (spWait.length && !ipd.open) setTimeout(() => { if (!ipd.open && !CaptureReview.open) spwGo(true); }, 300); },
     delHtml: x => `<b>سبب الحذف (إلزامي)</b>${rsnHtml('cuRw')}<input id="cuRw" autocomplete="off" placeholder="اكتب السبب" aria-label="السبب" hidden>${srcOptHtml(x)}`,
     del: (x, w) => { if (!list.includes(x) || ipd.pend.has(x.id)) return false; srcOptVal(x); trashInv(x, (x.drv ? 'مرفوضة: ' : '') + w); return !list.includes(x); },
-    approve: x => { const m = must(x); if (m.length) return mustMsg(m); x.verAt = new Date().toISOString(); upKeep(); ipdVerify([x], '✓ اعتُمدت الفاتورة'); upWarnCheck([x]); return ''; } });
+    approve: x => { const m = must(x); if (m.length) return mustMsg(m); x.verAt = new Date().toISOString(); upKeep(); ipdVerify([x], '✓ اعتُمدت الفاتورة'); delete x.capOk; save(); upWarnCheck([x]); return ''; } });
   draw();
   window.__invoiceApp = { addFiles, zones: () => zones, rr: rrS, tpl: { pickAnchor, readZone, regionWords, anchorRect, loadSrc, getRec }, redraw: () => draw(), extract, get busy() { return busy || queue.length > 0; }, get list() { return list; } };
 })();
