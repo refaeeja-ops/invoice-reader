@@ -3419,7 +3419,7 @@
   function ipdInfo(x, g) {
     const w = issues(x), ns = noSup(x) && !P.blockedVat(x.vendor_tax_number), i = g.xs.indexOf(x);
     $('ipdT').innerHTML = `<bdi dir="ltr">${esc(x.invoice_number || 'بدون رقم')}</bdi>`; // رأس اللوحة: رقم الفاتورة كبير، والموقع في سطر الملخص
-    $('ipdSt').innerHTML = x.srvMerged && upl(x) ? '<span class="ipill ok">🏁 مدموجة في ExpensesT</span>' : x.srvMiss && upl(x) ? '<span class="ipill bad">⛔ ليست في الإقرار</span>' : x.verified ? (upl(x) ? '<span class="ipill ok">☁ في الإقرار</span>' : '<span class="ipill ok">✓ معتمدة · بانتظار الرفع</span>' + upNowHtml(x)) : upl(x) ? `<span class="ipill w">☁ في الإقرار${upId(x) ? ' ' + esc(idT(upId(x))) : ''} · عُدّلت</span>` : w.length ? `<span class="ipill bad">${w.length} ملاحظة</span>` : '<span class="ipill">جاهزة للاعتماد</span>';
+    $('ipdSt').innerHTML = x.srvMerged && upl(x) ? '<span class="ipill ok">🏁 مدموجة في ExpensesT</span>' : x.srvMiss && upl(x) ? '<span class="ipill bad">⛔ ليست في الإقرار</span>' : x.verified ? (upl(x) ? '<span class="ipill ok">☁ في الإقرار</span>' : '<span class="ipill ok">✓ معتمدة · بانتظار الرفع</span>' + upNowHtml(x)) : upl(x) ? `<span class="ipill w">☁ في الإقرار${upId(x) ? ' ' + esc(idT(upId(x))) : ''} · عُدّلت</span>` : w.length ? `<span class="ipill bad">${w.length} ملاحظة</span>` : accNeed(x).length ? '<span class="ipill w">تحتاج تأكيدك</span>' : '<span class="ipill">جاهزة للاعتماد</span>';
     if (x.upQd && !upl(x)) $('ipdSt').insertAdjacentHTML('beforeend', ` <span class="ipill">⏱ في طابور الخادم</span> <button type="button" class="lnkb" data-qdpull="${esc(x.id)}">اسحبها من الطابور</button>`);
     { const vt = P.normDigits(String(x.vendor_tax_number ?? '')).trim(); // الرقم الضريبي بجانب اسم المورد في الأعلى
       $('ipdSum').innerHTML = `<span class="ipsv"><b>${esc(g.name)}</b>${vt ? ` <bdi dir="ltr" class="ipvat">${esc(vt)}</bdi>` : ''}</span><span class="ipsn"><span>الإجمالي <b dir="ltr">${esc(blank(x.total) ? '—' : money(x.total))}</b></span><span>الضريبة <b dir="ltr">${esc(blank(x.tax_amount) ? '—' : money(x.tax_amount))}</b></span><span>فاتورة ${i + 1} من ${g.xs.length} للمورد${g.xs.length > 1 ? ` · مجموعها <b dir="ltr">${esc(money(g.t))}</b>` : ''}</span><span id="ipdPos2"></span></span>`; }
@@ -3446,7 +3446,7 @@
     b.disabled = x.verified && !more && !r0dup(x);
     const incomplete = !x.verified && issues(x).length > 0; b.classList.toggle('warn', incomplete); // لون أصفر من البداية إن كانت بياناتها ناقصة
     if (ipd.pend.has(x.id)) { b.disabled = true; b.classList.remove('warn'); b.textContent = '⏳ جارٍ النسخ…'; }
-    else b.textContent = !x.verified ? (must(x).includes(DUP_M) ? '⛔ مكررة: عدّلها أو احذفها' : must(x).length ? '⛔ بياناتها الأساسية ناقصة' : incomplete ? '⚠ فيها ملاحظات: اعتمد البيانات؟' : '✓ اعتمد البيانات؟') : more ? '✓ معتمدة' : r0dup(x) ? '✓ إنهاء والعودة للقائمة' : '✓ لا توجد فواتير أخرى';
+    else b.textContent = !x.verified ? (must(x).includes(DUP_M) ? '⛔ مكررة: عدّلها أو احذفها' : must(x).length ? '⛔ بياناتها الأساسية ناقصة' : accNeed(x).length ? `⚠ أكّد ${accNeed(x).length === 1 ? 'خانة واحدة' : accNeed(x).length === 2 ? 'خانتين' : accNeed(x).length + ' خانات'} أولًا` : incomplete ? '⚠ فيها ملاحظات: اعتمد البيانات؟' : '✓ اعتمد البيانات؟') : more ? '✓ معتمدة' : r0dup(x) ? '✓ إنهاء والعودة للقائمة' : '✓ لا توجد فواتير أخرى';
     const bad = ipdBad(x); F.forEach(([k]) => { const el = $('ipf-' + k); if (el) el.classList.toggle('bad', bad.has(k)); });
     { const el = $('ipf-vendor_tax_number'); if (el) { let n = el.parentNode.querySelector('.ipfnote'); const on = noSup(x) && !P.blockedVat(x.vendor_tax_number); // ملاحظة قصيرة تحت خانة الرقم الضريبي
       if (on && !n) { n = document.createElement('small'); n.className = 'ipfnote'; n.textContent = '⚠ غير موجود في جدول الموردين'; el.insertAdjacentElement('afterend', n); } else if (!on && n) n.remove(); } }
@@ -3481,6 +3481,7 @@
     $('ipdF').innerHTML = (x.srvMiss && upl(x) ? missNote(x) : '') + (!x.verified && upl(x) && !x.srvMiss ? `<p class="edt ipro">☁ هذه الفاتورة مرفوعة في الإقرار${upId(x) ? ' برقم ' + esc(idT(upId(x))) : ''}، ثم أُلغي اعتمادها للتعديل. سجلها باقٍ في الإقرار كما هو حتى تضغط «اعتمد البيانات؟» فيُحدَّث نفس السجل. رقم الفاتورة والمورد وتاريخها لا تتغير بعد الرفع. ${wdBtn(x)}</p>` : '') + (x.verified ? (pendUp(x) ? `<p class="edt ipro">✓ معتمدة · بانتظار الرفع إلى الإقرار. <button type="button" data-ver="${esc(x.id)}" data-v="0">↩ تراجع عن الاعتماد للتعديل</button></p>` : x.srvMiss ? '' : `<p class="edt ipro">☁ مرفوعة في الإقرار${upId(x) ? ' برقم ' + esc(idT(upId(x))) : ''}: خاناتها للقراءة فقط. <button type="button" data-ipedit="${esc(x.id)}">✏️ تعديل الفاتورة</button> ${wdBtn(x)}</p>`) + '<fieldset class="ro" disabled>' : '') + f1('vendor_name') + f1('vendor_tax_number') + f1('invoice_number') + f1('invoice_date') + f1('total') + f1('tax_amount') + f1('payment_method') + f1('project') + (x.verified ? '</fieldset>' : '') + (many && !x.verified ? `<p class="cpline"><button type="button" data-ipcpall="1">⧉ نسخ المورد والدفع والمشروع لكل فواتير المورد</button></p>` : '');
     ipd.fid = x.id; dirty.forEach(([id, v, d0, a, b]) => { const el = $(id); if (el && el.defaultValue === d0) { el.value = v; } });
     ipdInfo(x, g);
+    accDraw(x);
     { const ks = mfKeys(x); $('ipdMf').innerHTML = (!x.verified && ks.length ? `<button type="button" class="mfgo" id="mfGo">✍️ أكمل الخانات الناقصة (${ks.length})</button>` : '')
       + (!x.verified && !upl(x) ? `<span class="ipas">${gs && GURL ? `<button type="button" class="aigo" id="aiGo" title="اقرأها بالذكاء الاصطناعي: للفاتورة الصعبة فقط"${ai1.has(x.id) ? ' disabled' : ''}>${ai1.has(x.id) ? '⏳ جارٍ القراءة…' : '✨ بالذكاء'}</button>` : ''}<button type="button" class="twgo" data-tw="${esc(x.id)}">${zoneFor(x) ? '📐 تعديل القالب<small>لهذا المورد قالب محفوظ</small>' : '📐 إنشاء قالب<small>لا يوجد قالب لهذا المورد</small>'}</button></span>` : ''); }
     { const n = F.filter(([k]) => tplHas(x, k)).length, s = $('ipdTcS'); $('ipdTcN').textContent = `(${n}/${F.length})`;
@@ -3702,10 +3703,20 @@
   function ipdTapK(k) { if (ipd.mode === 'chk') { const el = $('ipf-' + k); if (el) el.focus(); } else if (ipd.mode === 'fix') { const b = $('ipdF').querySelector(`[data-pick][data-pk="${k}"]`); if (b) b.click(); } }
   // «مراجعة» على الجوال تفتح شاشة البيانات/الصورة (طلب المستخدم 1 يناير 2027). الآيباد والكمبيوتر والمعتمدة وما سبق رفعه: صفحة المراجعة كما هي
   const isPhone = () => Math.min(screen.width, screen.height) <= 500, revList = () => list.filter(y => !y.verified && !upl(y));
-  // الجوال: لا اعتماد من أي مكان قبل قبول القراءات غير المحققة وتصحيح الضريبة، فتُفتح شاشة المراجعة عليها
+  // لا اعتماد من أي مكان قبل قبول القراءات غير المحققة وتصحيح الضريبة (قاعدة المستخدم 1 يناير 2027). القواعد في capture-review.js.
+  // الجوال: تُفتح شاشة البيانات/الصورة. الآيباد والكمبيوتر: قائمة «تحتاج تأكيدك» في صفحة المراجعة. المرفوعة سابقًا: تُفحص ضريبتها فقط
+  const accNeed = x => !x || x.verified || !window.CaptureReview ? [] : CaptureReview.doubts(x).filter(d => !upl(x) || d.k === 'tax_amount');
+  function accDraw(x) {
+    const d = accNeed(x), e = $('ipdAcc'); e.hidden = !d.length; if (!d.length) { e.innerHTML = ''; return; }
+    e.innerHTML = `<b>تحتاج تأكيدك (${d.length})</b>` + d.map(o => `<div><button type="button" class="ackv" data-ack="${o.k}" title="عرض مكانها في الصورة"><small>${esc(o.n)}</small><bdi>${esc(o.v)}</bdi><span>${esc(o.t)}</span></button><button type="button" data-acy="${o.k}" aria-label="${esc(o.n)}: صحيح">صحيح</button></div>`).join('');
+  }
+  function accFlash() { const e = $('ipdAcc'); e.scrollIntoView({ block: 'center' }); e.classList.remove('fl'); void e.offsetWidth; e.classList.add('fl'); }
   function capGate(x) {
-    if (!isPhone() || !window.CaptureReview || x.verified || upl(x) || !CaptureReview.left(x).length) return false;
-    if (ipd.open) ipdClose(); CaptureReview.browse(x); toast('راجع الخانات المعلّمة قبل الاعتماد'); return true;
+    if (!window.CaptureReview || x.verified) return false;
+    if (isPhone() && !upl(x)) { if (!CaptureReview.left(x).length) return false; if (ipd.open) ipdClose(); CaptureReview.browse(x); toast('راجع الخانات المعلّمة قبل الاعتماد'); return true; }
+    if (must(x).length || !accNeed(x).length) return false; // النواقص لها رسالتها
+    if (!ipd.open || ipd.cur !== x.id) { ipdOpen(); ipdSel(x.id); }
+    accFlash(); toast('أكّد الخانات المعلّمة أو صحّحها قبل الاعتماد'); return true;
   }
   function revGo(id) {
     if (isPhone() && window.CaptureReview && !ipd.open) { const o = revList(), y = id ? o.find(z => z.id === id) : isVerTab() ? null : o[0]; if (y) { if (location.hash === '#review') history.replaceState(null, '', location.pathname + location.search); CaptureReview.browse(y); return; } }
@@ -3792,7 +3803,8 @@
         if (capGate(x)) return;
         const w = issues(x), mm = must(x);
         if (mm.length) { toast(mustMsg(mm)); const k = { [DUP_M]: 'invoice_number', 'رقم الفاتورة': 'invoice_number', 'تاريخ الفاتورة': 'invoice_date', 'مبلغ الفاتورة': 'total', 'اسم المورد': 'vendor_name' }[mm[0]] || (/الضريبة/.test(mm[0]) ? 'tax_amount' : 'vendor_tax_number'); const f = $('ipf-' + k); if (f) f.focus(); return; }
-        if (w.length && !ipd.armed) { ipd.armed = true; b.classList.add('arm'); b.textContent = '⚠ اضغط مرة أخرى لاعتمادها رغم الملاحظات'; return; }
+        if (w.length && !ipd.armed && !(window.CaptureReview && !accNeed(x).length && w.length === 1 && vatOff(x.total, x.tax_amount))) { // ضغط «صحيح» على الضريبة يكفي
+          ipd.armed = true; b.classList.add('arm'); b.textContent = '⚠ اضغط مرة أخرى لاعتمادها رغم الملاحظات'; return; }
         let msg = w.length ? '⚠ اعتُمدت وفيها ملاحظات: ' + w[0] : `اعتُمدت فاتورة ${x.invoice_number || ''}`, fresh = [];
         if (upl(x)) { if (!srvOn()) { fiNeed(); return; } // مرفوعة سابقًا: يُحدَّث صفها في الإقرار وملفها في الخلفية ونعرض الفاتورة التالية فورًا
           if (ipd.pend.has(x.id)) return; if (ipd.pend.size >= 20) { toast('⏳ انتظر قليلًا: 20 فاتورة قيد الحفظ في الإقرار'); return; }
@@ -3822,6 +3834,9 @@
       ipd.cur = n && n !== x ? n.id : null; ipd.k = ''; trashInv(x, (x.drv ? 'مرفوضة: ' : '') + w.trim()); ipdMaybeDone(); return;
     }
   });
+  $('ipdAcc').addEventListener('click', e => { const b = e.target.closest('button'), x = b && list.find(y => y.id === ipd.cur); if (!x) return;
+    if (b.dataset.acy) { CaptureReview.agree(b.dataset.acy, x); ipdDraw(); return; }
+    if (b.dataset.ack && ipd.v) { ipd.k = b.dataset.ack; rv.cur[x.id] = ipd.k; ipd.v.marks(null); ipd.v.focus(ipd.k, true); } });
   $('ipd').addEventListener('change', e => {
     const el = e.target;
     if (el.name === 'ipm') { ipdMode(el.value); return; }

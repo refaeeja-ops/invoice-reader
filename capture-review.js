@@ -83,7 +83,7 @@
     return y.edited && y.edited[k] ? (y.zsrc && y.zsrc[k] === 'pick' ? 'pick' : 'man') : 'ok';
   }
   const BAD = { vendor_tax_number: 'الرقم الضريبي 15 خانة، ويبدأ وينتهي بالرقم 3', invoice_date: 'اكتب التاريخ هكذا: يوم/شهر/سنة', total: 'اكتب مبلغًا أكبر من صفر', tax_amount: 'اكتب ضريبة أكبر من صفر وأقل من المبلغ', invoice_number: 'مكررة: فاتورة أخرى في التطبيق بنفس المورد والرقم' };
-  function note(k, s) {
+  function note(k, s, x) {
     if (s === 'miss') return 'لم تُقرأ. اكتبها أو حدّدها على الصورة'; if (s === 'bad') return k === 'vendor_tax_number' && A.P.blockedVat(x[k]) ? 'هذا رقمنا كمشترٍ. اكتب رقم المورد' : BAD[k];
     if (s === 'doubt') {
       if (x.mis && x.mis[k]) return 'قراءتان مختلفتان: ' + [x.mis[k].tpl, x.mis[k].ai].filter(v => !blank(v)).map(v => '\u2066' + disp(k, v) + '\u2069').join(' أو ');
@@ -138,13 +138,14 @@
   // كل تعديل يمر بنفس معالج صفحة المراجعة (setFld) فيُحفظ ويُعلَّم بنفس الطريقة
   function put(k, v) { const o = x[k]; A.set(x, k, v); if (String(o ?? '') !== String(x[k] ?? '')) { delete cmp[k]; if (k === 'vendor_tax_number' && A.regName(x)) { A.save(); fill('vendor_name'); } } marks(); }
   const fill = k => { const i = $('cu-' + k); if (i) i.value = disp(k, x[k]); if (k === 'invoice_date') $('cuDp').value = /^\d{4}-\d{2}-\d{2}$/.test(x[k] || '') ? x[k] : ''; };
-  function sureOf(k) { if (x.mis && x.mis[k]) { delete x.mis[k]; if (!Object.keys(x.mis).length) delete x.mis; } accept(k, x); A.save(); marks(); }
+  function agree(k, y) { if (y.mis && y.mis[k]) { delete y.mis[k]; if (!Object.keys(y.mis).length) delete y.mis; } accept(k, y); A.save(); }
+  function sureOf(k) { agree(k, x); marks(); }
 
   function box(k) {
     return `<div class="cpF" id="cub-${k}"><label for="cu-${k}">${K[k][0]}</label><div class="cpR"><input id="cu-${k}" data-mk="${k}" type="text" autocomplete="off" ${k === 'vendor_name' ? '' : 'dir="ltr"'} ${isAmt(k) ? 'inputmode="decimal"' : /tax_number|date/.test(k) ? 'inputmode="numeric"' : ''} ${k === 'invoice_date' ? 'placeholder="يوم/شهر/سنة" maxlength="10"' : ''}>${k === 'invoice_date' ? '<span class="cpC"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="4" width="18" height="16" rx="2"/><path d="M2 9h18M7 1v5M15 1v5"/></svg><input id="cuDp" type="date" aria-label="اختيار التاريخ من التقويم"></span>' : ''}<button type="button" class="cpP" data-cp="${k}" aria-label="حدّد ${K[k][0]} على الصورة">${X}${top.includes(k) ? 'من الصورة' : ''}</button></div><div class="cpM"></div></div>`;
   }
   function marks() {
-    FORM.forEach(k => { const f = $('cub-' + k), s = st(k), t = note(k, s), m = f.querySelector('.cpM'); ['miss', 'bad', 'doubt', 'man', 'pick', 'conf', 'ok'].forEach(c => f.classList.toggle(c, c === s)); m.hidden = !t; m.innerHTML = `<span></span>${s === 'doubt' ? `<button type="button" data-cc="${k}">صحيح</button>` : ''}`; m.firstChild.textContent = t; });
+    FORM.forEach(k => { const f = $('cub-' + k), s = st(k), t = note(k, s, x), m = f.querySelector('.cpM'); ['miss', 'bad', 'doubt', 'man', 'pick', 'conf', 'ok'].forEach(c => f.classList.toggle(c, c === s)); m.hidden = !t; m.innerHTML = `<span></span>${s === 'doubt' ? `<button type="button" data-cc="${k}">صحيح</button>` : ''}`; m.firstChild.textContent = t; });
     const n = left().length; $('cuN').textContent = n; $('cuN').hidden = !n; $('cuOk').className = n ? 'wt' : 'cpG'; $('cuOk').innerHTML = n ? `اعتماد وحفظ<small>باقي ${cnt(n)}</small>` : '✓ اعتماد وحفظ';
     $('cuH').textContent = x.vendor_name || 'فاتورة جديدة'; $('cuHs').textContent = nav() + (n ? `راجع ${cnt(n).replace('خانتان', 'خانتين')} ثم احفظ` : 'البيانات مكتملة، ويمكنك الحفظ'); cards(); sig = setSig();
   }
@@ -286,5 +287,6 @@
   function show(y) { // فاتورة من الكاميرا انتهت قراءتها
     if (D && D.open) { if (!x) review(y); else pend.push(y); return; }
     if (A.scanning()) { pend.push(y); return; } if (A.idle()) review(y); }
-  window.CaptureReview = { init(api) { A = api; }, wait() { if (A) wait(); }, show(y) { if (A) show(y); }, browse(y) { if (A) review(y, true); }, left(y) { return A ? left(y) : []; }, get open() { return !!D && D.open; } };
+  window.CaptureReview = { init(api) { A = api; }, wait() { if (A) wait(); }, show(y) { if (A) show(y); }, browse(y) { if (A) review(y, true); }, left(y) { return A ? left(y) : []; }, agree(k, y) { agree(k, y); },
+    doubts(y) { return A ? FORM.filter(k => st(k, y) === 'doubt').map(k => ({ k, n: K[k][0], v: disp(k, y[k]), t: note(k, 'doubt', y) })) : []; }, get open() { return !!D && D.open; } };
 })();

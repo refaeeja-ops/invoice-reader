@@ -959,6 +959,7 @@ body.tab-s main>section{scroll-margin-top:var(--navh,140px)}
 .ipscr{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column}
 .ipscr .ipbody{flex:none;overflow:visible}
 #ipdMf{padding:8px 14px 0}
+#ipdAcc{margin:8px 14px 0;padding:8px 10px;border:1.5px solid #c98200;border-radius:10px;background:#fff7e3;display:grid;gap:6px}#ipdAcc[hidden]{display:none}#ipdAcc>div{display:flex;gap:8px;align-items:stretch}#ipdAcc button{min-height:44px}#ipdAcc .ackv{flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;text-align:start;justify-content:stretch;justify-items:start;background:#fff;padding:4px 10px;line-height:1.35}#ipdAcc small{font-size:13px;color:var(--mute)}#ipdAcc bdi{font-weight:700;overflow-wrap:anywhere}#ipdAcc span{grid-column:1/-1;font-size:13px;font-weight:400;color:#8a5200;white-space:normal}#ipdAcc [data-acy]{flex:none;font-weight:700}#ipdAcc.fl{animation:accf 1.2s}@keyframes accf{0%,60%{box-shadow:0 0 0 4px #ffbf00}}
 .ipas{display:flex;gap:8px}
 .ipas button{flex:1 1 0;min-height:48px;border-radius:9px;background:#fff;border:1.5px solid;font-weight:700;font-size:14.5px;line-height:1.25;padding:3px 8px;flex-direction:column;gap:0;white-space:nowrap}
 .ipas button small{font-weight:500;font-size:12px;color:var(--mute)}
@@ -1329,6 +1330,7 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
       <div class="iph"><h3 id="ipdT"></h3><span id="ipdSt"></span><details class="more ipmore" id="ipdMore"><summary class="btn" aria-label="خيارات أخرى للفاتورة">⋯</summary><div class="pop" id="ipdMoreP"></div></details></div>
       <div class="ipsum" id="ipdSum"></div>
       <div class="ipscr" id="ipdScr">
+      <div id="ipdAcc" hidden></div>
       <div id="ipdMf"></div>
       <div id="ipdHint"></div><div id="ipdTw" hidden></div>
       <div class="ipbrw" id="ipdBrw"></div>
@@ -1379,7 +1381,7 @@ label.srcu .sc input{border-color:var(--line)!important;background:#fff!importan
 <div class="bgsave" id="bgSave" role="status" hidden></div>
 <script>
 /* تحديث تلقائي: إن كانت هذه الصفحة نسخة قديمة محفوظة في المتصفح نعيد فتحها بأحدث نسخة */
-(function () { var V = '202701010631'; window.APP_VERSION = V;
+(function () { var V = '202701010635'; window.APP_VERSION = V;
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (j && j.v && j.v !== V && location.search.indexOf('v=' + j.v) < 0) location.replace(location.pathname + '?v=' + j.v + location.hash);
   }).catch(function () { }); } catch (e) { } })();
@@ -1392,20 +1394,20 @@ window.loadLibs = (function () { var p = null; return function () { if (p) retur
   p.catch(function () { p = null; }); return p; }; })();
 addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(function () { loadLibs().catch(function () { }); if (window.QR) QR.load().catch(function () { }); }, { timeout: 3000 }); });
 </script>
-<script src="config.js?v=202701010631"></script>
-<script src="parse.js?v=202701010631"></script>
-<script src="export.js?v=202701010631"></script>
-<script src="ocr.js?v=202701010631"></script>
-<script src="digits.js?v=202701010631"></script>
-<script src="qr.js?v=202701010631"></script>
-<script src="split.js?v=202701010631"></script>
-<script src="scan.js?v=202701010631"></script>
-<script src="scan-ui.js?v=202701010631"></script>
-<script src="capture-review.js?v=202701010631"></script>
-<script src="simple.js?v=202701010631"></script>
-<script src="closebtn.js?v=202701010631"></script>
-<script src="help.js?v=202701010631"></script>
-<script src="search-select.js?v=202701010631"></script>
+<script src="config.js?v=202701010635"></script>
+<script src="parse.js?v=202701010635"></script>
+<script src="export.js?v=202701010635"></script>
+<script src="ocr.js?v=202701010635"></script>
+<script src="digits.js?v=202701010635"></script>
+<script src="qr.js?v=202701010635"></script>
+<script src="split.js?v=202701010635"></script>
+<script src="scan.js?v=202701010635"></script>
+<script src="scan-ui.js?v=202701010635"></script>
+<script src="capture-review.js?v=202701010635"></script>
+<script src="simple.js?v=202701010635"></script>
+<script src="closebtn.js?v=202701010635"></script>
+<script src="help.js?v=202701010635"></script>
+<script src="search-select.js?v=202701010635"></script>
 <script>document.getElementById('ver').textContent = window.APP_VERSION;</script>
 </body>
 </html>
